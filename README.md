@@ -15,7 +15,7 @@ gradle testDebugUnitTest      # pruebas
 ```
 
 La APK de versión se firma con una llave que **no** está en el repositorio. El workflow la lee de dos secretos,
-`ONIX_KEYSTORE_B64` (el archivo en base64) y `ONIX_KEYSTORE_PASSWORD`; sin ellos compila sin firmar, solo para
+`FOSTER_KEYSTORE_B64` (el archivo en base64) y `FOSTER_KEYSTORE_PASSWORD`; sin ellos compila sin firmar, solo para
 comprobar el código, y no publica nada.
 
 ## Estructura

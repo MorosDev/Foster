@@ -7,7 +7,7 @@ plugins {
 
 // La llave de firma llega desde GitHub Actions (secretos del repo).
 // Sin estas variables, la APK de release sale sin firmar.
-val keystorePath: String? = System.getenv("ONIX_KEYSTORE_PATH")
+val keystorePath: String? = System.getenv("FOSTER_KEYSTORE_PATH")
 
 android {
     namespace = "dev.moros.onix"
@@ -17,7 +17,7 @@ android {
         applicationId = "dev.moros.onix"
         minSdk = 26
         targetSdk = 35
-        versionCode = (System.getenv("ONIX_VERSION_CODE") ?: System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
+        versionCode = (System.getenv("FOSTER_VERSION_CODE") ?: System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
         versionName = "4.0.0"
 
         // yt-dlp trae Python y ffmpeg nativos: solo arm64 (los celulares actuales) para no inflar la APK.
@@ -37,9 +37,9 @@ android {
         if (keystorePath != null) {
             create("release") {
                 storeFile = file(keystorePath)
-                storePassword = System.getenv("ONIX_KEYSTORE_PASSWORD")
-                keyAlias = System.getenv("ONIX_KEY_ALIAS")
-                keyPassword = System.getenv("ONIX_KEYSTORE_PASSWORD")
+                storePassword = System.getenv("FOSTER_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("FOSTER_KEY_ALIAS")
+                keyPassword = System.getenv("FOSTER_KEYSTORE_PASSWORD")
             }
         }
     }

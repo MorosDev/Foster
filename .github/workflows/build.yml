@@ -39,7 +39,7 @@ jobs:
       # compilar, sin pisar las que ya estén aquí. Sin ellas no se publica (la app saldría con fondos de reserva).
       - name: Imágenes de fondo
         env:
-          TOKEN_PRIVADO: ${{ secrets.ONIX_PRIVADO }}
+          TOKEN_PRIVADO: ${{ secrets.FOSTER_PRIVADO }}
         run: |
           set -euo pipefail
           destino=app/src/main/res/drawable-nodpi
@@ -54,7 +54,7 @@ jobs:
             rm -rf "$RUNNER_TEMP/privado"
           fi
           if ! ls "$destino"/arranque_fondo.* >/dev/null 2>&1; then
-            echo "::error::Faltan las imágenes de fondo (secreto ONIX_PRIVADO): no se publica sin ellas"
+            echo "::error::Faltan las imágenes de fondo (secreto FOSTER_PRIVADO): no se publica sin ellas"
             exit 1
           fi
           echo "Imágenes de fondo: $(ls "$destino" | wc -l)"
@@ -63,17 +63,17 @@ jobs:
       # (hasta build 292): el contador de Actions empieza en 1 en un repo nuevo y Android no instala una versión
       # con número menor encima de la que tienes.
       - name: Número de build
-        run: echo "ONIX_VERSION_CODE=$((300 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
+        run: echo "FOSTER_VERSION_CODE=$((300 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
 
       - name: Compilar
         env:
-          KEYSTORE_B64: ${{ secrets.ONIX_KEYSTORE_B64 }}
-          ONIX_KEYSTORE_PASSWORD: ${{ secrets.ONIX_KEYSTORE_PASSWORD }}
-          ONIX_KEY_ALIAS: onix
+          KEYSTORE_B64: ${{ secrets.FOSTER_KEYSTORE_B64 }}
+          FOSTER_KEYSTORE_PASSWORD: ${{ secrets.FOSTER_KEYSTORE_PASSWORD }}
+          FOSTER_KEY_ALIAS: onix
         run: |
-          if [ -n "$KEYSTORE_B64" ] && [ -n "$ONIX_KEYSTORE_PASSWORD" ]; then
-            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/onix.p12"
-            export ONIX_KEYSTORE_PATH="$RUNNER_TEMP/onix.p12"
+          if [ -n "$KEYSTORE_B64" ] && [ -n "$FOSTER_KEYSTORE_PASSWORD" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/foster.p12"
+            export FOSTER_KEYSTORE_PATH="$RUNNER_TEMP/foster.p12"
           else
             echo "::warning::Faltan los secretos de firma: compilo sin firmar y no publico"
             echo "SIN_FIRMA=1" >> "$GITHUB_ENV"
@@ -95,7 +95,7 @@ jobs:
         run: |
           VERSION=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
-          cp app/build/outputs/apk/release/app-release.apk "Foster-$VERSION-build$ONIX_VERSION_CODE.apk"
+          cp app/build/outputs/apk/release/app-release.apk "Foster-$VERSION-build$FOSTER_VERSION_CODE.apk"
 
       - uses: actions/upload-artifact@v4
         continue-on-error: true
@@ -118,8 +118,8 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           body_path: notas.md
-          tag_name: v${{ env.VERSION }}-build${{ env.ONIX_VERSION_CODE }}
-          name: Foster ${{ env.VERSION }} (build ${{ env.ONIX_VERSION_CODE }})
+          tag_name: v${{ env.VERSION }}-build${{ env.FOSTER_VERSION_CODE }}
+          name: Foster ${{ env.VERSION }} (build ${{ env.FOSTER_VERSION_CODE }})
           files: Foster-*.apk
           make_latest: true
 
@@ -143,7 +143,7 @@ jobs:
       # compilar, sin pisar las que ya estén aquí. Sin ellas no se publica (la app saldría con fondos de reserva).
       - name: Imágenes de fondo
         env:
-          TOKEN_PRIVADO: ${{ secrets.ONIX_PRIVADO }}
+          TOKEN_PRIVADO: ${{ secrets.FOSTER_PRIVADO }}
         run: |
           set -euo pipefail
           destino=app/src/main/res/drawable-nodpi
@@ -158,7 +158,7 @@ jobs:
             rm -rf "$RUNNER_TEMP/privado"
           fi
           if ! ls "$destino"/arranque_fondo.* >/dev/null 2>&1; then
-            echo "::error::Faltan las imágenes de fondo (secreto ONIX_PRIVADO): no se publica sin ellas"
+            echo "::error::Faltan las imágenes de fondo (secreto FOSTER_PRIVADO): no se publica sin ellas"
             exit 1
           fi
           echo "Imágenes de fondo: $(ls "$destino" | wc -l)"
@@ -166,40 +166,40 @@ jobs:
       # Mismo número en el APK, el tag y el nombre del activo. Va encima de lo que ya publicó Ónix 2 (hasta build
       # 1323): en un repo nuevo el contador de Actions vuelve a empezar en 1.
       - name: Asignar build privado
-        run: echo "ONIX_VERSION_CODE=$((1400 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
+        run: echo "FOSTER_VERSION_CODE=$((1400 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
       - name: Compilar APK privada firmada
         env:
-          KEYSTORE_B64: ${{ secrets.ONIX_KEYSTORE_B64 }}
-          ONIX_KEYSTORE_PASSWORD: ${{ secrets.ONIX_KEYSTORE_PASSWORD }}
-          ONIX_KEY_ALIAS: onix
+          KEYSTORE_B64: ${{ secrets.FOSTER_KEYSTORE_B64 }}
+          FOSTER_KEYSTORE_PASSWORD: ${{ secrets.FOSTER_KEYSTORE_PASSWORD }}
+          FOSTER_KEY_ALIAS: onix
         run: |
           set -euo pipefail
-          test -n "$KEYSTORE_B64" && test -n "$ONIX_KEYSTORE_PASSWORD"
-          export ONIX_KEYSTORE_PATH="$RUNNER_TEMP/onix.p12"
-          trap 'rm -f "$ONIX_KEYSTORE_PATH"' EXIT
-          printf '%s' "$KEYSTORE_B64" | base64 -d > "$ONIX_KEYSTORE_PATH"
+          test -n "$KEYSTORE_B64" && test -n "$FOSTER_KEYSTORE_PASSWORD"
+          export FOSTER_KEYSTORE_PATH="$RUNNER_TEMP/foster.p12"
+          trap 'rm -f "$FOSTER_KEYSTORE_PATH"' EXIT
+          printf '%s' "$KEYSTORE_B64" | base64 -d > "$FOSTER_KEYSTORE_PATH"
           gradle :app:testLabUnitTest :app:assembleLab
           apk=app/build/outputs/apk/lab/app-lab.apk
           aapt="$(find "$ANDROID_HOME/build-tools" -maxdepth 2 -type f -name aapt | sort -V | tail -n 1)"
           badging="$("$aapt" dump badging "$apk")"
-          [[ "$badging" == *"package: name='dev.moros.onix.lab' versionCode='$ONIX_VERSION_CODE'"* ]]
+          [[ "$badging" == *"package: name='dev.moros.onix.lab' versionCode='$FOSTER_VERSION_CODE'"* ]]
           "$(dirname "$aapt")/apksigner" verify "$apk"
-          cp "$apk" "$RUNNER_TEMP/Onix2-build$ONIX_VERSION_CODE.apk"
+          cp "$apk" "$RUNNER_TEMP/Onix2-build$FOSTER_VERSION_CODE.apk"
       # Foster Lab no se publica aquí: sus APK van a los Releases del repo PRIVADO, de donde las lee la app de Lab.
       - name: Publicar en Releases privados
         env:
-          GH_TOKEN: ${{ secrets.ONIX_PRIVADO }}
+          GH_TOKEN: ${{ secrets.FOSTER_PRIVADO }}
           PRIVADO: MorosDev/On-x
         run: |
           set -euo pipefail
           test "$(gh repo view "$PRIVADO" --json isPrivate --jq .isPrivate)" = true
-          tag="onix2-build$ONIX_VERSION_CODE"
-          nombre="Onix2-build$ONIX_VERSION_CODE.apk"
+          tag="onix2-build$FOSTER_VERSION_CODE"
+          nombre="Onix2-build$FOSTER_VERSION_CODE.apk"
           apk="$RUNNER_TEMP/$nombre"
           release="$(gh release view "$tag" --repo "$PRIVADO" --json isDraft,isPrerelease,assets 2>/dev/null || true)"
           if [[ -z "$release" ]]; then
             gh release create "$tag" "$apk" --repo "$PRIVADO" \
-              --prerelease --latest=false --title "Foster Lab · build $ONIX_VERSION_CODE" \
+              --prerelease --latest=false --title "Foster Lab · build $FOSTER_VERSION_CODE" \
               --notes "Compilación privada de la rama lab."
           else
             jq -e '.isPrerelease' <<<"$release" >/dev/null
