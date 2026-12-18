@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Las imágenes de fondo se buscan por nombre (grimorio_tira_otono, arranque_fondo, bienvenida_1…): que el
+     encogedor de recursos no las borre aunque el código no las nombre directo. -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@drawable/grimorio_*,@drawable/arranque_*,@drawable/bienvenida_*" />

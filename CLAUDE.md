@@ -1,0 +1,56 @@
+# Foster — guía técnica
+
+Reproductor de música para Android (Kotlin + Jetpack Compose, minSdk 26, Media3). Antes se llamaba Ónix: el paquete
+interno sigue siendo `dev.moros.onix` y muchos nombres del código empiezan con `Onix` para que la app se instale encima
+de la anterior sin perder datos. **No cambiar** el `applicationId`, los nombres de SharedPreferences ni los archivos
+guardados: se perderían los datos de quien actualiza.
+
+## Cómo se trabaja
+- Se escribe en español (código, comentarios, textos de la app y commits).
+- Antes de cambios grandes o dudosos: dar opinión y esperar el OK.
+- Medidas en múltiplos de 8 dp; margen de 16 dp.
+- Los comentarios explican POR QUÉ el código es así. La historia de cada decisión vive en git, no en comentarios
+  (sin nombres, fechas ni números de versión).
+
+## Compilar
+- Local: `gradle assembleDebug testDebugUnitTest` (JDK 17, SDK de Android 35).
+- GitHub Actions (`.github/workflows/build.yml`), al hacer push:
+  - `main` → APK firmada en los Releases de este repo (`Foster-<versión>-build<n>.apk`). De ahí la toma el
+    actualizador de la app (`Actualizaciones.REPO`).
+  - `lab` → Foster Lab (`dev.moros.onix.lab`), que se publica en los Releases de un repo privado.
+  - El número de build es 300 + la corrida (Lab: 1400 + la corrida) y va igual en el versionCode, el tag y el nombre
+    de la APK: el actualizador los compara.
+- Secretos: `ONIX_KEYSTORE_B64` y `ONIX_KEYSTORE_PASSWORD` (llave de firma, alias `onix`) y `ONIX_PRIVADO` (trae las
+  fotos de fondo y publica Foster Lab). La llave **nunca** va en el repo.
+- Las fotos de fondo (`res/drawable-nodpi`: `arranque_*`, `bienvenida_*`, `grimorio_*`) no están en el repo: el workflow
+  las trae al compilar sin pisar las que ya estén. El código las busca por nombre (`ImagenOpcional`, `ArteGrimorio`) y
+  sin ellas usa fondos de reserva.
+
+## En cada versión
+Subir `versionName` en `app/build.gradle.kts` y `VERSION_ONIX` en `ui/AjustesScreen.kt`, y agregar arriba en
+`CAMBIOS.md` una sección `## <versión> — <fecha>` con viñetas para quien usa la app (sin nombres de código). El
+workflow la usa como descripción del Release.
+
+## Arquitectura
+- `theme/`: motor de temas (`OnixTheme`, `ThemeStore`, `Onix.current`) y estilos por pantalla (`Estilo*.kt`). Las
+  pantallas nuevas leen colores y medidas de aquí, nada escrito a mano.
+- `data/`: biblioteca (`MusicLibrary`, MediaStore), `LibraryPrefs`, `PlaylistStore`, `PlayLog` (escuchas),
+  `Gusto`/`Nucleos`/`Aciertos` (recomendaciones), `Letras` (LRCLIB → InnerTube), `Compartir`, `Descargas`, `Avisos`,
+  `Reportes`, `Servicios` (a qué se conecta la app).
+- Internet: datos con InnerTube → NewPipe → yt-dlp; links de audio/video con la cadena de `Enlaces` (cliente propio
+  `ClienteYt` → NewPipe → yt-dlp). Todo lo de YouTube pasa por `NewPipeYt.Red.execute`; `ContadorYt` cuenta y frena lo
+  de fondo. `NewPipeYt.kt` y `YtDlp.kt` son los únicos lugares que usan esas bibliotecas.
+- `playback/`: `PlaybackService` (MediaSessionService), `OnixPlayer` (controlador para la UI), `Continuacion`, `Dj`.
+- `grimorio/` y `aniversario/`: secciones con estilo propio.
+- `ui/`: `OnixApp` (raíz: estado global, navegación, diálogos) y una pantalla por archivo.
+- Texto siempre con `OnixText`; toques con `clickableSinOnda` / `toqueSinOnda`; hojas con `OnixSheet`.
+
+## Trampas aprendidas
+- No meter en `PlayerState` cosas que cambian seguido: la posición va en `OnixPlayer.posicion` (`LocalPosicion`).
+- `produceState(inicial, clave)` no reinicia el valor al cambiar la clave: poner `value = inicial` primero.
+- Un `item` de LazyColumn con varios hijos va en `Column`, no `Box`. Las keys deben ser únicas.
+- `PlaylistStore`: no `crear` + `agregar` seguidos (queda vacía); crear con las canciones en el constructor.
+- Un trabajo dentro de `LaunchedEffect(x)` se cancela si `x` cambia: usar `scope.launch` si debe terminar.
+- Un Canvas con `pointerInput` a pantalla completa tapa los toques de lo que está debajo.
+- Cálculos pesados con `rememberEnFondo` (EnFondo.kt).
+- Un `pathData` de un vector debe medir menos de 32 767 caracteres: con más, la app se cierra al abrir.

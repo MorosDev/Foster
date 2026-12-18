@@ -1,0 +1,49 @@
+# Avisos de terceros
+
+Foster es software libre bajo la **GNU General Public License v3** (ver `LICENSE`). Usa el trabajo de otras personas;
+aquí está quién lo hizo y bajo qué licencia. Los textos completos van dentro de la app, en
+`app/src/main/assets/licencias/`, y se pueden leer en **Ajustes → Licencias**.
+
+## Bibliotecas
+
+| Qué | Para qué | Licencia |
+|---|---|---|
+| NewPipe Extractor (TeamNewPipe) | Leer YouTube: búsquedas, listas, comentarios, links de audio | GPL-3.0 |
+| youtubedl-android (JunkFood02, yausername) | Descargas y respaldo de las fuentes | GPL-3.0 |
+| ↳ yt-dlp (dentro de youtubedl-android) | | Unlicense |
+| ↳ Python (dentro de youtubedl-android) | Ejecuta yt-dlp | PSF-2.0 |
+| ↳ FFmpeg (dentro de youtubedl-android) | Convierte el audio descargado | LGPL-2.1 o posterior (partes GPL) |
+| ↳ Jackson, Apache Commons IO y Compress | | Apache-2.0 |
+| AndroidX Media3 (ExoPlayer y sesión) | El reproductor | Apache-2.0 |
+| Jetpack Compose, Material 3 e íconos, AndroidX (core, activity, lifecycle, datastore, work, profileinstaller) | La interfaz y el sistema | Apache-2.0 |
+| Kotlin y kotlinx.serialization (JetBrains) | El lenguaje y el JSON | Apache-2.0 |
+| Guava (Google) | Utilidades que pide Media3 | Apache-2.0 |
+| desugar_jdk_libs (Google) | Funciones de Java en Androids viejos | GPL-2.0 con Classpath Exception |
+
+JUnit (EPL-1.0) solo se usa en las pruebas y no va dentro de la app.
+
+## Tipografías
+
+Todas bajo la **SIL Open Font License 1.1**.
+
+| Tipografía | Autores | Nombre reservado |
+|---|---|---|
+| Manrope | The Manrope Project Authors | — |
+| Sora | The Sora Project Authors | — |
+| Cormorant Garamond | The Cormorant Project Authors | — |
+| IM FELL English | Igino Marini | IM FELL English Roman |
+| Marcellus | Brian J. Bonislawsky (Astigmatic) | Marcellus |
+| UnifrakturMaguntia | j. 'mach' wust, Peter Wiegel | UnifrakturMaguntia |
+| GFS Didot | Takis Katsoulidis, George D. Matthiopoulos (Greek Font Society) | — |
+
+## Datos y servicios
+
+| Servicio | Qué da | Condiciones |
+|---|---|---|
+| MusicBrainz | Géneros y etiquetas de artistas | Etiquetas bajo CC BY-NC-SA 3.0; Foster las filtra y normaliza |
+| LRCLIB | Letras sincronizadas | Servicio comunitario gratuito; las letras son de sus autores |
+| Radio Browser | Directorio de radios | Servicio comunitario gratuito; cada emisora transmite desde su servidor |
+| YouTube / YouTube Music | Música, videos, búsquedas y fotos | Foster no está afiliado a YouTube ni a Google |
+| Shazam | Reconocer la canción que suena | Foster no está afiliado a Shazam ni a Apple |
+
+Lo que recibe cada servicio está en `PRIVACIDAD.md`.

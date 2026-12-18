@@ -1,0 +1,117 @@
+package dev.moros.onix.data
+
+import android.content.Context
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import kotlin.math.ln
+
+/**
+ * El ecualizador de Foster (lo aplica el servicio con el ecualizador de Android; ver playback/Efectos.kt).
+ * Los presets se definen como una curva en 5 frecuencias de referencia y se adaptan a las bandas que tenga
+ * el celular (casi siempre 5, a veces más). Lo que mueves a mano queda como "Tuyo".
+ */
+@Serializable
+data class PresetEq(val nombre: String, /** dB en [Ecualizador.REFERENCIA]. */ val curva: List<Float>)
+
+@Serializable
+data class AjustesEq(
+    val activo: Boolean = false,
+    /** Nombre del preset elegido ("Tuyo" = la curva a mano). */
+    val preset: String = "Normal",
+    /** La curva "Tuya", en dB, una por banda del celular. */
+    val tuyo: List<Float> = emptyList(),
+    /** Refuerzo de graves, 0 a 1. */
+    val graves: Float = 0f,
+    /** Balance: -1 = todo a la izquierda, 0 = centro, 1 = todo a la derecha. */
+    val balance: Float = 0f,
+    /** Presets que guardaste. */
+    val propios: List<PresetEq> = emptyList(),
+)
+
+/** Las bandas del ecualizador del celular (las publica el servicio al crearlo). */
+data class BandasEq(val frecuenciasHz: List<Int>, val minDb: Float, val maxDb: Float) {
+    companion object {
+        /** Mientras el servicio no las da: las 5 de casi todos los celulares. */
+        val COMUNES = BandasEq(listOf(60, 230, 910, 3600, 14000), -15f, 15f)
+    }
+}
+
+object Ecualizador {
+    const val TUYO = "Tuyo"
+    val REFERENCIA = listOf(60, 230, 910, 3600, 14000)
+    val PRESETS = listOf(
+        PresetEq("Normal", listOf(0f, 0f, 0f, 0f, 0f)),
+        PresetEq("Graves", listOf(6f, 4f, 0f, 0f, 0f)),
+        PresetEq("Voces", listOf(-2f, -1f, 3f, 4f, 1f)),
+        PresetEq("Agudos", listOf(0f, 0f, 0f, 3f, 6f)),
+        PresetEq("Sonoro", listOf(4f, 2f, -1f, 2f, 4f)),
+        // Para la noche: menos retumbo y menos brillo, más suave al oído.
+        PresetEq("Noche", listOf(-3f, -1f, 1f, 0f, -4f)),
+    )
+
+    private val json = Json { ignoreUnknownKeys = true }
+    private val _ajustes = MutableStateFlow(AjustesEq())
+    val ajustes: StateFlow<AjustesEq> = _ajustes.asStateFlow()
+    private val _bandas = MutableStateFlow(BandasEq.COMUNES)
+    val bandas: StateFlow<BandasEq> = _bandas.asStateFlow()
+    @Volatile private var leido = false
+
+    private fun prefs(context: Context) = context.applicationContext.getSharedPreferences("ecualizador", Context.MODE_PRIVATE)
+
+    fun cargar(context: Context) {
+        if (leido) return
+        leido = true
+        prefs(context).getString("ajustes", null)?.let { t ->
+            runCatching { json.decodeFromString(AjustesEq.serializer(), t) }.getOrNull()?.let { _ajustes.value = it }
+        }
+    }
+
+    /** [guardar] = false mientras arrastras una barra (suena al momento; se guarda al soltar). */
+    fun cambiar(context: Context, guardar: Boolean = true, cambio: (AjustesEq) -> AjustesEq) {
+        cargar(context)
+        val nuevo = cambio(_ajustes.value)
+        _ajustes.value = nuevo
+        if (guardar) prefs(context).edit().putString("ajustes", json.encodeToString(AjustesEq.serializer(), nuevo)).apply()
+    }
+
+    fun publicarBandas(b: BandasEq) { _bandas.value = b }
+
+    /** La curva de un preset en las bandas del celular (interpolada en escala logarítmica de frecuencia). */
+    fun curvaEn(preset: PresetEq, bandas: BandasEq): List<Float> = bandas.frecuenciasHz.map { f -> interpolar(preset.curva, f) }
+
+    private fun interpolar(curva: List<Float>, f: Int): Float {
+        val x = ln(f.toDouble().coerceAtLeast(1.0))
+        val xs = REFERENCIA.map { ln(it.toDouble()) }
+        if (x <= xs.first()) return curva.first()
+        if (x >= xs.last()) return curva.last()
+        val i = xs.indexOfLast { it <= x }
+        val t = ((x - xs[i]) / (xs[i + 1] - xs[i])).toFloat()
+        return curva[i] + (curva[i + 1] - curva[i]) * t
+    }
+
+    /** Los dB que deben sonar ahora en cada banda del celular. */
+    fun nivelesActuales(a: AjustesEq = _ajustes.value, b: BandasEq = _bandas.value): List<Float> {
+        if (a.preset == TUYO && a.tuyo.size == b.frecuenciasHz.size) return a.tuyo.map { it.coerceIn(b.minDb, b.maxDb) }
+        val p = (PRESETS + a.propios).firstOrNull { it.nombre == a.preset } ?: PRESETS.first()
+        return curvaEn(p, b).map { it.coerceIn(b.minDb, b.maxDb) }
+    }
+
+    /** Para guardar la curva actual como preset propio (en las frecuencias de referencia). */
+    fun comoPreset(nombre: String, niveles: List<Float>, b: BandasEq): PresetEq {
+        val ref = REFERENCIA.map { f ->
+            val i = b.frecuenciasHz.indices.minByOrNull { kotlin.math.abs(ln(b.frecuenciasHz[it].toDouble()) - ln(f.toDouble())) } ?: 0
+            niveles.getOrElse(i) { 0f }
+        }
+        return PresetEq(nombre, ref)
+    }
+
+    /** "60", "230", "910", "3.6k", "14k". */
+    fun etiqueta(hz: Int): String = when {
+        hz >= 10_000 -> "${hz / 1000}k"
+        hz >= 1_000 -> String.format(java.util.Locale.US, "%.1fk", hz / 1000f).replace(".0k", "k")
+        else -> "$hz"
+    }
+}

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Solo para el instante antes de que cargue Compose: negro ónix, sin barra. -->
+    <style name="Theme.Onix" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/onix_negro</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+</resources>

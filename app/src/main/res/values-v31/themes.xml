@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Android 12+: su pantalla de arranque en negro y sin ícono; la animación de Foster empieza desde negro. -->
+    <style name="Theme.Onix" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/onix_negro</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowSplashScreenBackground">@color/onix_negro</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_arranque</item>
+        <item name="android:windowSplashScreenAnimationDuration">0</item>
+    </style>
+</resources>
