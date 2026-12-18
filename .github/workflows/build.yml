@@ -1,0 +1,212 @@
+name: Compilar APK
+
+on:
+  push:
+    branches: [main, lab]
+    # Cambios solo de notas no gastan minutos de compilación.
+    paths-ignore:
+      - 'CLAUDE.md'
+      - '**/README.md'
+  workflow_dispatch:
+
+# Si llega otro push mientras compila, el viejo se cancela (solo importa la versión más nueva).
+concurrency:
+  group: compilar-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+          # Guarda dependencias y la caché de compilación entre corridas (también la de Kotlin).
+          cache-read-only: false
+
+      # Las fotos de fondo (arranque, bienvenida y Grimorio) no van en este repo: se traen del privado solo para
+      # compilar, sin pisar las que ya estén aquí. Sin ellas no se publica (la app saldría con fondos de reserva).
+      - name: Imágenes de fondo
+        env:
+          TOKEN_PRIVADO: ${{ secrets.ONIX_PRIVADO }}
+        run: |
+          set -euo pipefail
+          destino=app/src/main/res/drawable-nodpi
+          mkdir -p "$destino"
+          if [ -n "$TOKEN_PRIVADO" ]; then
+            auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN_PRIVADO" | base64 -w0)"
+            git -c http.https://github.com/.extraheader="$auth" clone --quiet --depth 1 --filter=blob:none --sparse \
+              https://github.com/MorosDev/On-x.git "$RUNNER_TEMP/privado"
+            git -C "$RUNNER_TEMP/privado" -c http.https://github.com/.extraheader="$auth" \
+              sparse-checkout set --no-cone /app/src/main/res/drawable-nodpi/
+            cp --update=none "$RUNNER_TEMP/privado/$destino"/{arranque_,bienvenida_,grimorio_}* "$destino"/ || true
+            rm -rf "$RUNNER_TEMP/privado"
+          fi
+          if ! ls "$destino"/arranque_fondo.* >/dev/null 2>&1; then
+            echo "::error::Faltan las imágenes de fondo (secreto ONIX_PRIVADO): no se publica sin ellas"
+            exit 1
+          fi
+          echo "Imágenes de fondo: $(ls "$destino" | wc -l)"
+
+      # Un solo número para el versionCode, el tag y el nombre de la APK. Va encima de lo que ya publicó Ónix
+      # (hasta build 292): el contador de Actions empieza en 1 en un repo nuevo y Android no instala una versión
+      # con número menor encima de la que tienes.
+      - name: Número de build
+        run: echo "ONIX_VERSION_CODE=$((300 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
+
+      - name: Compilar
+        env:
+          KEYSTORE_B64: ${{ secrets.ONIX_KEYSTORE_B64 }}
+          ONIX_KEYSTORE_PASSWORD: ${{ secrets.ONIX_KEYSTORE_PASSWORD }}
+          ONIX_KEY_ALIAS: onix
+        run: |
+          if [ -n "$KEYSTORE_B64" ] && [ -n "$ONIX_KEYSTORE_PASSWORD" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/onix.p12"
+            export ONIX_KEYSTORE_PATH="$RUNNER_TEMP/onix.p12"
+          else
+            echo "::warning::Faltan los secretos de firma: compilo sin firmar y no publico"
+            echo "SIN_FIRMA=1" >> "$GITHUB_ENV"
+          fi
+          set -o pipefail
+          gradle :app:assembleRelease 2>&1 | tee build.log
+
+      - name: Resumen de errores
+        if: failure()
+        run: |
+          [ -f build.log ] || exit 0
+          # R8 escribe "ERROR:" en mayúsculas y deja las reglas que faltan en missing_rules.txt: también van al resumen.
+          FALTAN=app/build/outputs/mapping/release/missing_rules.txt
+          RESUMEN=$( { grep -E '^e: |error:|ERROR|Missing class|What went wrong|Could not|> ' build.log | head -60; [ -f $FALTAN ] && head -30 $FALTAN; } | sed 's/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g')
+          echo "::error title=Compilacion fallida::$RESUMEN"
+
+      - name: Nombrar APK
+        if: env.SIN_FIRMA != '1'
+        run: |
+          VERSION=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          cp app/build/outputs/apk/release/app-release.apk "Foster-$VERSION-build$ONIX_VERSION_CODE.apk"
+
+      - uses: actions/upload-artifact@v4
+        continue-on-error: true
+        if: env.SIN_FIRMA != '1'
+        with:
+          name: Foster-apk
+          path: Foster-*.apk
+          retention-days: 1
+
+      - name: Notas de la versión
+        if: env.SIN_FIRMA != '1'
+        run: |
+          # La sección "## <versión> ..." de CAMBIOS.md, sin el encabezado y hasta la siguiente "## ".
+          awk -v v="$VERSION" '/^## /{ if (dentro) exit; if ($2 == v) { dentro=1; next } } dentro' CAMBIOS.md > notas.md || true
+          [ -s notas.md ] || echo "Sin notas para esta versión." > notas.md
+          cat notas.md
+
+      - name: Publicar en Releases
+        if: env.SIN_FIRMA != '1'
+        uses: softprops/action-gh-release@v2
+        with:
+          body_path: notas.md
+          tag_name: v${{ env.VERSION }}-build${{ env.ONIX_VERSION_CODE }}
+          name: Foster ${{ env.VERSION }} (build ${{ env.ONIX_VERSION_CODE }})
+          files: Foster-*.apk
+          make_latest: true
+
+  lab:
+    if: github.ref == 'refs/heads/lab'
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+      # Las fotos de fondo (arranque, bienvenida y Grimorio) no van en este repo: se traen del privado solo para
+      # compilar, sin pisar las que ya estén aquí. Sin ellas no se publica (la app saldría con fondos de reserva).
+      - name: Imágenes de fondo
+        env:
+          TOKEN_PRIVADO: ${{ secrets.ONIX_PRIVADO }}
+        run: |
+          set -euo pipefail
+          destino=app/src/main/res/drawable-nodpi
+          mkdir -p "$destino"
+          if [ -n "$TOKEN_PRIVADO" ]; then
+            auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN_PRIVADO" | base64 -w0)"
+            git -c http.https://github.com/.extraheader="$auth" clone --quiet --depth 1 --filter=blob:none --sparse \
+              https://github.com/MorosDev/On-x.git "$RUNNER_TEMP/privado"
+            git -C "$RUNNER_TEMP/privado" -c http.https://github.com/.extraheader="$auth" \
+              sparse-checkout set --no-cone /app/src/main/res/drawable-nodpi/
+            cp --update=none "$RUNNER_TEMP/privado/$destino"/{arranque_,bienvenida_,grimorio_}* "$destino"/ || true
+            rm -rf "$RUNNER_TEMP/privado"
+          fi
+          if ! ls "$destino"/arranque_fondo.* >/dev/null 2>&1; then
+            echo "::error::Faltan las imágenes de fondo (secreto ONIX_PRIVADO): no se publica sin ellas"
+            exit 1
+          fi
+          echo "Imágenes de fondo: $(ls "$destino" | wc -l)"
+
+      # Mismo número en el APK, el tag y el nombre del activo. Va encima de lo que ya publicó Ónix 2 (hasta build
+      # 1323): en un repo nuevo el contador de Actions vuelve a empezar en 1.
+      - name: Asignar build privado
+        run: echo "ONIX_VERSION_CODE=$((1400 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
+      - name: Compilar APK privada firmada
+        env:
+          KEYSTORE_B64: ${{ secrets.ONIX_KEYSTORE_B64 }}
+          ONIX_KEYSTORE_PASSWORD: ${{ secrets.ONIX_KEYSTORE_PASSWORD }}
+          ONIX_KEY_ALIAS: onix
+        run: |
+          set -euo pipefail
+          test -n "$KEYSTORE_B64" && test -n "$ONIX_KEYSTORE_PASSWORD"
+          export ONIX_KEYSTORE_PATH="$RUNNER_TEMP/onix.p12"
+          trap 'rm -f "$ONIX_KEYSTORE_PATH"' EXIT
+          printf '%s' "$KEYSTORE_B64" | base64 -d > "$ONIX_KEYSTORE_PATH"
+          gradle :app:testLabUnitTest :app:assembleLab
+          apk=app/build/outputs/apk/lab/app-lab.apk
+          aapt="$(find "$ANDROID_HOME/build-tools" -maxdepth 2 -type f -name aapt | sort -V | tail -n 1)"
+          badging="$("$aapt" dump badging "$apk")"
+          [[ "$badging" == *"package: name='dev.moros.onix.lab' versionCode='$ONIX_VERSION_CODE'"* ]]
+          "$(dirname "$aapt")/apksigner" verify "$apk"
+          cp "$apk" "$RUNNER_TEMP/Onix2-build$ONIX_VERSION_CODE.apk"
+      # Foster Lab no se publica aquí: sus APK van a los Releases del repo PRIVADO, de donde las lee la app de Lab.
+      - name: Publicar en Releases privados
+        env:
+          GH_TOKEN: ${{ secrets.ONIX_PRIVADO }}
+          PRIVADO: MorosDev/On-x
+        run: |
+          set -euo pipefail
+          test "$(gh repo view "$PRIVADO" --json isPrivate --jq .isPrivate)" = true
+          tag="onix2-build$ONIX_VERSION_CODE"
+          nombre="Onix2-build$ONIX_VERSION_CODE.apk"
+          apk="$RUNNER_TEMP/$nombre"
+          release="$(gh release view "$tag" --repo "$PRIVADO" --json isDraft,isPrerelease,assets 2>/dev/null || true)"
+          if [[ -z "$release" ]]; then
+            gh release create "$tag" "$apk" --repo "$PRIVADO" \
+              --prerelease --latest=false --title "Foster Lab · build $ONIX_VERSION_CODE" \
+              --notes "Compilación privada de la rama lab."
+          else
+            jq -e '.isPrerelease' <<<"$release" >/dev/null
+            if ! jq -e --arg nombre "$nombre" 'any(.assets[]; .name == $nombre and .size > 0)' <<<"$release" >/dev/null; then
+              gh release upload "$tag" "$apk" --repo "$PRIVADO"
+            fi
+            if jq -e '.isDraft' <<<"$release" >/dev/null; then
+              gh release edit "$tag" --repo "$PRIVADO" --draft=false --prerelease --latest=false
+            fi
+          fi

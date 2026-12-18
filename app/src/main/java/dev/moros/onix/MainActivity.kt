@@ -1,0 +1,132 @@
+package dev.moros.onix
+
+import android.graphics.Color
+import android.content.Intent
+import android.os.Bundle
+import androidx.compose.runtime.mutableStateOf
+import dev.moros.onix.ui.extraerLink
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.setContent
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
+import dev.moros.onix.data.LibraryPrefs
+import dev.moros.onix.playback.OnixPlayer
+import dev.moros.onix.theme.BuiltInThemes
+import dev.moros.onix.theme.OnixThemeProvider
+import dev.moros.onix.theme.ThemeStore
+import dev.moros.onix.ui.OnixApp
+import dev.moros.onix.ui.Sesion
+
+class MainActivity : ComponentActivity() {
+
+    private lateinit var player: OnixPlayer
+
+    /** Link compartido desde otra app (YouTube, navegador…) para el descargador. */
+    private val linkEntrante = mutableStateOf<String?>(null)
+
+    /** Atajo del ícono (mantener presionado el ícono de Foster). */
+    private val atajo = mutableStateOf<String?>(null)
+
+    /** Link de Foster (canción compartida) que se tocó. */
+    private val cancionCompartida = mutableStateOf<android.net.Uri?>(null)
+
+    private fun leerLink(intent: Intent?) {
+        if (intent?.action == Intent.ACTION_VIEW && intent.data?.host in dev.moros.onix.data.Compartir.DOMINIOS) {
+            cancionCompartida.value = intent.data
+        }
+        intent?.action?.takeIf {
+            it in setOf(dev.moros.onix.ui.ATAJO_ALEATORIO, dev.moros.onix.ui.ATAJO_FAVORITAS, dev.moros.onix.ui.ATAJO_CONTINUAR, dev.moros.onix.ui.ATAJO_BUSCAR)
+        }?.let { atajo.value = it }
+        if (intent?.action == Intent.ACTION_SEND && intent.type?.startsWith("text/") == true) {
+            extraerLink(intent.getStringExtra(Intent.EXTRA_TEXT))?.let { linkEntrante.value = it }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        leerLink(intent)
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+        )
+        super.onCreate(savedInstanceState)
+        dev.moros.onix.data.Rendimiento.iniciar(applicationContext)
+        dev.moros.onix.data.ImagenRemota.iniciar(applicationContext)
+        dev.moros.onix.data.EstadoFuentes.iniciar(applicationContext)
+        dev.moros.onix.data.Fallos.instalar(applicationContext, dev.moros.onix.ui.VERSION_ONIX)
+        // Avisos de fallos: si Foster se cerró solo hace poco, lo dice al abrir.
+        dev.moros.onix.data.Avisos.revisarCierre(applicationContext)
+        // Si la persona lo prendió, el reporte del cierre se manda solo (si no hay red, a la siguiente vez).
+        lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) { dev.moros.onix.data.Reportes.mandarCierreSiToca(applicationContext) }
+        // El Grimorio arma su página cada mañana a las 5:00, aunque no abras Foster.
+        dev.moros.onix.grimorio.GrimorioWorker.programar(applicationContext)
+        dev.moros.onix.playback.ModoGrimorio.iniciar(applicationContext)
+
+        val themes = ThemeStore(applicationContext)
+        val prefs = LibraryPrefs(applicationContext)
+        player = OnixPlayer(applicationContext)
+        leerLink(intent)
+
+        setContent {
+            val theme by themes.activeTheme.collectAsState(initial = BuiltInThemes.Negro)
+
+            // Íconos de la barra de estado claros u oscuros según el tema.
+            LaunchedEffect(theme.dark) {
+                val style = if (theme.dark) {
+                    SystemBarStyle.dark(Color.TRANSPARENT)
+                } else {
+                    SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+                }
+                enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+            }
+
+            // Animación de arranque solo la primera vez que se abre (encima de la app, que ya va cargando debajo).
+            var arranque by remember { mutableStateOf(!dev.moros.onix.ui.Arranque.visto) }
+            androidx.compose.foundation.layout.Box {
+                OnixThemeProvider(theme) {
+                    OnixApp(
+                        theme = theme,
+                        player = player,
+                        prefs = prefs,
+                        themes = themes,
+                        linkEntrante = linkEntrante.value,
+                        onLinkUsado = { linkEntrante.value = null },
+                        atajo = atajo.value,
+                        cancionCompartida = cancionCompartida.value,
+                        onCancionCompartidaUsada = { cancionCompartida.value = null },
+                        onAtajoUsado = { atajo.value = null },
+                    )
+                }
+                if (arranque) dev.moros.onix.ui.ArranqueOnix(onTerminar = { arranque = false })
+            }
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        Sesion.alVolver()
+        player.connect(lifecycleScope)
+    }
+
+    override fun onStop() {
+        Sesion.alSalir()
+        player.release()
+        super.onStop()
+    }
+
+    override fun onDestroy() {
+        // Cerrar la app (quitarla de recientes) empieza una sesión nueva.
+        if (isFinishing) Sesion.reiniciar()
+        super.onDestroy()
+    }
+}

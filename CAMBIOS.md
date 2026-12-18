@@ -1,0 +1,13 @@
+# Cambios de Foster
+
+Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>` se publica sola como descripción de su
+Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
+
+## 4.0.0 — 18 dic 2026
+- Ónix ahora se llama **Foster**. Es la misma app: tus playlists, favoritas, historial, Grimorio y ajustes siguen ahí.
+- Foster es software libre (GPLv3). En Ajustes → Acerca de Foster → Licencias están las piezas de otras personas que usa.
+- En Ajustes → Servicios de internet ves a dónde se conecta Foster y qué recibe cada servicio.
+- Las descargas nuevas se guardan en `Download/Foster` y el respaldo automático en `Documentos/Foster`. Lo que ya estaba en
+  las carpetas de Ónix se queda donde está.
+- Los archivos que compartes desde tu perfil ahora terminan en `.foster` (los `.onix` se siguen abriendo).
+

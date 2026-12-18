@@ -1,0 +1,4 @@
+# Perfil de arranque de Foster: Android precompila (AOT) estas clases y métodos al instalar,
+# en vez de interpretarlos las primeras veces. Todo el código de la app (es chico).
+Ldev/moros/onix/**;
+HSPLdev/moros/onix/**->**(**)**

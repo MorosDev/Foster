@@ -1,0 +1,313 @@
+package dev.moros.onix.playback
+
+import android.content.Context
+import android.media.AudioFormat
+import android.media.MediaCodec
+import android.media.MediaDataSource
+import android.media.MediaExtractor
+import android.media.MediaFormat
+import android.net.Uri
+import android.os.SystemClock
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ensureActive
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import kotlin.coroutines.coroutineContext
+import kotlin.math.abs
+import kotlin.math.sqrt
+
+internal data class FinalAutomix(val finAudibleMs: Long?, val ritmo: LecturaPulso?, val fallo: String? = null, val energia: EnergiaAutomix? = null, val lectura: String? = null, val tono: TonalidadAutomix? = null)
+internal data class InicioAutomix(val posicionMs: Long, val ritmo: LecturaPulso?, val fallo: String? = null, val energia: EnergiaAutomix? = null, val lectura: String? = null, val tono: TonalidadAutomix? = null)
+
+/** Cobertura del PCM en orden de reproducción, limitada a la ventana musical solicitada. */
+internal class CoberturaPcm(private val desdeUs: Long, private val hastaUs: Long) {
+    private var ultimoUs = desdeUs
+    var leidosUs = 0L
+        private set
+
+    fun registrar(inicioUs: Long, finUs: Long) {
+        val inicio = maxOf(inicioUs, ultimoUs)
+        val fin = minOf(finUs, hastaUs)
+        if (fin > inicio) {
+            leidosUs += fin - inicio
+            ultimoUs = fin
+        }
+    }
+}
+
+/** Decodifica muestras locales sin tocar la cola ni ocupar los motores de reproducción. */
+internal object AnalisisColaAutomix {
+    private const val FINAL_MS = 24_000L
+    private const val INICIO_LOCAL_MS = 16_000L
+    private const val INICIO_CACHE_MS = 10_000L
+    private const val PLAZO_MS = 8_000L
+    private const val ESPERA_US = 5_000L
+
+    suspend fun medirFinal(context: Context, uri: Uri, duracionMs: Long, ampliar: Boolean, armonia: Boolean): FinalAutomix {
+        val ventana = if (ampliar) 32_000L else FINAL_MS
+        val desdeMs = (duracionMs - ventana).coerceAtLeast(0L)
+        val silencio = DetectorColaSilenciosa(duracionMs * 1_000L)
+        // Mantener la primera pasada y consultar el resto solo si no hay pulso fiable.
+        val pulso = DetectorPulsoAutomix((duracionMs - FINAL_MS).coerceAtLeast(0L), duracionMs)
+        val muestra = Muestra(desdeMs * 1_000L, duracionMs * 1_000L, pulso, EnergiaAutomix(desdeMs, duracionMs), silencioFinal = silencio,
+            apoyo = if (ampliar) DetectorPulsoAutomix(desdeMs, duracionMs) else null,
+            tonal = if (armonia) DetectorTonalAutomix(desdeMs, duracionMs) else null)
+        val fallo = decodificar(context, uri, muestra, hastaUs = null)
+        if (fallo != null) return FinalAutomix(null, null, fallo, lectura = muestra.resumen)
+        val finAudible = silencio.finAudibleMs()
+        val fin = finAudible ?: duracionMs
+        val ritmo = pulso.detectar((fin - 8_000L)..fin, final = true)
+        val tono = muestra.tonal?.estimar(fin, entrada = false)
+        return FinalAutomix(finAudible, muestra.apoyo?.recuperar(ritmo, fin, final = true) ?: ritmo,
+            energia = muestra.energia, lectura = muestra.resumenMusical(), tono = tono)
+    }
+
+    /** Amplía solo la saliente local, para buscar acentos anteriores a la ventana de pulso. */
+    suspend fun acentosPrevios(context: Context, uri: Uri, duracionMs: Long, desdeMs: Long): List<AcentoAutomix> {
+        val hasta = duracionMs - FINAL_MS
+        if (desdeMs >= hasta) return emptyList()
+        val pulso = DetectorPulsoAutomix(desdeMs, hasta)
+        val muestra = Muestra(desdeMs * 1000, hasta * 1000, pulso, EnergiaAutomix(desdeMs, hasta))
+        if (decodificar(context, uri, muestra, hasta * 1000) != null ||
+            muestra.cobertura.leidosUs < (hasta - desdeMs) * 950) return emptyList()
+        return pulso.detectarAcentos()
+    }
+
+    /** null indica que aún se está preparando el audio de YouTube. */
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+    suspend fun medirInicio(context: Context, uri: Uri, ampliar: Boolean, armonia: Boolean): InicioAutomix? {
+        if (uri.scheme != dev.moros.onix.data.Remotas.ESQUEMA) return analizarInicio(context, uri, null, ampliar, armonia)
+        return try {
+            val fuente = Fuentes.inicioParaAutomix(context, uri) ?: return null
+            fuente.use {
+                val resultado = analizarInicio(context, uri, it, false, armonia)
+                resultado.copy(lectura = "YouTube Music · caché · " + resultado.lectura.orEmpty())
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            InicioAutomix(0L, null, "Caché de YouTube no disponible", lectura = "Error al leer la caché")
+        }
+    }
+
+    private suspend fun analizarInicio(
+        context: Context, uri: Uri, fuente: MediaDataSource?, ampliar: Boolean, armonia: Boolean,
+    ): InicioAutomix {
+        val ventanaPulso = if (fuente == null) INICIO_LOCAL_MS else INICIO_CACHE_MS
+        val ventana = if (ampliar && fuente == null) 28_000L else ventanaPulso
+        val pulso = DetectorPulsoAutomix(0L, ventanaPulso)
+        val silencio = DetectorInicioSilencioso()
+        val muestra = Muestra(0L, ventana * 1_000L, pulso, EnergiaAutomix(0, ventana), silencioInicial = silencio,
+            apoyo = if (ampliar) DetectorPulsoAutomix(0, ventana) else null,
+            tonal = if (armonia) DetectorTonalAutomix(0, ventana) else null)
+        val fallo = decodificar(context, uri, muestra, hastaUs = ventana * 1_000L, fuente = fuente)
+        if (fuente != null && fallo == null && muestra.cobertura.leidosUs < 9_500_000L) {
+            return InicioAutomix(0L, null, "Inicio incompleto en caché", lectura = muestra.resumen)
+        }
+        if (fallo != null) return InicioAutomix(0L, null, fallo, lectura = muestra.resumen)
+        val entrada = silencio.posicionEntradaMs()
+        val ritmo = pulso.detectar(entrada..(entrada + 6_000L), buscarTrasIntro = fuente == null)
+        val tono = muestra.tonal?.estimar(entrada, entrada = true)
+        return InicioAutomix(entrada, muestra.apoyo?.recuperar(ritmo, entrada, final = false) ?: ritmo,
+            energia = muestra.energia, lectura = muestra.resumenMusical(), tono = tono)
+    }
+
+    private class Muestra(
+        val desdeUs: Long,
+        val hastaUs: Long,
+        val pulso: DetectorPulsoAutomix,
+        val energia: EnergiaAutomix,
+        val silencioFinal: DetectorColaSilenciosa? = null,
+        val silencioInicial: DetectorInicioSilencioso? = null,
+        val tonal: DetectorTonalAutomix? = null,
+        val apoyo: DetectorPulsoAutomix? = null,
+    ) {
+        val cobertura = CoberturaPcm(desdeUs, hastaUs)
+        var resumen: String? = null
+        fun resumenMusical() = if (tonal?.conApoyo == true)
+            resumen.orEmpty() + "\nTonalidad estimada con apoyo del tramo contiguo" else resumen
+        var monoPrevio = 0.0
+        var grave = 0.0
+        var presencia = 0.0
+    }
+
+    private suspend fun decodificar(context: Context, uri: Uri, muestra: Muestra, hastaUs: Long?, fuente: MediaDataSource? = null): String? {
+        val extractor = MediaExtractor()
+        var decoder: MediaCodec? = null
+        val inicioMs = SystemClock.elapsedRealtime()
+        val vence = inicioMs + if (muestra.hastaUs - muestra.desdeUs > 24_000_000L) 12_000L else PLAZO_MS
+        var inicioCodecMs: Long? = null
+        var inicioPcmMs: Long? = null
+        var etapa = "abrir el archivo"
+        return try {
+            if (fuente == null) extractor.setDataSource(context, uri, null)
+            else extractor.setDataSource(fuente)
+            etapa = "seleccionar la pista"
+            val pista = (0 until extractor.trackCount).firstOrNull { i ->
+                extractor.getTrackFormat(i).getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true
+            } ?: return "archivo sin pista de audio"
+            val formato = extractor.getTrackFormat(pista)
+            val mime = formato.getString(MediaFormat.KEY_MIME) ?: return "formato de audio desconocido"
+            extractor.selectTrack(pista)
+            if (muestra.desdeUs > 0) extractor.seekTo(muestra.desdeUs, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+            if (extractor.sampleTrackIndex < 0) return "pista sin muestras en esa posición"
+            if (!inicioLecturaValido(muestra.desdeUs, extractor.sampleTime)) return "búsqueda fuera de la ventana final"
+            val ajustePtsUs = -minOf(0L, extractor.sampleTime)
+            coroutineContext.ensureActive()
+            etapa = "abrir el decodificador ($mime)"
+            inicioCodecMs = SystemClock.elapsedRealtime()
+            val codec = MediaCodec.createDecoderByType(mime).also { decoder = it }
+            codec.configure(formato, null, null, 0)
+            codec.start()
+            etapa = "leer el audio ($mime)"
+            inicioPcmMs = SystemClock.elapsedRealtime()
+            leerMuestra(extractor, codec, muestra, hastaUs, vence, ajustePtsUs)
+        } catch (cancelado: CancellationException) {
+            throw cancelado
+        } catch (e: Exception) {
+            "$etapa · ${e.javaClass.simpleName}"
+        } finally {
+            val fin = SystemClock.elapsedRealtime()
+            val codecMs = inicioCodecMs ?: fin
+            val pcmMs = inicioPcmMs ?: fin
+            val objetivoMs = (muestra.hastaUs - muestra.desdeUs) / 1000
+            muestra.resumen = "Audio leído ${muestra.cobertura.leidosUs / 1000} de $objetivoMs ms" +
+                "\nArchivo ${codecMs - inicioMs} ms · abrir códec ${pcmMs - codecMs} ms · leer y analizar ${fin - pcmMs} ms"
+            runCatching { decoder?.release() }
+            runCatching { extractor.release() }
+        }
+    }
+
+    // Algunos contenedores incluyen muestras de prerroll con PTS negativo incluso al abrir desde cero.
+    internal fun inicioLecturaValido(desdeUs: Long, primeraMuestraUs: Long): Boolean =
+        desdeUs == 0L || primeraMuestraUs >= desdeUs - FINAL_MS * 1_000L
+
+    private suspend fun leerMuestra(
+        extractor: MediaExtractor, codec: MediaCodec, muestra: Muestra, hastaUs: Long?, vence: Long, ajustePtsUs: Long,
+    ): String? {
+        val info = MediaCodec.BufferInfo()
+        var formatoPcm: MediaFormat? = null
+        var entradaCompleta = false
+        var hayPcm = false
+        while (SystemClock.elapsedRealtime() < vence) {
+            coroutineContext.ensureActive()
+            var enviados = 0
+            while (!entradaCompleta && enviados < 8) {
+                val indice = codec.dequeueInputBuffer(0L)
+                if (indice < 0) break
+                val buffer = codec.getInputBuffer(indice) ?: return "búfer de entrada inaccesible"
+                val bytes = extractor.readSampleData(buffer, 0)
+                entradaCompleta = bytes < 0
+                if (entradaCompleta) {
+                    codec.queueInputBuffer(indice, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+                } else {
+                    codec.queueInputBuffer(indice, 0, bytes, extractor.sampleTime + ajustePtsUs, 0)
+                    extractor.advance()
+                }
+                enviados++
+            }
+            val salida = codec.dequeueOutputBuffer(info, if (enviados > 0) 0L else ESPERA_US)
+            if (salida == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) formatoPcm = codec.outputFormat
+            if (salida < 0) continue
+            var completo = (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0
+            if (info.size > 0 && (info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0) {
+                val pcm = codec.getOutputBuffer(salida) ?: return "búfer PCM inaccesible"
+                pcm.position(info.offset)
+                pcm.limit(info.offset + info.size)
+                val formato = formatoPcm ?: codec.outputFormat
+                val finBuffer = medir(pcm, formato, info.presentationTimeUs - ajustePtsUs, muestra)
+                    ?: return "formato PCM incompatible (codificación ${codificacionPcm(formato)})"
+                muestra.cobertura.registrar(info.presentationTimeUs - ajustePtsUs, finBuffer)
+                hayPcm = true
+                if (hastaUs != null && finBuffer >= hastaUs) completo = true
+            }
+            codec.releaseOutputBuffer(salida, false)
+            if (completo) return if (hayPcm) null else "el decodificador terminó sin entregar audio"
+        }
+        return "se agotó el tiempo de lectura"
+    }
+
+    private fun codificacionPcm(formato: MediaFormat): Int =
+        if (formato.containsKey(MediaFormat.KEY_PCM_ENCODING)) formato.getInteger(MediaFormat.KEY_PCM_ENCODING)
+        else AudioFormat.ENCODING_PCM_16BIT
+
+    private fun medir(
+        pcm: ByteBuffer, formato: MediaFormat, inicioUs: Long, medida: Muestra,
+    ): Long? {
+        val frecuencia = formato.getInteger(MediaFormat.KEY_SAMPLE_RATE)
+        val canales = formato.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
+        val codificacion = codificacionPcm(formato)
+        val bytes = when (codificacion) {
+            AudioFormat.ENCODING_PCM_8BIT -> 1
+            AudioFormat.ENCODING_PCM_16BIT -> 2
+            AudioFormat.ENCODING_PCM_24BIT_PACKED -> 3
+            AudioFormat.ENCODING_PCM_32BIT, AudioFormat.ENCODING_PCM_FLOAT -> 4
+            else -> return null
+        }
+        if (frecuencia <= 0 || canales <= 0) return null
+        pcm.order(ByteOrder.nativeOrder())
+        val tonal = medida.tonal
+        tonal?.iniciarBloque(inicioUs, frecuencia)
+        val marcos = pcm.remaining() / (canales * bytes)
+        val ventana = (frecuencia / 100).coerceAtLeast(1)
+        val filtro = 1.0 - kotlin.math.exp(-2.0 * Math.PI * 180.0 / frecuencia)
+        val filtroPresencia = 1.0 - kotlin.math.exp(-2.0 * Math.PI * 3_400.0 / frecuencia)
+        var leidos = 0
+        while (leidos < marcos) {
+            val cuantos = minOf(ventana, marcos - leidos)
+            var pico = 0f
+            var cuadrados = 0.0
+            var cuadradosAgudos = 0.0
+            var cuadradosGraves = 0.0
+            var cuadradosMedios = 0.0
+            repeat(cuantos) {
+                var mono = 0.0
+                repeat(canales) {
+                    val muestra = amplitudPcm(pcm, codificacion)
+                    pico = maxOf(pico, abs(muestra))
+                    cuadrados += muestra.toDouble() * muestra
+                    mono += muestra
+                }
+                mono /= canales
+                tonal?.agregar(mono)
+                val diferencia = mono - medida.monoPrevio
+                cuadradosAgudos += diferencia * diferencia
+                medida.monoPrevio = mono
+                medida.grave += filtro * (mono - medida.grave)
+                cuadradosGraves += medida.grave * medida.grave
+                // Banda media común a los canales. Solo se mide en el análisis previo.
+                medida.presencia += filtroPresencia * (mono - medida.presencia)
+                val medio = medida.presencia - medida.grave
+                cuadradosMedios += medio * medio
+            }
+            val desdeUs = inicioUs + leidos * 1_000_000L / frecuencia
+            leidos += cuantos
+            val hastaUs = inicioUs + leidos * 1_000_000L / frecuencia
+            val mediaCuadratica = cuadrados / (cuantos * canales)
+            medida.energia.medir(desdeUs, hastaUs, mediaCuadratica, cuadradosGraves / cuantos, pico, cuadradosMedios / cuantos)
+            if (hastaUs >= medida.desdeUs) medida.silencioFinal?.medir(hastaUs, pico, mediaCuadratica)
+            medida.silencioInicial?.medir(desdeUs, hastaUs, pico, mediaCuadratica)
+            val centroUs = (desdeUs + hastaUs) / 2
+            val bajo = sqrt(cuadradosGraves / cuantos)
+            val amplitud = sqrt(mediaCuadratica)
+            val ataque = sqrt(cuadradosAgudos / cuantos)
+            medida.pulso.medir(centroUs, bajo, amplitud, ataque)
+            medida.apoyo?.medir(centroUs, bajo, amplitud, ataque)
+        }
+        return inicioUs + marcos * 1_000_000L / frecuencia
+    }
+
+    internal fun amplitudPcm(pcm: ByteBuffer, codificacion: Int): Float = when (codificacion) {
+        AudioFormat.ENCODING_PCM_16BIT -> pcm.short / 32768f
+        AudioFormat.ENCODING_PCM_FLOAT -> pcm.float
+        AudioFormat.ENCODING_PCM_32BIT -> pcm.int / 2147483648f
+        AudioFormat.ENCODING_PCM_8BIT -> ((pcm.get().toInt() and 255) - 128) / 128f
+        AudioFormat.ENCODING_PCM_24BIT_PACKED -> {
+            val bajo = pcm.get().toInt() and 255
+            val medio = pcm.get().toInt() and 255
+            val alto = pcm.get().toInt()
+            ((alto shl 16) or (medio shl 8) or bajo) / 8388608f
+        }
+        else -> error("Codificación PCM no admitida")
+    }
+}

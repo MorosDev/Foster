@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="file" path="letras" />
+        <exclude domain="file" path="ultimo-fallo.txt" />
+        <exclude domain="file" path="etiquetas-mb-2.json" />
+        <exclude domain="sharedpref" path="reportes.xml" />
+        <exclude domain="sharedpref" path="lab_credencial.xml" />
+        <exclude domain="sharedpref" path="letras.xml" />
+        <exclude domain="sharedpref" path="servicios.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="file" path="letras" />
+        <exclude domain="file" path="ultimo-fallo.txt" />
+        <exclude domain="file" path="etiquetas-mb-2.json" />
+        <exclude domain="sharedpref" path="reportes.xml" />
+        <exclude domain="sharedpref" path="lab_credencial.xml" />
+        <exclude domain="sharedpref" path="letras.xml" />
+        <exclude domain="sharedpref" path="servicios.xml" />
+    </device-transfer>
+</data-extraction-rules>

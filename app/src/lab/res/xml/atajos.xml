@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Atajos al mantener presionado el ícono de Foster. Los atiende MainActivity → OnixApp (ATAJO_*). -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/atajo_aleatorio"
+        android:shortcutId="aleatorio"
+        android:shortcutLongLabel="@string/atajo_aleatorio"
+        android:shortcutShortLabel="@string/atajo_aleatorio">
+        <intent
+            android:action="dev.moros.onix.ALEATORIO"
+            android:targetClass="dev.moros.onix.MainActivity"
+            android:targetPackage="dev.moros.onix.lab" />
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/atajo_favoritas"
+        android:shortcutId="favoritas"
+        android:shortcutLongLabel="@string/atajo_favoritas"
+        android:shortcutShortLabel="@string/atajo_favoritas">
+        <intent
+            android:action="dev.moros.onix.FAVORITAS"
+            android:targetClass="dev.moros.onix.MainActivity"
+            android:targetPackage="dev.moros.onix.lab" />
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/atajo_continuar"
+        android:shortcutId="continuar"
+        android:shortcutLongLabel="@string/atajo_continuar"
+        android:shortcutShortLabel="@string/atajo_continuar">
+        <intent
+            android:action="dev.moros.onix.CONTINUAR"
+            android:targetClass="dev.moros.onix.MainActivity"
+            android:targetPackage="dev.moros.onix.lab" />
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/atajo_buscar"
+        android:shortcutId="buscar"
+        android:shortcutLongLabel="@string/atajo_buscar"
+        android:shortcutShortLabel="@string/atajo_buscar">
+        <intent
+            android:action="dev.moros.onix.BUSCAR"
+            android:targetClass="dev.moros.onix.MainActivity"
+            android:targetPackage="dev.moros.onix.lab" />
+    </shortcut>
+</shortcuts>

@@ -1,0 +1,69 @@
+package dev.moros.onix.data
+
+import android.content.Context
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import java.io.File
+
+/**
+ * Una escucha: qué canción, cuándo empezó, cuánto se escuchó y si llegó al final.
+ * Es la base de las estadísticas y de las recomendaciones que vienen después.
+ */
+@Serializable
+data class Escucha(
+    val id: Long,
+    val titulo: String,
+    val artista: String,
+    val inicio: Long,
+    val escuchadoMs: Long,
+    val duracionMs: Long,
+    val completa: Boolean,
+    /** Si fue una canción de internet (sin descargar): su ID de YouTube y su portada. [id] es su ID negativo. */
+    val ytId: String? = null,
+    val portada: String? = null,
+    /** De dónde sonó ([ContextoEscucha.tipoDe]; "cola" = entró sola o por "a continuación"). Desde v3.31. */
+    val origen: String? = null,
+    /** true = la elegiste tú; false = entró sola. null = no se sabe (antes de v3.31). */
+    val manual: Boolean? = null,
+    /** Cómo terminó: "final", "salto" (pasaste a otra), "error" o "salida" (se cerró Foster). null = antes de v3.31. */
+    val fin: String? = null,
+) {
+    /** La canción de internet que fue (para mostrarla en Inicio, mixes, etc.). */
+    fun comoGuardada(): CancionGuardada? = ytId?.let { CancionGuardada(it, titulo, artista, (duracionMs / 1000).toInt(), portada) }
+}
+
+/** Registro de escuchas: un archivo de texto dentro de la app, una línea por escucha. */
+class PlayLog(context: Context) {
+    private val archivo = File(context.filesDir, "escuchas.jsonl")
+    private val json = Json { ignoreUnknownKeys = true }
+
+    suspend fun add(escucha: Escucha) = withContext(Dispatchers.IO) {
+        archivo.appendText(json.encodeToString(escucha) + "\n")
+        enMemoria = enMemoria?.plus(escucha)
+    }
+
+    /**
+     * Todo el registro. El servicio vive en el mismo proceso y [add] lo va sumando en memoria, así que el archivo
+     * solo se lee la primera vez (antes se volvía a leer y parsear completo en cada cambio de pestaña o canción).
+     */
+    suspend fun all(): List<Escucha> = enMemoria ?: releer()
+
+    /** Lee el archivo completo (la primera vez, o si se quiere asegurar). */
+    suspend fun releer(): List<Escucha> = withContext(Dispatchers.IO) {
+        if (!archivo.exists()) return@withContext emptyList<Escucha>().also { enMemoria = it }
+        archivo.readLines().mapNotNull { linea ->
+            runCatching { json.decodeFromString<Escucha>(linea) }.getOrNull()
+        }.also { enMemoria = it }
+    }
+
+    companion object {
+        /** La última lectura, para pintar al instante al cambiar de pestaña (luego se relee). */
+        @Volatile
+        var enMemoria: List<Escucha>? = null
+            private set
+    }
+}
