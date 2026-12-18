@@ -68,7 +68,7 @@ object Categorias {
         pagina = InnerTube.LANZAMIENTOS,
     )
     val TENDENCIAS = Categoria(
-        "tendencias", "Nuevos éxitos y tendencias", "Playlists de YouTube Music",
+        "tendencias", "Nuevos éxitos y tendencias", "Playlists",
         listOf("Éxitos del momento México", "Tendencias México"),
     )
 
@@ -113,10 +113,10 @@ object Categorias {
      */
     fun deAnimoTuyo(nombre: String, generos: List<String>): Categoria? {
         val g = generos.take(2).ifEmpty { return null }
-        return Categoria("animo-tuyo:$nombre:" + g.joinToString("+"), nombre, "Playlists de YouTube", g.map { termino(nombre) + " " + it.lowercase() })
+        return Categoria("animo-tuyo:$nombre:" + g.joinToString("+"), nombre, "Playlists", g.map { termino(nombre) + " " + it.lowercase() })
     }
 
-    fun deAnimo(nombre: String) = Categoria("animo:$nombre", nombre, "Playlists de YouTube", listOf(TODOS[nombre] ?: nombre), pagina = "animo")
+    fun deAnimo(nombre: String) = Categoria("animo:$nombre", nombre, "Playlists", listOf(TODOS[nombre] ?: nombre), pagina = "animo")
 
     /** Los que más abres (para "Para ti"), guardados en SharedPreferences. */
     fun masUsados(context: android.content.Context): List<String> {

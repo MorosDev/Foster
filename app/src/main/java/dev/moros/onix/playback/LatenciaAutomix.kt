@@ -2,7 +2,7 @@ package dev.moros.onix.playback
 
 internal data class SalidaAutomix(val id: Int, val tipo: Int, val nombre: String)
 internal data class PerfilAutomix(val remota: Boolean, val salida: SalidaAutomix) {
-    val descripcion get() = (if (remota) "YouTube Music" else "Local") + " · " + salida.nombre
+    val descripcion get() = (if (remota) "Internet" else "Local") + " · " + salida.nombre
 }
 
 /** El reloj de Media3 estima el inicio de reproducción, no la latencia acústica del altavoz. */

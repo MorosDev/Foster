@@ -96,7 +96,7 @@ internal fun Licencias(onBack: () -> Unit) {
                 EtiquetaLicencias("DATOS")
                 Parrafo(
                     "Géneros y etiquetas de MusicBrainz (CC BY-NC-SA 3.0), filtrados y normalizados por Foster. Letras de LRCLIB. " +
-                        "Directorio de radios de Radio Browser. Foster no está afiliado a YouTube, Google, Shazam ni Apple.",
+                        "Directorio de radios de Radio Browser. Foster no está afiliado a YouTube, Google ni Shazam.",
                 )
             }
         }

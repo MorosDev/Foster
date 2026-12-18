@@ -60,7 +60,7 @@ internal fun AutomixCola(state: PlayerState) {
     val activo by EstadoAutomix.activo.collectAsState()
     if (Dj.activo || (state.song == null && !activo)) return
     Column {
-        OpcionAutomix("Automix", "De tu música local a otra canción local o de YouTube Music", activo, cambiar)
+        OpcionAutomix("Automix", "De tu música local a otra canción local o de internet", activo, cambiar)
         if (activo) {
             val alinear by EstadoAutomix.alinear.collectAsState()
             OpcionAutomix("Alinear al ritmo", null, alinear, EstadoAutomix::cambiarAlineacion)

@@ -160,7 +160,7 @@ object Compartir {
                     }
                 }.map { it.await() }
             }.filterNotNull()
-            if (con.isEmpty()) { ultimoError = "no encontré sus canciones en YouTube Music"; return@withContext null }
+            if (con.isEmpty()) { ultimoError = "no encontré sus canciones en internet"; return@withContext null }
             val cuerpo = org.json.JSONObject().apply {
                 put("n", nombre)
                 put("o", oculta)
@@ -238,7 +238,7 @@ object Compartir {
 
     /** Por qué no se subió la playlist, en palabras de todos (el detalle técnico es [ultimoError]). */
     fun porQueNoSubio(): String = when {
-        ultimoError.startsWith("no encontré") -> "No encontré sus canciones en YouTube Music y sin ellas no hay nada que mandar."
+        ultimoError.startsWith("no encontré") -> "No encontré sus canciones en internet y sin ellas no hay nada que mandar."
         ultimoError.startsWith("la página") -> "La página de Foster que guarda los links no respondió bien. Suele ser cosa de un rato."
         else -> "Se cortó la conexión mientras se subía."
     }

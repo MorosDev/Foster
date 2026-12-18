@@ -115,7 +115,7 @@ fun ReconocerSheet(onBuscar: (String) -> Unit, onDismiss: () -> Unit) {
                     else -> Paso.Nada("No la reconocí", consejos = true)
                 }
             },
-            onFailure = { Paso.Nada("No pude preguntarle a Shazam. Inténtalo otra vez") },
+            onFailure = { Paso.Nada("No pude buscar la canción. Inténtalo otra vez") },
         )
     }
 
@@ -141,7 +141,7 @@ fun ReconocerSheet(onBuscar: (String) -> Unit, onDismiss: () -> Unit) {
                             Spacer(Modifier.height(4.dp))
                             OnixText(
                                 when {
-                                    actual != Paso.Escuchando -> "Preguntando a Shazam"
+                                    actual != Paso.Escuchando -> "Buscando la canción"
                                     vuelta > 0 -> "Aún no la reconozco · ${((1 - avance) * Reconocer.SEGUNDOS).toInt() + 1} s"
                                     else -> "Acerca el celular a la música · ${((1 - avance) * Reconocer.SEGUNDOS).toInt() + 1} s"
                                 },
@@ -168,7 +168,7 @@ fun ReconocerSheet(onBuscar: (String) -> Unit, onDismiss: () -> Unit) {
                             if (actual.consejos) {
                                 OnixText(actual.mensaje, size = o.text(16), color = p.textPrimary, weight = FontWeight.Medium)
                                 Spacer(Modifier.height(4.dp))
-                                OnixText("Escuché ${Reconocer.SEGUNDOS * (VUELTAS_DE_MAS + 1)} segundos y Shazam no la encontró", size = o.text(13), color = p.textSecondary, maxLines = 2)
+                                OnixText("Escuché ${Reconocer.SEGUNDOS * (VUELTAS_DE_MAS + 1)} segundos y no la reconocí", size = o.text(13), color = p.textSecondary, maxLines = 2)
                                 Spacer(Modifier.height(16.dp))
                                 CONSEJOS_RECONOCER.forEach { c ->
                                     OnixText("· $c", size = o.text(13), color = p.textSecondary, maxLines = 2)

@@ -1036,7 +1036,7 @@ private fun TarjetaDescargar(descargando: Int, onClick: () -> Unit) {
             Spacer(Modifier.height(2.dp))
             OnixText(
                 when (descargando) {
-                    0 -> "Canción, playlist o álbum de YouTube"
+                    0 -> "Canción, playlist o álbum"
                     1 -> "1 descarga en curso"
                     else -> "$descargando descargas en curso"
                 },

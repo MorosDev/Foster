@@ -1156,7 +1156,7 @@ internal fun BuscarEnInternet(consulta: String, onClick: () -> Unit) {
         Column(Modifier.weight(1f)) {
             OnixText("Buscar «$consulta» en internet", size = o.text(15), color = p.textPrimary, weight = FontWeight.Medium, align = TextAlign.Start, modifier = Modifier.fillMaxWidth())
             Spacer(Modifier.height(2.dp))
-            OnixText("En YouTube Music, para escucharla o bajarla", size = o.text(13), color = p.textSecondary, align = TextAlign.Start, modifier = Modifier.fillMaxWidth())
+            OnixText("En internet, para escucharla o bajarla", size = o.text(13), color = p.textSecondary, align = TextAlign.Start, modifier = Modifier.fillMaxWidth())
         }
     }
 }

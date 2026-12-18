@@ -548,7 +548,7 @@ internal class Automix(
                 if (player.isPlaying) lectura = withContext(Dispatchers.IO) { medirInicio(recurso, extender, c.analizarArmonia) }
             }
             if (cruce !== c || !c.vigente(player) || c.inicio != null) return@launch
-            val entrada = lectura ?: InicioAutomix(0L, null, "Inicio de YouTube aún sin datos suficientes en caché",
+            val entrada = lectura ?: InicioAutomix(0L, null, "Inicio de internet aún sin datos suficientes en caché",
                 lectura = "Solo reproducción en búfer")
             if (entrada.posicionMs > 0 && c.fin - player.currentPosition > baseMs + MARGEN_REPOSICION_MS) {
                 c.posicionEntradaMs = entrada.posicionMs

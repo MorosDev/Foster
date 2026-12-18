@@ -258,7 +258,7 @@ object Remotas {
         runCatching {
             val ytId = recomendacion.ytId
                 ?: YouTubeMusica.buscarId(context, "${recomendacion.artista} ${recomendacion.titulo}")
-                ?: error("No la encontré en YouTube Music")
+                ?: error("No la encontré en internet")
             registrar(recomendacion.copy(ytId = ytId))
         }
     }
