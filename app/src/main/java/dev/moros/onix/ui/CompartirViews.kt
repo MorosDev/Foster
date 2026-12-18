@@ -280,7 +280,7 @@ fun CompartirPlaylistSheet(nombre: String, cuantas: Int, onElegir: (oculta: Bool
         TituloSeccion("COMPARTIR «${nombre.uppercase()}»")
         OpcionMenu(Icons.Outlined.Share, "Compartir playlist", { onElegir(false) })
         OnixText(
-            "Un link de Foster con sus $cuantas canciones a la vista. Las tuyas se buscan en YouTube Music para que suenen en otro celular.",
+            "Un link de Foster con sus $cuantas canciones a la vista. Las tuyas se buscan en internet para que suenen en otro celular.",
             size = o.text(12), color = p.textSecondary, align = TextAlign.Start, maxLines = 3,
             modifier = Modifier.fillMaxWidth().padding(start = 48.dp, end = 8.dp, bottom = 8.dp),
         )

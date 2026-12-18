@@ -83,14 +83,14 @@ fun DescargarSheet(
         Column(Modifier.fillMaxHeight(0.9f)) {
             TituloSeccion("DESCARGAR")
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                OnixField(link, { link = it }, "Link de YouTube o YouTube Music", modifier = Modifier.weight(1f))
+                OnixField(link, { link = it }, "Pega el link de una canción o playlist", modifier = Modifier.weight(1f))
                 ControlSlot(onClick = { portapapeles.getText()?.text?.let { link = extraerLink(it) ?: it } }) {
                     Icon(Icons.Outlined.ContentPaste, "Pegar", tint = p.textSecondary)
                 }
             }
 
             if (retirada) {
-                OnixText("Esta fuente ya no está disponible en Foster. Prueba con un enlace de YouTube o YouTube Music.",
+                OnixText("Esta fuente ya no está disponible en Foster. Prueba con otro link.",
                     size = o.text(13), color = p.textSecondary, modifier = Modifier.padding(horizontal = 12.dp))
             }
 

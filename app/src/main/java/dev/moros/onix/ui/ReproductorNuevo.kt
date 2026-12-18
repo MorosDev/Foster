@@ -1918,7 +1918,7 @@ private fun LetraLista(
         Letras.Letra.Instrumental -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             OnixText("Instrumental", size = o.text(16), color = e.tenue, numerosFijos = false)
         }
-        Letras.Letra.NoHay -> MensajeLetra("No hay letra para esta canción", "No está en LRCLIB ni en YouTube Music")
+        Letras.Letra.NoHay -> MensajeLetra("No hay letra para esta canción", "No la encontré en internet")
         Letras.Letra.NoSePudo -> {
             val red by dev.moros.onix.data.EstadoRed.hay.collectAsState()
             if (red) MensajeLetra("No se pudo buscar la letra", "Algo falló al buscarla", "Buscar otra vez") { Letras.reintentar() }

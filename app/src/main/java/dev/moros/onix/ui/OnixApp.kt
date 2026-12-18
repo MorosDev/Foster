@@ -889,7 +889,7 @@ fun OnixApp(
             val id = propio ?: run {
                 if (!hayInternet(context)) {
                     falloCompartir = FalloCompartir(
-                        "Sin conexión", "Para armar el link de una canción tuya, Foster la busca en YouTube Music, y eso necesita internet.",
+                        "Sin conexión", "Para armar el link de una canción tuya, Foster la busca en internet, y eso necesita conexión.",
                         { compartirAhora(song, oculta) }, soloNombre, "Compartir canción",
                     )
                     return@launch
@@ -901,8 +901,8 @@ fun OnixApp(
             if (id == null) {
                 aviso = null
                 falloCompartir = FalloCompartir(
-                    "No la encontré en YouTube Music",
-                    "Sin eso no hay link para que suene en otro celular. Puede que ahí tenga otro nombre o que YouTube no haya respondido.",
+                    "No la encontré en internet",
+                    "Sin eso no hay link para que suene en otro celular. Puede que ahí tenga otro nombre o que no haya habido respuesta.",
                     { compartirAhora(song, oculta) }, soloNombre, "Compartir canción",
                 )
                 return@launch
@@ -941,7 +941,7 @@ fun OnixApp(
                 return@launch
             }
             val (link, fuera) = r
-            if (fuera > 0) aviso = "$fuera ${if (fuera == 1) "canción no se encontró" else "canciones no se encontraron"} en YouTube Music"
+            if (fuera > 0) aviso = "$fuera ${if (fuera == 1) "canción no se encontró" else "canciones no se encontraron"} en internet"
             mandarTexto(dev.moros.onix.data.Compartir.mensajePlaylist(pl.nombre, canciones.size - fuera, link, oculta), "Compartir playlist")
         }
     }
@@ -1191,7 +1191,7 @@ fun OnixApp(
         trabajoRec = scope.launch {
             Remotas.sinPreparar(context, rec)
                 .onSuccess { if (buscandoRec == rec) menuSong = it }
-                .onFailure { if (buscandoRec == rec) aviso = "No encontré ${rec.titulo} en YouTube Music" }
+                .onFailure { if (buscandoRec == rec) aviso = "No encontré ${rec.titulo} en internet" }
             if (buscandoRec == rec) buscandoRec = null
         }
     }
@@ -2019,7 +2019,7 @@ fun OnixApp(
                     Column(Modifier.weight(1f)) {
                         OnixText(rec.titulo, size = Onix.current.text(16), color = Onix.current.palette.textPrimary, weight = FontWeight.SemiBold, align = TextAlign.Start, modifier = Modifier.fillMaxWidth())
                         Spacer(Modifier.height(2.dp))
-                        OnixText("Buscándola en YouTube Music…", size = Onix.current.text(13), color = Onix.current.palette.textSecondary, align = TextAlign.Start, modifier = Modifier.fillMaxWidth())
+                        OnixText("Buscándola…", size = Onix.current.text(13), color = Onix.current.palette.textSecondary, align = TextAlign.Start, modifier = Modifier.fillMaxWidth())
                     }
                 }
             }
@@ -2166,7 +2166,7 @@ fun OnixApp(
                     val o = Onix.current
                     val listo = total > 0 && van >= total
                     OnixText(
-                        if (listo) "Creando el link…" else "Buscando tus canciones en YouTube Music · $van de $total",
+                        if (listo) "Creando el link…" else "Buscando tus canciones · $van de $total",
                         size = o.text(14), color = o.palette.textPrimary, align = TextAlign.Start, modifier = Modifier.fillMaxWidth(),
                     )
                     Spacer(Modifier.height(12.dp))
@@ -2328,7 +2328,7 @@ fun OnixApp(
                         store.crear(
                             Playlist(
                                 nombre = m.nombre,
-                                descripcion = "De YouTube · se mantiene al día",
+                                descripcion = "De internet · se mantiene al día",
                                 canciones = m.canciones.map { it.id },
                                 remotas = m.canciones.mapNotNull { Remotas.guardada(it) },
                                 ytLista = idYt,

@@ -45,7 +45,7 @@ object Videos {
             ?: InnerTube.buscar("${song.title} ${artistaPrincipal(song.artist)}", InnerTube.SOLO_CANCIONES, 1)
                 ?.firstOrNull()?.ytId?.also { ytids.edit().putString(song.id.toString(), it).apply() }
         if (id == null) {
-            anotar("«${song.title}»: no la encontré en YouTube Music")
+            anotar("«${song.title}»: no la encontré en internet")
             return@withContext null
         }
         if (Remotas.esSoundCloud(id)) return@withContext null
@@ -67,7 +67,7 @@ object Videos {
             "«${song.title}»: " + when {
                 !ligado.isNullOrEmpty() -> "videoclip ligado"
                 buscado != null -> "video encontrado buscando" + if (ligado == null) " (lo ligado falló)" else ""
-                ligado == null -> "no se pudo preguntar a YouTube Music"
+                ligado == null -> "no hubo respuesta al buscar el video"
                 else -> "sin video oficial"
             },
         )

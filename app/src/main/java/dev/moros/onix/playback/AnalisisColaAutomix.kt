@@ -81,12 +81,12 @@ internal object AnalisisColaAutomix {
             val fuente = Fuentes.inicioParaAutomix(context, uri) ?: return null
             fuente.use {
                 val resultado = analizarInicio(context, uri, it, false, armonia)
-                resultado.copy(lectura = "YouTube Music · caché · " + resultado.lectura.orEmpty())
+                resultado.copy(lectura = "Internet · caché · " + resultado.lectura.orEmpty())
             }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            InicioAutomix(0L, null, "Caché de YouTube no disponible", lectura = "Error al leer la caché")
+            InicioAutomix(0L, null, "Caché de internet no disponible", lectura = "Error al leer la caché")
         }
     }
 

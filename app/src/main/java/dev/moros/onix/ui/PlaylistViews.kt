@@ -1785,7 +1785,7 @@ fun GuardarMixSheet(
         )
         if (onSeguir != null) OpcionMenu(Icons.Outlined.Autorenew, if (deYoutube) "Que se mantenga al día" else "Que se actualice cada día", onSeguir)
         if (onSeguir != null) OnixText(
-            if (deYoutube) "Sigue a la original de YouTube: una vez al día se vuelve a leer y trae lo que le agreguen. No se puede editar."
+            if (deYoutube) "Sigue a la playlist original: una vez al día se vuelve a leer y trae lo que le agreguen. No se puede editar."
             else "Aparece en tu biblioteca y cambia sola como el mix. No se puede editar.",
             size = o.text(12), color = p.textSecondary, align = TextAlign.Start, maxLines = 3,
             modifier = Modifier.fillMaxWidth().padding(start = 48.dp, end = 8.dp, bottom = 8.dp),
