@@ -35,5 +35,3 @@ instalen encima sin perder nada.
 Software libre bajo la [GNU GPL v3](LICENSE). Las piezas de otras personas que usa (bibliotecas, fuentes y servicios)
 están en [AVISOS-DE-TERCEROS.md](AVISOS-DE-TERCEROS.md), y qué datos salen del celular, en
 [PRIVACIDAD.md](PRIVACIDAD.md).
-
-Foster no está afiliado a YouTube, Google, Shazam ni Apple.
