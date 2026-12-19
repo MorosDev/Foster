@@ -18,6 +18,7 @@ guardados: se perderían los datos de quien actualiza.
   - `main` → APK firmada en los Releases de este repo (`Foster-<versión>-build<n>.apk`). De ahí la toma el
     actualizador de la app (`Actualizaciones.REPO`).
   - `lab` → Foster Lab (`dev.moros.onix.lab`), que se publica en los Releases de un repo privado.
+  - Una rama nueva sin cambios no dispara el workflow: arrancarlo a mano (workflow_dispatch) sobre esa rama.
   - El número de build es 300 + la corrida (Lab: 1400 + la corrida) y va igual en el versionCode, el tag y el nombre
     de la APK: el actualizador los compara.
 - Secretos: `FOSTER_KEYSTORE_B64` y `FOSTER_KEYSTORE_PASSWORD` (llave de firma, alias `onix`) y `FOSTER_PRIVADO` (trae las
