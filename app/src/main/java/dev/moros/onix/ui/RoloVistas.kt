@@ -314,22 +314,6 @@ internal fun BotonRegresar(modifier: Modifier = Modifier, vidrio: Boolean = fals
     }
 }
 
-/** 3 portadas encimadas (el primer bloque en la carta del Inicio). */
-@Composable
-private fun Mosaico(canciones: List<Song>, lado: Dp) {
-    Box(Modifier.width(anchoMosaico(canciones.size, lado)).height(lado)) {
-        canciones.take(3).forEachIndexed { i, s ->
-            val art = rememberArtwork(s.uri, lado)
-            Box(
-                Modifier.offset(x = lado * 0.6f * i).size(lado).clip(RoundedCornerShape(8.dp)).background(DJ.circulo)
-                    .border(2.dp, DJ.hueco, RoundedCornerShape(8.dp)),
-            ) {
-                if (art != null) Image(art, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-            }
-        }
-    }
-}
-
 private fun anchoMosaico(n: Int, lado: Dp): Dp = if (n <= 0) 0.dp else lado + lado * 0.6f * (n - 1).coerceAtMost(2)
 
 /** Prende a Rolo y avisa si el reproductor aún no está listo. */
@@ -361,41 +345,6 @@ private fun EstadoPrendido(onPedir: () -> Unit) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             BotonClaro("Pídele algo", Modifier.weight(1f), onClick = onPedir)
             BotonContorno("Apagar DJ", Modifier.weight(1f)) { Dj.apagar() }
-        }
-    }
-}
-
-/** Carta del Inicio: "Rolo, tu DJ" con el primer bloque y los botones Prender / Pídele algo. */
-@Composable
-internal fun CartaRoloInicio(muestra: List<Song>, modifier: Modifier = Modifier) {
-    val prender = rememberPrender(Dj.Fuente.INICIO)
-    Column(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(DJ.carta).border(1.dp, DJ.borde, RoundedCornerShape(24.dp))
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        CabezaRolo("${Dj.NOMBRE}, tu DJ", "Elige música de tu celular según lo que escuchas.")
-        if (Dj.activo) {
-            EstadoPrendido { abrirPedirARolo(Dj.Fuente.INICIO) }
-        } else {
-            if (muestra.isNotEmpty()) {
-                Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(DJ.hueco).padding(12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Mosaico(muestra, 40.dp)
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        OnixText("Primer bloque", size = 12.sp, color = DJ.tenue, weight = FontWeight.SemiBold, align = TextAlign.Start)
-                        OnixText("De tu biblioteca", size = 15.sp, color = DJ.tinta, weight = FontWeight.Bold,
-                            align = TextAlign.Start, numerosFijos = false)
-                    }
-                }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                BotonClaro(if (Dj.preparando) "Preparando…" else "Prender DJ", Modifier.weight(1f), conPlay = !Dj.preparando, onClick = prender)
-                BotonContorno("Pídele algo", Modifier.weight(1f), conMic = true) { abrirPedirARolo(Dj.Fuente.INICIO) }
-            }
         }
     }
 }
@@ -813,5 +762,79 @@ private fun BurbujaRolo(texto: String) {
             fontOverride = SoraLetra, numerosFijos = false,
             modifier = Modifier.widthIn(max = 288.dp).clip(RoundedCornerShape(16.dp, 16.dp, 16.dp, 4.dp)).background(DJ.circulo)
                 .padding(horizontal = 16.dp, vertical = 12.dp))
+    }
+}
+
+/**
+ * Rolo en el Inicio: carta en blanco y negro con lo que va a poner dicho como frase ("Hoy te sueno a…"), las caras de
+ * tus artistas encimadas y un play blanco. Prendido, la frase dice lo que suena y el botón es para pedirle algo.
+ */
+@Composable
+internal fun CartaRoloNueva(artistas: List<Pair<String, Song?>>, modifier: Modifier = Modifier) {
+    val o = Onix.current
+    val prender = rememberPrender(Dj.Fuente.INICIO)
+    val prendido = Dj.activo
+    val forma = RoundedCornerShape(24.dp)
+    val tinta = Color(0xFFF2F1F4)
+    val tenue = Color(0xFF9C99A2)
+    val nombres = artistas.map { it.first }
+    val frase = when {
+        prendido -> Dj.bloqueSonando?.let { "Ahorita suena «$it». Pídeme lo que quieras." } ?: "Estoy armando lo que sigue. Pídeme lo que quieras."
+        Dj.preparando -> "Preparando tu primer bloque…"
+        nombres.size >= 3 -> "Hoy te sueno a ${nombres[0]} y ${nombres[1]}, con algo de ${nombres[2]} en medio."
+        nombres.size == 2 -> "Hoy te sueno a ${nombres[0]} y ${nombres[1]}, y lo que va con ellos."
+        nombres.size == 1 -> "Hoy te sueno a ${nombres[0]} y lo que va con él."
+        else -> "Pongo tu música y hablo entre canciones."
+    }
+    Column(
+        modifier.fillMaxWidth().clip(forma).background(Color(0xFF0F0F11)).border(1.dp, Color(0xFF2A292E), forma)
+            .tocableHundido(if (prendido) ({ abrirPedirARolo(Dj.Fuente.INICIO) }) else prender, 0.98f).padding(24.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            BarrasVoz(listOf(8.dp, 16.dp, 20.dp, 12.dp), 3.dp, 3.dp, tinta, activo = prendido || Dj.preparando)
+            Spacer(Modifier.width(12.dp))
+            OnixText(Dj.NOMBRE, size = 15.sp, color = tinta, weight = FontWeight.Bold)
+            Spacer(Modifier.width(8.dp))
+            Box(Modifier.border(1.dp, tinta.copy(alpha = 0.28f), RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 2.dp)) {
+                OnixText("BETA", size = 10.sp, color = tenue, weight = FontWeight.Bold, letterSpacing = 1.sp)
+            }
+        }
+        Spacer(Modifier.height(16.dp))
+        OnixText(frase, size = 20.sp, color = tinta, weight = FontWeight.SemiBold, letterSpacing = (-0.3).sp,
+            align = TextAlign.Start, numerosFijos = false, modifier = Modifier.fillMaxWidth())
+        Spacer(Modifier.height(16.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (artistas.isNotEmpty()) {
+                Box(Modifier.width((32 + 24 * (artistas.size.coerceAtMost(3) - 1)).dp).height(32.dp)) {
+                    artistas.take(3).forEachIndexed { i, (nombre, cancion) ->
+                        CaraArtista(nombre, cancion, Modifier.offset(x = (24 * i).dp).size(32.dp).border(2.dp, Color(0xFF0F0F11), CircleShape))
+                    }
+                }
+                Spacer(Modifier.width(12.dp))
+            }
+            OnixText(if (prendido) "Rolo está sonando" else "Mezcla tu música · habla entre canciones", size = 13.sp, color = tenue,
+                align = TextAlign.Start, numerosFijos = false, modifier = Modifier.weight(1f))
+            Spacer(Modifier.width(12.dp))
+            Box(
+                Modifier.size(48.dp).clip(CircleShape).background(Color.White)
+                    .tocableHundido(if (prendido) ({ abrirPedirARolo(Dj.Fuente.INICIO) }) else prender, 0.9f),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(if (prendido) IconosRepro.microfono else IconosRepro.play, if (prendido) "Pídele algo" else "Prender a Rolo",
+                    tint = Color(0xFF151417), modifier = Modifier.size(24.dp))
+            }
+        }
+    }
+}
+
+/** La cara de un artista en círculo: su foto de internet o, sin ella, la portada de una canción suya. */
+@Composable
+internal fun CaraArtista(nombre: String, cancion: Song?, modifier: Modifier, forma: androidx.compose.ui.graphics.Shape = CircleShape) {
+    val foto = dev.moros.onix.data.rememberImagenRemota(dev.moros.onix.grimorio.rememberFotoDelArtista(nombre))
+    Box(modifier.clip(forma).background(Color(0xFF2A292E))) {
+        when {
+            foto != null -> ImagenSuave(foto, Modifier.fillMaxSize())
+            cancion != null -> ArtFill(cancion, round = forma == CircleShape, lado = 64.dp)
+        }
     }
 }
