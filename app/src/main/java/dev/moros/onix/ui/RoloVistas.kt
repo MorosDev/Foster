@@ -550,6 +550,30 @@ internal fun TarjetaRoloBib(modifier: Modifier = Modifier) {
     }
 }
 
+/**
+ * Rolo como botón en el encabezado de la Biblioteca: píldora de 40 con sus barras y su nombre. Apagado = gris con las
+ * barras quietas; prendido = blanca con las barras moviéndose. Tocar lo prende o, si ya suena, abre "Pídele algo".
+ */
+@Composable
+internal fun BotonRoloBib(modifier: Modifier = Modifier) {
+    val o = Onix.current
+    val p = o.palette
+    val prender = rememberPrender(Dj.Fuente.BIBLIOTECA)
+    val prendido = Dj.activo && Dj.fuente == Dj.Fuente.BIBLIOTECA
+    val accion = if (prendido) ({ abrirPedirARolo(Dj.Fuente.BIBLIOTECA) }) else prender
+    val fondo by androidx.compose.animation.animateColorAsState(if (prendido) Color.White else p.surface, tween(300), label = "rolo")
+    val tinta by androidx.compose.animation.animateColorAsState(if (prendido) Color(0xFF151417) else p.textPrimary, tween(300), label = "tinta")
+    Row(
+        modifier.height(40.dp).tocableHundido(accion, hundir = 0.94f).clip(RoundedCornerShape(20.dp)).background(fondo)
+            .padding(start = 12.dp, end = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        BarrasVoz(listOf(6.dp, 12.dp, 16.dp, 10.dp), 2.dp, 2.dp, tinta, activo = prendido || Dj.preparando)
+        Spacer(Modifier.width(8.dp))
+        OnixText(Dj.NOMBRE, size = 15.sp, color = tinta, weight = FontWeight.Bold, numerosFijos = false)
+    }
+}
+
 @Composable
 private fun Numero(n: String, que: String, modifier: Modifier) {
     Column(modifier.clip(RoundedCornerShape(12.dp)).background(DJ.hueco).padding(12.dp)) {

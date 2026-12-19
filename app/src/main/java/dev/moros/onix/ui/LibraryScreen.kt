@@ -324,7 +324,7 @@ fun LibraryScreen(
     val encabezado: @Composable () -> Unit = {
         Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
             if (filtro == Filtro.TODO) {
-                CabezaBibliotecaNueva(perfil, onOpenPerfil, onAjustes = onOpenMenu, onBuscar = { buscando = true })
+                CabezaBibliotecaNueva(perfil, onOpenPerfil, onAjustes = onOpenMenu, onBuscar = { buscando = true }, conRolo = !songs.isNullOrEmpty())
                 Spacer(Modifier.height(16.dp))
             } else {
                 val sigues = dev.moros.onix.data.ArtistasSeguidos.lista.size
@@ -368,11 +368,6 @@ fun LibraryScreen(
                     totalArtistas = artistasTodos.size,
                     onElegir = { filtro = it },
                 )
-                // Rolo, el DJ (beta), con tu música del celular (sirve sin internet).
-                if (!songs.isNullOrEmpty()) {
-                    Spacer(Modifier.height(8.dp))
-                    TarjetaRoloBib()
-                }
                 if (continuar.isNotEmpty()) {
                     SigueDondeTeQuedaste(
                         continuar,
