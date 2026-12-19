@@ -3,6 +3,14 @@
 Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>` se publica sola como descripción de su
 Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
 
+## 4.1.1 — 19 dic 2026
+- **Biblioteca por dentro**: Favoritas, Playlists, Álbumes, Artistas y Descargas con el mismo estilo que la
+  principal. Al bajar, el título se encoge a una barra arriba.
+- **Favoritas como diario**: ordenadas por cuándo les diste corazón (esta semana, por mes) y arriba "Lo último que te
+  gustó". Las que guardaste antes de esta versión van al final, en "Antes".
+- **Álbumes**: arriba el que más pones; abajo todos en cuadrícula, ordenados por última escucha, más escuchados o A–Z.
+- **Artistas**: los que sigues en círculos, artistas para ti con botón de Seguir y los tuyos en cuadrícula.
+
 ## 4.1.0 — 19 dic 2026
 - **Biblioteca nueva**: letra nueva más limpia y los colores de Explorar.
 - Favoritas y Descargas en grande con la portada de lo último que guardaste; Playlists, Álbumes y Artistas con sus
