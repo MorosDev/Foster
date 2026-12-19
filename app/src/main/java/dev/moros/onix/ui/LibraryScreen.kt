@@ -435,6 +435,8 @@ fun LibraryScreen(
             .margenSistema(),
     ) {
         if (filtro != Filtro.TODO && !seleccionando && !buscando) BackHandler { filtro = Filtro.TODO }
+        // Con un filtro de "Todo" puesto, atrás lo quita (antes te sacaba de la Biblioteca).
+        if (filtro == Filtro.TODO && filtroTodo != null && !seleccionando && !buscando) BackHandler { filtroTodo = null }
         if (seleccionando) {
             BackHandler(onBack = onExitSelection)
             BarraSeleccion(
@@ -712,7 +714,9 @@ fun LibraryScreen(
                     } else if (visibles != null && lista.isEmpty() && (filtro != Filtro.TODO || cancionesEnTodo || buscando)) {
                         item(key = "vacio") { Vacio(filtro, buscando && termino.isNotEmpty(), onIrAExplorar) }
                     }
-                    if (!buscando && filtro == Filtro.DESCARGADAS) {
+                    // El filtro Descargas enseña lo mismo que la pantalla de Descargas: espacio, lo que baja y las palomitas.
+                    val enDescargas = filtro == Filtro.DESCARGADAS || (filtro == Filtro.TODO && filtroTodo == FiltroTodo.DESCARGAS && !seleccionando)
+                    if (!buscando && enDescargas) {
                         item(key = "tarjeta-descargadas") {
                             val completas = playlists.count { pl -> pl.canciones.isNotEmpty() && pl.canciones.none { it < 0 } }
                             TarjetaDescargadas(descargadasTodas.map { it.id }, descargadasTodas.size, completas)
@@ -745,7 +749,7 @@ fun LibraryScreen(
                             tarjeta = false,
                             onClick = { if (seleccionando) onToggleSelect(song.id) else onPlay(lista, i) },
                             onLongClick = { if (seleccionando) onToggleSelect(song.id) else onLongPress(song) },
-                            derecha = if (filtro == Filtro.DESCARGADAS) ({ Icon(IconosBib.listo, "Sin conexión", tint = estiloBib.verde, modifier = Modifier.size(20.dp)) }) else null,
+                            derecha = if (enDescargas) ({ Icon(IconosBib.listo, "Sin conexión", tint = estiloBib.verde, modifier = Modifier.size(20.dp)) }) else null,
                             seleccionando = seleccionando,
                             elegida = selection?.contains(song.id) == true,
                             conMenu = true,
