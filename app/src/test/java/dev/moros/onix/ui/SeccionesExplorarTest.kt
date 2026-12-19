@@ -2,6 +2,7 @@ package dev.moros.onix.ui
 
 import dev.moros.onix.data.ListaYt
 import dev.moros.onix.data.Recomendacion
+import dev.moros.onix.data.TopMexico
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -20,9 +21,12 @@ class SeccionesExplorarTest {
 
     @Test fun noSeReutilizaUnaCaratulaParaDosGeneros() {
         val canciones = listOf(tema(1), tema(2).copy(portada = "p1"), tema(3))
-        val arte = portadasDeGenero(listOf("Metal", "Cumbia", "R&B"), canciones) { artista ->
-            listOf(if (artista == "Artista 1") "Metal" else "Cumbia")
-        }
+        val estilos = mapOf(
+            "yt:1" to TopMexico.Puesto(1, null, "Metal"),
+            "yt:2" to TopMexico.Puesto(2, null, "Cumbia"),
+            "yt:3" to TopMexico.Puesto(3, null, "Cumbia"),
+        )
+        val arte = portadasDeGenero(listOf("Metal", "Cumbia", "R&B"), canciones, estilos)
         assertEquals(mapOf("Metal" to "p1", "Cumbia" to "p3"), arte)
     }
 }

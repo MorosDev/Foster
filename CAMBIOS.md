@@ -3,6 +3,10 @@
 Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>` se publica sola como descripción de su
 Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
 
+## 4.0.1 — 19 dic 2026
+- Regresa el **Top México** a Explorar (Top 50 y Tendencias con los 100), con las flechas de quién sube y quién baja.
+  Los nombres y el orden vienen de Apple Music; si no responde, del Top de Shazam. Las canciones suenan como siempre.
+
 ## 4.0.0 — 18 dic 2026
 - Ónix ahora se llama **Foster**. Es la misma app: tus playlists, favoritas, historial, Grimorio y ajustes siguen ahí.
 - Foster es software libre (GPLv3). En Ajustes → Acerca de Foster → Licencias están las piezas de otras personas que usa.

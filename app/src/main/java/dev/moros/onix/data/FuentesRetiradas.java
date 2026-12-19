@@ -12,7 +12,7 @@ public final class FuentesRetiradas {
         "soundcloud.com", "soundcloud.app.link", "sndcdn.com", "soundcloud.app.goo.gl", "snd.sc",
         "spotify.com", "spotify.app.goo.gl", "spotify.link", "spotify.app.link", "spotifycdn.com",
         "scdn.co", "spoti.fi", "music.apple.com", "itunes.apple.com",
-        "apple.co", "applemusic.com", "rss.applemarketingtools.com", "rss.marketingtools.apple.com"
+        "apple.co", "applemusic.com"
     };
 
     public static boolean contiene(String url) {

@@ -429,6 +429,10 @@ fun DescubrirScreen(
         val top = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { dev.moros.onix.data.topArtistas(PlayLog.enMemoria.orEmpty(), biblioteca, 6) }
         ListasYt.pedir(context, Categorias.comunidad(top))
     }
+    // Top México de canciones (lo dice Apple; YouTube solo pone el ID para que suene).
+    LaunchedEffect(vuelta, Conexion.soloLocal) {
+        if (!Conexion.soloLocal) dev.moros.onix.data.TopMexico.pedir(context)
+    }
     // Estrenos de tus artistas (una vez al día, de fondo). Fijo mientras ves la pantalla, como lo demás.
     LaunchedEffect(Unit) {
         val top = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { dev.moros.onix.data.topArtistas(PlayLog.enMemoria.orEmpty(), biblioteca, 6) }
@@ -441,12 +445,54 @@ fun DescubrirScreen(
         (estrenos.orEmpty().map { it.lista.copy(autor = it.lista.autor.ifBlank { it.artista }) } + lanzamientosYt.orEmpty())
             .distinctBy { it.album ?: it.id }
     }
+    val clasificacion = dev.moros.onix.data.TopMexico.clasificacion
+    val puestos = clasificacion?.puestos.orEmpty()
     val rankings = rememberAlEntrar(ListasYt.estado[Categorias.RANKINGS.clave]) { conCanciones(it) }.orEmpty()
-    val otrosTops = remember(rankings) {
+    val topMexicoLista = clasificacion?.lista
+    val enTendencia = clasificacion?.cien
+    var topAbierto by remember { mutableIntStateOf(0) }
+    fun usarPuesto(c: Recomendacion, accion: (Recomendacion) -> Unit) {
+        if (c.ytId != null) return accion(c)
+        if (preparando != null) return
+        preparando = c.clave
+        alcance.launch {
+            try {
+                val encontrada = dev.moros.onix.data.TopMexico.resolver(context, c)
+                if (encontrada != null) accion(encontrada)
+                else {
+                    topAbierto = 0
+                    buscar("${c.titulo} ${c.artista}")
+                }
+            } finally { preparando = null }
+        }
+    }
+    fun menuPuesto(c: Recomendacion) = usarPuesto(c) {
+        topAbierto = 0
+        onAgregarAPlaylist(it)
+    }
+    fun tocarPuesto(l: ListaYt, i: Int) {
+        val elegida = l.canciones.getOrNull(i) ?: return
+        usarPuesto(elegida) { r ->
+            val cola = l.canciones.mapIndexedNotNull { j, c ->
+                val pista = if (j == i) r else c
+                if (pista.ytId == null) null else Remotas.registrar(pista)
+            }
+            onPlayDesde(cola, l.canciones.take(i).count { it.ytId != null }, l.titulo)
+        }
+    }
+    when (topAbierto) {
+        50 -> topMexicoLista
+        100 -> enTendencia
+        else -> null
+    }?.let { l ->
+        ListaExplorar(l.titulo, l.autor, l.canciones, { topAbierto = 0 },
+            { topAbierto = 0; tocarPuesto(l, it) }, ::menuPuesto, puestos = puestos)
+    }
+    val otrosTops = remember(rankings, topMexicoLista) {
         rankings.filter { l ->
             val t = normalTextoUi(l.titulo)
-            "video" !in t &&
-                ("mexico" in t || "global" in t || "mundial" in t || Categorias.GENEROS.any { normalTextoUi(it.first) in t })
+            l.id != topMexicoLista?.id && "mexico" !in t && "video" !in t &&
+                ("global" in t || "mundial" in t || Categorias.GENEROS.any { normalTextoUi(it.first) in t })
         }.mapNotNull { listaReproducible(it) }.distinctBy { it.id }.take(3)
     }
     fun tocarSeleccion(l: ListaYt, i: Int) {
@@ -477,15 +523,15 @@ fun DescubrirScreen(
     }
     LaunchedEffect(radar) { dev.moros.onix.data.Aciertos.anotar(context, dev.moros.onix.data.Aciertos.RADAR, radar.map { it.titulo to it.artista }, deRadio = true) }
     // Se comparte el material ya disponible. Abrir Matches no busca música ni solicita audio.
-    val sugerenciasMatch = rememberEnFondo("explorar-matches", listOf(radiosDisponibles, radar, gusto, otrosTops), emptyList<Recomendacion>()) {
+    val sugerenciasMatch = rememberEnFondo("explorar-matches", listOf(radiosDisponibles, radar, gusto, topMexicoLista), emptyList<Recomendacion>()) {
         val fuente = radar + radiosDisponibles.flatMap { it.canciones.take(12) }
-        candidatasMatches(fuente.ifEmpty { otrosTops.flatMap { it.canciones } }, gusto)
+        candidatasMatches(fuente.ifEmpty { topMexicoLista?.canciones.orEmpty() }, gusto)
     }
     val generos = remember { Categorias.GENEROS.map { it.first } }
-    val portadasGenero = rememberEnFondo("explorar-estilos", listOf(otrosTops, radiosDisponibles,
+    val portadasGenero = rememberEnFondo("explorar-estilos", listOf(topMexicoLista, puestos, enTendencia, radiosDisponibles,
         dev.moros.onix.data.Nucleos.version), emptyMap<String, String>()) {
-        portadasDeGenero(generos, otrosTops.flatMap { it.canciones } +
-            radiosDisponibles.flatMap { it.canciones.take(12) })
+        portadasDeGenero(generos, topMexicoLista?.canciones.orEmpty() + enTendencia?.canciones.orEmpty() +
+            radiosDisponibles.flatMap { it.canciones.take(12) }, puestos)
     }
     val artistasParaTi = rememberEnFondo("explorar-artistas", listOf(radiosDisponibles, radar), emptyList<Recomendacion>()) {
         val vistos = radar.map { normalTextoUi(artistaPrincipal(it.artista)) }.toSet()
@@ -511,7 +557,7 @@ fun DescubrirScreen(
     var otroTop by remember { mutableStateOf<ListaYt?>(null) }
     otroTop?.let { l ->
         ListaExplorar(l.titulo, l.autor, l.canciones, { otroTop = null },
-            { otroTop = null; tocarSeleccion(l, it) }, { otroTop = null; onAgregarAPlaylist(it) }, numerar = true)
+            { otroTop = null; tocarSeleccion(l, it) }, { otroTop = null; onAgregarAPlaylist(it) }, puestos = emptyMap())
     }
     when (hoja) {
         "mix" -> ListaExplorar(momento.titulo, momento.descripcion, orden, ::cerrarHoja,
@@ -864,6 +910,11 @@ fun DescubrirScreen(
                     if (modoCielo && biblioteca.isNotEmpty()) itemSuave(key = "rolo") {
                         CartaRoloExplorar(Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp))
                     }
+                    topMexicoLista?.let { top ->
+                        itemSuave(key = "top-mx") {
+                            TopMexicoExplorar(top, puestos, { topAbierto = 50 }, { tocarPuesto(top, it) }, ::menuPuesto)
+                        }
+                    }
                     if (lanzamientos.isNotEmpty()) itemSuave(key = "lo-nuevo") {
                         EncabezadoExplorar("Nuevos lanzamientos", "Para seguirles la pista") { hoja = "nuevos" }
                         NovedadesExplorar(lanzamientos.take(12), onOpenLista)
@@ -907,6 +958,11 @@ fun DescubrirScreen(
                     else TituloExplorar("De la comunidad", detalle = "Playlists que arman otras personas")
                     if (enPestanas) ComunidadExplorar(comunidadTuya, onAbrir = onOpenLista, onTocar = onTocarLista)
                     else CarruselComunidad(comunidad.orEmpty(), onAbrir = onOpenLista, onTocar = onTocarLista, onMenu = onAgregarAPlaylist)
+                }
+                enTendencia?.let { l ->
+                    itemSuave(key = "tendencias-hoy") {
+                        RankingExplorar("Tendencias", l, { topAbierto = 100 }, { tocarPuesto(l, it) }, ::menuPuesto)
+                    }
                 }
                 if (enPestanas) {
                     if (deHora.size >= 3) itemSuave(key = "a-tu-hora") {

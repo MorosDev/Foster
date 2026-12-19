@@ -27,7 +27,8 @@ todos ven tu dirección IP.
 | **LRCLIB** (lrclib.net) | Al abrir la letra de una canción que aún no está guardada | Título, artista y, a veces, álbum y duración. Si no la tiene, se busca en YouTube Music. |
 | **MusicBrainz** (musicbrainz.org) | De fondo, poco a poco, unos segundos después de abrir Foster | Nombres de artistas, para saber sus géneros. |
 | **Radio Browser** | Al buscar o ver radios | El género o nombre que buscas. La radio que escuchas recibe tu conexión desde su propio servidor. |
-| **Shazam** | Solo cuando usas "¿Qué suena?" | Una huella de unos segundos de lo que escucha el micrófono, **no la grabación**. Como ubicación se manda siempre la misma (Ciudad de México), no la tuya. |
+| **Apple Music** (feed público) | Al abrir Explorar, como mucho cada 6 horas | Solo el pedido de la lista del Top México; nada tuyo. |
+| **Shazam** | Cuando usas "¿Qué suena?"; y para el Top México solo si Apple Music no responde (ahí recibe solo el pedido de la lista) | Una huella de unos segundos de lo que escucha el micrófono, **no la grabación**. Como ubicación se manda siempre la misma (Ciudad de México), no la tuya. |
 | **Página de Foster** (Cloudflare) | Al compartir, abrir un link de Foster o mandar un reporte | Ver abajo. |
 | **GitHub** | Una vez al día, y cuando buscas actualización | Pregunta si hay versión nueva y de ahí se baja. |
 | **Las páginas de los logos de radios** | Al ver radios | La petición de la imagen. |

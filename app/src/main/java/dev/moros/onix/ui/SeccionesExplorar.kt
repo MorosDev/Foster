@@ -32,6 +32,7 @@ import dev.moros.onix.data.FotosDeArtista
 import dev.moros.onix.data.ListaYt
 import dev.moros.onix.data.Recomendacion
 import dev.moros.onix.data.Song
+import dev.moros.onix.data.TopMexico
 import dev.moros.onix.data.normalTexto
 import dev.moros.onix.data.rememberArtwork
 import dev.moros.onix.data.rememberImagenRemota
@@ -47,14 +48,14 @@ internal fun listaReproducible(lista: ListaYt, limite: Int = 50): ListaYt? {
 
 /** El catálogo que ya llegó a Explorar es la única fuente de las miniaturas del género. */
 internal fun portadasDeGenero(
-    nombres: List<String>, canciones: List<Recomendacion>, estilosDe: (String) -> List<String> = EtiquetasMb::de,
+    nombres: List<String>, canciones: List<Recomendacion>, puestos: Map<String, TopMexico.Puesto>,
 ): Map<String, String> {
     val etiquetas = nombres.associateBy { normalTexto(EtiquetasMb.normalEtiqueta(it)) }
     val resultado = mutableMapOf<String, String>()
     val usadas = mutableSetOf<String>()
     for (c in canciones) {
         val url = c.portada?.takeIf { it.isNotBlank() && it !in usadas } ?: continue
-        val estilos = estilosDe(c.artista)
+        val estilos = listOfNotNull(puestos[c.clave]?.genero) + EtiquetasMb.de(c.artista)
         val genero = estilos.firstNotNullOfOrNull {
             etiquetas[normalTexto(EtiquetasMb.normalEtiqueta(it))]?.takeUnless(resultado::containsKey)
         } ?: continue
@@ -90,7 +91,7 @@ internal fun EncabezadoExplorar(titulo: String, detalle: String? = null, accion:
 }
 
 @Composable
-internal fun PuestoExplorar(c: Recomendacion, numero: Int, onTocar: () -> Unit, onMenu: () -> Unit) {
+internal fun PuestoExplorar(c: Recomendacion, numero: Int, cambio: Int?, onTocar: () -> Unit, onMenu: () -> Unit) {
     val e = Onix.inicio
     val o = Onix.current
     Row(Modifier.fillMaxWidth().heightIn(min = 64.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -98,6 +99,15 @@ internal fun PuestoExplorar(c: Recomendacion, numero: Int, onTocar: () -> Unit, 
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Column(Modifier.width(28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 OnixText(numero.toString(), o.text(16), e.texto, weight = FontWeight.Bold)
+                if (cambio != null) {
+                    val signo = if (cambio > 0) "▲" else if (cambio < 0) "▼" else "—"
+                    OnixText(if (cambio == 0) signo else signo + kotlin.math.abs(cambio), o.text(10),
+                        when {
+                            cambio == 0 -> e.tenue
+                            cambio > 0 -> Color.hsl(156f, .56f, if (e.oscuro) .68f else .28f)
+                            else -> Color.hsl(8f, .85f, if (e.oscuro) .76f else .36f)
+                        })
+                }
             }
             Box(Modifier.size(46.dp).clip(RoundedCornerShape(9.dp)).background(e.linea)) {
                 if (c.portada == null) Icon(Icons.Outlined.MusicNote, null, Modifier.align(Alignment.Center), tint = e.tenue)
@@ -113,6 +123,42 @@ internal fun PuestoExplorar(c: Recomendacion, numero: Int, onTocar: () -> Unit, 
 }
 
 @Composable
+internal fun TopMexicoExplorar(
+    top: ListaYt, puestos: Map<String, TopMexico.Puesto>, onAbrir: () -> Unit,
+    onTocar: (Int) -> Unit, onMenu: (Recomendacion) -> Unit,
+) {
+    val o = Onix.current
+    val e = Onix.inicio
+    val acento = lerp(o.palette.accent, e.texto, .48f)
+    val cantidad = if (puestos.isNotEmpty()) top.total ?: top.canciones.size else top.canciones.size
+    val forma = RoundedCornerShape(20.dp)
+    Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 28.dp).clip(forma)
+        .background(Brush.linearGradient(listOf(lerp(e.tarjeta, o.palette.accent, .14f), e.tarjeta, e.tarjeta)))
+        .border(1.dp, e.texto.copy(alpha = .06f), forma).padding(horizontal = 12.dp).padding(bottom = 8.dp)) {
+        Box(Modifier.fillMaxWidth().heightIn(min = 86.dp).clip(RoundedCornerShape(12.dp))) {
+            OnixText(cantidad.toString(), 108.sp, acento.copy(alpha = .10f),
+                Modifier.matchParentSize().wrapContentHeight(unbounded = true).graphicsLayer { rotationZ = -10f }.padding(end = 38.dp),
+                weight = FontWeight.ExtraBold, align = TextAlign.End, letterSpacing = (-8).sp)
+            Row(Modifier.fillMaxWidth().padding(start = 4.dp, top = 16.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f).clickableSinOnda(onAbrir)) {
+                    OnixText("MÉXICO", o.text(11), acento, letterSpacing = 2.sp, weight = FontWeight.Bold)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        OnixText("Top ", o.text(32), e.texto, weight = FontWeight.ExtraBold, letterSpacing = (-1).sp)
+                        OnixText(cantidad.toString(), o.text(32), acento, weight = FontWeight.ExtraBold, letterSpacing = (-1).sp)
+                    }
+                    OnixText(top.autor, o.text(12), e.tenue)
+                }
+                VerMas("Ver todo", onAbrir)
+            }
+        }
+        top.canciones.take(5).forEachIndexed { i, c ->
+            val puesto = puestos[c.clave]
+            PuestoExplorar(c, i + 1, puesto?.cambio, { onTocar(i) }, { onMenu(c) })
+        }
+    }
+}
+
+@Composable
 internal fun RankingExplorar(
     titulo: String, lista: ListaYt, abrir: () -> Unit, tocar: (Int) -> Unit, menu: (Recomendacion) -> Unit,
 ) {
@@ -123,7 +169,7 @@ internal fun RankingExplorar(
                 val primero = bloque * 4
                 for (i in primero until minOf(primero + 4, lista.canciones.size)) {
                     val c = lista.canciones[i]
-                    PuestoExplorar(c, i + 1, { tocar(i) }, { menu(c) })
+                    PuestoExplorar(c, i + 1, null, { tocar(i) }, { menu(c) })
                 }
             }
         }
