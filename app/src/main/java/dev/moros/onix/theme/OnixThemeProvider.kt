@@ -209,6 +209,14 @@ fun ConColoresDelGrimorio(content: @Composable () -> Unit) {
 }
 
 /** Dibuja [content] con otro tema ya resuelto (p. ej. la Biblioteca con sus colores). */
+/** Todo en Inter (las pantallas del rediseño: Inicio y Biblioteca). Lo que pide otra letra a propósito la sigue usando. */
+@Composable
+fun ConLetraInter(content: @Composable () -> Unit) {
+    val actual = Onix.current
+    val tema = remember(actual) { actual.copy(headingFont = Inter, titleFont = Inter, bodyFont = Inter) }
+    ConTema(tema, content)
+}
+
 @Composable
 fun ConTema(tema: ResolvedTheme, content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalOnix provides tema) { content() }

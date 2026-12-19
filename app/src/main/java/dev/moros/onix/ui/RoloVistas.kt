@@ -774,7 +774,7 @@ internal fun CartaRoloNueva(artistas: List<Pair<String, Song?>>, modifier: Modif
     val o = Onix.current
     val prender = rememberPrender(Dj.Fuente.INICIO)
     val prendido = Dj.activo
-    val forma = RoundedCornerShape(24.dp)
+    val forma = RoundedCornerShape(20.dp)
     val tinta = Color(0xFFF2F1F4)
     val tenue = Color(0xFF9C99A2)
     val nombres = artistas.map { it.first }
@@ -788,7 +788,7 @@ internal fun CartaRoloNueva(artistas: List<Pair<String, Song?>>, modifier: Modif
     }
     Column(
         modifier.fillMaxWidth().clip(forma).background(Color(0xFF0F0F11)).border(1.dp, Color(0xFF2A292E), forma)
-            .tocableHundido(if (prendido) ({ abrirPedirARolo(Dj.Fuente.INICIO) }) else prender, 0.98f).padding(24.dp),
+            .tocableHundido(if (prendido) ({ abrirPedirARolo(Dj.Fuente.INICIO) }) else prender, 0.98f).padding(20.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             BarrasVoz(listOf(8.dp, 16.dp, 20.dp, 12.dp), 3.dp, 3.dp, tinta, activo = prendido || Dj.preparando)
@@ -800,8 +800,8 @@ internal fun CartaRoloNueva(artistas: List<Pair<String, Song?>>, modifier: Modif
             }
         }
         Spacer(Modifier.height(16.dp))
-        OnixText(frase, size = 20.sp, color = tinta, weight = FontWeight.SemiBold, letterSpacing = (-0.3).sp,
-            align = TextAlign.Start, numerosFijos = false, modifier = Modifier.fillMaxWidth())
+        OnixText("“$frase”", size = 19.sp, color = tinta, weight = FontWeight.SemiBold, letterSpacing = (-0.3).sp,
+            align = TextAlign.Start, maxLines = 4, numerosFijos = false, modifier = Modifier.fillMaxWidth())
         Spacer(Modifier.height(16.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (artistas.isNotEmpty()) {

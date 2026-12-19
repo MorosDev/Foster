@@ -258,7 +258,7 @@ private fun PildoraAcceso(a: Acceso, modifier: Modifier, onClick: () -> Unit) {
 
 /** Título de sección con una línea tenue debajo (opcional) y "Ver todo" a la derecha. 40 de aire arriba. */
 @Composable
-internal fun TituloSeccion(texto: String, sub: String? = null, accion: String? = null, onAccion: (() -> Unit)? = null) {
+internal fun TituloInicio(texto: String, sub: String? = null, accion: String? = null, onAccion: (() -> Unit)? = null) {
     val o = Onix.current
     val e = Onix.inicio
     Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 40.dp, bottom = 16.dp), verticalAlignment = Alignment.Bottom) {
