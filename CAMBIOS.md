@@ -3,6 +3,10 @@
 Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>` se publica sola como descripción de su
 Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
 
+## 4.0.2 — 19 dic 2026
+- **Matches**: la fila de abajo (a dónde van tus matches) ya no queda escondida detrás de los botones de Android en
+  algunos teléfonos.
+
 ## 4.0.1 — 19 dic 2026
 - Regresa el **Top México** a Explorar (Top 50 y Tendencias con los 100), con las flechas de quién sube y quién baja.
   Los nombres y el orden vienen de Apple Music; si no responde, del Top de Shazam. Las canciones suenan como siempre.

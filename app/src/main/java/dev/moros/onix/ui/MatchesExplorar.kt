@@ -175,6 +175,10 @@ internal fun MatchesExplorar(
         }
     }
     if (!abierta) { panelDestino(); return }
+    // Las barras del sistema se miden aquí, en la ventana de la app: dentro del diálogo algunos teléfonos (Samsung con
+    // botones) las reportan en cero y la fila del destino quedaba escondida bajo los botones de Android.
+    val barrasApp = WindowInsets.systemBars.asPaddingValues()
+    val barras = WindowInsets(top = barrasApp.calculateTopPadding(), bottom = barrasApp.calculateBottomPadding())
     Dialog(onDismissRequest = ::cerrar, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         val muestra = rememberMuestraMatch()
         DisposableEffect(c?.clave) { onDispose { muestra.detener() } }
@@ -199,7 +203,7 @@ internal fun MatchesExplorar(
             }
         }
         PantallaMatches(c, indice + 1, ronda.size, historial.size, filtro, genero, motivo,
-            activo.nombre, activo.icono, muestra, ::cerrar, { panel = it },
+            activo.nombre, activo.icono, muestra, ::cerrar, { panel = it }, barras = barras,
             paraTi = { if (filtro.isNotBlank() || c == null) iniciar(sugeridas) },
             otraRonda = { iniciar(fuente, filtro, genero) },
             atras = if (!regresar || indice < 1) null else ({
