@@ -3,6 +3,13 @@
 Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>` se publica sola como descripción de su
 Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
 
+## 4.3.0 — 19 dic 2026
+
+- Biblioteca nueva, "Todo junto": una sola lista con Favoritas, Descargas y tus playlists fijadas hasta arriba, y luego tus playlists, álbumes y artistas por lo último que escuchaste.
+- Filtros arriba para ver solo Playlists, Álbumes, Artistas, Descargas o Canciones. Se quedan pegados al bajar.
+- Ordena por Recientes o A–Z y cambia entre lista y cuadrícula; se recuerda.
+- Al tocar algo se abren las mismas pantallas de siempre.
+
 ## 4.2.1 — 19 dic 2026
 
 - Inicio igual al diseño elegido: todo en la misma letra, también las cartas de "Para ti, hoy".

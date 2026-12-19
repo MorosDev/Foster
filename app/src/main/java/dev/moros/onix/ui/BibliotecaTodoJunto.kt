@@ -1,0 +1,306 @@
+package dev.moros.onix.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import dev.moros.onix.data.Perfil
+import dev.moros.onix.data.Playlist
+import dev.moros.onix.data.Song
+import dev.moros.onix.theme.Onix
+import dev.moros.onix.theme.biblioteca
+
+/*
+ * La pantalla principal de la Biblioteca "Todo junto": una sola lista con Favoritas, Descargas y tus playlists
+ * fijadas arriba, y luego playlists, álbumes y artistas por última escucha. Arriba, filtros para ver solo una cosa
+ * (Canciones y Descargas cambian la lista a canciones). Tocar algo abre las pantallas de adentro de siempre.
+ */
+
+/** Los filtros de arriba. Canciones y Descargas enseñan canciones; los demás, colecciones. */
+internal enum class FiltroTodo(val nombre: String, val deCanciones: Boolean = false) {
+    PLAYLISTS("Playlists"), ALBUMES("Álbumes"), ARTISTAS("Artistas"), DESCARGAS("Descargas", true), CANCIONES("Canciones", true)
+}
+
+internal enum class OrdenTodo(val nombre: String) { RECIENTES("Recientes"), AZ("A–Z") }
+
+/** Un renglón de la lista. [ultima] = cuándo sonó por última vez algo de adentro (0 = nunca), para ordenar. */
+internal sealed class ElementoBib(val clave: String, val nombre: String, val ultima: Long) {
+    class Favoritas(val cuantas: Int) : ElementoBib("fav", "Favoritas", Long.MAX_VALUE)
+    class Descargas(val cuantas: Int) : ElementoBib("desc", "Descargas", Long.MAX_VALUE)
+    class DePlaylist(val pl: Playlist, val canciones: List<Song>, val fijada: Boolean, ultima: Long) :
+        ElementoBib("pl-" + pl.id, pl.nombre, ultima)
+    class DeAlbum(val g: Grupo, ultima: Long) : ElementoBib("al-" + g.nombre + "\u0000" + g.sub, g.nombre, ultima)
+    class DeArtista(val g: Grupo, ultima: Long) : ElementoBib("ar-" + g.nombre, g.nombre, ultima)
+}
+
+/**
+ * Arma la lista. Sin filtro: Favoritas, Descargas y las playlists fijadas siempre arriba; después el resto de las
+ * playlists, los álbumes (2+ canciones tuyas) y los artistas que sigues o de los que tienes 3+ canciones (con todos,
+ * cientos de artistas taparían lo demás; están completos en su filtro).
+ */
+internal fun armarTodoJunto(
+    filtro: FiltroTodo?,
+    orden: OrdenTodo,
+    favoritas: Int,
+    descargas: Int,
+    playlists: List<Playlist>,
+    cancionesDe: (Playlist) -> List<Song>,
+    fijadas: Collection<String>,
+    albumes: List<Grupo>,
+    artistas: List<Grupo>,
+    ultimaPorId: Map<Long, Long>,
+    seguidos: Set<String>,
+): List<ElementoBib> {
+    fun ultimaDe(l: List<Song>) = l.maxOfOrNull { ultimaPorId[it.id] ?: 0L } ?: 0L
+    val pls = playlists.map { pl ->
+        val c = cancionesDe(pl)
+        ElementoBib.DePlaylist(pl, c, pl.id in fijadas, maxOf(ultimaDe(c), 0L))
+    }
+    val albs = albumes.map { ElementoBib.DeAlbum(it, ultimaDe(it.canciones)) }
+    val arts = artistas.map { ElementoBib.DeArtista(it, ultimaDe(it.canciones)) }
+    val ordenar: (List<ElementoBib>) -> List<ElementoBib> = { l ->
+        when (orden) {
+            // Lo que nunca sonó va después, por cuándo llegó (la playlist más nueva primero).
+            OrdenTodo.RECIENTES -> l.sortedWith(compareByDescending<ElementoBib> { it.ultima }
+                .thenByDescending { (it as? ElementoBib.DePlaylist)?.pl?.creada ?: 0L })
+            OrdenTodo.AZ -> l.sortedBy { normalizar(it.nombre) }
+        }
+    }
+    return when (filtro) {
+        null -> {
+            val fijas = ordenar(pls.filter { it.fijada })
+            val resto = pls.filter { !it.fijada } + albs +
+                arts.filter { it.g.canciones.size >= 3 || normalizar(it.nombre) in seguidos }
+            listOf(ElementoBib.Favoritas(favoritas), ElementoBib.Descargas(descargas)) + fijas + ordenar(resto)
+        }
+        FiltroTodo.PLAYLISTS -> listOf(ElementoBib.Favoritas(favoritas)) + ordenar(pls.filter { it.fijada }) + ordenar(pls.filter { !it.fijada })
+        FiltroTodo.ALBUMES -> ordenar(albs)
+        FiltroTodo.ARTISTAS -> ordenar(arts)
+        else -> emptyList()
+    }
+}
+
+/** Arriba: tu foto, "Biblioteca", Rolo, buscar y ajustes. */
+@Composable
+internal fun CabezaTodoJunto(perfil: Perfil, onOpenPerfil: () -> Unit, onAjustes: () -> Unit, onBuscar: () -> Unit, conRolo: Boolean) {
+    val o = Onix.current
+    val p = o.palette
+    Row(Modifier.fillMaxWidth().height(56.dp).padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(40.dp).clickableSinOnda(onOpenPerfil), contentAlignment = Alignment.Center) { Avatar(perfil, 32.dp) }
+        Spacer(Modifier.width(8.dp))
+        OnixText(
+            "Biblioteca", size = 24.sp, color = p.textPrimary, align = TextAlign.Start, weight = FontWeight.ExtraBold,
+            letterSpacing = (-0.6).sp, maxLines = 1, numerosFijos = false, modifier = Modifier.weight(1f),
+        )
+        if (conRolo) BotonRoloBib(Modifier.padding(end = 4.dp))
+        Box(Modifier.size(48.dp).clickableSinOnda(onBuscar), contentAlignment = Alignment.Center) {
+            Icon(Icons.Outlined.Search, "Buscar en tu música", tint = p.textPrimary, modifier = Modifier.size(24.dp))
+        }
+        Box(Modifier.size(48.dp).clickableSinOnda(onAjustes), contentAlignment = Alignment.Center) {
+            Icon(Icons.Outlined.Tune, "Ajustes de la Biblioteca", tint = p.textPrimary, modifier = Modifier.size(24.dp))
+        }
+    }
+}
+
+/**
+ * Los filtros y la línea de orden; se quedan pegados arriba al bajar. Con un filtro elegido solo queda ése y una ✕
+ * para quitarlo. En canciones: el orden de siempre + aleatorio y play; en colecciones: Recientes / A–Z y lista o
+ * cuadrícula.
+ */
+@Composable
+internal fun FiltrosTodoJunto(
+    filtro: FiltroTodo?,
+    onFiltro: (FiltroTodo?) -> Unit,
+    orden: OrdenTodo,
+    onOrden: () -> Unit,
+    rejilla: Boolean,
+    onRejilla: () -> Unit,
+    /** Solo con canciones: el nombre del orden de canciones, cuántas, y qué hacer. */
+    ordenCanciones: String,
+    cuantas: Int,
+    onOrdenCanciones: () -> Unit,
+    onAleatorio: (() -> Unit)?,
+    onPlay: (() -> Unit)?,
+) {
+    val o = Onix.current
+    val p = o.palette
+    val e = o.biblioteca
+    Column(Modifier.aSangre(8.dp).background(p.background).padding(top = 8.dp, bottom = 8.dp)) {
+        LazyRow(contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (filtro != null) item(key = "quitar") {
+                Box(
+                    Modifier.size(32.dp).clip(CircleShape).border(1.dp, e.linea, CircleShape).clickableSinOnda { onFiltro(null) },
+                    contentAlignment = Alignment.Center,
+                ) { Icon(Icons.Outlined.Close, "Quitar el filtro", tint = p.textPrimary, modifier = Modifier.size(16.dp)) }
+            }
+            items(FiltroTodo.entries.filter { filtro == null || it == filtro }, key = { it.name }) { f ->
+                val elegido = f == filtro
+                val forma = RoundedCornerShape(16.dp)
+                Box(
+                    Modifier.height(32.dp).clip(forma)
+                        .then(if (elegido) Modifier.background(p.textPrimary, forma) else Modifier.border(1.dp, e.linea, forma))
+                        .clickableSinOnda { onFiltro(if (elegido) null else f) }.padding(horizontal = 16.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    OnixText(f.nombre, size = 14.sp, color = if (elegido) p.background else p.textPrimary,
+                        weight = if (elegido) FontWeight.SemiBold else FontWeight.Normal, numerosFijos = false)
+                }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(Modifier.fillMaxWidth().height(48.dp).padding(start = 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            val deCanciones = filtro?.deCanciones == true
+            Row(
+                Modifier.fillMaxHeight().clickableSinOnda(if (deCanciones) onOrdenCanciones else onOrden),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(IconosBib.orden, null, tint = p.textPrimary, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(8.dp))
+                OnixText(if (deCanciones) ordenCanciones else orden.nombre, size = 14.sp, color = p.textPrimary, weight = FontWeight.SemiBold, numerosFijos = false)
+                if (deCanciones) OnixText("  ·  $cuantas", size = 14.sp, color = p.textSecondary, numerosFijos = false)
+            }
+            Spacer(Modifier.weight(1f))
+            if (deCanciones) {
+                if (onAleatorio != null) Box(
+                    Modifier.size(40.dp).clip(CircleShape).background(e.lineaSuave).clickableSinOnda(onAleatorio),
+                    contentAlignment = Alignment.Center,
+                ) { Icon(IconosBib.aleatorio, "Aleatorio", tint = p.textPrimary, modifier = Modifier.size(18.dp)) }
+                if (onPlay != null) {
+                    Spacer(Modifier.width(8.dp))
+                    Box(Modifier.size(40.dp).clip(CircleShape).background(Color.White).tocableHundido(onPlay, 0.9f), contentAlignment = Alignment.Center) {
+                        Icon(IconosBib.play, "Reproducir todo", tint = Color(0xFF151417), modifier = Modifier.size(20.dp))
+                    }
+                }
+            } else {
+                Box(Modifier.size(40.dp).clickableSinOnda(onRejilla), contentAlignment = Alignment.Center) {
+                    Icon(if (rejilla) IconosBib.orden else Icons.Outlined.GridView, if (rejilla) "Ver en lista" else "Ver en cuadrícula",
+                        tint = p.textSecondary, modifier = Modifier.size(20.dp))
+                }
+            }
+        }
+    }
+}
+
+private val TINTA_FAVORITAS = Color(0xFF3B2A4F)
+private val TINTA_DESCARGAS = Color(0xFF1F3D34)
+
+/** El cuadro de cada cosa: Favoritas y Descargas en su color con ícono, playlists en mosaico, álbum, artista en círculo. */
+@Composable
+private fun CuadroElemento(el: ElementoBib, modifier: Modifier, iconoLado: Dp) {
+    val forma: Shape = if (el is ElementoBib.DeArtista) CircleShape else RoundedCornerShape(6.dp)
+    val linea = Onix.current.biblioteca.linea
+    when (el) {
+        is ElementoBib.Favoritas, is ElementoBib.Descargas -> {
+            val tinta = if (el is ElementoBib.Favoritas) TINTA_FAVORITAS else TINTA_DESCARGAS
+            Box(
+                modifier.clip(forma).background(Brush.linearGradient(listOf(tinta, Color(0xFF151417)), start = Offset.Zero, end = Offset.Infinite)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(if (el is ElementoBib.Favoritas) IconosBib.corazon else IconosRepro.descargar, null, tint = Color.White, modifier = Modifier.size(iconoLado))
+            }
+        }
+        is ElementoBib.DePlaylist -> {
+            val c = el.canciones
+            Box(modifier.clip(forma).background(linea)) {
+                if (c.size >= 4) Column(Modifier.fillMaxSize()) {
+                    c.take(4).chunked(2).forEach { par ->
+                        Row(Modifier.weight(1f).fillMaxWidth()) { par.forEach { s -> PortadaPlana(s, 48.dp, Modifier.weight(1f).fillMaxHeight()) } }
+                    }
+                } else if (c.isNotEmpty()) PortadaPlana(c.first(), 96.dp, Modifier.fillMaxSize())
+                else Icon(IconosRepro.cancion, null, tint = Onix.current.palette.textSecondary, modifier = Modifier.align(Alignment.Center).size(iconoLado))
+            }
+        }
+        is ElementoBib.DeAlbum -> Box(modifier.clip(forma).background(linea)) { el.g.canciones.firstOrNull()?.let { PortadaPlana(it, 96.dp, Modifier.fillMaxSize()) } }
+        is ElementoBib.DeArtista -> CaraArtista(el.nombre, el.g.canciones.firstOrNull(), modifier)
+    }
+}
+
+private fun subDe(el: ElementoBib): String = when (el) {
+    is ElementoBib.Favoritas -> "Playlist · " + nCanciones(el.cuantas)
+    is ElementoBib.Descargas -> nCanciones(el.cuantas) + " · sin conexión"
+    is ElementoBib.DePlaylist -> "Playlist · " + nCanciones(el.canciones.size)
+    is ElementoBib.DeAlbum -> "Álbum" + (el.g.sub.takeIf { it.isNotBlank() }?.let { " · $it" } ?: "")
+    is ElementoBib.DeArtista -> "Artista · " + nCanciones(el.g.canciones.size)
+}
+
+private fun nCanciones(n: Int) = if (n == 1) "1 canción" else "$n canciones"
+
+/** Un renglón de 64: cuadro de 48, nombre (con chincheta si está fijada) y qué es. */
+@Composable
+internal fun FilaElementoBib(el: ElementoBib, sonando: Boolean, onClick: () -> Unit, onLongClick: (() -> Unit)?) {
+    val o = Onix.current
+    val p = o.palette
+    val e = o.biblioteca
+    val fijada = el is ElementoBib.Favoritas || el is ElementoBib.Descargas || (el is ElementoBib.DePlaylist && el.fijada)
+    Row(
+        Modifier.fillMaxWidth().height(64.dp).clip(RoundedCornerShape(8.dp))
+            .then(if (sonando) Modifier.background(e.filaSonando) else Modifier)
+            .toqueSinOnda(onClick, onLongClick ?: {}).padding(horizontal = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        CuadroElemento(el, Modifier.size(48.dp), 22.dp)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (fijada) {
+                    Icon(IconosBib.pin, "Fijada", tint = e.verde, modifier = Modifier.size(12.dp))
+                    Spacer(Modifier.width(4.dp))
+                }
+                OnixText(el.nombre, size = 15.sp, color = p.textPrimary, weight = FontWeight.SemiBold, maxLines = 1,
+                    align = TextAlign.Start, numerosFijos = false, modifier = Modifier.weight(1f, fill = false))
+            }
+            Spacer(Modifier.height(2.dp))
+            OnixText(subDe(el), size = 13.sp, color = p.textSecondary, maxLines = 1, align = TextAlign.Start, numerosFijos = false)
+        }
+    }
+}
+
+/** Una celda de la cuadrícula de 3: cuadro, nombre y qué es. */
+@Composable
+internal fun CeldaElementoBib(el: ElementoBib, modifier: Modifier, onClick: () -> Unit, onLongClick: (() -> Unit)?) {
+    val o = Onix.current
+    val p = o.palette
+    val centrado = if (el is ElementoBib.DeArtista) TextAlign.Center else TextAlign.Start
+    Column(modifier.toqueSinOnda(onClick, onLongClick ?: {})) {
+        CuadroElemento(el, Modifier.fillMaxWidth().aspectRatio(1f), 32.dp)
+        Spacer(Modifier.height(8.dp))
+        OnixText(el.nombre, size = 13.sp, color = p.textPrimary, weight = FontWeight.SemiBold, maxLines = 1, align = centrado,
+            numerosFijos = false, modifier = Modifier.fillMaxWidth())
+        OnixText(subDe(el).substringBefore(" · "), size = 12.sp, color = p.textSecondary, maxLines = 1, align = centrado,
+            numerosFijos = false, modifier = Modifier.fillMaxWidth())
+    }
+}
