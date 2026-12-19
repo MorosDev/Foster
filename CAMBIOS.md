@@ -7,7 +7,7 @@ Release en GitHub (el workflow la recorta por el número de versión), así que 
 - **Biblioteca por dentro**: Favoritas, Playlists, Álbumes, Artistas y Descargas con el mismo estilo que la
   principal. Al bajar, el título se encoge a una barra arriba.
 - **Favoritas como diario**: ordenadas por cuándo les diste corazón (esta semana, por mes) y arriba "Lo último que te
-  gustó". Las que guardaste antes de esta versión van al final, en "Antes".
+  gustó". Las más viejas, de cuando Foster aún no guardaba la fecha, van al final en "Antes".
 - **Álbumes**: arriba el que más pones; abajo todos en cuadrícula, ordenados por última escucha, más escuchados o A–Z.
 - **Artistas**: los que sigues en círculos, artistas para ti con botón de Seguir y los tuyos en cuadrícula.
 
