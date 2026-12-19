@@ -197,7 +197,7 @@ internal fun PantallaMatches(
     c: Recomendacion?, numero: Int, total: Int, guardadas: Int, filtro: String, genero: Boolean, motivo: String,
     nombre: String, icono: ImageVector, muestra: MuestraMatch, salir: () -> Unit, abrir: (String) -> Unit,
     paraTi: () -> Unit, otraRonda: () -> Unit, atras: (() -> Unit)?, escuchar: () -> Unit, cola: () -> Unit,
-    confirmar: (Boolean) -> Unit,
+    confirmar: (Boolean) -> Unit, barras: WindowInsets = WindowInsets(0),
 ) {
     val o = Onix.current
     val foto = c?.let { rememberPortadaMix(it) }
@@ -208,7 +208,7 @@ internal fun PantallaMatches(
     fun elegir(direccion: Int) { if (salida == 0) salida = direccion }
     BoxWithConstraints(Modifier.fillMaxSize().background(Color(0xff121215)).background(
         Brush.verticalGradient(0f to tono.copy(alpha = .12f), .31f to tono.copy(alpha = .45f), .92f to Color.Transparent)
-    ).safeDrawingPadding(), contentAlignment = Alignment.TopCenter) {
+    ).windowInsetsPadding(WindowInsets.safeDrawing.union(barras)), contentAlignment = Alignment.TopCenter) {
         val corto = maxHeight < 735.dp
         val alto = maxHeight.coerceAtLeast(606.dp)
         Column(Modifier.widthIn(max = 460.dp).fillMaxWidth().verticalScroll(rememberScrollState())
