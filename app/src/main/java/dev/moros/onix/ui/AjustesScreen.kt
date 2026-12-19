@@ -479,7 +479,7 @@ fun AjustesScreen(
     }
 }
 
-const val VERSION_ONIX = "v4.0.0 · Foster"
+const val VERSION_ONIX = "v4.0.1 · Foster"
 
 @Composable
 private fun Espacio() = Spacer(Modifier.height(Onix.current.space(3)))

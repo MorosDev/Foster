@@ -75,7 +75,9 @@ val INFO_SERVICIOS: List<Pair<String, String>> = listOf(
     "LRCLIB" to "Las letras. Recibe título, artista y, a veces, álbum y duración de la canción. Si no la tiene, se busca en YouTube Music.",
     "MusicBrainz" to "Los géneros de tus artistas, para las recomendaciones. Recibe solo nombres de artistas, de fondo y sin prisa.",
     "Radio Browser" to "El directorio de radios en vivo. Recibe lo que buscas (género o nombre). Cada radio transmite desde su propio servidor.",
-    "Shazam" to "Solo cuando usas \"¿Qué suena?\": recibe una huella de unos segundos de lo que escucha el micrófono, no la grabación.",
+    "Apple Music" to "El Top México de Explorar (nombres y orden de las canciones). Recibe solo el pedido de la lista, nada tuyo.",
+    "Shazam" to "Cuando usas \"¿Qué suena?\": recibe una huella de unos segundos de lo que escucha el micrófono, no la grabación. " +
+        "Y el Top México si Apple Music no responde: ahí recibe solo el pedido de la lista.",
     "Página de Foster (Cloudflare)" to "Los links para compartir. Una canción va dentro del propio link; una playlist se guarda con su " +
         "nombre y sus canciones. También recibe los reportes de fallos que tú decidas mandar.",
     "GitHub" to "Las actualizaciones: una vez al día pregunta si hay versión nueva y de ahí se baja. Los reportes que mandas llegan ahí.",

@@ -22,6 +22,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.moros.onix.data.Recomendacion
+import dev.moros.onix.data.TopMexico
 import dev.moros.onix.theme.Onix
 import dev.moros.onix.theme.inicio
 
@@ -86,7 +87,7 @@ internal fun FilaHoja(c: Recomendacion, tocar: () -> Unit, menu: () -> Unit,
 internal fun ListaExplorar(
     titulo: String, detalle: String, canciones: List<Recomendacion>, cerrar: () -> Unit,
     tocar: (Int) -> Unit, menu: (Recomendacion) -> Unit,
-    renovar: (() -> Unit)? = null, numerar: Boolean = false, agregar: Boolean = false,
+    renovar: (() -> Unit)? = null, puestos: Map<String, TopMexico.Puesto>? = null, agregar: Boolean = false,
 ) {
     HojaExplorar(titulo, cerrar) {
         val estado = rememberLazyListState()
@@ -102,7 +103,7 @@ internal fun ListaExplorar(
             }
             items(canciones.size) { i ->
                 val c = canciones[i]
-                if (numerar) PuestoExplorar(c, i + 1, { tocar(i) }, { menu(c) })
+                if (puestos != null) PuestoExplorar(c, i + 1, puestos[c.clave]?.cambio, { tocar(i) }, { menu(c) })
                 else if (agregar) FilaHoja(c, { tocar(i) }, { menu(c) }, icono = Icons.Outlined.PlaylistAdd, accion = "Añadir a la cola ")
                 else FilaHoja(c, { tocar(i) }, { menu(c) })
             }

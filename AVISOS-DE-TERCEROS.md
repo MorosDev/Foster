@@ -44,6 +44,7 @@ Todas bajo la **SIL Open Font License 1.1**.
 | LRCLIB | Letras sincronizadas | Servicio comunitario gratuito; las letras son de sus autores |
 | Radio Browser | Directorio de radios | Servicio comunitario gratuito; cada emisora transmite desde su servidor |
 | YouTube / YouTube Music | Música, videos, búsquedas y fotos | Foster no está afiliado a YouTube ni a Google |
-| Shazam | Reconocer la canción que suena | Foster no está afiliado a Shazam |
+| Apple Music | Nombres y orden del Top México (feed público) | Solo nombres y orden, con su crédito; Foster no está afiliado a Apple |
+| Shazam | Reconocer la canción que suena; Top México de respaldo | Foster no está afiliado a Shazam |
 
 Lo que recibe cada servicio está en `PRIVACIDAD.md`.
