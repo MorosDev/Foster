@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
@@ -26,6 +25,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyHorizontalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -92,25 +92,36 @@ private class TuyoNuevo(
     val semana: Semana? = null,
     val haceUnAnio: List<Song> = emptyList(),
     val olvidadas: List<Pair<Song, Long>> = emptyList(),
+    val franja: List<Song> = emptyList(),
+    val nuevo: List<Pair<Song, Int>> = emptyList(),
+    val epocas: List<Epoca> = emptyList(),
+    val mes: TuMes? = null,
+    /** Para los accesos rápidos: tus artistas y álbumes con sus canciones, y la última vez que sonó cada canción. */
+    val artistas: List<Pair<String, List<Song>>> = emptyList(),
+    val albumes: List<Pair<String, List<Song>>> = emptyList(),
+    val ultima: Map<Long, Long> = emptyMap(),
 )
 
-/** "Tu semana en Foster": horas escuchadas en 7 días, el artista que más sonó y cuántos días seguidos llevas. */
-private class Semana(val horas: Float, val artista: String?, val racha: Int, val dias: List<Pair<String, Long>> = emptyList())
+/**
+ * "Tu semana en Foster": horas, canciones (las que sonaron de verdad) y nuevas (oídas por primera vez) en 7 días, las
+ * barritas por día y el artista que más sonó con su tiempo.
+ */
+private class Semana(
+    val horas: Float, val canciones: Int, val nuevas: Int, val artista: String?, val artistaMs: Long, val artistaCancion: Song?,
+    val dias: List<Pair<String, Long>> = emptyList(),
+)
 
 private const val DIA_MS = 24 * 60 * 60 * 1000L
 
-private fun semanaDe(r: List<Escucha>, ahora: Long = System.currentTimeMillis()): Semana? {
+private fun semanaDe(r: List<Escucha>, porId: Map<Long, Song>, ahora: Long = System.currentTimeMillis()): Semana? {
     val recientes = r.filter { ahora - it.inicio < 7 * DIA_MS }
     if (recientes.isEmpty()) return null
     val ms = recientes.sumOf { it.escuchadoMs }
-    val artista = recientes.filter { it.artista.isNotBlank() }.groupBy { artistaPrincipal(it.artista) }
-        .maxByOrNull { (_, l) -> l.sumOf { it.escuchadoMs } }?.key
-    // Racha: días seguidos (hasta hoy o hasta ayer) con algo escuchado.
-    val dias = r.map { diaDe(it.inicio) }.toHashSet()
-    var d = diaDe(ahora)
-    if (d !in dias) d -= 1
-    var racha = 0
-    while (d in dias) { racha++; d-- }
+    val delArtista = recientes.filter { it.artista.isNotBlank() }.groupBy { artistaPrincipal(it.artista) }
+        .maxByOrNull { (_, l) -> l.sumOf { it.escuchadoMs } }
+    val antes = r.filter { ahora - it.inicio >= 7 * DIA_MS }.map { it.id }.toHashSet()
+    val canciones = recientes.count { it.completa || it.escuchadoMs >= 30_000 }
+    val nuevas = recientes.map { it.id }.distinct().count { it !in antes }
     // Los 7 días (el último es hoy) con su inicial y lo escuchado, para las barritas.
     val porDia = recientes.groupBy { diaDe(it.inicio) }.mapValues { (_, l) -> l.sumOf { it.escuchadoMs } }
     val iniciales = arrayOf("D", "L", "M", "M", "J", "V", "S")
@@ -118,7 +129,10 @@ private fun semanaDe(r: List<Escucha>, ahora: Long = System.currentTimeMillis())
         val c = Calendar.getInstance().apply { timeInMillis = ahora - atras * DIA_MS }
         iniciales[c.get(Calendar.DAY_OF_WEEK) - 1] to (porDia[diaDe(c.timeInMillis)] ?: 0L)
     }
-    return Semana(ms / 3_600_000f, artista, racha, siete)
+    return Semana(
+        ms / 3_600_000f, canciones, nuevas, delArtista?.key, delArtista?.value?.sumOf { it.escuchadoMs } ?: 0L,
+        delArtista?.value?.groupingBy { it.id }?.eachCount()?.maxByOrNull { it.value }?.key?.let { porId[it] }, siete,
+    )
 }
 
 private fun diaDe(ms: Long): Long {
@@ -151,6 +165,8 @@ fun InicioOnix(
     onIrAExplorar: () -> Unit,
     onAbrirGrimorio: (() -> Unit)?,
     onOpenPerfil: () -> Unit,
+    /** Abre una playlist tuya (desde los accesos rápidos). */
+    onOpenPlaylist: (String) -> Unit = {},
     cargando: Boolean = false,
 ) {
     val o = Onix.current
@@ -166,11 +182,26 @@ fun InicioOnix(
         val r = registro.orEmpty()
         val todas = conInternet(r, porId)
         val ultima = r.groupBy { it.id }.mapValues { (_, l) -> l.maxOf { it.inicio } }
+        val veces = r.groupingBy { it.id }.eachCount()
+        val artistas = topArtistas(r, biblioteca, 8).map { n ->
+            n to todas.values.filter { artistaPrincipal(it.artist) == n }.sortedByDescending { veces[it.id] ?: 0 }
+        }.filter { it.second.isNotEmpty() }
+        // Álbumes con 2 o más canciones tuyas, el más reciente primero (un sencillo bajado trae su propio "álbum" de 1).
+        val albumes = biblioteca.filter { it.album.isNotBlank() && !it.album.equals("Download", true) }.groupBy { it.album }
+            .filterValues { it.size >= 2 }.entries.sortedByDescending { (_, l) -> l.maxOf { ultima[it.id] ?: 0L } }
+            .take(8).map { (n, l) -> n to l.sortedByDescending { veces[it.id] ?: 0 } }
         TuyoNuevo(
             top = masEscuchadas(r, todas),
-            semana = semanaDe(r),
+            semana = semanaDe(r, todas),
             haceUnAnio = haceUnAnio(r, porId),
             olvidadas = olvidadas(r, biblioteca).map { s -> s to (ultima[s.id] ?: (s.dateAdded * 1000)) },
+            franja = deLaFranja(r, todas, Franja.ahora()),
+            nuevo = nuevoQueTeGusto(r, todas),
+            epocas = epocasDe(r, todas),
+            mes = tuMesDe(r, todas),
+            artistas = artistas,
+            albumes = albumes,
+            ultima = ultima,
         )
     }
     val top = if (soloLocal) tuyo.top.filterNot { it.esRemota } else tuyo.top
@@ -209,6 +240,40 @@ fun InicioOnix(
     val estrenos = rememberAlEntrar(Estrenos.enMemoria) { it != null }.orEmpty().takeUnless { soloLocal }.orEmpty()
     LaunchedEffect(Unit) { if (ArtistasSeguidos.lista.isEmpty()) ArtistasSeguidos.cargar(context) }
     val seguidos = ArtistasSeguidos.lista
+
+    // Accesos rápidos: Favoritas (con la portada de la última favorita), Descargas (la última bajada) y lo tuyo.
+    LaunchedEffect(Unit) { dev.moros.onix.data.RecientesBib.cargar(context); FijadasPl.cargar(context) }
+    val accesos = remember(tuyo, mixes, playlists, favoritos, porId, dev.moros.onix.data.RecientesBib.ultimaFavorita, dev.moros.onix.data.DescargasOnix.ids, FijadasPl.ids) {
+        val favs = biblioteca.filter { it.id in favoritos }
+        val pls = playlists.filter { it.canciones.isNotEmpty() || it.carpeta != null }
+            .map { pl -> pl to (pl.canciones.mapNotNull { porId[it] } + if (pl.carpeta != null) biblioteca.filter { it.carpeta == pl.carpeta } else emptyList()).distinctBy { it.id } }
+            .filter { it.second.isNotEmpty() }
+            .sortedWith(compareByDescending<Pair<Playlist, List<Song>>> { it.first.id in FijadasPl.ids }.thenByDescending { (_, l) -> l.maxOf { tuyo.ultima[it.id] ?: 0L } })
+        armarAccesos(
+            favoritas = favs,
+            ultimaFavorita = dev.moros.onix.data.RecientesBib.ultimaFavorita?.let { porId[it] }?.takeIf { it.id in favoritos },
+            descargas = dev.moros.onix.data.DescargasOnix.ids.mapNotNull { porId[it] },
+            mixes = mixes, playlists = pls, artistas = tuyo.artistas, albumes = tuyo.albumes,
+            canciones = top.filterNot { it.esRemota },
+        )
+    }
+    val abrirAcceso: (Acceso) -> Unit = { a ->
+        when (a) {
+            is Acceso.Favoritas -> onOpenMix(Mix("favoritas", "Favoritas", "Las que tienen corazón", a.canciones))
+            is Acceso.Descargas -> onOpenMix(Mix("descargas", "Descargas", "Lo que Foster bajó a tu celular", a.canciones))
+            is Acceso.DePlaylist -> onOpenPlaylist(a.playlist.id)
+            is Acceso.DeMix -> onOpenMix(a.mix)
+            is Acceso.DeArtista -> onOpenMix(Mix("art:" + a.nombre, a.nombre, "Tus canciones de ${a.nombre}", a.canciones))
+            is Acceso.DeAlbum -> onOpenMix(Mix("alb:" + a.nombre, a.nombre, "Álbum · ${a.canciones.firstOrNull()?.artist.orEmpty()}", a.canciones))
+            is Acceso.DeCancion -> onPlay(listOf(a.cancion), 0)
+        }
+    }
+
+    // "Porque escuchas X": la primera fila de recomendaciones que sale de un artista tuyo (no "Más de X").
+    val porque = remember(filas) {
+        filas.orEmpty().firstOrNull { f -> !f.delMismo && f.artistaSemilla != null && f.canciones.count { it.ytId != null } >= 4 }
+            ?.let { f -> f.artistaSemilla!! to f.canciones.filter { it.ytId != null }.take(10).map { Remotas.registrar(it) } }
+    }.takeUnless { soloLocal }
 
     var refrescando by remember { mutableStateOf(false) }
     val lista = rememberLazyListState()
@@ -260,7 +325,7 @@ fun InicioOnix(
                     }
                 }
 
-                // 2 · El Grimorio de hoy: con las cartas de hoy va como su PRIMERA carta; sin ellas, su tarjeta.
+                // El Grimorio de hoy: con las cartas de hoy va como su PRIMERA carta; sin ellas, su tarjeta.
                 if (hoy.isEmpty()) onAbrirGrimorio?.let { abrir ->
                     item(key = "grimorio") {
                         Column {
@@ -270,67 +335,116 @@ fun InicioOnix(
                     }
                 }
 
-                // Rolo, el DJ (beta): la muestra también usa archivos locales.
-                if (listo) item(key = "rolo") {
-                    Column {
-                        Spacer(Modifier.height(24.dp))
-                        CartaRoloInicio(top.filterNot { it.esRemota }.take(3), Modifier.padding(horizontal = 16.dp))
-                    }
+                // Accesos rápidos: píldoras en páginas que se deslizan.
+                if (accesos.size >= 4) itemSuave(key = "accesos") {
+                    TituloSeccion("Accesos rápidos")
+                    AccesosRapidos(accesos, abrirAcceso)
                 }
 
-                // 3 · Tus mixes.
+                // Rolo, el DJ (beta).
+                if (listo) itemSuave(key = "rolo") {
+                    TituloSeccion("Rolo, tu DJ")
+                    CartaRoloNueva(tuyo.artistas.take(3).map { (n, l) -> n to l.firstOrNull() }, Modifier.padding(horizontal = 16.dp))
+                }
+
+                // Tus mixes, en carta.
                 if (listo && mixes.isNotEmpty()) itemSuave(key = "mixes") { EntraAlVer("mixes", vistas) {
-                    TituloInicio("Tus mixes")
-                    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                        items(mixes, key = { it.id }) { m -> TarjetaMixFranja(m, onClick = { onOpenMix(m) }) }
+                    TituloSeccion("Tus mixes", "Los arma Foster con lo que escuchas")
+                    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        items(mixes, key = { it.id }) { m -> TarjetaMixCarta(m, onClick = { onOpenMix(m) }) }
                     }
                 } }
 
-                // 4 · Volver a escuchar: rejilla de 3 filas que se desliza (caben 9 sin bajar).
+                // Para esta mañana / tarde / noche: lo que sueles poner a esta hora.
+                if (tuyo.franja.size >= 3) itemSuave(key = "franja") { EntraAlVer("franja", vistas) {
+                    TituloSeccion(Franja.ahora().titulo, "Lo que sueles poner a esta hora")
+                    tuyo.franja.forEachIndexed { i, s ->
+                        FilaInicio(s, s.artist, sonando = player.song?.id == s.id, onClick = { onPlay(tuyo.franja, i) }, onMantener = { onSongMenu(s) })
+                    }
+                } }
+
+                // Volver a escuchar: rejilla de 3 filas que se desliza.
                 if (top.size >= 3) itemSuave(key = "volver") { EntraAlVer("volver", vistas) {
-                    TituloInicio("Volver a escuchar", "Ver todo") {
+                    TituloSeccion("Volver a escuchar", accion = "Ver todo") {
                         onOpenMix(Mix("volver", "Volver a escuchar", "Lo que más pones en Foster", top))
                     }
                     VolverAEscuchar(top.take(18), player, onPlay, onSongMenu)
                 } }
 
-                // 5 · Tu semana en Foster.
+                // Porque escuchas X.
+                porque?.let { (artista, canciones) ->
+                    itemSuave(key = "porque") { EntraAlVer("porque", vistas) {
+                        CabezaPorqueEscuchas(artista, tuyo.artistas.firstOrNull { it.first == artista }?.second?.firstOrNull())
+                        LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            itemsIndexed(canciones, key = { _, s -> "pq-" + s.id }) { i, s -> TarjetaCancion(s, onClick = { onPlay(canciones, i) }, onMantener = { onSongMenu(s) }) }
+                        }
+                    } }
+                }
+
+                // Tu semana en Foster.
                 tuyo.semana?.let { s ->
                     itemSuave(key = "semana") { EntraAlVer("semana", vistas) {
-                        TituloInicio("Tu semana en Foster")
+                        TituloSeccion("Tu semana en Foster", "Los últimos 7 días")
                         TuSemana(s)
                     } }
                 }
 
-                // 6 · Estrenos de tus artistas.
+                // Lo nuevo que te gustó.
+                if (tuyo.nuevo.size >= 2) itemSuave(key = "nuevo") { EntraAlVer("nuevo", vistas) {
+                    TituloSeccion("Lo nuevo que te gustó", "Lo descubriste hace poco y lo repites")
+                    val canciones = tuyo.nuevo.map { it.first }
+                    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        itemsIndexed(tuyo.nuevo, key = { _, n -> "nv-" + n.first.id }) { i, (s, v) ->
+                            TarjetaCancion(s, "$v veces", onClick = { onPlay(canciones, i) }, onMantener = { onSongMenu(s) })
+                        }
+                    }
+                } }
+
+                // Estrenos de tus artistas.
                 if (estrenos.isNotEmpty()) itemSuave(key = "estrenos") { EntraAlVer("estrenos", vistas) {
-                    TituloInicio("Estrenos de tus artistas")
+                    TituloSeccion("Estrenos de tus artistas")
                     LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         items(estrenos, key = { "es-" + (it.lista.album ?: it.lista.id) }) { es -> TarjetaEstreno(es) { onAbrirEstreno(es.lista) } }
                     }
                 } }
 
-                // 7 · Hace un año.
-                if (tuyo.haceUnAnio.isNotEmpty()) itemSuave(key = "anio") { EntraAlVer("anio", vistas) {
-                    TituloInicio("Hace un año")
-                    HaceUnAnio(tuyo.haceUnAnio) { onPlay(tuyo.haceUnAnio, 0) }
+                // Tus épocas.
+                if (tuyo.epocas.isNotEmpty()) itemSuave(key = "epocas") { EntraAlVer("epocas", vistas) {
+                    TituloSeccion("Tus épocas", "Lo que más sonaba en cada temporada")
+                    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        items(tuyo.epocas, key = { "ep-" + it.nombre }) { ep -> TarjetaEpoca(ep) { onPlay(ep.canciones, 0) } }
+                    }
                 } }
 
-                // 8 · Olvidadas.
+                // Hace un año.
+                if (tuyo.haceUnAnio.isNotEmpty()) itemSuave(key = "anio") { EntraAlVer("anio", vistas) {
+                    TituloSeccion("Hace un año")
+                    HaceUnAnioFoto(tuyo.haceUnAnio) { onPlay(tuyo.haceUnAnio, 0) }
+                } }
+
+                // Tu mes.
+                tuyo.mes?.let { m ->
+                    itemSuave(key = "mes") { EntraAlVer("mes", vistas) {
+                        TituloSeccion("Tu ${m.nombre}", "Va del 1 al ${m.dia}")
+                        val canciones = m.top.mapNotNull { (n, _) -> tuyo.artistas.firstOrNull { it.first == n }?.second?.take(5) }.flatten()
+                        TarjetaTuMes(m) { if (canciones.isNotEmpty()) onPlay(canciones, 0) }
+                    } }
+                }
+
+                // Hace mucho no suenan (las olvidadas).
                 if (tuyo.olvidadas.size >= 3) itemSuave(key = "olvidadas") { EntraAlVer("olvidadas", vistas) {
                     val canciones = tuyo.olvidadas.map { it.first }
-                    TituloInicio("Olvidadas", "Ver todas") {
-                        onOpenMix(Mix("olvidadas", "Olvidadas", "Canciones tuyas que no pones hace mucho", canciones))
+                    TituloSeccion("Hace mucho no suenan", "Canciones tuyas que dejaste de poner", "Ver todo") {
+                        onOpenMix(Mix("olvidadas", "Hace mucho no suenan", "Canciones tuyas que no pones hace mucho", canciones))
                     }
-                    tuyo.olvidadas.take(3).forEachIndexed { i, (s, cuando) ->
-                        FilaInicio(s, "${s.artist} · ${haceCuanto(cuando)}", sonando = player.song?.id == s.id,
-                            onClick = { onPlay(canciones, i) }, onMantener = { onSongMenu(s) })
+                    tuyo.olvidadas.take(4).forEachIndexed { i, (s, cuando) ->
+                        FilaOlvidada(s, haceCuanto(cuando), sonando = player.song?.id == s.id, onClick = { onPlay(canciones, i) }, onMantener = { onSongMenu(s) })
                     }
                 } }
 
-                // 9 · Artistas que sigues.
+                // Artistas que sigues.
                 if (seguidos.isNotEmpty()) itemSuave(key = "seguidos") { EntraAlVer("seguidos", vistas) {
-                    TituloInicio("Artistas que sigues")
+                    TituloSeccion("Artistas que sigues")
                     LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                         items(seguidos, key = { "s-" + it.nombre }) { a ->
                             val ar = ArtistaRecomendado(a.nombre, a.canal, emptyList())
@@ -338,6 +452,10 @@ fun InicioOnix(
                         }
                     }
                 } }
+
+                if (listo && biblioteca.isNotEmpty()) item(key = "fin") {
+                    OnixText("Eso es todo por hoy.", size = o.text(13), color = e.tenue, modifier = Modifier.fillMaxWidth().padding(top = 48.dp))
+                }
 
                 if (listo && biblioteca.isEmpty() && !cargando) itemSuave(key = "sin-musica") {
                     Spacer(Modifier.height(24.dp))
@@ -364,14 +482,14 @@ private fun FirmaInicio(perfil: Perfil, onOpenPerfil: () -> Unit) {
     val fecha = remember {
         SimpleDateFormat("EEEE, d 'de' MMMM", Locale("es", "MX")).format(Date()).replaceFirstChar { it.uppercase() }
     }
-    Box(Modifier.fillMaxWidth().height(80.dp).padding(horizontal = 8.dp)) {
+    Box(Modifier.fillMaxWidth().height(96.dp).padding(horizontal = 8.dp)) {
         Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
-            // La firma: 44 de alto; el ancho sale de su propia proporción.
+            // El logo: 56 de alto; el ancho sale de su propia proporción.
             androidx.compose.foundation.Image(
-                androidx.compose.ui.res.painterResource(dev.moros.onix.R.drawable.firma_onix),
+                androidx.compose.ui.res.painterResource(dev.moros.onix.R.drawable.firma_foster),
                 contentDescription = "Foster",
                 colorFilter = if (e.oscuro) null else androidx.compose.ui.graphics.ColorFilter.tint(e.texto),
-                modifier = Modifier.height(44.dp),
+                modifier = Modifier.height(56.dp),
             )
             Spacer(Modifier.height(4.dp))
             OnixText(fecha, size = o.text(13), color = e.tenue, weight = FontWeight.SemiBold, numerosFijos = false)
@@ -397,20 +515,6 @@ private fun EntraAlVer(clave: String, vistas: HashSet<String>, contenido: @Compo
         }
     }
     Column(Modifier.graphicsLayer { alpha = avance.value; translationY = (1f - avance.value) * 24.dp.toPx() }) { contenido() }
-}
-
-/** Título de sección: 20 ExtraBold a la izquierda, y a la derecha "Ver todo" si hay a dónde ir. 32 de aire arriba. */
-@Composable
-private fun TituloInicio(texto: String, accion: String? = null, onAccion: (() -> Unit)? = null) {
-    val o = Onix.current
-    val e = Onix.inicio
-    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 32.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        OnixText(texto, size = o.text(20), color = e.texto, weight = FontWeight.ExtraBold, letterSpacing = (-0.4).sp,
-            align = TextAlign.Start, numerosFijos = false, modifier = Modifier.weight(1f))
-        if (accion != null && onAccion != null) {
-            OnixText(accion, size = o.text(13), color = e.tenue, weight = FontWeight.Bold, modifier = Modifier.clickableSinOnda(onAccion).padding(vertical = 8.dp))
-        }
-    }
 }
 
 /**
@@ -453,7 +557,7 @@ private fun ParaTiHoy(
     Column(
         Modifier.drawBehind {
             // Resplandor bajo las cartas (no pinta la pantalla): centrado en la carta, se apaga hacia afuera y hacia abajo.
-            val centro = androidx.compose.ui.geometry.Offset(size.width / 2f, 80.dp.toPx() + alto.toPx() * 0.55f)
+            val centro = androidx.compose.ui.geometry.Offset(size.width / 2f, 96.dp.toPx() + alto.toPx() * 0.55f)
             drawRect(Brush.radialGradient(listOf(luz, luz.copy(alpha = 0f)), center = centro, radius = size.width * 0.95f))
         },
     ) {
@@ -589,34 +693,6 @@ internal fun luzDe(c: Color, oscuro: Boolean): Color {
     return if (oscuro) Color.hsl(hsv[0], 0.3f, 0.3f, alpha = 0.28f) else Color.hsl(hsv[0], 0.35f, 0.72f, alpha = 0.22f)
 }
 
-/**
- * Un mix con portada "Franja": las portadas de sus canciones y, abajo, una franja de
- * color (su propio tono, sacado del nombre) con el nombre en letra antigua y "Mix de Foster". Debajo, la descripción.
- */
-@Composable
-private fun TarjetaMixFranja(m: Mix, onClick: () -> Unit) {
-    val o = Onix.current
-    val e = Onix.inicio
-    val forma = RoundedCornerShape(16.dp)
-    val tono = remember(m.id) { ((m.id.hashCode() % 360) + 360) % 360 }.toFloat()
-    Column(Modifier.width(152.dp).tocableHundido(onClick, hundir = 0.96f)) {
-        Box(Modifier.size(152.dp).clip(forma)) {
-            PlaylistCover(m.comoPlaylist(), m.canciones, size = 152.dp, plana = true)
-            Column(
-                Modifier.align(Alignment.BottomStart).fillMaxWidth().height(56.dp)
-                    .background(Color.hsl(tono, 0.3f, 0.2f, alpha = 0.92f)).padding(horizontal = 12.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.Center,
-            ) {
-                OnixText(m.nombre, size = 20.sp, color = Color(0xFFF6F1EA), fontOverride = CormorantGaramond, weight = FontWeight.SemiBold,
-                    align = TextAlign.Start, numerosFijos = false, modifier = Modifier.fillMaxWidth())
-                OnixText("Mix de Foster", size = o.text(11), color = Color(0xA8F6F1EA), align = TextAlign.Start, modifier = Modifier.fillMaxWidth())
-            }
-        }
-        Spacer(Modifier.height(8.dp))
-        OnixText(m.descripcion, size = o.text(12), color = e.tenue, align = TextAlign.Start, maxLines = 2, numerosFijos = false, modifier = Modifier.fillMaxWidth())
-    }
-}
-
 /** Volver a escuchar: 3 filas que se deslizan a los lados; cada columna mide casi el ancho (se asoma la siguiente). */
 @Composable
 private fun VolverAEscuchar(canciones: List<Song>, player: PlayerState, onPlay: (List<Song>, Int) -> Unit, onMenu: (Song) -> Unit) {
@@ -655,42 +731,55 @@ private fun FilaInicio(s: Song, linea: String, sonando: Boolean, conMargen: Bool
     }
 }
 
-/** Tres números: horas en 7 días, tu artista de la semana y tu racha de días seguidos. */
+/** Tu semana: horas, canciones y nuevas; las 7 barritas (hoy resaltada) y abajo tu artista de la semana. */
 @Composable
 private fun TuSemana(s: Semana) {
     val o = Onix.current
     val e = Onix.inicio
-    val forma = RoundedCornerShape(16.dp)
-    val horas = if (s.horas < 1f) "${(s.horas * 60).toInt()} min" else "${s.horas.toInt()} h"
-    Column(Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(forma).background(e.tarjeta).border(1.dp, e.linea, forma).padding(vertical = 16.dp)) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        listOf(horas to "escuchadas", (s.artista ?: "—") to "tu artista", "${s.racha} ${if (s.racha == 1) "día" else "días"}" to "de racha").forEachIndexed { i, (valor, que) ->
-            if (i > 0) Box(Modifier.width(1.dp).height(40.dp).background(e.linea))
-            Column(Modifier.weight(1f).padding(horizontal = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                OnixText(valor, size = o.text(20), color = e.texto, weight = FontWeight.ExtraBold, letterSpacing = (-0.4).sp, numerosFijos = false, modifier = Modifier.fillMaxWidth())
-                Spacer(Modifier.height(2.dp))
-                OnixText(que, size = o.text(12), color = e.tenue, numerosFijos = false, modifier = Modifier.fillMaxWidth())
+    val horas = if (s.horas < 1f) "${(s.horas * 60).toInt()} min" else String.format(Locale("es", "MX"), "%.1f h", s.horas)
+    Column(Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(e.tarjeta).padding(16.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            listOf(horas to "escuchando", "${s.canciones}" to "canciones", "${s.nuevas}" to "nuevas").forEach { (valor, que) ->
+                Column(Modifier.weight(1f)) {
+                    OnixText(valor, size = 24.sp, color = e.texto, weight = FontWeight.Bold, letterSpacing = (-0.5).sp, align = TextAlign.Start)
+                    OnixText(que, size = o.text(13), color = e.tenue, align = TextAlign.Start)
+                }
             }
         }
-    }
-    // Los 7 días en barritas (hoy, la última, resaltada).
-    if (s.dias.isNotEmpty()) {
-        val max = s.dias.maxOf { it.second }.coerceAtLeast(1L)
-        Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp).fillMaxWidth().height(72.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            s.dias.forEachIndexed { i, (inicial, ms) ->
-                val hoy = i == s.dias.lastIndex
-                Column(Modifier.weight(1f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
-                    Box(
-                        Modifier.fillMaxWidth().height((52f * ms / max).coerceAtLeast(4f).dp).clip(RoundedCornerShape(4.dp))
-                            .background(if (hoy) e.principal else e.texto.copy(alpha = 0.16f)),
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    OnixText(inicial, size = o.text(11), color = if (hoy) e.texto else e.tenue, weight = FontWeight.Bold)
+        if (s.dias.isNotEmpty()) {
+            val max = s.dias.maxOf { it.second }.coerceAtLeast(1L)
+            Row(Modifier.padding(top = 16.dp).fillMaxWidth().height(72.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                s.dias.forEachIndexed { i, (inicial, ms) ->
+                    val hoy = i == s.dias.lastIndex
+                    Column(Modifier.weight(1f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
+                        Box(Modifier.fillMaxWidth().height((50f * ms / max).coerceAtLeast(6f).dp).clip(RoundedCornerShape(4.dp))
+                            .background(if (hoy) e.texto else e.linea))
+                        Spacer(Modifier.height(6.dp))
+                        OnixText(inicial, size = o.text(11), color = e.tenue, weight = FontWeight.SemiBold)
+                    }
+                }
+            }
+        }
+        s.artista?.let { a ->
+            Spacer(Modifier.height(16.dp))
+            Box(Modifier.fillMaxWidth().height(1.dp).background(e.linea))
+            Spacer(Modifier.height(16.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                CaraArtista(a, s.artistaCancion, Modifier.size(40.dp))
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    OnixText("Tu artista de la semana", size = o.text(12), color = e.tenue, weight = FontWeight.SemiBold, align = TextAlign.Start)
+                    OnixText("$a · ${duracionHumana(s.artistaMs)}", size = o.text(15), color = e.texto, weight = FontWeight.Bold,
+                        align = TextAlign.Start, numerosFijos = false, modifier = Modifier.fillMaxWidth())
                 }
             }
         }
     }
-    }
+}
+
+private fun duracionHumana(ms: Long): String {
+    val min = ms / 60_000
+    return if (min < 60) "$min min" else if (min % 60 == 0L) "${min / 60} h" else "${min / 60} h ${min % 60} min"
 }
 
 /** Un estreno en tarjeta ancha (280 × 160): portada, "NUEVO", título en letra antigua y artista · año. */
@@ -711,39 +800,6 @@ private fun TarjetaEstreno(es: Estrenos.Estreno, onClick: () -> Unit) {
             OnixText(es.lista.titulo, size = 26.sp, color = e.sobreFoto, fontOverride = CormorantGaramond, weight = FontWeight.SemiBold,
                 align = TextAlign.Start, numerosFijos = false, modifier = Modifier.width(248.dp))
             OnixText(listOfNotNull(es.artista, es.lista.anio).joinToString(" · "), size = o.text(13), color = e.sobreFotoTenue, align = TextAlign.Start, numerosFijos = false)
-        }
-    }
-}
-
-/** Lo que escuchabas este mismo día hace un año: tres portadas encimadas y la fecha. Tocar = suenan. */
-@Composable
-private fun HaceUnAnio(canciones: List<Song>, onClick: () -> Unit) {
-    val o = Onix.current
-    val e = Onix.inicio
-    val forma = RoundedCornerShape(16.dp)
-    val fecha = remember {
-        SimpleDateFormat("d 'de' MMMM 'de' yyyy", Locale("es", "MX")).format(Date(System.currentTimeMillis() - 365 * DIA_MS))
-    }
-    Row(
-        Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(forma).background(e.tarjeta).border(1.dp, e.linea, forma)
-            .tocableHundido(onClick, 0.98f).padding(16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.size(88.dp)) {
-            canciones.take(3).forEachIndexed { i, s ->
-                Box(Modifier.offset((i * 12).dp, (i * 10).dp).graphicsLayer { rotationZ = (i - 1) * 8f }.border(3.dp, e.texto, RoundedCornerShape(8.dp)).padding(3.dp)) {
-                    ArtThumb(s, 56.dp)
-                }
-            }
-        }
-        Spacer(Modifier.width(16.dp))
-        Column(Modifier.weight(1f)) {
-            OnixText(fecha, size = 22.sp, color = e.texto, fontOverride = CormorantGaramond, weight = FontWeight.SemiBold, align = TextAlign.Start,
-                maxLines = 2, numerosFijos = false, modifier = Modifier.fillMaxWidth())
-            Spacer(Modifier.height(4.dp))
-            val primera = canciones.first()
-            OnixText("Ese día escuchabas ${canciones.size} ${if (canciones.size == 1) "canción" else "canciones"}; la que más, «${primera.title}».",
-                size = o.text(13), color = e.tenue, align = TextAlign.Start, maxLines = 3, numerosFijos = false, modifier = Modifier.fillMaxWidth())
         }
     }
 }

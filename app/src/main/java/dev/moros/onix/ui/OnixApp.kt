@@ -1399,6 +1399,7 @@ fun OnixApp(
                                 onIrAExplorar = { irA(Pestana.EXPLORAR) },
                                 onAbrirGrimorio = { grimorioAbierto = true },
                                 onOpenPerfil = { showPerfil = true },
+                                onOpenPlaylist = { abierta = it },
                                 cargando = songs == null,
                             )
                             Pestana.EXPLORAR -> DescubrirScreen(

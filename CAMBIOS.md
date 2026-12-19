@@ -3,6 +3,16 @@
 Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>` se publica sola como descripción de su
 Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
 
+## 4.2.0 — 19 dic 2026
+- **Inicio nuevo**, más largo y con el logo nuevo de Foster arriba.
+- **Accesos rápidos**: Favoritas, Descargas y lo que más pones (playlists, mixes, artistas, álbumes y canciones) en
+  píldoras, en 3 páginas que se deslizan.
+- **Rolo** con su propia carta: te dice qué te va a poner antes de prenderlo.
+- **Tus mixes** con portada nueva.
+- Secciones nuevas: lo que sueles poner a esta hora (mañana, tarde, noche o madrugada), "Porque escuchas…", lo nuevo
+  que te gustó, tus épocas (lo que más sonaba cada temporada), tu mes y "Hace mucho no suenan".
+- "Tu semana" y "Hace un año" con otro diseño.
+
 ## 4.1.2 — 19 dic 2026
 - Rolo ahora es un botón arriba en la Biblioteca, junto a ajustes y tu perfil: se pone blanco y sus barras se mueven
   mientras está sonando. Tócalo para prenderlo o, si ya suena, para pedirle algo.
