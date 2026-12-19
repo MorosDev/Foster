@@ -42,7 +42,7 @@ object InnerTube {
     const val SOLO_PLAYLISTS = "Eg-KAQwIABAAGAAgACgBMABqChAEEAUQAxAKEAk="
     const val SOLO_ARTISTAS = "Eg-KAQwIABAAGAAgASgAMABqChAEEAUQAxAKEAk="
 
-    private fun llamar(endpoint: String, que: String, pais: String = "MX", cuerpo: JsonObjectBuilder.() -> Unit): JsonObject? = try {
+    private fun llamar(endpoint: String, que: String, pais: String = "MX", extra: String = "", cuerpo: JsonObjectBuilder.() -> Unit): JsonObject? = try {
         NewPipeYt.asegurarInicio()
         val version = YoutubeParsingHelper.getYoutubeMusicClientVersion()
         val datos = buildJsonObject {
@@ -59,7 +59,7 @@ object InnerTube {
             cuerpo()
         }
         val r = NewPipe.getDownloader().postWithContentTypeJson(
-            "$BASE$endpoint?prettyPrint=false", YoutubeParsingHelper.getYoutubeMusicHeaders(), datos.toString().toByteArray(),
+            "$BASE$endpoint?prettyPrint=false$extra", YoutubeParsingHelper.getYoutubeMusicHeaders(), datos.toString().toByteArray(),
         )
         if (r.responseCode() !in 200..299) {
             EstadoFuentes.mal(EstadoFuentes.Fuente.INNERTUBE, "$que: HTTP ${r.responseCode()}")
@@ -288,6 +288,43 @@ object InnerTube {
         )
     }
 
+    /**
+     * El token para pedir la siguiente página de la repisa de canciones. Se busca DENTRO de la repisa: la página
+     * trae otra continuación (la de "Sugerencias", debajo) que no son canciones de la lista.
+     * [conUrl] = token viejo (nextContinuationData), que va en la dirección y no en el cuerpo.
+     */
+    private fun siguientePagina(r: JsonObject): Pair<String, Boolean>? {
+        val repisa: JsonElement = buscarTodas(r, "musicPlaylistShelfRenderer").firstOrNull()
+            ?: buscarTodas(r, "musicShelfRenderer").firstOrNull()
+            ?: buscarTodas(r, "musicPlaylistShelfContinuation").firstOrNull()
+            ?: buscarTodas(r, "musicShelfContinuation").firstOrNull()
+            ?: (r["onResponseReceivedActions"] ?: return null)
+        buscarTodas(repisa, "continuationCommand").firstNotNullOfOrNull { it.str("token") }?.let { return it to false }
+        buscarTodas(repisa, "nextContinuationData").firstNotNullOfOrNull { it.str("continuation") }?.let { return it to true }
+        return null
+    }
+
+    /**
+     * TODAS las canciones de una playlist, página por página (YouTube Music da unas 100 por vuelta). [alPaso] recibe
+     * lo que va juntando para enseñarlo mientras llega lo demás. null = ni la primera página salió.
+     */
+    private fun cancionesTodasCrudo(id: String, tope: Int, alPaso: (List<Recomendacion>) -> Unit): List<Recomendacion>? {
+        var r = pedir("VL$id") ?: return null
+        val todas = LinkedHashMap<String, Recomendacion>()
+        var vueltas = 0
+        while (true) {
+            val antes = todas.size
+            cancionesDe(r).forEach { c -> todas.putIfAbsent(c.ytId ?: c.clave, c) }
+            if (todas.size > antes) alPaso(todas.values.toList())
+            // Una página sin nada nuevo = YouTube ya repite: se corta (y nunca más de 40 vueltas).
+            if (todas.size >= tope || todas.size == antes && vueltas > 0 || ++vueltas >= 40) break
+            val (token, conUrl) = siguientePagina(r) ?: break
+            r = (if (conUrl) llamar("browse", "lista $id (página ${vueltas + 1})", extra = "&ctoken=$token&continuation=$token&type=next") {}
+            else llamar("browse", "lista $id (página ${vueltas + 1})") { put("continuation", token) }) ?: break
+        }
+        return todas.values.take(tope)
+    }
+
     /** Un álbum (por su "MPREb…"): sus canciones en orden, con la portada del álbum, y su año. null = falló. */
     private fun albumCrudo(browseId: String): ListaYt? {
         val p = pedir(browseId) ?: return null
@@ -359,8 +396,10 @@ object InnerTube {
         val nombre: String,
         val canal: String,
         val foto: String?,
-        /** Sus canciones principales (hasta 50, para "Reproducir" y "Ver todas"). */
+        /** Sus canciones principales (la primera página; las demás se leen con [cancionesTodas]). */
         val canciones: List<Recomendacion>,
+        /** La lista con TODAS sus canciones ("Ver todo" de su repisa), si la tiene. */
+        val listaCanciones: String? = null,
         val albumes: List<ListaYt>,
         val sencillos: List<ListaYt>,
         /** "Los fans también escuchan". */
@@ -399,10 +438,12 @@ object InnerTube {
         val p = pedir(canal) ?: return null
         val h = encabezado(p) ?: return null
         val nombre = texto(h["title"]) ?: return null
-        // Canciones principales: las de su primera repisa; si tiene "Ver todo", se lee esa lista (hasta 50).
+        // Canciones principales: las de su primera repisa. Si tiene "Ver todo", aquí solo se lee la primera página
+        // de esa lista (para abrir rápido); el resto lo pide la pantalla con cancionesTodas.
         val repisa = buscarTodas(p, "musicShelfRenderer").firstOrNull()
         val principales = repisa?.let { cancionesDe(it) }.orEmpty()
-        val todas = repisa?.let { primerTexto(it, "browseId") }?.takeIf { it.startsWith("VL") }?.let { lista(it.removePrefix("VL"), 50)?.canciones }
+        val listaCanciones = repisa?.let { primerTexto(it, "browseId") }?.takeIf { it.startsWith("VL") }?.removePrefix("VL")
+        val todas = listaCanciones?.let { lista(it, 200)?.canciones }
         val albumes = mutableListOf<ListaYt>()
         val sencillos = mutableListOf<ListaYt>()
         val parecidos = mutableListOf<ArtistaYt>()
@@ -425,6 +466,7 @@ object InnerTube {
             canal = canal,
             foto = imagen(h)?.let { portada(it, null) },
             canciones = (todas ?: principales).ifEmpty { principales },
+            listaCanciones = listaCanciones,
             albumes = albumes.distinctBy { it.album },
             sencillos = sencillos.distinctBy { it.album },
             parecidos = parecidos.filter { it.canal != canal }.distinctBy { it.canal },
@@ -605,6 +647,8 @@ object InnerTube {
     fun listas(browseId: String, params: String? = null): List<ListaYt>? = seguro("listas") { listasCrudo(browseId, params) }
     fun buscarListas(texto: String, cuantas: Int): List<ListaYt>? = seguro("buscarListas") { buscarListasCrudo(texto, cuantas) }
     fun artista(canal: String): PaginaArtista? = seguro("artista") { artistaCrudo(canal) }
+    fun cancionesTodas(id: String, tope: Int = 2000, alPaso: (List<Recomendacion>) -> Unit = {}): List<Recomendacion>? =
+        seguro("cancionesTodas") { cancionesTodasCrudo(id, tope, alPaso) }
     fun buscarArtista(nombre: String): ArtistaYt? = seguro("buscarArtista") { buscarArtistaCrudo(nombre) }
     fun buscarVarios(texto: String): Varios? = seguro("buscarVarios") { buscarVariosCrudo(texto) }
     fun listasDeAnimo(nombre: String): List<ListaYt>? = seguro("listasDeAnimo") { listasDeAnimoCrudo(nombre) }

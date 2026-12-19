@@ -329,6 +329,33 @@ fun LibraryScreen(
             albumesTodos, artistasTodos, ultimaPorId, seguidosNombres.map { normalizar(it.nombre) }.toSet(),
         )
     }
+    val continuar = remember(playlists, albumesTodos, fijadas, escuchas) {
+        sigueDondeTeQuedaste(playlists, cancionesDe, albumesTodos, fijadas, escuchas)
+    }
+    var ordenPlTodo by remember { mutableStateOf(OrdenPlTodo.RECIENTES) }
+    var ordenAlTodo by remember { mutableStateOf(OrdenAlbumes.RECIENTES) }
+    var ordenArtTodo by remember { mutableStateOf(OrdenArtTodo.MAS) }
+    val oidoDe: (Grupo) -> Long = { g -> g.canciones.sumOf { oidoPorCancion[it.id] ?: 0L } }
+    val albumesFiltro = remember(albumesTodos, ordenAlTodo, oidoPorCancion) {
+        when (ordenAlTodo) {
+            OrdenAlbumes.RECIENTES -> albumesTodos
+            OrdenAlbumes.MAS -> albumesTodos.sortedByDescending(oidoDe)
+            OrdenAlbumes.AZ -> albumesTodos.sortedBy { normalizar(it.nombre) }
+        }
+    }
+    val artistasFiltro = remember(artistasTodos, ordenArtTodo, oidoPorCancion) {
+        when (ordenArtTodo) {
+            OrdenArtTodo.MAS -> artistasTodos.sortedWith(compareByDescending(oidoDe).thenByDescending { it.canciones.size })
+            OrdenArtTodo.AZ -> artistasTodos.sortedBy { normalizar(it.nombre) }
+        }
+    }
+    val artistasTop = remember(artistasTodos, oidoPorCancion) {
+        artistasTodos.map { it to oidoDe(it) }.filter { it.second > 0L }.sortedByDescending { it.second }.take(8)
+    }
+    // Al tocar un artista se abre su página (con internet la de YouTube Music; sin internet, la tuya).
+    val abrirArtista: (String) -> Unit = { n ->
+        onAbrirArtista(n, dev.moros.onix.data.ArtistasSeguidos.lista.firstOrNull { normalizar(it.nombre) == normalizar(n) }?.canal.orEmpty())
+    }
     // En "Todo" se ven canciones con los filtros Canciones o Descargas (y al seleccionar); si no, colecciones.
     val cancionesEnTodo = filtroTodo?.deCanciones == true || seleccionando
     val abrirElemento: (ElementoBib) -> Unit = { el ->
@@ -337,7 +364,7 @@ fun LibraryScreen(
             is ElementoBib.Descargas -> filtro = Filtro.DESCARGADAS
             is ElementoBib.DePlaylist -> onOpenPlaylist(el.pl)
             is ElementoBib.DeAlbum -> onPlay(el.g.canciones, 0)
-            is ElementoBib.DeArtista -> onPlay(el.g.canciones, 0)
+            is ElementoBib.DeArtista -> abrirArtista(el.g.nombre)
         }
     }
 
@@ -346,6 +373,13 @@ fun LibraryScreen(
         Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
             if (filtro == Filtro.TODO) {
                 CabezaTodoJunto(perfil, onOpenPerfil, onAjustes = onOpenMenu, onBuscar = { buscando = true }, conRolo = !songs.isNullOrEmpty())
+                if (filtroTodo == null && continuar.isNotEmpty()) {
+                    TarjetasSigue(
+                        continuar,
+                        onAbrir = { c -> if (c.playlist != null) onOpenPlaylist(c.playlist) else onPlay(c.canciones, if (c.aMedias) c.desde else 0) },
+                        onPlay = { c -> onPlay(c.canciones, if (c.aMedias) c.desde else 0) },
+                    )
+                }
                 Spacer(Modifier.height(8.dp))
             } else {
                 val sigues = dev.moros.onix.data.ArtistasSeguidos.lista.size
@@ -504,30 +538,103 @@ fun LibraryScreen(
                         )
                     }
                     if (!buscando && filtro == Filtro.TODO && !cancionesEnTodo) {
-                        if (filtroTodo == FiltroTodo.PLAYLISTS) {
-                            item(key = "nueva") { NuevaPlaylist(cuadro = false, onClick = onNewPlaylist) }
-                            sugerencias.forEach { (carpeta, n) ->
-                                item(key = "sug-$carpeta") {
-                                    CarpetaDetectada(carpeta, n, onCrear = { onCrearDeCarpeta(carpeta) }, onIgnorar = { onIgnorarCarpeta(carpeta) })
-                                }
-                            }
-                        }
                         val largoPl: (ElementoBib) -> (() -> Unit)? = { el -> (el as? ElementoBib.DePlaylist)?.let { { onPlaylistLongPress(it.pl) } } }
-                        if (rejillaTodo) {
-                            itemsIndexed(elementos.chunked(3), key = { _, t -> "rej-" + t.first().clave }) { _, trio ->
-                                Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    trio.forEach { el -> CeldaElementoBib(el, Modifier.weight(1f), { abrirElemento(el) }, largoPl(el)) }
-                                    repeat(3 - trio.size) { Spacer(Modifier.weight(1f)) }
+                        val filaDe: @Composable (ElementoBib) -> Unit = { el ->
+                            FilaElementoBib(
+                                el,
+                                sonando = el is ElementoBib.DePlaylist && sonandoPlaylistId == el.pl.id,
+                                onClick = { abrirElemento(el) },
+                                onLongClick = largoPl(el),
+                            )
+                        }
+                        when (filtroTodo) {
+                            FiltroTodo.PLAYLISTS -> {
+                                item(key = "nueva") { NuevaPlaylist(cuadro = false, onClick = onNewPlaylist) }
+                                sugerencias.forEach { (carpeta, n) ->
+                                    item(key = "sug-$carpeta") {
+                                        CarpetaDetectada(carpeta, n, onCrear = { onCrearDeCarpeta(carpeta) }, onIgnorar = { onIgnorarCarpeta(carpeta) })
+                                    }
+                                }
+                                val arriba = elementos.filter { it is ElementoBib.Favoritas || (it as? ElementoBib.DePlaylist)?.fijada == true }
+                                val resto = elementos.filterIsInstance<ElementoBib.DePlaylist>().filter { !it.fijada }.let { l ->
+                                    when (ordenPlTodo) {
+                                        OrdenPlTodo.RECIENTES -> l.sortedWith(compareByDescending<ElementoBib.DePlaylist> { it.ultima }.thenByDescending { it.pl.creada })
+                                        OrdenPlTodo.AZ -> l.sortedBy { normalizar(it.nombre) }
+                                        OrdenPlTodo.MAS -> l.sortedByDescending { it.canciones.size }
+                                    }
+                                }
+                                item(key = "t-fijadas") { TramoTodo("Fijadas · ${arriba.size}") }
+                                itemsIndexed(arriba, key = { _, el -> el.clave }) { _, el -> filaDe(el) }
+                                if (resto.isNotEmpty()) {
+                                    item(key = "t-tus-pl") {
+                                        Column {
+                                            TramoTodo("Tus playlists · ${resto.size}")
+                                            PildorasOrden(OrdenPlTodo.entries, ordenPlTodo, { it.nombre }, { ordenPlTodo = it })
+                                        }
+                                    }
+                                    itemsIndexed(resto, key = { _, el -> el.clave }) { _, el -> filaDe(el) }
                                 }
                             }
-                        } else {
-                            itemsIndexed(elementos, key = { _, el -> el.clave }) { _, el ->
-                                FilaElementoBib(
-                                    el,
-                                    sonando = el is ElementoBib.DePlaylist && sonandoPlaylistId == el.pl.id,
-                                    onClick = { abrirElemento(el) },
-                                    onLongClick = largoPl(el),
-                                )
+                            FiltroTodo.ALBUMES -> {
+                                if (albumesFiltro.isNotEmpty()) item(key = "orden-al") { PildorasOrden(OrdenAlbumes.entries, ordenAlTodo, { it.nombre }, { ordenAlTodo = it }) }
+                                itemsIndexed(albumesFiltro.chunked(2), key = { _, par -> "alt-" + par.first().nombre + "\u0000" + par.first().sub }) { _, par ->
+                                    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                                        par.forEach { g -> CeldaAlbum(g, Modifier.weight(1f)) { onPlay(g.canciones, 0) } }
+                                        if (par.size == 1) Spacer(Modifier.weight(1f))
+                                    }
+                                }
+                            }
+                            FiltroTodo.ARTISTAS -> {
+                                val seguidos = dev.moros.onix.data.ArtistasSeguidos.lista
+                                if (seguidos.isNotEmpty()) item(key = "t-siguiendo") {
+                                    Column {
+                                        TramoTodo("Siguiendo · ${seguidos.size}")
+                                        FilaSiguiendo(seguidos, songs.orEmpty()) { a -> onAbrirArtista(a.nombre, a.canal) }
+                                    }
+                                }
+                                if (recomendados.isNotEmpty()) item(key = "t-para-ti") {
+                                    Column {
+                                        TramoTodo(if (seguidos.isEmpty()) "Para seguir" else "Para ti")
+                                        FilaParaTi(
+                                            recomendados,
+                                            onAbrir = { a -> onAbrirArtista(a.nombre, a.canal.orEmpty()) },
+                                            onSeguir = { a -> dev.moros.onix.data.ArtistasSeguidos.alternar(contexto, a.nombre, a.canal.orEmpty()) },
+                                        )
+                                    }
+                                }
+                                if (artistasTop.size >= 3) item(key = "t-top") {
+                                    Column {
+                                        TramoTodo("Los que más pones")
+                                        CirculosTop(artistasTop) { g -> abrirArtista(g.nombre) }
+                                    }
+                                }
+                                if (artistasFiltro.isNotEmpty()) item(key = "t-todos") {
+                                    Column {
+                                        TramoTodo("Todos · ${artistasFiltro.size}")
+                                        PildorasOrden(OrdenArtTodo.entries, ordenArtTodo, { it.nombre }, { ordenArtTodo = it })
+                                    }
+                                }
+                                var letraAntes = ""
+                                artistasFiltro.forEach { g ->
+                                    if (ordenArtTodo == OrdenArtTodo.AZ) {
+                                        val letra = normalizar(g.nombre).firstOrNull()?.let { if (it.isLetter()) it.uppercase() else "#" } ?: "#"
+                                        if (letra != letraAntes) {
+                                            letraAntes = letra
+                                            item(key = "letra-$letra") { LetraTodo(letra) }
+                                        }
+                                    }
+                                    item(key = "art-" + g.nombre) { FilaArtistaTodo(g, oidoDe(g)) { abrirArtista(g.nombre) } }
+                                }
+                            }
+                            else -> if (rejillaTodo) {
+                                itemsIndexed(elementos.chunked(3), key = { _, t -> "rej-" + t.first().clave }) { _, trio ->
+                                    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                        trio.forEach { el -> CeldaElementoBib(el, Modifier.weight(1f), { abrirElemento(el) }, largoPl(el)) }
+                                        repeat(3 - trio.size) { Spacer(Modifier.weight(1f)) }
+                                    }
+                                }
+                            } else {
+                                itemsIndexed(elementos, key = { _, el -> el.clave }) { _, el -> filaDe(el) }
                             }
                         }
                         if (songs != null && songs.isEmpty() && playlists.isEmpty()) item(key = "vacio-todo") { Vacio(filtro, false, onIrAExplorar) }
@@ -587,7 +694,7 @@ fun LibraryScreen(
                             }
                             itemsIndexed(gruposVisibles.chunked(3), key = { _, t -> "art-" + t.first().nombre }) { _, trio ->
                                 Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                                    trio.forEach { g -> CeldaArtista(g, Modifier.weight(1f)) { onPlay(g.canciones, 0) } }
+                                    trio.forEach { g -> CeldaArtista(g, Modifier.weight(1f)) { abrirArtista(g.nombre) } }
                                     repeat(3 - trio.size) { Spacer(Modifier.weight(1f)) }
                                 }
                             }

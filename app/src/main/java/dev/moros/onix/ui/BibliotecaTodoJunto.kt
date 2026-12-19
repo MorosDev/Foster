@@ -181,6 +181,8 @@ internal fun FiltrosTodoJunto(
                 }
             }
         }
+        // Playlists, álbumes y artistas traen su propio orden adentro, por tramos: aquí solo quedan los filtros.
+        if (filtro == null || filtro.deCanciones) {
         Spacer(Modifier.height(8.dp))
         Row(Modifier.fillMaxWidth().height(48.dp).padding(start = 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             val deCanciones = filtro?.deCanciones == true
@@ -211,6 +213,7 @@ internal fun FiltrosTodoJunto(
                         tint = p.textSecondary, modifier = Modifier.size(20.dp))
                 }
             }
+        }
         }
     }
 }
@@ -302,5 +305,139 @@ internal fun CeldaElementoBib(el: ElementoBib, modifier: Modifier, onClick: () -
             numerosFijos = false, modifier = Modifier.fillMaxWidth())
         OnixText(subDe(el).substringBefore(" · "), size = 12.sp, color = p.textSecondary, maxLines = 1, align = centrado,
             numerosFijos = false, modifier = Modifier.fillMaxWidth())
+    }
+}
+
+// ---------- Arriba de la lista y adentro de cada filtro ----------
+
+internal enum class OrdenPlTodo(val nombre: String) { RECIENTES("Última escucha"), AZ("A–Z"), MAS("Más canciones") }
+internal enum class OrdenArtTodo(val nombre: String) { MAS("Más escuchados"), AZ("A–Z") }
+
+/** "Sigue donde te quedaste": tarjetas de 272 que se deslizan, con "Ibas en la N de M", su rayita y play. */
+@Composable
+internal fun TarjetasSigue(lista: List<Continuar>, onAbrir: (Continuar) -> Unit, onPlay: (Continuar) -> Unit) {
+    val o = Onix.current
+    val p = o.palette
+    val e = o.biblioteca
+    Column(Modifier.fillMaxWidth()) {
+        Spacer(Modifier.height(16.dp))
+        OnixText(
+            "Sigue donde te quedaste", size = 16.sp, color = p.textPrimary, weight = FontWeight.Bold, align = TextAlign.Start,
+            numerosFijos = false, modifier = Modifier.padding(horizontal = 8.dp),
+        )
+        Spacer(Modifier.height(12.dp))
+        LazyRow(
+            Modifier.aSangre(8.dp),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            items(lista, key = { it.clave }) { c ->
+                val forma = RoundedCornerShape(12.dp)
+                Row(
+                    Modifier.width(272.dp).height(80.dp).clip(forma).background(p.surface)
+                        .tocableHundido({ onAbrir(c) }, hundir = 0.97f).padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(Modifier.size(56.dp).clip(RoundedCornerShape(6.dp)).background(e.linea)) {
+                        if (c.playlist != null) PlaylistCover(c.playlist, c.canciones, 56.dp)
+                        else c.canciones.firstOrNull()?.let { ArtThumb(it, 56.dp) }
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        OnixText(c.nombre, size = 15.sp, color = p.textPrimary, weight = FontWeight.SemiBold, align = TextAlign.Start,
+                            numerosFijos = false, modifier = Modifier.fillMaxWidth())
+                        OnixText(
+                            when {
+                                c.aMedias -> "Ibas en la ${c.desde + 1} de ${c.canciones.size}"
+                                c.playlist != null -> "Playlist · ${c.canciones.size} canciones"
+                                c.artista.isNotBlank() -> "Álbum · ${c.artista}"
+                                else -> "Álbum"
+                            },
+                            size = 13.sp, color = p.textSecondary, align = TextAlign.Start, numerosFijos = false, modifier = Modifier.fillMaxWidth(),
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        val f = if (c.aMedias) (c.desde + 1f) / c.canciones.size else 0f
+                        Box(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)).background(e.lineaSuave)) {
+                            Box(Modifier.fillMaxWidth(f).fillMaxHeight().background(p.textPrimary))
+                        }
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Box(
+                        Modifier.size(40.dp).clip(CircleShape).background(Color.White).tocableHundido({ onPlay(c) }, 0.9f),
+                        contentAlignment = Alignment.Center,
+                    ) { Icon(IconosBib.play, "Reproducir ${c.nombre}", tint = Color(0xFF151417), modifier = Modifier.size(20.dp)) }
+                }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+    }
+}
+
+/** Nombre de un tramo dentro de un filtro ("FIJADAS · 3", "TODOS · 120"). */
+@Composable
+internal fun TramoTodo(texto: String) {
+    Box(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 24.dp, bottom = 8.dp)) { EtiquetaBib(texto) }
+}
+
+/** Letra de la A–Z entre artistas. */
+@Composable
+internal fun LetraTodo(letra: String) {
+    OnixText(
+        letra, size = 13.sp, color = Onix.current.palette.textSecondary, weight = FontWeight.Bold, align = TextAlign.Start,
+        numerosFijos = false, modifier = Modifier.fillMaxWidth().padding(start = 8.dp, top = 16.dp, bottom = 4.dp),
+    )
+}
+
+/** "12 h", "40 min" o "" si nunca sonó. */
+internal fun horasOidas(ms: Long): String {
+    val min = ms / 60_000
+    return when {
+        min >= 60 -> "${min / 60} h"
+        min > 0 -> "$min min"
+        else -> ""
+    }
+}
+
+/** Un artista en renglón: círculo de 48, nombre, "N canciones · 12 h" y flecha. */
+@Composable
+internal fun FilaArtistaTodo(g: Grupo, oidoMs: Long, onClick: () -> Unit) {
+    val o = Onix.current
+    val p = o.palette
+    Row(
+        Modifier.fillMaxWidth().height(64.dp).clip(RoundedCornerShape(8.dp)).tocableHundido(onClick, hundir = 0.98f).padding(horizontal = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        CaraArtista(g.nombre, g.canciones.firstOrNull(), Modifier.size(48.dp))
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            OnixText(g.nombre, size = 15.sp, color = p.textPrimary, weight = FontWeight.SemiBold, align = TextAlign.Start,
+                numerosFijos = false, modifier = Modifier.fillMaxWidth())
+            OnixText(
+                listOf(nCanciones(g.canciones.size), horasOidas(oidoMs)).filter { it.isNotEmpty() }.joinToString(" · "),
+                size = 13.sp, color = p.textSecondary, align = TextAlign.Start, numerosFijos = false, modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        Icon(IconosBib.adelante, null, tint = p.textSecondary, modifier = Modifier.size(20.dp))
+    }
+}
+
+/** "Los que más pones": círculos de 72 con su nombre y cuánto los has oído. */
+@Composable
+internal fun CirculosTop(lista: List<Pair<Grupo, Long>>, onAbrir: (Grupo) -> Unit) {
+    val o = Onix.current
+    val p = o.palette
+    LazyRow(
+        Modifier.aSangre(8.dp),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        items(lista, key = { "top-" + it.first.nombre }) { (g, ms) ->
+            Column(Modifier.width(72.dp).tocableHundido({ onAbrir(g) }, hundir = 0.94f), horizontalAlignment = Alignment.CenterHorizontally) {
+                CaraArtista(g.nombre, g.canciones.firstOrNull(), Modifier.size(72.dp))
+                Spacer(Modifier.height(8.dp))
+                OnixText(g.nombre, size = 13.sp, color = p.textPrimary, weight = FontWeight.Medium, maxLines = 1, numerosFijos = false)
+                OnixText(horasOidas(ms), size = 12.sp, color = p.textSecondary, maxLines = 1, numerosFijos = false)
+            }
+        }
     }
 }

@@ -203,12 +203,21 @@ internal data class Grupo(val nombre: String, val sub: String, val canciones: Li
 
 /** Álbumes o artistas armados con tu música. */
 internal fun agrupar(songs: List<Song>, porArtista: Boolean): List<Grupo> =
-    songs.filter { (if (porArtista) it.artist else it.album).isNotBlank() }
-        .groupBy { if (porArtista) it.artist else it.album }
-        .map { (n, l) ->
-            Grupo(n, if (porArtista) subArtista(l) else (l.first().artist.ifBlank { "Álbum" } + " · " + cuantas(l.size)), l)
-        }
+    if (porArtista) agruparArtistas(songs) else songs.filter { it.album.isNotBlank() }
+        .groupBy { it.album }
+        .map { (n, l) -> Grupo(n, l.first().artist.ifBlank { "Álbum" } + " · " + cuantas(l.size), l) }
         .sortedBy { it.nombre.lowercase() }
+
+/** Un grupo por artista; una colaboración cuenta para cada uno de los que la cantan. */
+private fun agruparArtistas(songs: List<Song>): List<Grupo> {
+    val porClave = LinkedHashMap<String, Pair<String, MutableList<Song>>>()
+    songs.forEach { s ->
+        dev.moros.onix.data.artistasDe(s.artist).forEach { n ->
+            porClave.getOrPut(dev.moros.onix.data.normalTexto(n)) { n to mutableListOf() }.second += s
+        }
+    }
+    return porClave.values.map { (n, l) -> Grupo(n, subArtista(l), l) }.sortedBy { it.nombre.lowercase() }
+}
 
 @Composable
 internal fun FilaGrupo(g: Grupo, redonda: Boolean, onClick: () -> Unit) {

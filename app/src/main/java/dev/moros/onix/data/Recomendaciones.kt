@@ -101,6 +101,15 @@ fun artistasDe(artista: String, canal: String?, canales: List<String>): List<Pai
 /** El artista principal: "Grupo Frontera, Grupo Firme" → "Grupo Frontera". */
 fun artistaPrincipal(a: String): String = a.split(",", "&", " feat", " ft.", " x ")[0].trim()
 
+/**
+ * Cada artista de una canción por separado: "Rey Quinto, Peso Pluma" son dos. Se parte en comas, "&", " x " y
+ * feat/ft, pero NO en " y ": hay grupos que lo llevan en el nombre ("Cornelio Vega y Su Dinastía").
+ */
+fun artistasDe(a: String): List<String> =
+    a.split(SEPARA_COLABORACIONES).map { it.trim() }.filter { it.isNotEmpty() }.distinctBy { normalTexto(it) }
+
+private val SEPARA_COLABORACIONES = Regex("\\s*(?:,|&|\\s[xX×]\\s|\\s(?:feat\\.?|ft\\.?|featuring)\\s)\\s*", RegexOption.IGNORE_CASE)
+
 // Compiladas una sola vez: normalTexto se llama miles de veces (cada canción, cada recomendación).
 private val normalizados = java.util.concurrent.ConcurrentHashMap<String, String>()
 private val SIN_ACENTOS = Regex("\\p{Mn}+")
