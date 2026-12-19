@@ -1487,7 +1487,8 @@ fun OnixApp(
                                 player = state,
                                 onViewChange = { v -> scope.launch { prefs.setView(v) } },
                                 onDarPermiso = if (permitido) null else ({ pedirPermiso.launch(permisoAudio) }),
-                                onAbrirArtista = { n, c -> abrirArtistaYt(dev.moros.onix.data.InnerTube.ArtistaYt(n, c, null)) },
+                                // Con internet, su página de internet; sin internet, la tuya.
+                                onAbrirArtista = { n, c -> abrirArtistaYt(dev.moros.onix.data.InnerTube.ArtistaYt(n, if (enLinea) c else ARTISTA_LOCAL, null)) },
                                 onPlay = { lista, i -> reproducir(lista, i, nombreDesde = "Tu biblioteca") },
                                 onOpenPlayer = {
                                     Sesion.reproductorMostrado = true
@@ -1649,8 +1650,20 @@ fun OnixApp(
                         }
 
                         // Página de artista (debajo de un mix/álbum que se abra desde ella; atrás regresa a ella).
-                        pilaArtistas.lastOrNull()?.let { art -> AparecerSuave(art.canal + art.nombre) {
-                            ArtistaScreen(
+                        pilaArtistas.lastOrNull()?.let { art -> AparecerSuave(art.canal + art.nombre) { dev.moros.onix.theme.ConEstiloDeBiblioteca {
+                            if (art.canal == ARTISTA_LOCAL) ArtistaLocalScreen(
+                                nombre = art.nombre,
+                                biblioteca = songs.orEmpty(),
+                                player = state,
+                                onBack = { pilaArtistas = pilaArtistas.dropLast(1) },
+                                onPlay = { lista, i -> reproducir(lista, i, nombreDesde = art.nombre) },
+                                onSongMenu = { menuSong = it },
+                                onVerEnInternet = if (enLinea) ({
+                                    val canal = dev.moros.onix.data.ArtistasSeguidos.lista
+                                        .firstOrNull { dev.moros.onix.data.normalTexto(it.nombre) == dev.moros.onix.data.normalTexto(art.nombre) }?.canal.orEmpty()
+                                    abrirArtistaYt(dev.moros.onix.data.InnerTube.ArtistaYt(art.nombre, canal, null))
+                                }) else null,
+                            ) else ArtistaScreen(
                                 artista = art,
                                 player = state,
                                 onBack = { pilaArtistas = pilaArtistas.dropLast(1) },
@@ -1662,8 +1675,10 @@ fun OnixApp(
                                 onAbrirLista = { abrirListaYt(it) },
                                 onAbrirArtista = { otro -> abrirArtistaYt(otro) },
                                 onVerTodas = { mixAbierto = it },
+                                suyas = remember(songs, art.nombre) { cancionesDelArtista(songs.orEmpty(), art.nombre) },
+                                onAbrirTuyas = { abrirArtistaYt(dev.moros.onix.data.InnerTube.ArtistaYt(art.nombre, ARTISTA_LOCAL, null)) },
                             )
-                        } }
+                        } } }
 
                         mixAbierto?.let { m -> AparecerSuave(m.id) {
                             val esListaYt = m.id in listasYt
@@ -2622,3 +2637,6 @@ private class FalloCompartir(
     /** Título del "Compartir con…" de Android. */
     val envio: String,
 )
+
+/** Marca de [InnerTube.ArtistaYt.canal] para la página de un artista con TU música (sin internet). */
+internal const val ARTISTA_LOCAL = "local:"

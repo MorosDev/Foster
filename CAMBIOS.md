@@ -3,6 +3,16 @@
 Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>` se publica sola como descripción de su
 Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
 
+## 4.3.1 — 19 dic 2026
+- Biblioteca: regresa "Sigue donde te quedaste" arriba de la lista, en tarjetas que se deslizan.
+- Artistas por separado: una canción de "Rey Quinto, Peso Pluma" cuenta para los dos.
+- Tocar un artista abre su página (antes ponía una canción). Con internet, la de su música en línea; sin internet,
+  la tuya con lo que más le pones, sus álbumes que tienes y todas tus canciones suyas.
+- El filtro Artistas trae "Siguiendo", "Para ti", "Los que más pones" y todos ordenados por más escuchados o de la A a la Z.
+- Playlists por tramos (fijadas y las demás, con su orden) y Álbumes con su orden.
+- La página de un artista en internet es nueva y trae TODAS sus canciones, ya no solo 50.
+- "Para ti, hoy" pone primero las canciones con portada de álbum (las miniaturas de video se veían borrosas o con letras encima).
+
 ## 4.3.0 — 19 dic 2026
 
 - Biblioteca nueva, "Todo junto": una sola lista con Favoritas, Descargas y tus playlists fijadas hasta arriba, y luego tus playlists, álbumes y artistas por lo último que escuchaste.
