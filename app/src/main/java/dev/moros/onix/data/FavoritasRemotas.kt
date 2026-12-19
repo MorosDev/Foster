@@ -12,6 +12,12 @@ object FavoritasRemotas {
     private var cargado = false
     val lista = mutableStateOf<List<CancionGuardada>>(emptyList())
 
+    /** Cuándo le diste corazón a cada una (por ytId), para el Diario de Favoritas. Las de antes no tienen fecha. */
+    private val cuando = HashMap<String, Long>()
+
+    /** Fecha del corazón por id de canción (el id negativo de [Remotas]). */
+    fun fechas(): Map<Long, Long> = lista.value.mapNotNull { g -> cuando[g.ytId]?.let { Remotas.idDe(g.ytId) to it } }.toMap()
+
     private fun prefs(c: Context) = c.getSharedPreferences("favoritas_remotas", Context.MODE_PRIVATE)
 
     fun cargar(c: Context) {
@@ -22,6 +28,7 @@ object FavoritasRemotas {
             val arr = org.json.JSONArray(texto)
             List(arr.length()) { i ->
                 val o = arr.getJSONObject(i)
+                o.optLong("c").takeIf { it > 0 }?.let { cuando[o.getString("yt")] = it }
                 CancionGuardada(
                     ytId = o.getString("yt"),
                     titulo = o.optString("t"),
@@ -39,7 +46,8 @@ object FavoritasRemotas {
         val arr = org.json.JSONArray()
         nueva.forEach { g ->
             arr.put(
-                org.json.JSONObject().put("yt", g.ytId).put("t", g.titulo).put("a", g.artista).put("d", g.duracion).put("p", g.portada ?: ""),
+                org.json.JSONObject().put("yt", g.ytId).put("t", g.titulo).put("a", g.artista).put("d", g.duracion).put("p", g.portada ?: "")
+                    .apply { cuando[g.ytId]?.let { put("c", it) } },
             )
         }
         prefs(c).edit().putString("lista", arr.toString()).apply()
@@ -52,6 +60,7 @@ object FavoritasRemotas {
         cargar(c)
         if (tiene(g.ytId)) return
         Remotas.registrar(g)
+        cuando[g.ytId] = System.currentTimeMillis()
         guardar(c, listOf(g) + lista.value)
     }
 
