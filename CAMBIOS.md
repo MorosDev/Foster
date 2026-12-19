@@ -3,6 +3,10 @@
 Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>` se publica sola como descripción de su
 Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
 
+## 4.1.2 — 19 dic 2026
+- Rolo ahora es un botón arriba en la Biblioteca, junto a ajustes y tu perfil: se pone blanco y sus barras se mueven
+  mientras está sonando. Tócalo para prenderlo o, si ya suena, para pedirle algo.
+
 ## 4.1.1 — 19 dic 2026
 - **Biblioteca por dentro**: Favoritas, Playlists, Álbumes, Artistas y Descargas con el mismo estilo que la
   principal. Al bajar, el título se encoge a una barra arriba.

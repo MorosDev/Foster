@@ -118,7 +118,7 @@ internal fun Modifier.aSangre(margen: Dp): Modifier = layout { medible, restr ->
 
 /** Título con ajustes y perfil, y el buscador. */
 @Composable
-internal fun CabezaBibliotecaNueva(perfil: Perfil, onOpenPerfil: () -> Unit, onAjustes: () -> Unit, onBuscar: () -> Unit) {
+internal fun CabezaBibliotecaNueva(perfil: Perfil, onOpenPerfil: () -> Unit, onAjustes: () -> Unit, onBuscar: () -> Unit, conRolo: Boolean = true) {
     val o = Onix.current
     val p = o.palette
     val e = o.biblioteca
@@ -126,8 +126,10 @@ internal fun CabezaBibliotecaNueva(perfil: Perfil, onOpenPerfil: () -> Unit, onA
         Row(Modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
             OnixText(
                 "Biblioteca", size = o.text(e.tituloPantalla), color = p.textPrimary, align = TextAlign.Start,
-                weight = FontWeight.Bold, letterSpacing = e.tituloEspaciado, modifier = Modifier.weight(1f),
+                weight = FontWeight.Bold, letterSpacing = e.tituloEspaciado, maxLines = 1, modifier = Modifier.weight(1f),
             )
+            // Rolo (el DJ) a la mano junto a ajustes y perfil, con tu música del celular (sirve sin internet).
+            if (conRolo) BotonRoloBib(Modifier.padding(end = 4.dp))
             Box(Modifier.size(48.dp).clickableSinOnda(onAjustes), contentAlignment = Alignment.Center) {
                 Icon(Icons.Outlined.Tune, "Ajustes de la Biblioteca", tint = p.textPrimary, modifier = Modifier.size(24.dp))
             }
