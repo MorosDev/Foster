@@ -3,6 +3,10 @@
 Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>` se publica sola como descripción de su
 Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
 
+## 4.3.2 — 19 dic 2026
+- Biblioteca: el botón de atrás del celular quita el filtro que tengas puesto (antes te sacaba al Inicio).
+- El filtro Descargas vuelve a enseñar lo de siempre: el espacio que ocupan, lo que se está bajando y la palomita verde.
+
 ## 4.3.1 — 19 dic 2026
 - Biblioteca: regresa "Sigue donde te quedaste" arriba de la lista, en tarjetas que se deslizan.
 - Artistas por separado: una canción de "Rey Quinto, Peso Pluma" cuenta para los dos.
