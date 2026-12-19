@@ -119,9 +119,12 @@ fun ConEstiloDeBiblioteca(content: @Composable () -> Unit) {
         if (p.background.luminance() < 0.2f) {
             val e = oscuro()
             actual.copy(
+                headingFont = Inter, titleFont = Inter, bodyFont = Inter,
                 palette = p.copy(
-                    textPrimary = Color(0xFFF4F4F6),
-                    textSecondary = Color(0xFFA8A3A6),
+                    // Los colores de Explorar: carbón que deja que manden las portadas.
+                    background = Color(0xFF151417),
+                    textPrimary = Color(0xFFF2F1F4),
+                    textSecondary = Color(0xFF9C99A2),
                     surface = Color(0xFF1D1C20),
                     border = e.lineaSuave,
                     borderStrong = e.linea,
@@ -131,7 +134,7 @@ fun ConEstiloDeBiblioteca(content: @Composable () -> Unit) {
             ) to e
         } else {
             val e = claro(p)
-            actual.copy(palette = p.copy(accent = e.principal, onAccent = e.sobrePrincipal)) to e
+            actual.copy(headingFont = Inter, titleFont = Inter, bodyFont = Inter, palette = p.copy(accent = e.principal, onAccent = e.sobrePrincipal)) to e
         }
     }
     ConTema(tema) { CompositionLocalProvider(LocalEstiloBiblioteca provides estilo) { content() } }

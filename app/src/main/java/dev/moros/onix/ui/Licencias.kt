@@ -62,7 +62,7 @@ private val GRUPOS = listOf(
     GrupoLicencias(
         "TIPOGRAFÍAS",
         listOf(
-            PiezaLicencia("Manrope, Sora, Cormorant Garamond, IM FELL English, Marcellus, UnifrakturMaguntia y GFS Didot", "OFL-1.1", "OFL-1.1.txt"),
+            PiezaLicencia("Inter, Manrope, Sora, Cormorant Garamond, IM FELL English, Marcellus, UnifrakturMaguntia y GFS Didot", "OFL-1.1", "OFL-1.1.txt"),
         ),
     ),
 )

@@ -61,6 +61,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
@@ -500,6 +501,51 @@ internal fun CartaRoloBiblioteca(tuyas: Int, olvidadas: Int?, modifier: Modifier
                 if (olvidadas != null) Numero(olvidadas.toString(), "no las oyes hace meses", Modifier.weight(1f))
             }
             BotonClaro(if (Dj.preparando) "Preparando…" else "Prender DJ con lo mío", Modifier.fillMaxWidth(), conPlay = !Dj.preparando, onClick = prender)
+        }
+    }
+}
+
+/**
+ * Tarjeta ancha de Rolo en la Biblioteca, en blanco y negro: barras, "Rolo, tu DJ" con BETA, una ondita y play.
+ * Apagado: tocarla lo prende con tu música del celular. Prendido aquí: tocarla abre "Pídele algo".
+ */
+@Composable
+internal fun TarjetaRoloBib(modifier: Modifier = Modifier) {
+    val o = Onix.current
+    val p = o.palette
+    val prender = rememberPrender(Dj.Fuente.BIBLIOTECA)
+    val prendido = Dj.activo && Dj.fuente == Dj.Fuente.BIBLIOTECA
+    val accion = if (prendido) ({ abrirPedirARolo(Dj.Fuente.BIBLIOTECA) }) else prender
+    val forma = RoundedCornerShape(16.dp)
+    Row(
+        modifier.fillMaxWidth().height(72.dp).tocableHundido(accion, hundir = 0.98f).clip(forma).background(p.surface).padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(40.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.1f)), contentAlignment = Alignment.Center) {
+            BarrasVoz(listOf(6.dp, 12.dp, 16.dp, 10.dp), 2.dp, 2.dp, Color.White, activo = prendido)
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                OnixText("${Dj.NOMBRE}, tu DJ", size = 15.sp, color = p.textPrimary, weight = FontWeight.Bold, numerosFijos = false)
+                Spacer(Modifier.width(8.dp))
+                Box(Modifier.border(1.dp, Color.White.copy(alpha = 0.28f), RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 2.dp)) {
+                    OnixText("BETA", size = 10.sp, color = p.textSecondary, weight = FontWeight.Bold, letterSpacing = 1.sp, numerosFijos = false)
+                }
+            }
+            OnixText(
+                when {
+                    Dj.preparando -> "Preparando…"
+                    prendido -> "Sonando · pídele algo"
+                    else -> "Mezcla tu música"
+                },
+                size = 13.sp, color = p.textSecondary, align = TextAlign.Start, numerosFijos = false, modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        OndaQuieta()
+        Spacer(Modifier.width(8.dp))
+        Box(Modifier.size(40.dp).clip(CircleShape).background(Color.White), contentAlignment = Alignment.Center) {
+            Icon(if (prendido) Icons.Outlined.Mic else Icons.Filled.PlayArrow, null, tint = Color(0xFF151417), modifier = Modifier.size(22.dp))
         }
     }
 }

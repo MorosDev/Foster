@@ -28,6 +28,7 @@ Todas bajo la **SIL Open Font License 1.1**.
 
 | Tipografía | Autores | Nombre reservado |
 |---|---|---|
+| Inter | The Inter Project Authors | — |
 | Manrope | The Manrope Project Authors | — |
 | Sora | The Sora Project Authors | — |
 | Cormorant Garamond | The Cormorant Project Authors | — |

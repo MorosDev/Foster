@@ -3,6 +3,14 @@
 Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>` se publica sola como descripción de su
 Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
 
+## 4.1.0 — 19 dic 2026
+- **Biblioteca nueva**: letra nueva más limpia y los colores de Explorar.
+- Favoritas y Descargas en grande con la portada de lo último que guardaste; Playlists, Álbumes y Artistas con sus
+  portadas en chiquito.
+- Rolo tiene su propia tarjeta en la Biblioteca.
+- "Sigue donde te quedaste": tus playlists fijadas y lo último que oíste, con la canción en la que ibas.
+- "Tus canciones" se queda pegada arriba al bajar, con filtros para ver todo, tus playlists o tus descargas.
+
 ## 4.0.2 — 19 dic 2026
 - **Matches**: la fila de abajo (a dónde van tus matches) ya no queda escondida detrás de los botones de Android en
   algunos teléfonos.
