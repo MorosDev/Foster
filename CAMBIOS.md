@@ -3,6 +3,13 @@
 Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>` se publica sola como descripción de su
 Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
 
+## 4.2.1 — 19 dic 2026
+
+- Inicio igual al diseño elegido: todo en la misma letra, también las cartas de "Para ti, hoy".
+- Los títulos de "Accesos rápidos" y "Rolo" ya se ven como los demás.
+- La frase de Rolo se ve completa.
+- Estrenos con su diseño nuevo: portada a la derecha sobre su propio color.
+
 ## 4.2.0 — 19 dic 2026
 - **Inicio nuevo**, más largo y con el logo nuevo de Foster arriba.
 - **Accesos rápidos**: Favoritas, Descargas y lo que más pones (playlists, mixes, artistas, álbumes y canciones) en

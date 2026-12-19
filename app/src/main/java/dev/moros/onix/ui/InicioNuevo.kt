@@ -41,6 +41,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
@@ -77,7 +78,6 @@ import dev.moros.onix.data.olvidadas
 import dev.moros.onix.data.rememberImagenRemota
 import dev.moros.onix.data.topArtistas
 import dev.moros.onix.playback.PlayerState
-import dev.moros.onix.theme.CormorantGaramond
 import dev.moros.onix.theme.Onix
 import dev.moros.onix.theme.inicio
 import kotlinx.coroutines.launch
@@ -337,19 +337,19 @@ fun InicioOnix(
 
                 // Accesos rápidos: píldoras en páginas que se deslizan.
                 if (accesos.size >= 4) itemSuave(key = "accesos") {
-                    TituloSeccion("Accesos rápidos")
+                    TituloInicio("Accesos rápidos")
                     AccesosRapidos(accesos, abrirAcceso)
                 }
 
                 // Rolo, el DJ (beta).
                 if (listo) itemSuave(key = "rolo") {
-                    TituloSeccion("Rolo, tu DJ")
+                    TituloInicio("Rolo, tu DJ")
                     CartaRoloNueva(tuyo.artistas.take(3).map { (n, l) -> n to l.firstOrNull() }, Modifier.padding(horizontal = 16.dp))
                 }
 
                 // Tus mixes, en carta.
                 if (listo && mixes.isNotEmpty()) itemSuave(key = "mixes") { EntraAlVer("mixes", vistas) {
-                    TituloSeccion("Tus mixes", "Los arma Foster con lo que escuchas")
+                    TituloInicio("Tus mixes", "Los arma Foster con lo que escuchas")
                     LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         items(mixes, key = { it.id }) { m -> TarjetaMixCarta(m, onClick = { onOpenMix(m) }) }
                     }
@@ -357,7 +357,7 @@ fun InicioOnix(
 
                 // Para esta mañana / tarde / noche: lo que sueles poner a esta hora.
                 if (tuyo.franja.size >= 3) itemSuave(key = "franja") { EntraAlVer("franja", vistas) {
-                    TituloSeccion(Franja.ahora().titulo, "Lo que sueles poner a esta hora")
+                    TituloInicio(Franja.ahora().titulo, "Lo que sueles poner a esta hora")
                     tuyo.franja.forEachIndexed { i, s ->
                         FilaInicio(s, s.artist, sonando = player.song?.id == s.id, onClick = { onPlay(tuyo.franja, i) }, onMantener = { onSongMenu(s) })
                     }
@@ -365,7 +365,7 @@ fun InicioOnix(
 
                 // Volver a escuchar: rejilla de 3 filas que se desliza.
                 if (top.size >= 3) itemSuave(key = "volver") { EntraAlVer("volver", vistas) {
-                    TituloSeccion("Volver a escuchar", accion = "Ver todo") {
+                    TituloInicio("Volver a escuchar", accion = "Ver todo") {
                         onOpenMix(Mix("volver", "Volver a escuchar", "Lo que más pones en Foster", top))
                     }
                     VolverAEscuchar(top.take(18), player, onPlay, onSongMenu)
@@ -384,14 +384,14 @@ fun InicioOnix(
                 // Tu semana en Foster.
                 tuyo.semana?.let { s ->
                     itemSuave(key = "semana") { EntraAlVer("semana", vistas) {
-                        TituloSeccion("Tu semana en Foster", "Los últimos 7 días")
+                        TituloInicio("Tu semana en Foster", "Los últimos 7 días")
                         TuSemana(s)
                     } }
                 }
 
                 // Lo nuevo que te gustó.
                 if (tuyo.nuevo.size >= 2) itemSuave(key = "nuevo") { EntraAlVer("nuevo", vistas) {
-                    TituloSeccion("Lo nuevo que te gustó", "Lo descubriste hace poco y lo repites")
+                    TituloInicio("Lo nuevo que te gustó", "Lo descubriste hace poco y lo repites")
                     val canciones = tuyo.nuevo.map { it.first }
                     LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         itemsIndexed(tuyo.nuevo, key = { _, n -> "nv-" + n.first.id }) { i, (s, v) ->
@@ -402,7 +402,7 @@ fun InicioOnix(
 
                 // Estrenos de tus artistas.
                 if (estrenos.isNotEmpty()) itemSuave(key = "estrenos") { EntraAlVer("estrenos", vistas) {
-                    TituloSeccion("Estrenos de tus artistas")
+                    TituloInicio("Estrenos de tus artistas")
                     LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         items(estrenos, key = { "es-" + (it.lista.album ?: it.lista.id) }) { es -> TarjetaEstreno(es) { onAbrirEstreno(es.lista) } }
                     }
@@ -410,7 +410,7 @@ fun InicioOnix(
 
                 // Tus épocas.
                 if (tuyo.epocas.isNotEmpty()) itemSuave(key = "epocas") { EntraAlVer("epocas", vistas) {
-                    TituloSeccion("Tus épocas", "Lo que más sonaba en cada temporada")
+                    TituloInicio("Tus épocas", "Lo que más sonaba en cada temporada")
                     LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         items(tuyo.epocas, key = { "ep-" + it.nombre }) { ep -> TarjetaEpoca(ep) { onPlay(ep.canciones, 0) } }
                     }
@@ -418,14 +418,14 @@ fun InicioOnix(
 
                 // Hace un año.
                 if (tuyo.haceUnAnio.isNotEmpty()) itemSuave(key = "anio") { EntraAlVer("anio", vistas) {
-                    TituloSeccion("Hace un año")
+                    TituloInicio("Hace un año")
                     HaceUnAnioFoto(tuyo.haceUnAnio) { onPlay(tuyo.haceUnAnio, 0) }
                 } }
 
                 // Tu mes.
                 tuyo.mes?.let { m ->
                     itemSuave(key = "mes") { EntraAlVer("mes", vistas) {
-                        TituloSeccion("Tu ${m.nombre}", "Va del 1 al ${m.dia}")
+                        TituloInicio("Tu ${m.nombre}", "Va del 1 al ${m.dia}")
                         val canciones = m.top.mapNotNull { (n, _) -> tuyo.artistas.firstOrNull { it.first == n }?.second?.take(5) }.flatten()
                         TarjetaTuMes(m) { if (canciones.isNotEmpty()) onPlay(canciones, 0) }
                     } }
@@ -434,7 +434,7 @@ fun InicioOnix(
                 // Hace mucho no suenan (las olvidadas).
                 if (tuyo.olvidadas.size >= 3) itemSuave(key = "olvidadas") { EntraAlVer("olvidadas", vistas) {
                     val canciones = tuyo.olvidadas.map { it.first }
-                    TituloSeccion("Hace mucho no suenan", "Canciones tuyas que dejaste de poner", "Ver todo") {
+                    TituloInicio("Hace mucho no suenan", "Canciones tuyas que dejaste de poner", "Ver todo") {
                         onOpenMix(Mix("olvidadas", "Hace mucho no suenan", "Canciones tuyas que no pones hace mucho", canciones))
                     }
                     tuyo.olvidadas.take(4).forEachIndexed { i, (s, cuando) ->
@@ -444,7 +444,7 @@ fun InicioOnix(
 
                 // Artistas que sigues.
                 if (seguidos.isNotEmpty()) itemSuave(key = "seguidos") { EntraAlVer("seguidos", vistas) {
-                    TituloSeccion("Artistas que sigues")
+                    TituloInicio("Artistas que sigues")
                     LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                         items(seguidos, key = { "s-" + it.nombre }) { a ->
                             val ar = ArtistaRecomendado(a.nombre, a.canal, emptyList())
@@ -624,17 +624,17 @@ private fun ParaTiHoy(
                 val sombra = androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = 0.35f + 0.35f * clara), androidx.compose.ui.geometry.Offset(0f, 1f), 8f)
                 val tenue = e.sobreFotoTenue.copy(alpha = e.sobreFotoTenue.alpha + (1f - e.sobreFotoTenue.alpha) * clara * 0.6f)
                 Row(
-                    Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(16.dp).graphicsLayer { alpha = textoAlfa.value },
+                    Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(20.dp).graphicsLayer { alpha = textoAlfa.value },
                     verticalAlignment = Alignment.Bottom,
                 ) {
                     Column(Modifier.weight(1f)) {
-                        OnixText("Para ti, hoy · ${d.razon}", size = o.text(12), color = tenue, weight = FontWeight.SemiBold, align = TextAlign.Start,
-                            numerosFijos = false, sombra = sombra, modifier = Modifier.fillMaxWidth())
-                        Spacer(Modifier.height(4.dp))
-                        OnixText(d.rec.titulo, size = 32.sp, color = e.sobreFoto, fontOverride = CormorantGaramond, weight = FontWeight.SemiBold,
+                        OnixText("Para ti, hoy · ${d.razon}".uppercase(), size = 11.sp, color = tenue, weight = FontWeight.Bold, letterSpacing = 1.6.sp,
+                            align = TextAlign.Start, numerosFijos = false, sombra = sombra, modifier = Modifier.fillMaxWidth())
+                        Spacer(Modifier.height(8.dp))
+                        OnixText(d.rec.titulo, size = 26.sp, color = e.sobreFoto, weight = FontWeight.Bold, letterSpacing = (-0.6).sp,
                             align = TextAlign.Start, maxLines = 2, numerosFijos = false, sombra = sombra, modifier = Modifier.fillMaxWidth())
-                        Spacer(Modifier.height(2.dp))
-                        OnixText(d.rec.artista, size = o.text(14), color = tenue, weight = FontWeight.Medium, align = TextAlign.Start,
+                        Spacer(Modifier.height(4.dp))
+                        OnixText(d.rec.artista, size = 15.sp, color = tenue, weight = FontWeight.Medium, align = TextAlign.Start,
                             numerosFijos = false, sombra = sombra, modifier = Modifier.fillMaxWidth())
                     }
                     Spacer(Modifier.width(12.dp))
@@ -782,7 +782,8 @@ private fun duracionHumana(ms: Long): String {
     return if (min < 60) "$min min" else if (min % 60 == 0L) "${min / 60} h" else "${min / 60} h ${min % 60} min"
 }
 
-/** Un estreno en tarjeta ancha (280 × 160): portada, "NUEVO", título en letra antigua y artista · año. */
+/** Un estreno en tarjeta ancha (280 × 160): de fondo su portada borrosa y oscura, la portada nítida a la derecha y, a la
+ * izquierda, "NUEVO", el título y abajo el artista y el año. */
 @Composable
 private fun TarjetaEstreno(es: Estrenos.Estreno, onClick: () -> Unit) {
     val o = Onix.current
@@ -790,16 +791,26 @@ private fun TarjetaEstreno(es: Estrenos.Estreno, onClick: () -> Unit) {
     val forma = RoundedCornerShape(16.dp)
     val portada = rememberImagenRemota(es.lista.portada, grande = true)
     Box(Modifier.size(280.dp, 160.dp).clip(forma).background(e.tarjeta).tocableHundido(onClick, 0.97f)) {
-        ImagenSuave(portada, Modifier.fillMaxSize())
-        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Color.Black.copy(alpha = 0.7f), 0.75f to Color.Transparent)))
-        Column(Modifier.align(Alignment.BottomStart).padding(16.dp)) {
-            Box(Modifier.clip(RoundedCornerShape(6.dp)).background(e.sobreFoto).padding(horizontal = 8.dp, vertical = 2.dp)) {
-                OnixText("NUEVO", size = o.text(11), color = Color(0xFF151417), weight = FontWeight.ExtraBold, letterSpacing = 1.sp)
+        // El desenfoque solo existe en Android 12+; antes queda la portada oscurecida, que también funciona de fondo.
+        ImagenSuave(portada, Modifier.fillMaxSize().graphicsLayer { scaleX = 1.2f; scaleY = 1.2f }.blur(20.dp))
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)))
+        Box(Modifier.align(Alignment.TopEnd).padding(16.dp).size(128.dp).clip(RoundedCornerShape(8.dp)).background(e.linea)) {
+            ImagenSuave(portada, Modifier.fillMaxSize())
+        }
+        Column(Modifier.padding(16.dp).width(116.dp).fillMaxHeight()) {
+            Box(Modifier.clip(RoundedCornerShape(6.dp)).background(e.sobreFoto).padding(horizontal = 6.dp, vertical = 2.dp)) {
+                OnixText("NUEVO", size = 10.sp, color = Color(0xFF151417), weight = FontWeight.ExtraBold, letterSpacing = 1.sp)
             }
-            Spacer(Modifier.height(6.dp))
-            OnixText(es.lista.titulo, size = 26.sp, color = e.sobreFoto, fontOverride = CormorantGaramond, weight = FontWeight.SemiBold,
-                align = TextAlign.Start, numerosFijos = false, modifier = Modifier.width(248.dp))
-            OnixText(listOfNotNull(es.artista, es.lista.anio).joinToString(" · "), size = o.text(13), color = e.sobreFotoTenue, align = TextAlign.Start, numerosFijos = false)
+            Spacer(Modifier.height(8.dp))
+            OnixText(es.lista.titulo, size = 17.sp, color = e.sobreFoto, weight = FontWeight.Bold, maxLines = 3,
+                align = TextAlign.Start, numerosFijos = false, modifier = Modifier.fillMaxWidth())
+            Spacer(Modifier.weight(1f))
+            es.artista?.let {
+                OnixText(it, size = o.text(13), color = Color.White.copy(alpha = 0.75f), align = TextAlign.Start, numerosFijos = false, modifier = Modifier.fillMaxWidth())
+            }
+            es.lista.anio?.let {
+                OnixText(it.toString(), size = o.text(13), color = Color.White.copy(alpha = 0.75f), align = TextAlign.Start, numerosFijos = false, modifier = Modifier.fillMaxWidth())
+            }
         }
     }
 }

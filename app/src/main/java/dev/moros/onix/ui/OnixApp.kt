@@ -1382,7 +1382,7 @@ fun OnixApp(
                         CompositionLocalProvider(LocalAlTope provides (alTope[pestanaVista] ?: 0)) {
                         estadoPestanas.SaveableStateProvider(pestanaVista.name) {
                         when (pestanaVista) {
-                            Pestana.INICIO -> InicioOnix(
+                            Pestana.INICIO -> dev.moros.onix.theme.ConLetraInter { InicioOnix(
                                 biblioteca = songs.orEmpty(),
                                 porId = porId,
                                 favoritos = favoritosQuietos,
@@ -1401,7 +1401,7 @@ fun OnixApp(
                                 onOpenPerfil = { showPerfil = true },
                                 onOpenPlaylist = { abierta = it },
                                 cargando = songs == null,
-                            )
+                            ) }
                             Pestana.EXPLORAR -> DescubrirScreen(
                                 biblioteca = songs.orEmpty(),
                                 porId = porId,
