@@ -3,6 +3,19 @@
 Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>` se publica sola como descripción de su
 Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
 
+## 4.7.0 — 20 dic 2026
+- Playlists por dentro con diseño nuevo. Arriba, las portadas forman un pasillo: la de enfrente queda derecha y las
+  demás giradas hacia ella, como cuando hojeas discos en una tienda. Se deslizan con el dedo, y con la ruleta pasan de
+  corrido y van frenando.
+- Abajo, todo centrado: el nombre, los datos y una sola fila de botones con el play grande en medio. Si dejaste la
+  playlist a medias, una píldora chica te dice en qué canción ibas y te regresa ahí.
+- La portada de una playlist es la misma en todos lados: Biblioteca, Inicio, "Sigue donde te quedaste" y la página de
+  la playlist. Si no eliges otra, es la de su primera canción (adiós al mosaico de cuatro).
+- Crear y editar playlist, con vista previa en vivo. De portada puedes elegir la primera canción, una de sus
+  canciones, una imagen de tu galería o el mosaico. También se puede fijar en la Biblioteca desde ahí.
+- El color de la playlist ahora es su tono y sí se nota: pinta la luz de la página, la ruleta y la barra de arriba al
+  bajar. En automático sale de la portada.
+
 ## 4.6.3 — 20 dic 2026
 - Seguir a un artista se siente: un aro blanco se dibuja alrededor de su foto, el botón cambia a "Siguiendo" con un
   brinquito y el artista entra al principio de Siguiendo con un rebote. Se queda en "Para ti" mientras estés ahí, por si

@@ -29,15 +29,14 @@ import java.util.UUID
 
 /**
  * Una playlist. Guarda las canciones por su ID de MediaStore, en el orden que tú elijas.
- * [portada] es el nombre de una imagen propia dentro de la app; si no hay, se arma un
- * mosaico con las portadas de sus canciones.
+ * [portada] dice qué se ve como su portada (ver [PortadaElegida]); sin nada, la de su primera canción.
  */
 @Serializable
 data class Playlist(
     val id: String = UUID.randomUUID().toString(),
     val nombre: String,
     val descripcion: String = "",
-    /** "#RRGGBB" o null para sin color. */
+    /** Su tono: "#RRGGBB" elegido, o null = sale de la portada. */
     val color: String? = null,
     val portada: String? = null,
     val canciones: List<Long> = emptyList(),
@@ -117,16 +116,57 @@ fun carpetasSugeridas(
 @Serializable
 private data class ArchivoPlaylists(val version: Int = 1, val playlists: List<Playlist> = emptyList())
 
-/** Colores para playlists: apagados, que acompañan al negro sin competir con el rojo. */
-val coloresDePlaylist: List<Pair<String?, String>> = listOf(
-    null to "Sin color",
-    "#4A1418" to "Vino",
-    "#4F3E22" to "Ámbar",
-    "#2C3B2A" to "Musgo",
-    "#263443" to "Pizarra",
-    "#372A45" to "Violeta",
-    "#444444" to "Humo",
+/**
+ * Tonos para elegir: con color suficiente para notarse en la luz de la página y en la ruleta, pero apagados para
+ * acompañar al carbón. Los viejos (más oscuros) se siguen respetando si una playlist ya los tenía.
+ */
+val tonosDePlaylist: List<Pair<String, String>> = listOf(
+    "#7A2E3A" to "Vino",
+    "#8A5A2B" to "Ámbar",
+    "#5E6B2F" to "Olivo",
+    "#2F6B5E" to "Jade",
+    "#2E4E7A" to "Pizarra",
+    "#4A3A7A" to "Violeta",
+    "#6B3A6B" to "Ciruela",
+    "#5A5A60" to "Humo",
 )
+
+/**
+ * Qué se ve como portada. Se guarda en [Playlist.portada] como texto para no cambiar el archivo de playlists:
+ * null = su primera canción; "mosaico" = cuatro de sus portadas; "cancion:<id>" = la de esa canción;
+ * cualquier otro texto = el nombre de una imagen propia ([PortadasDePlaylist]).
+ */
+sealed interface PortadaElegida {
+    data object Primera : PortadaElegida
+    data object Mosaico : PortadaElegida
+    data class DeCancion(val id: Long) : PortadaElegida
+    data class Imagen(val nombre: String) : PortadaElegida
+
+    /** Cómo se guarda en [Playlist.portada]. */
+    val guardada: String? get() = when (this) {
+        Primera -> null
+        Mosaico -> MOSAICO
+        is DeCancion -> "$CANCION$id"
+        is Imagen -> nombre
+    }
+
+    companion object {
+        private const val MOSAICO = "mosaico"
+        private const val CANCION = "cancion:"
+
+        fun de(portada: String?): PortadaElegida = when {
+            portada.isNullOrBlank() -> Primera
+            portada == MOSAICO -> Mosaico
+            portada.startsWith(CANCION) -> portada.removePrefix(CANCION).toLongOrNull()?.let { DeCancion(it) } ?: Primera
+            else -> Imagen(portada)
+        }
+    }
+}
+
+val Playlist.portadaElegida: PortadaElegida get() = PortadaElegida.de(portada)
+
+/** El nombre del archivo de su imagen propia, si tiene (lo único de [Playlist.portada] que es un archivo). */
+val Playlist.imagenPropia: String? get() = (portadaElegida as? PortadaElegida.Imagen)?.nombre
 
 /**
  * Playlists guardadas en `playlists.json` dentro de la app. Hay una sola instancia

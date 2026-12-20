@@ -1,5 +1,13 @@
 package dev.moros.onix.ui
 
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -40,74 +48,108 @@ import dev.moros.onix.theme.Onix
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
+/**
+ * El Pasillo: las portadas en fila, la de enfrente plana y las demás giradas hacia ella y hundidas, como hojeando discos
+ * en una tienda. Sigue al dedo (no de a una) y al soltar se acomoda en la más cercana, con el impulso del jalón.
+ * [fase] es la posición (índice con decimales; da vueltas); la ruleta la mueve de corrido desde la pantalla.
+ * [portadaEn]: la carta de esa canción enseña la portada de la playlist (la que elegiste), no la de la canción.
+ */
 @Composable
-internal fun AbanicoPlaylist(
+internal fun PasilloPlaylist(
     canciones: List<Song>,
     fase: Animatable<Float, *>,
     girando: Boolean,
-    /** Tocar la portada de enfrente (las de los lados solo se acercan). */
+    portadaEn: Long? = null,
+    portada: @Composable () -> Unit = {},
+    /** Tocar la portada de enfrente (las de los lados se acercan). */
     onTocar: (Song) -> Unit = {},
     onDeslizar: (Int) -> Unit,
 ) {
     if (canciones.isEmpty()) return
-    val p = Onix.current.palette
     val n = canciones.size
     val forma = RoundedCornerShape(16.dp)
     val desplazar by rememberUpdatedState(onDeslizar)
     val tocar by rememberUpdatedState(onTocar)
     val centro by remember(fase) { derivedStateOf { fase.value.roundToInt() } }
-    val borrosa by remember(fase, girando) {
-        derivedStateOf { fase.value.let { girando && abs(fase.velocity) > 8f } }
-    }
+    val alcance = rememberCoroutineScope()
     BoxWithConstraints(
-        Modifier.fillMaxWidth().height(256.dp).clipToBounds()
+        Modifier.fillMaxWidth().height(272.dp).clipToBounds()
             .semantics {
                 if (n > 1 && !girando) customActions = listOf(
                     CustomAccessibilityAction("Portada anterior") { desplazar(-1); true },
                     CustomAccessibilityAction("Portada siguiente") { desplazar(1); true },
                 )
-            }
-            .pointerInput(n, girando) {
-            if (girando || n < 2) return@pointerInput
-            var cambio = 0f
-            detectHorizontalDragGestures(
-                onDragStart = { cambio = 0f },
-                onDragEnd = {
-                    if (abs(cambio) >= 32.dp.toPx()) desplazar(if (cambio < 0) 1 else -1)
-                },
-            ) { change, delta ->
-                change.consume()
-                cambio += delta
-            }
-        },
+            },
         contentAlignment = Alignment.Center,
     ) {
-        val lado = (maxWidth * .53f).coerceAtMost(216.dp)
-        val ladoPx = with(LocalDensity.current) { lado.toPx() }
-        // Solo cinco cuadros activos; no lee todas las portadas de una playlist larga.
-        for (i in (centro - 2)..(centro + 2)) {
-            val real = Math.floorMod(i, n)
-            if (n < 5 && (i - centro !in -(n / 2)..((n - 1) / 2))) continue
-            val song = canciones[real]
-            key(song.id) {
-                Box(
-                    Modifier.size(lado).zIndex((3 - abs(i - centro)).toFloat())
-                        .graphicsLayer {
-                            val d = (i - fase.value).coerceIn(-2f, 2f)
-                            val distancia = abs(d)
-                            val m = distancia.coerceAtMost(1f)
-                            translationX = d * ladoPx * .58f
-                            translationY = m * ladoPx * .13f
-                            rotationZ = d.coerceIn(-1f, 1f) * 12f
-                            scaleX = 1f - m * .22f
-                            scaleY = scaleX
-                            alpha = ((1.85f - distancia) / .61f).coerceIn(0f, 1f) * (1f - .14f * m)
-                        }
-                        .clickableSinOnda { if (!girando) { if (i == centro) tocar(song) else desplazar(i - centro) } }
-                        .then(if (borrosa) Modifier.blur(5.dp) else Modifier)
-                        .clip(forma).border(1.dp, p.borderStrong, forma)
-                        .semantics { contentDescription = "Portada: ${song.title}, ${song.artist}" },
-                ) { PortadaDeAbanico(song, lado) }
+        // Medidas de la maqueta (carta de 208 en un celular de 360), a escala del ancho real.
+        val lado = (maxWidth * .58f).coerceAtMost(216.dp)
+        val escala = lado / 208.dp
+        val densidad = LocalDensity.current
+        val pasoPx = with(densidad) { (120.dp * escala).toPx() }
+        Box(
+            Modifier.fillMaxSize().pointerInput(n, girando) {
+                if (girando || n < 2) return@pointerInput
+                val velocidad = VelocityTracker()
+                detectHorizontalDragGestures(
+                    onDragStart = { velocidad.resetTracking(); alcance.launch { fase.stop() } },
+                    onDragEnd = {
+                        // Con impulso: un jalón rápido pasa varias, uno lento se queda en la más cercana.
+                        val v = velocidad.calculateVelocity().x / pasoPx
+                        val destino = (fase.value - v * .18f).roundToInt().toFloat()
+                        alcance.launch { fase.animateTo(destino, spring(dampingRatio = .85f, stiffness = 220f), initialVelocity = -v) }
+                    },
+                    onDragCancel = { alcance.launch { fase.animateTo(fase.value.roundToInt().toFloat(), tween(240)) } },
+                ) { change, delta ->
+                    change.consume()
+                    velocidad.addPosition(change.uptimeMillis, change.position)
+                    alcance.launch { fase.snapTo(fase.value - delta / pasoPx) }
+                }
+            },
+            contentAlignment = Alignment.Center,
+        ) {
+            // Solo las cercanas (hasta 4 por lado): no lee todas las portadas de una playlist larga.
+            val izq = if (n >= 9) 4 else n / 2
+            val der = if (n >= 9) 4 else (n - 1) / 2
+            for (i in (centro - izq)..(centro + der)) {
+                val real = Math.floorMod(i, n)
+                val song = canciones[real]
+                key(i) {
+                    Box(
+                        Modifier.size(lado)
+                            .zIndex(10f - abs(i - fase.value))
+                            .graphicsLayer {
+                                val d = i - fase.value
+                                val ad = abs(d)
+                                val sg = if (d < 0) -1f else 1f
+                                val cerca = ad.coerceAtMost(1f)
+                                val lejos = (ad - 1f).coerceAtLeast(0f)
+                                // translateZ de la maqueta (perspectiva de 900) vuelto escala: hundirse = achicarse y juntarse al centro.
+                                val k = 900f / (900f + 120f * cerca + 30f * lejos)
+                                translationX = sg * (104f * cerca + 44f * lejos) * escala * k * density
+                                rotationY = -sg * 62f * cerca
+                                // La cámara de un RenderNode va en pulgadas (72 px c/u, sin densidad): 12.5·densidad = 900 dp,
+                                // la misma perspectiva que la maqueta.
+                                cameraDistance = 12.5f * density
+                                scaleX = (1f - .12f * cerca) * k
+                                scaleY = scaleX
+                                alpha = ((4.5f - ad) / .5f).coerceIn(0f, 1f)
+                                shadowElevation = 16.dp.toPx() * (1f - .5f * cerca)
+                                shape = forma
+                                clip = true
+                            }
+                            .clickableSinOnda { if (!girando) { if (i == centro) tocar(song) else desplazar(i - centro) } }
+                            .semantics { contentDescription = "Portada: ${song.title}, ${song.artist}" },
+                    ) {
+                        if (song.id == portadaEn) portada() else PortadaDeAbanico(song, lado)
+                        // Las de los lados, un poco más oscuras (como en la maqueta).
+                        Box(Modifier.matchParentSize().drawBehind {
+                            val ad = abs(i - fase.value)
+                            val sombra = .25f * ad.coerceAtMost(1f) + .1f * (ad - 1f).coerceIn(0f, 3.5f)
+                            drawRect(Color.Black.copy(alpha = sombra.coerceAtMost(.6f)))
+                        })
+                    }
+                }
             }
         }
     }
@@ -119,17 +161,23 @@ internal fun BotonRuletaPlaylist(
     activa: Boolean,
     habilitada: Boolean,
     onClick: () -> Unit,
+    lado: androidx.compose.ui.unit.Dp = 56.dp,
+    /** El tono de la playlist: prendida, la ruleta se pinta de él. */
+    tono: Color? = null,
 ) {
     val p = Onix.current.palette
+    val fondo by androidx.compose.animation.animateColorAsState(
+        if (activa) tono ?: p.textPrimary.copy(alpha = .24f) else p.textPrimary.copy(alpha = .1f), tween(600), label = "ruleta",
+    )
     Box(
-        Modifier.size(56.dp).clip(CircleShape)
-            .background(p.textPrimary.copy(alpha = if (activa) .24f else .08f))
+        Modifier.size(lado).clip(CircleShape)
+            .background(fondo)
             .then(if (activa) Modifier.border(1.dp, p.textPrimary.copy(alpha = .6f), CircleShape) else Modifier)
             .toggleable(value = activa, enabled = habilitada, role = Role.Switch, onValueChange = { onClick() })
             .semantics { contentDescription = "Orden aleatorio de la playlist" },
         contentAlignment = Alignment.Center,
     ) {
-        Canvas(Modifier.size(32.dp).graphicsLayer { rotationZ = fase.value }) {
+        Canvas(Modifier.size(lado * 4 / 7).graphicsLayer { rotationZ = fase.value }) {
             val radio = size.minDimension / 2
             drawCircle(p.textPrimary.copy(alpha = .35f), radio)
             repeat(3) { i ->
@@ -137,7 +185,7 @@ internal fun BotonRuletaPlaylist(
             }
             drawCircle(p.background, radio * .25f)
         }
-        Canvas(Modifier.align(Alignment.TopCenter).size(12.dp)) {
+        Canvas(Modifier.align(Alignment.TopCenter).size(lado * 3 / 14)) {
             val punta = Path().apply {
                 moveTo(size.width * .12f, size.height * .33f)
                 lineTo(size.width * .88f, size.height * .33f)

@@ -240,7 +240,7 @@ private fun PildoraAcceso(a: Acceso, modifier: Modifier, onClick: () -> Unit) {
                 is Acceso.Favoritas -> a.portada?.let { ArtFill(it, round = true, lado = 64.dp) }
                 is Acceso.Descargas -> a.portada?.let { ArtFill(it, round = true, lado = 64.dp) }
                 is Acceso.DePlaylist -> PlaylistCover(a.playlist, a.canciones, size = 40.dp, plana = true)
-                is Acceso.DeMix -> PlaylistCover(a.mix.comoPlaylist(), a.mix.canciones, size = 40.dp, plana = true)
+                is Acceso.DeMix -> PlaylistCover(a.mix.comoPlaylist(), a.mix.canciones, size = 40.dp, plana = true, mosaico = true)
                 is Acceso.DeArtista -> CaraArtista(a.nombre, a.canciones.firstOrNull(), Modifier.fillMaxSize())
                 is Acceso.DeAlbum -> a.canciones.firstOrNull()?.let { ArtFill(it, round = true, lado = 64.dp) }
                 is Acceso.DeCancion -> ArtFill(a.cancion, round = true, lado = 64.dp)
