@@ -3,6 +3,9 @@
 Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>` se publica sola como descripción de su
 Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
 
+## 4.4.1 — 20 dic 2026
+- La animación al abrir ya va fluida (antes se trababa mientras la app cargaba debajo).
+
 ## 4.4.0 — 20 dic 2026
 - Ícono nuevo: la F de Foster en carbón sobre blanco hueso. En Android 13+ también sale en los íconos temáticos.
 - Arranque nuevo: empieza desde el ícono, crece, se oscurece y la F se va a su lugar mientras aparece el resto del

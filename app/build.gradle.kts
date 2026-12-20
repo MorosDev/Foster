@@ -18,7 +18,7 @@ android {
         minSdk = 26
         targetSdk = 35
         versionCode = (System.getenv("FOSTER_VERSION_CODE") ?: System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
-        versionName = "4.4.0"
+        versionName = "4.4.1"
 
         // yt-dlp trae Python y ffmpeg nativos: solo arm64 (los celulares actuales) para no inflar la APK.
         ndk {
