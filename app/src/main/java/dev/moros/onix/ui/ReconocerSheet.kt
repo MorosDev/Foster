@@ -75,7 +75,7 @@ private sealed interface Paso {
  */
 @Composable
 fun ReconocerSheet(onBuscar: (String) -> Unit, onDismiss: () -> Unit) {
-    val o = Onix.current
+    val o = Onix.hoja
     val p = o.palette
     val context = LocalContext.current
     val tienePermiso = { ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED }

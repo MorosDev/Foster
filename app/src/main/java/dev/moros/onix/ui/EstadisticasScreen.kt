@@ -247,7 +247,7 @@ private fun Horas(porHora: LongArray) {
 /** Las estadísticas de una canción (desde su menú). */
 @Composable
 fun EstadisticasCancionSheet(song: Song, onDismiss: () -> Unit) {
-    val o = Onix.current
+    val o = Onix.hoja
     val p = o.palette
     val context = LocalContext.current
     val datos by produceState<DeCancion?>(null, song.id) {

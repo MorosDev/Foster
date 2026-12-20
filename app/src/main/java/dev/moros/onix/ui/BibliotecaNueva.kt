@@ -205,8 +205,21 @@ internal data class Grupo(val nombre: String, val sub: String, val canciones: Li
 internal fun agrupar(songs: List<Song>, porArtista: Boolean): List<Grupo> =
     if (porArtista) agruparArtistas(songs) else songs.filter { it.album.isNotBlank() }
         .groupBy { it.album }
+        .filter { (n, l) -> !albumDeCarpeta(n, l) }
         .map { (n, l) -> Grupo(n, l.first().artist.ifBlank { "Álbum" } + " · " + cuantas(l.size), l) }
         .sortedBy { it.nombre.lowercase() }
+
+/**
+ * Un archivo sin etiqueta de álbum recibe de Android el nombre de su CARPETA como álbum: así una playlist bajada
+ * (Download/<lista>/) o la carpeta de descargas salían como "álbumes". Se reconoce porque el álbum se llama igual
+ * que la carpeta de todas sus canciones y trae a varios artistas; un disco de verdad guardado en una carpeta con su
+ * nombre es de un solo artista y se queda.
+ */
+private fun albumDeCarpeta(nombre: String, l: List<Song>): Boolean {
+    val n = dev.moros.onix.data.normalTexto(nombre)
+    if (!l.all { dev.moros.onix.data.normalTexto(dev.moros.onix.data.nombreDeCarpeta(it.carpeta)) == n }) return false
+    return l.map { dev.moros.onix.data.normalTexto(dev.moros.onix.data.artistaPrincipal(it.artist)) }.distinct().size >= 2
+}
 
 /** Un grupo por artista; una colaboración cuenta para cada uno de los que la cantan. */
 private fun agruparArtistas(songs: List<Song>): List<Grupo> {
@@ -603,7 +616,7 @@ internal fun BotonOrdenBib(texto: String, onClick: () -> Unit) {
 
 @Composable
 internal fun OrdenSeguidosSheet(actual: String, onPick: (String) -> Unit, onDismiss: () -> Unit) {
-    val o = Onix.current
+    val o = Onix.hoja
     val p = o.palette
     OnixSheet(onDismiss) {
         TituloSeccion("ORDENAR ARTISTAS")

@@ -28,6 +28,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -103,7 +108,7 @@ internal fun armarTodoJunto(
         null -> {
             val fijas = ordenar(pls.filter { it.fijada })
             val resto = pls.filter { !it.fijada } + albs +
-                arts.filter { it.g.canciones.size >= 3 || normalizar(it.nombre) in seguidos }
+                arts.filter { comoPrincipal(it.g) >= 3 || normalizar(it.nombre) in seguidos }
             listOf(ElementoBib.Favoritas(favoritas), ElementoBib.Descargas(descargas)) + fijas + ordenar(resto)
         }
         FiltroTodo.PLAYLISTS -> listOf(ElementoBib.Favoritas(favoritas)) + ordenar(pls.filter { it.fijada }) + ordenar(pls.filter { !it.fijada })
@@ -158,7 +163,7 @@ internal fun FiltrosTodoJunto(
     val o = Onix.current
     val p = o.palette
     val e = o.biblioteca
-    Column(Modifier.aSangre(8.dp).background(p.background).padding(top = 8.dp, bottom = 8.dp)) {
+    Column(Modifier.aSangre(8.dp).fondoBib(p.background).padding(top = 8.dp, bottom = 8.dp)) {
         LazyRow(contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (filtro != null) item(key = "quitar") {
                 Box(
@@ -412,7 +417,8 @@ internal fun FilaArtistaTodo(g: Grupo, oidoMs: Long, onClick: () -> Unit) {
             OnixText(g.nombre, size = 15.sp, color = p.textPrimary, weight = FontWeight.SemiBold, align = TextAlign.Start,
                 numerosFijos = false, modifier = Modifier.fillMaxWidth())
             OnixText(
-                listOf(nCanciones(g.canciones.size), horasOidas(oidoMs)).filter { it.isNotEmpty() }.joinToString(" · "),
+                listOf(if (g.canciones.isEmpty()) "Por internet" else nCanciones(g.canciones.size), horasOidas(oidoMs))
+                    .filter { it.isNotEmpty() }.joinToString(" · "),
                 size = 13.sp, color = p.textSecondary, align = TextAlign.Start, numerosFijos = false, modifier = Modifier.fillMaxWidth(),
             )
         }
@@ -439,4 +445,110 @@ internal fun CirculosTop(lista: List<Pair<Grupo, Long>>, onAbrir: (Grupo) -> Uni
             }
         }
     }
+}
+
+
+// ---------- Cuánto escuchas a cada artista ----------
+
+/** Lo que cuenta un invitado ("feat.", la 2.ª voz) contra el artista principal de la canción. */
+private const val PESO_INVITADO = 0.2
+
+/** Desde aquí un artista "lo escuchas" aunque tengas pocas canciones suyas. */
+private const val OIDO_PARA_CONTAR = 60_000L
+
+/** Un artista sin canciones en tu celular entra si lo has oído al menos esto por internet. */
+private const val OIDO_SOLO_INTERNET = 10 * 60_000L
+
+/**
+ * Cuánto has oído a cada artista, de TODO tu registro: lo de tu celular y lo de internet (antes solo contaba lo
+ * del celular, por id de archivo). El principal se lleva el tiempo completo y un invitado la quinta parte: así
+ * quien sale en una colaboración no queda arriba del que la canta.
+ */
+internal class OidoDeArtistas(
+    /** Por [dev.moros.onix.data.normalTexto] del nombre. */
+    val ms: Map<String, Long>,
+    /** Solo lo que sonó con él de principal: decide si de verdad lo escuchas. */
+    val comoPrincipal: Map<String, Long>,
+    /** Cómo se escribe su nombre (el que más aparece). */
+    val nombres: Map<String, String>,
+) {
+    fun de(nombre: String): Long = ms[dev.moros.onix.data.normalTexto(nombre)] ?: 0L
+}
+
+internal fun oidoDeArtistas(escuchas: List<dev.moros.onix.data.Escucha>): OidoDeArtistas {
+    val ms = HashMap<String, Double>()
+    val principal = HashMap<String, Long>()
+    val formas = HashMap<String, HashMap<String, Int>>()
+    escuchas.forEach { e ->
+        if (e.escuchadoMs <= 0L) return@forEach
+        dev.moros.onix.data.artistasDe(e.artista).forEachIndexed { i, n ->
+            val k = dev.moros.onix.data.normalTexto(n)
+            if (k.isEmpty()) return@forEachIndexed
+            ms[k] = (ms[k] ?: 0.0) + e.escuchadoMs * (if (i == 0) 1.0 else PESO_INVITADO)
+            if (i == 0) principal[k] = (principal[k] ?: 0L) + e.escuchadoMs
+            formas.getOrPut(k) { HashMap() }.merge(n, 1, Int::plus)
+        }
+    }
+    return OidoDeArtistas(
+        ms.mapValues { it.value.toLong() },
+        principal,
+        formas.mapValues { (_, f) -> f.maxByOrNull { it.value }!!.key },
+    )
+}
+
+/** Cuántas canciones del grupo canta él de principal (no de invitado). */
+internal fun comoPrincipal(g: Grupo): Int {
+    val k = dev.moros.onix.data.normalTexto(g.nombre)
+    return g.canciones.count { s -> dev.moros.onix.data.artistasDe(s.artist).firstOrNull()?.let { dev.moros.onix.data.normalTexto(it) } == k }
+}
+
+/**
+ * Los artistas del filtro Artistas: los que cantan 2 o más de tus canciones, los que de verdad escuchas y los que
+ * sigues. Quien solo sale de invitado en una canción no aparece aquí (sí al buscar). Se suman los que oyes mucho
+ * por internet aunque no tengas nada suyo en el celular.
+ */
+internal fun artistasDelFiltro(locales: List<Grupo>, oido: OidoDeArtistas, seguidos: Set<String>): List<Grupo> {
+    val claves = HashSet<String>()
+    val tuyos = locales.filter { g ->
+        val k = dev.moros.onix.data.normalTexto(g.nombre)
+        claves += k
+        comoPrincipal(g) >= 2 || (oido.comoPrincipal[k] ?: 0L) >= OIDO_PARA_CONTAR || k in seguidos
+    }
+    val deInternet = oido.comoPrincipal.filter { (k, v) -> k !in claves && (v >= OIDO_SOLO_INTERNET || k in seguidos) }
+        .mapNotNull { (k, _) -> oido.nombres[k]?.let { Grupo(it, "", emptyList()) } }
+    return tuyos + deInternet
+}
+
+
+// ---------- Luz de lo que suena detrás de las barras pegadas ----------
+
+/** La luz del color de lo que suena que la principal pinta detrás de todo, y dónde queda la pantalla. */
+internal class LuzBiblioteca(val color: Color, val radio: Dp) {
+    var caja by androidx.compose.runtime.mutableStateOf(androidx.compose.ui.geometry.Rect.Zero)
+}
+
+internal val LocalLuzBiblioteca = androidx.compose.runtime.staticCompositionLocalOf<LuzBiblioteca?> { null }
+
+/**
+ * Fondo de una barra que se pega arriba. La barra tiene que tapar la lista que pasa por debajo, pero un carbón liso
+ * dejaba un rectángulo más oscuro cortando la luz: aquí pinta encima de su carbón el mismo pedazo de luz que hay
+ * detrás, y no se nota la orilla.
+ */
+@Composable
+internal fun Modifier.fondoBib(color: Color): Modifier {
+    val luz = LocalLuzBiblioteca.current ?: return background(color)
+    var donde by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(Offset.Zero) }
+    return this
+        .onGloballyPositioned { donde = it.positionInRoot() }
+        .drawBehind {
+            drawRect(color)
+            val c = luz.caja
+            drawRect(
+                Brush.radialGradient(
+                    listOf(luz.color, Color.Transparent),
+                    center = Offset(c.center.x - donde.x, c.top - donde.y),
+                    radius = luz.radio.toPx(),
+                ),
+            )
+        }
 }

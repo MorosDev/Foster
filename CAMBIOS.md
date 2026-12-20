@@ -3,6 +3,15 @@
 Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>` se publica sola como descripción de su
 Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
 
+## 4.6.2 — 20 dic 2026
+- Artistas: "Más escuchados" ahora cuenta lo que de verdad escuchas, también lo que oyes por internet. Quien solo
+  sale de invitado en una canción ya no llena la lista (lo encuentras al buscar), y "Los que más pones" ya aparece.
+- Los artistas que sigues salen con su foto, no con la portada de una canción.
+- Las playlists que bajaste ya no aparecen también como álbumes.
+- En la Biblioteca ya no se ve un rectángulo cortando la luz de arriba al bajar.
+- Las hojas y ventanas (opciones, compartir, descargar, ecualizador, temporizador, cola y demás), Explorar y las
+  playlists usan los mismos colores y letra que lo nuevo.
+
 ## 4.6.1 — 20 dic 2026
 - Tus estadísticas con el diseño nuevo, y ahora salen las fotos de los artistas.
 - Ya salen las portadas de las canciones que escuchaste por internet y luego bajaste (antes quedaba un cuadro vacío).

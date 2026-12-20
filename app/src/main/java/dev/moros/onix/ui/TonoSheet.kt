@@ -46,7 +46,7 @@ import kotlin.math.abs
  */
 @Composable
 fun TonoSheet(song: Song, onPausarMusica: () -> Unit, onDismiss: () -> Unit, recorteLibre: Boolean = false) {
-    val o = Onix.current
+    val o = Onix.hoja
     val p = o.palette
     val context = LocalContext.current
     val scope = rememberCoroutineScope()

@@ -1397,7 +1397,7 @@ fun PlaylistMenuSheet(
     fijada: Boolean = false,
     onFijar: (() -> Unit)? = null,
 ) {
-    val o = Onix.current
+    val o = Onix.hoja
     val p = o.palette
     OnixSheet(onDismiss) {
         Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1435,7 +1435,7 @@ fun AddToPlaylistSheet(
     onNew: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val o = Onix.current
+    val o = Onix.hoja
     val p = o.palette
     val ids = songs.map { it.id }
     OnixSheet(onDismiss) {
@@ -1476,7 +1476,7 @@ fun PlaylistEditor(
     onSave: (nombre: String, descripcion: String, color: String?, portada: String?) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val o = Onix.current
+    val o = Onix.hoja
     val p = o.palette
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -1601,7 +1601,7 @@ fun PlaylistEditor(
 
 @Composable
 fun BorrarPlaylistDialog(playlist: Playlist, onConfirm: () -> Unit, onDismiss: () -> Unit) {
-    val o = Onix.current
+    val o = Onix.hoja
     val p = o.palette
     OnixDialog(onDismiss) {
         OnixText("¿Eliminar la playlist?", size = o.text(18), color = p.textPrimary, weight = FontWeight.SemiBold, align = TextAlign.Start, modifier = Modifier.fillMaxWidth())
@@ -1625,7 +1625,7 @@ fun SongPickerSheet(
     onAdd: (List<Long>) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val o = Onix.current
+    val o = Onix.hoja
     val p = o.palette
     var consulta by remember { mutableStateOf("") }
     var elegidas by remember { mutableStateOf(listOf<Long>()) }
@@ -1678,7 +1678,7 @@ fun SongPickerSheet(
 /** Elegir el orden de la biblioteca. */
 @Composable
 fun OrdenSheet(actual: dev.moros.onix.data.Orden, onPick: (dev.moros.onix.data.Orden) -> Unit, onDismiss: () -> Unit) {
-    val o = Onix.current
+    val o = Onix.hoja
     val p = o.palette
     OnixSheet(onDismiss) {
         TituloSeccion("ORDENAR POR")
@@ -1727,7 +1727,7 @@ fun Avatar(perfil: Perfil, lado: Dp) {
 /** Canciones de la carpeta que quitaste de una playlist vinculada; se pueden regresar. */
 @Composable
 fun QuitadasSheet(playlist: Playlist, canciones: List<Song>, onRegresar: (Song) -> Unit, onDismiss: () -> Unit) {
-    val o = Onix.current
+    val o = Onix.hoja
     val p = o.palette
     OnixSheet(onDismiss) {
         TituloSeccion("QUITADAS DE ${playlist.nombre.uppercase()}")
@@ -1772,7 +1772,7 @@ fun GuardarMixSheet(
     /** Es una playlist o álbum de YouTube (cambian los textos). */
     deYoutube: Boolean = false,
 ) {
-    val o = Onix.current
+    val o = Onix.hoja
     val p = o.palette
     OnixSheet(onDismiss) {
         TituloSeccion("GUARDAR «${nombre.uppercase()}»")

@@ -1,5 +1,7 @@
 package dev.moros.onix.ui
 
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import kotlin.math.roundToInt
 
 import androidx.compose.ui.layout.layout
@@ -213,10 +215,19 @@ fun LibraryScreen(
     }
     var ordenAlb by remember { mutableStateOf(OrdenAlbumes.RECIENTES) }
     var ordenArt by remember { mutableStateOf(OrdenArtistas.MAS) }
-    // Cuánto tiempo has oído cada canción (para "el que más pones" y "Más escuchados").
+    // Cuánto tiempo has oído cada canción (para "el que más pones" y "Más escuchados"). Por título y artista, no
+    // por id: lo que oíste por internet antes de bajarla también cuenta para el archivo.
     val oidoPorCancion = remember(songs, dev.moros.onix.data.PlayLog.enMemoria) {
+        val porClave = HashMap<String, Long>()
+        dev.moros.onix.data.PlayLog.enMemoria.orEmpty().forEach { e ->
+            val k = dev.moros.onix.data.claveDeEscucha(e)
+            porClave[k] = (porClave[k] ?: 0L) + e.escuchadoMs
+        }
         val m = HashMap<Long, Long>()
-        dev.moros.onix.data.PlayLog.enMemoria.orEmpty().forEach { e -> m[e.id] = (m[e.id] ?: 0L) + e.escuchadoMs }
+        songs.orEmpty().forEach { s ->
+            val k = dev.moros.onix.data.normalTexto(s.title) + "|" + dev.moros.onix.data.normalTexto(dev.moros.onix.data.artistaPrincipal(s.artist))
+            porClave[k]?.let { m[s.id] = it }
+        }
         m
     }
     val grupos = remember(songs, filtro, ordenAlb, ordenArt, oidoPorCancion) {
@@ -336,6 +347,10 @@ fun LibraryScreen(
     var ordenAlTodo by remember { mutableStateOf(OrdenAlbumes.RECIENTES) }
     var ordenArtTodo by remember { mutableStateOf(OrdenArtTodo.MAS) }
     val oidoDe: (Grupo) -> Long = { g -> g.canciones.sumOf { oidoPorCancion[it.id] ?: 0L } }
+    val oidoArtistas = remember(escuchas) { oidoDeArtistas(escuchas.orEmpty()) }
+    val artistasConOido = remember(artistasTodos, oidoArtistas, seguidosNombres) {
+        artistasDelFiltro(artistasTodos, oidoArtistas, seguidosNombres.map { dev.moros.onix.data.normalTexto(it.nombre) }.toSet())
+    }
     val albumesFiltro = remember(albumesTodos, ordenAlTodo, oidoPorCancion) {
         when (ordenAlTodo) {
             OrdenAlbumes.RECIENTES -> albumesTodos
@@ -343,14 +358,16 @@ fun LibraryScreen(
             OrdenAlbumes.AZ -> albumesTodos.sortedBy { normalizar(it.nombre) }
         }
     }
-    val artistasFiltro = remember(artistasTodos, ordenArtTodo, oidoPorCancion) {
+    val artistasFiltro = remember(artistasConOido, ordenArtTodo, oidoArtistas) {
         when (ordenArtTodo) {
-            OrdenArtTodo.MAS -> artistasTodos.sortedWith(compareByDescending(oidoDe).thenByDescending { it.canciones.size })
-            OrdenArtTodo.AZ -> artistasTodos.sortedBy { normalizar(it.nombre) }
+            OrdenArtTodo.MAS -> artistasConOido.sortedWith(
+                compareByDescending<Grupo> { oidoArtistas.de(it.nombre) }.thenByDescending { comoPrincipal(it) }.thenByDescending { it.canciones.size },
+            )
+            OrdenArtTodo.AZ -> artistasConOido.sortedBy { normalizar(it.nombre) }
         }
     }
-    val artistasTop = remember(artistasTodos, oidoPorCancion) {
-        artistasTodos.map { it to oidoDe(it) }.filter { it.second > 0L }.sortedByDescending { it.second }.take(8)
+    val artistasTop = remember(artistasConOido, oidoArtistas) {
+        artistasConOido.map { it to oidoArtistas.de(it.nombre) }.filter { it.second >= 60_000L }.sortedByDescending { it.second }.take(8)
     }
     // Al tocar un artista se abre su página (con internet la de YouTube Music; sin internet, la tuya).
     val abrirArtista: (String) -> Unit = { n ->
@@ -414,11 +431,14 @@ fun LibraryScreen(
     val estiloBib = Onix.biblioteca
     val arteSonando = if (filtro == Filtro.TODO && estiloBib.oscuro) rememberArtwork(player.song?.uri, 64.dp) else null
     val luzSonando = remember(arteSonando) { arteSonando?.let { colorDominante(it) }?.let { luzDe(it, true).copy(alpha = 0.16f) } }
+    val luzBib = remember(luzSonando) { luzSonando?.let { LuzBiblioteca(it, 420.dp) } }
 
+    androidx.compose.runtime.CompositionLocalProvider(LocalLuzBiblioteca provides luzBib) {
     Column(
         Modifier
             .fillMaxSize()
             .background(p.background)
+            .then(if (luzBib != null) Modifier.onGloballyPositioned { luzBib.caja = it.boundsInRoot() } else Modifier)
             .drawBehind {
                 // La principal: carbón liso como Explorar, con apenas una luz del color de lo que suena.
                 if (filtro == Filtro.TODO) {
@@ -625,7 +645,7 @@ fun LibraryScreen(
                                             item(key = "letra-$letra") { LetraTodo(letra) }
                                         }
                                     }
-                                    item(key = "art-" + g.nombre) { FilaArtistaTodo(g, oidoDe(g)) { abrirArtista(g.nombre) } }
+                                    item(key = "art-" + g.nombre) { FilaArtistaTodo(g, oidoArtistas.de(g.nombre)) { abrirArtista(g.nombre) } }
                                 }
                             }
                             else -> if (rejillaTodo) {
@@ -827,6 +847,7 @@ fun LibraryScreen(
         if (!LocalEnPestanas.current && player.song != null) {
             MiniPlayer(player, onOpen = onOpenPlayer, onTogglePlay = onTogglePlay)
         }
+    }
     }
 }
 
