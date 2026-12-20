@@ -39,3 +39,75 @@ internal fun faseCercana(fase: Float, indice: Int, total: Int): Float {
     if (total <= 0 || indice < 0) return fase
     return indice + ((fase - indice) / total).roundToInt() * total.toFloat()
 }
+
+/** Cuántas cartas se ven a cada lado del Pasillo con [n] canciones (hasta 4: no lee todas en una playlist larga). */
+internal fun ladosPasillo(n: Int): Pair<Int, Int> = if (n >= 9) 4 to 4 else n / 2 to (n - 1) / 2
+
+/**
+ * La tira que recorre el Pasillo al prender o quitar la ruleta. Empieza con lo que se ve ahora y termina con lo que
+ * se verá en el orden nuevo, pegados: así nunca se cambian todas las cartas de golpe a media vuelta (con varias
+ * portadas a la vista, ese cambio se notaba como un brinco). [desde] y [hasta] son posiciones dentro de [canciones];
+ * [portadas] marca dónde va la portada de la playlist en vez de la de la canción.
+ */
+internal class CintaPasillo(
+    val canciones: List<Song>,
+    val desde: Int,
+    val hasta: Int,
+    val portadas: Set<Int>,
+    /** El tamaño de la playlist: decide cuántas cartas se ven a los lados, igual antes y después del giro. */
+    val lados: Int,
+)
+
+/** Posiciones de la tira: cada carta dice si sale de la lista de antes (true) o de la de después, y su índice ahí. */
+internal class PosicionesCinta(val cartas: List<Pair<Boolean, Int>>, val desde: Int, val hasta: Int)
+
+internal fun posicionesCinta(
+    nAntes: Int,
+    enfrenteAntes: Int,
+    nDespues: Int,
+    enfrenteDespues: Int,
+    recorrido: Int,
+    haciaAtras: Boolean,
+): PosicionesCinta {
+    val (izq, der) = ladosPasillo(minOf(nAntes, nDespues).coerceAtLeast(1))
+    // Menos de una ventana completa de recorrido obligaría a cambiar cartas que están a la vista.
+    val extra = (recorrido - (izq + der + 1)).coerceAtLeast(0)
+    val deMasAntes = extra / 2
+    val deMasDespues = extra - deMasAntes
+    val cartas = ArrayList<Pair<Boolean, Int>>()
+    fun tramo(deAntes: Boolean, centro: Int, desdeOff: Int, hastaOff: Int) {
+        val n = if (deAntes) nAntes else nDespues
+        for (off in desdeOff..hastaOff) cartas += deAntes to Math.floorMod(centro + off, n)
+    }
+    return if (!haciaAtras) {
+        tramo(true, enfrenteAntes, -izq, der + deMasAntes)
+        val largoAntes = cartas.size
+        tramo(false, enfrenteDespues, -izq - deMasDespues, der)
+        PosicionesCinta(cartas, izq, largoAntes + izq + deMasDespues)
+    } else {
+        tramo(false, enfrenteDespues, -izq, der + deMasDespues)
+        val largoDespues = cartas.size
+        tramo(true, enfrenteAntes, -izq - deMasAntes, der)
+        PosicionesCinta(cartas, largoDespues + deMasAntes + izq, izq)
+    }
+}
+
+internal fun armarCinta(
+    antes: List<Song>,
+    enfrenteAntes: Int,
+    despues: List<Song>,
+    enfrenteDespues: Int,
+    recorrido: Int,
+    haciaAtras: Boolean,
+    portadaAntes: Long? = null,
+    portadaDespues: Long? = null,
+): CintaPasillo {
+    val p = posicionesCinta(antes.size, enfrenteAntes, despues.size, enfrenteDespues, recorrido, haciaAtras)
+    val canciones = p.cartas.map { (deAntes, i) -> if (deAntes) antes[i] else despues[i] }
+    val portadas = p.cartas.indices.filter { k ->
+        val (deAntes, _) = p.cartas[k]
+        val portada = if (deAntes) portadaAntes else portadaDespues
+        portada != null && canciones[k].id == portada
+    }.toSet()
+    return CintaPasillo(canciones, p.desde, p.hasta, portadas, despues.size.coerceAtLeast(1))
+}

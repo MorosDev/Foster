@@ -46,6 +46,7 @@ import androidx.compose.ui.zIndex
 import dev.moros.onix.data.Song
 import dev.moros.onix.theme.Onix
 import kotlin.math.abs
+import androidx.compose.runtime.LaunchedEffect
 import kotlin.math.roundToInt
 
 /**
@@ -59,8 +60,13 @@ internal fun PasilloPlaylist(
     canciones: List<Song>,
     fase: Animatable<Float, *>,
     girando: Boolean,
-    portadaEn: Long? = null,
+    /** Posiciones de [canciones] que llevan la portada de la playlist en vez de la de la canción. */
+    esPortada: (Int) -> Boolean = { false },
     portada: @Composable () -> Unit = {},
+    /** Tamaño de la playlist (en un giro, [canciones] es una tira más larga y no debe cambiar cuántas se ven). */
+    lados: Int = canciones.size,
+    /** En un giro: cargar antes las portadas cerca de esta posición (donde va a frenar), para que no se trabe. */
+    precargarCerca: Int? = null,
     /** Tocar la portada de enfrente (las de los lados se acercan). */
     onTocar: (Song) -> Unit = {},
     onDeslizar: (Int) -> Unit,
@@ -87,6 +93,15 @@ internal fun PasilloPlaylist(
         val escala = lado / 208.dp
         val densidad = LocalDensity.current
         val pasoPx = with(densidad) { (120.dp * escala).toPx() }
+        if (precargarCerca != null) {
+            val context = androidx.compose.ui.platform.LocalContext.current
+            val px = with(densidad) { lado.roundToPx() }
+            LaunchedEffect(canciones, precargarCerca, px) {
+                canciones.indices.sortedBy { abs(it - precargarCerca) }.forEach { i ->
+                    dev.moros.onix.data.Artwork.cargarLista(context, canciones[i].uri, px)
+                }
+            }
+        }
         Box(
             Modifier.fillMaxSize().pointerInput(n, girando) {
                 if (girando || n < 2) return@pointerInput
@@ -109,8 +124,7 @@ internal fun PasilloPlaylist(
             contentAlignment = Alignment.Center,
         ) {
             // Solo las cercanas (hasta 4 por lado): no lee todas las portadas de una playlist larga.
-            val izq = if (n >= 9) 4 else n / 2
-            val der = if (n >= 9) 4 else (n - 1) / 2
+            val (izq, der) = ladosPasillo(lados)
             for (i in (centro - izq)..(centro + der)) {
                 val real = Math.floorMod(i, n)
                 val song = canciones[real]
@@ -141,7 +155,7 @@ internal fun PasilloPlaylist(
                             .clickableSinOnda { if (!girando) { if (i == centro) tocar(song) else desplazar(i - centro) } }
                             .semantics { contentDescription = "Portada: ${song.title}, ${song.artist}" },
                     ) {
-                        if (song.id == portadaEn) portada() else PortadaDeAbanico(song, lado)
+                        if (esPortada(real)) portada() else PortadaDeAbanico(song, lado)
                         // Las de los lados, un poco más oscuras (como en la maqueta).
                         Box(Modifier.matchParentSize().drawBehind {
                             val ad = abs(i - fase.value)

@@ -3,6 +3,13 @@
 Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>` se publica sola como descripción de su
 Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
 
+## 4.7.1 — 20 dic 2026
+- La ruleta de las playlists gira de corrido: al prenderla, las portadas pasan sin brincos del orden de antes al nuevo y
+  van frenando hasta caer en la canción que suena (o en la primera, si no suena nada).
+- Al quitarla, las portadas se rebobinan suave hasta el orden de la playlist.
+- El giro ya no se traba: el fondo cambia una sola vez, directo a la portada donde va a caer, y las portadas se
+  preparan antes de llegar.
+
 ## 4.7.0 — 20 dic 2026
 - Playlists por dentro con diseño nuevo. Arriba, las portadas forman un pasillo: la de enfrente queda derecha y las
   demás giradas hacia ella, como cuando hojeas discos en una tienda. Se deslizan con el dedo, y con la ruleta pasan de

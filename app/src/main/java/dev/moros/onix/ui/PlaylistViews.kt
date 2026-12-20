@@ -126,7 +126,9 @@ import dev.moros.onix.playback.PlayerState
 import dev.moros.onix.theme.Onix
 import dev.moros.onix.theme.biblioteca
 import dev.moros.onix.theme.toColor
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 
 // ───────────────────────── Portada ─────────────────────────
@@ -618,6 +620,8 @@ fun PlaylistScreen(
     val giro = remember(playlist.id) { Animatable(0f) }
     var girando by remember(playlist.id) { mutableStateOf(false) }
     var portadasProvisionales by remember(playlist.id) { mutableStateOf<List<Song>?>(null) }
+    // Mientras gira la ruleta, el Pasillo recorre esta tira (de lo que se veía a lo que quedará) en vez de la lista.
+    var cinta by remember(playlist.id) { mutableStateOf<CintaPasillo?>(null) }
     val alcanceRuleta = rememberCoroutineScope()
     fun iniciarDesdeVista(song: Song) {
         val indice = orden.indexOfFirst { it.id == song.id }
@@ -675,6 +679,9 @@ fun PlaylistScreen(
     // La portada que está enfrente pone la luz de fondo (como el Inicio).
     val enfrenteAbanico by remember(playlist.id) {
         derivedStateOf {
+            // En un giro, el fondo va directo a la que quedará enfrente: seguir cada portada que pasa
+            // apilaba fundidos de imágenes borrosas y trababa el giro.
+            cinta?.let { c -> return@derivedStateOf c.canciones.getOrNull(c.hasta) }
             val l = portadasProvisionales ?: abanicoVisto
             l.getOrNull(Math.floorMod(foco.value.roundToInt(), l.size.coerceAtLeast(1)))
         }
@@ -700,7 +707,7 @@ fun PlaylistScreen(
     val portadaEnId = orden.firstOrNull()?.id?.takeIf { redisenada && !sonandoAqui && !mezclaActiva && portadasProvisionales == null }
     val imagenPropia = rememberPortadaDePlaylist(playlist.imagenPropia?.takeIf { redisenada })
     val cancionDePortada = (playlist.portadaElegida as? PortadaElegida.DeCancion)?.let { e -> orden.firstOrNull { it.id == e.id } }
-    val enfrenteEsPortada = enfrenteAbanico?.id != null && enfrenteAbanico?.id == portadaEnId
+    val enfrenteEsPortada = cinta?.let { it.hasta in it.portadas } ?: (enfrenteAbanico?.id != null && enfrenteAbanico?.id == portadaEnId)
     val artEnfrente = rememberArtwork(
         (if (enfrenteEsPortada && cancionDePortada != null) cancionDePortada else enfrenteAbanico)?.takeIf { redisenada }?.uri, 48.dp,
     )
@@ -787,15 +794,21 @@ fun PlaylistScreen(
                                     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                                         PlaylistCover(playlist, emptyList(), 192.dp, mosaico = false)
                                     }
-                                } else PasilloPlaylist(
-                                    portadasProvisionales ?: abanicoVisto, foco, girando,
-                                    portadaEn = portadaEnId,
+                                } else {
+                                  val c = cinta
+                                  val lista = portadasProvisionales ?: abanicoVisto
+                                  PasilloPlaylist(
+                                    c?.canciones ?: lista, foco, girando,
+                                    esPortada = if (c != null) ({ it in c.portadas }) else ({ lista.getOrNull(it)?.id == portadaEnId }),
                                     portada = { PortadaDePlaylistAdentro(playlist, orden, 216.dp, Modifier.fillMaxSize()) },
+                                    lados = c?.lados ?: lista.size,
+                                    precargarCerca = c?.hasta,
                                     onTocar = { song -> if (!girando && !marcando && !eligiendo) tocarCancion(song) },
                                 ) { paso ->
                                     if (!foco.isRunning && !girando) alcanceRuleta.launch {
                                         foco.animateTo(foco.value.roundToInt() + paso.toFloat(), tween(280))
                                     }
+                                  }
                                 }
                             }) else null,
                             ruleta = if (redisenada && ordenVisto.isNotEmpty()) ({
@@ -803,42 +816,57 @@ fun PlaylistScreen(
                                     if (!girando && !foco.isRunning) {
                                         girando = true
                                         alcanceRuleta.launch {
+                                            var final: Pair<List<Song>, Int>? = null
                                             try {
+                                                val antes = abanicoVisto
+                                                val enfrente = Math.floorMod(foco.value.roundToInt(), antes.size.coerceAtLeast(1))
                                                 if (mezclaActiva) {
-                                                    launch { giro.animateTo(kotlin.math.round(giro.value / 360f) * 360f, tween(310)) }
-                                                    foco.animateTo(foco.value - 1f, tween(160))
+                                                    // Quitar la ruleta: las portadas se rebobinan hacia el orden de la playlist
+                                                    // y frenan en la que suena (o en la primera, con su portada).
                                                     val destino = orden.indexOfFirst { sigueSonandoAqui && it.id == playerActual.song?.id }.coerceAtLeast(0)
+                                                    val portadaAlFinal = orden.firstOrNull()?.id?.takeIf { !sigueSonandoAqui }
+                                                    val t = armarCinta(antes, enfrente, orden, destino, recorrido = 9, haciaAtras = true,
+                                                        portadaAntes = portadaEnId, portadaDespues = portadaAlFinal)
+                                                    final = orden to destino
+                                                    cinta = t
+                                                    foco.snapTo(t.desde.toFloat())
                                                     portadasProvisionales = orden
-                                                    foco.snapTo(destino + 1f)
                                                     MezclasPlaylist.poner(playlist.id, null)
                                                     onCambiarRuleta?.invoke(null)
-                                                    foco.animateTo(destino.toFloat(), tween(250))
+                                                    val suave = CubicBezierEasing(.4f, 0f, .2f, 1f)
+                                                    launch { giro.animateTo(kotlin.math.round(giro.value / 360f) * 360f - 360f, tween(1300, easing = suave)) }
+                                                    foco.animateTo(t.hasta.toFloat(), tween(1300, easing = suave))
                                                 } else {
                                                     val nueva = orden.shuffled().let { lista ->
                                                         if (lista.map { it.id } == orden.map { it.id }) lista.drop(1) + lista.take(1) else lista
                                                     }
-                                                    val comienzo = foco.value
-                                                    val angulo = giro.value
-                                                    val acelerar = CubicBezierEasing(.47f, 0f, .80f, .45f)
-                                                    val frenar = CubicBezierEasing(.20f, .55f, .53f, 1f)
-                                                    launch {
-                                                        giro.animateTo(angulo + 650f, tween(730, easing = acelerar))
-                                                        giro.animateTo(angulo + 1320f, tween(940, easing = frenar))
-                                                    }
-                                                    foco.animateTo(comienzo + 6f, tween(730, easing = acelerar))
-                                                    // Resolver el recorrido antes de frenar, usando las mismas reglas
-                                                    // que el servicio (historial y huecos manuales no se pierden).
+                                                    // El recorrido se resuelve antes de girar, con las mismas reglas que el servicio
+                                                    // (historial y huecos manuales no se pierden), para frenar justo en la que suena.
                                                     val estado = playerActual
                                                     val real = if (sigueSonandoAqui) predecirRecorridoRuleta(nueva, estado) else nueva
                                                     val destino = real.indexOfFirst { sigueSonandoAqui && it.id == estado.song?.id }.coerceAtLeast(0)
+                                                    val t = armarCinta(antes, enfrente, real, destino, recorrido = 10, haciaAtras = false,
+                                                        portadaAntes = portadaEnId)
+                                                    final = real to destino
+                                                    cinta = t
+                                                    foco.snapTo(t.desde.toFloat())
                                                     portadasProvisionales = real
-                                                    foco.snapTo(destino - 7f)
                                                     MezclasPlaylist.poner(playlist.id, nueva.map { it.id }.toLongArray())
                                                     onCambiarRuleta?.invoke(nueva)
-                                                    foco.animateTo(destino.toFloat(), tween(940, easing = frenar))
+                                                    // Arranca suave, toma vuelo y frena largo: como una ruleta que se va quedando.
+                                                    val ruleta = CubicBezierEasing(.5f, 0f, .15f, 1f)
+                                                    val angulo = giro.value
+                                                    launch { giro.animateTo(angulo + 1320f, tween(1800, easing = ruleta)) }
+                                                    foco.animateTo(t.hasta.toFloat(), tween(1800, easing = ruleta))
                                                 }
                                             } finally {
-                                                portadasProvisionales?.let { abanicoVisto = it }
+                                                // Las cartas a la vista al final de la tira son las mismas que en la lista nueva:
+                                                // el cambio de una a otra no se ve.
+                                                final?.let { (lista, d) ->
+                                                    abanicoVisto = lista
+                                                    runCatching { withContext(NonCancellable) { foco.snapTo(d.toFloat()) } }
+                                                }
+                                                cinta = null
                                                 // El giro ya aterrizó en la actual: no iniciar otro desplazamiento.
                                                 volverAlActual[0] = false
                                                 portadasProvisionales = null
