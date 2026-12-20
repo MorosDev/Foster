@@ -446,7 +446,7 @@ internal fun InicioOnix(
                     TituloInicio("Hace mucho no suenan", "Canciones tuyas que dejaste de poner", "Ver todo") {
                         onOpenMix(Mix("olvidadas", "Hace mucho no suenan", "Canciones tuyas que no pones hace mucho", canciones))
                     }
-                    tuyo.olvidadas.take(3).forEachIndexed { i, (s, cuando) ->
+                    tuyo.olvidadas.take(4).forEachIndexed { i, (s, cuando) ->
                         FilaOlvidada(s, haceCuanto(cuando), sonando = player.song?.id == s.id, onClick = { onPlay(canciones, i) }, onMantener = { onSongMenu(s) })
                     }
                 } }
@@ -457,13 +457,13 @@ internal fun InicioOnix(
                     LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                         items(seguidos, key = { "s-" + it.nombre }) { a ->
                             val ar = ArtistaRecomendado(a.nombre, a.canal, emptyList())
-                            CirculoArtista(ar, lado = 72.dp) { onOpenArtista(ar) }
+                            CirculoArtista(ar) { onOpenArtista(ar) }
                         }
                     }
                 } }
 
                 if (listo && biblioteca.isNotEmpty()) item(key = "fin") {
-                    OnixText("Eso es todo por hoy.", size = o.text(13), color = e.tenue, modifier = Modifier.fillMaxWidth().padding(top = 32.dp))
+                    OnixText("Eso es todo por hoy.", size = o.text(13), color = e.tenue, modifier = Modifier.fillMaxWidth().padding(top = 48.dp))
                 }
 
                 if (listo && biblioteca.isEmpty() && !cargando) itemSuave(key = "sin-musica") {
@@ -712,7 +712,7 @@ private fun VolverAEscuchar(canciones: List<Song>, player: PlayerState, onPlay: 
     val ancho = (LocalConfiguration.current.screenWidthDp - 64).dp
     LazyHorizontalGrid(
         rows = GridCells.Fixed(3),
-        modifier = Modifier.fillMaxWidth().height(56.dp * 3),
+        modifier = Modifier.fillMaxWidth().height(64.dp * 3),
         contentPadding = PaddingValues(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
@@ -724,16 +724,16 @@ private fun VolverAEscuchar(canciones: List<Song>, player: PlayerState, onPlay: 
     }
 }
 
-/** Una canción en fila de 56: portada de 40, título y una línea tenue. La que suena, en negritas. */
+/** Una canción en fila de 64: portada de 48, título y una línea tenue. La que suena, en negritas. */
 @Composable
 private fun FilaInicio(s: Song, linea: String, sonando: Boolean, conMargen: Boolean = true, onClick: () -> Unit, onMantener: () -> Unit) {
     val o = Onix.current
     val e = Onix.inicio
     Row(
-        Modifier.fillMaxWidth().height(56.dp).toqueSinOnda(onClick, onMantener).then(if (conMargen) Modifier.padding(horizontal = 16.dp) else Modifier),
+        Modifier.fillMaxWidth().height(64.dp).toqueSinOnda(onClick, onMantener).then(if (conMargen) Modifier.padding(horizontal = 16.dp) else Modifier),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        ArtThumb(s, 40.dp)
+        ArtThumb(s, 48.dp)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             OnixText(s.title, size = o.text(15), color = e.texto, weight = if (sonando) FontWeight.ExtraBold else FontWeight.SemiBold,
@@ -803,25 +803,26 @@ private fun TarjetaEstreno(es: Estrenos.Estreno, onClick: () -> Unit) {
     val e = Onix.inicio
     val forma = RoundedCornerShape(16.dp)
     val portada = rememberImagenRemota(es.lista.portada, grande = true)
-    Box(Modifier.size(264.dp, 128.dp).clip(forma).background(e.tarjeta).tocableHundido(onClick, 0.97f)) {
+    Box(Modifier.size(280.dp, 160.dp).clip(forma).background(e.tarjeta).tocableHundido(onClick, 0.97f)) {
         // El desenfoque solo existe en Android 12+; antes queda la portada oscurecida, que también funciona de fondo.
         ImagenSuave(portada, Modifier.fillMaxSize().graphicsLayer { scaleX = 1.2f; scaleY = 1.2f }.blur(20.dp))
         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)))
-        Box(Modifier.align(Alignment.TopEnd).padding(16.dp).size(96.dp).clip(RoundedCornerShape(8.dp)).background(e.linea)) {
+        Box(Modifier.align(Alignment.TopEnd).padding(16.dp).size(128.dp).clip(RoundedCornerShape(8.dp)).background(e.linea)) {
             ImagenSuave(portada, Modifier.fillMaxSize())
         }
-        Column(Modifier.padding(16.dp).width(120.dp).fillMaxHeight()) {
+        Column(Modifier.padding(16.dp).width(116.dp).fillMaxHeight()) {
             Box(Modifier.clip(RoundedCornerShape(6.dp)).background(e.sobreFoto).padding(horizontal = 6.dp, vertical = 2.dp)) {
                 OnixText("NUEVO", size = 10.sp, color = Color(0xFF151417), weight = FontWeight.ExtraBold, letterSpacing = 1.sp)
             }
             Spacer(Modifier.height(8.dp))
-            OnixText(es.lista.titulo, size = 15.sp, color = e.sobreFoto, weight = FontWeight.Bold, maxLines = 2,
+            OnixText(es.lista.titulo, size = 17.sp, color = e.sobreFoto, weight = FontWeight.Bold, maxLines = 3,
                 align = TextAlign.Start, numerosFijos = false, modifier = Modifier.fillMaxWidth())
             Spacer(Modifier.weight(1f))
-            // Artista y año en un renglón: a 128 de alto no caben en dos.
-            val pie = listOfNotNull(es.artista, es.lista.anio?.toString()).joinToString(" · ")
-            if (pie.isNotEmpty()) {
-                OnixText(pie, size = o.text(13), color = Color.White.copy(alpha = 0.75f), align = TextAlign.Start, maxLines = 1, numerosFijos = false, modifier = Modifier.fillMaxWidth())
+            es.artista?.let {
+                OnixText(it, size = o.text(13), color = Color.White.copy(alpha = 0.75f), align = TextAlign.Start, numerosFijos = false, modifier = Modifier.fillMaxWidth())
+            }
+            es.lista.anio?.let {
+                OnixText(it.toString(), size = o.text(13), color = Color.White.copy(alpha = 0.75f), align = TextAlign.Start, numerosFijos = false, modifier = Modifier.fillMaxWidth())
             }
         }
     }

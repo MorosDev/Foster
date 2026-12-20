@@ -33,7 +33,7 @@ import dev.moros.onix.theme.Onix
 
 /** Un artista recomendado: su foto (la del canal de YouTube) o su inicial, y su nombre. */
 @Composable
-internal fun CirculoArtista(a: ArtistaRecomendado, lado: androidx.compose.ui.unit.Dp = 104.dp, onClick: () -> Unit) {
+internal fun CirculoArtista(a: ArtistaRecomendado, onClick: () -> Unit) {
     val o = Onix.current
     val p = o.palette
     val context = LocalContext.current
@@ -43,9 +43,8 @@ internal fun CirculoArtista(a: ArtistaRecomendado, lado: androidx.compose.ui.uni
         if (inicial == null) a.canal?.let { value = FotosDeArtista.foto(context, it) }
     }
     val foto = rememberImagenRemota(url)
-    // El nombre necesita algo de ancho aunque el círculo sea chico.
-    Column(Modifier.width(maxOf(lado, 88.dp)).tocableHundido(onClick, hundir = 0.95f), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.size(lado).clip(CircleShape).background(p.surface), contentAlignment = Alignment.Center) {
+    Column(Modifier.width(104.dp).tocableHundido(onClick, hundir = 0.95f), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.size(104.dp).clip(CircleShape).background(p.surface), contentAlignment = Alignment.Center) {
             // Mientras llega la foto: la inicial (si nunca llega, se queda la inicial).
             if (foto == null) OnixText(dev.moros.onix.data.inicial(a.nombre), size = o.text(32), color = p.textSecondary, weight = FontWeight.Medium)
             ImagenSuave(foto, Modifier.fillMaxSize(), a.nombre)
