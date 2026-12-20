@@ -35,7 +35,7 @@ Todas bajo la **SIL Open Font License 1.1**.
 | IM FELL English | Igino Marini | IM FELL English Roman |
 | Marcellus | Brian J. Bonislawsky (Astigmatic) | Marcellus |
 | UnifrakturMaguntia | j. 'mach' wust, Peter Wiegel | UnifrakturMaguntia |
-| GFS Didot | Takis Katsoulidis, George D. Matthiopoulos (Greek Font Society) | — |
+| Unbounded | The Unbounded Project Authors | — |
 
 ## Datos y servicios
 

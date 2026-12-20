@@ -141,8 +141,7 @@ import dev.moros.onix.data.rememberPortadaDePlaylist
 import dev.moros.onix.grimorio.FotosDelGrimorio
 import dev.moros.onix.grimorio.rememberFotoDelArtista
 import dev.moros.onix.theme.BIENVENIDA
-import dev.moros.onix.theme.CormorantGaramond
-import dev.moros.onix.theme.DidotGriego
+import dev.moros.onix.theme.Unbounded
 import dev.moros.onix.theme.EstiloBienvenida
 import dev.moros.onix.theme.ManropeConLigera
 import kotlinx.coroutines.Dispatchers
@@ -166,12 +165,13 @@ private val VIAJE = CubicBezierEasing(0.65f, 0f, 0.25f, 1f)
 private val CORTE = CubicBezierEasing(0.65f, 0f, 0.2f, 1f)
 private val CORTE_FIN = CubicBezierEasing(0.6f, 0f, 0.3f, 1f)
 
-private class PaginaIntro(val imagen: String, val titulo: String, val texto: String)
+/** [alineacion]: qué parte de la foto se ve en la franja angosta (118 dp de ancho) cuando lo importante no va al centro. */
+private class PaginaIntro(val imagen: String, val titulo: String, val texto: String, val alineacion: BiasAlignment = BiasAlignment(0f, 0f))
 
 private val INTRO = listOf(
-    PaginaIntro("bienvenida_1", "Bienvenido a Foster", "Tu música en un espacio pensado para escuchar, explorar y volver."),
-    PaginaIntro("bienvenida_2", "Hecho para descubrir", "Encuentra canciones, artistas y mezclas que se sienten tuyas."),
-    PaginaIntro("bienvenida_3", "Tu ritmo, tu lugar", "Guarda, reproduce y sumérgete en una experiencia más personal."),
+    PaginaIntro("bienvenida_vinilo", "Bienvenido a Foster", "Tu música en un espacio pensado para escuchar, explorar y volver."),
+    PaginaIntro("bienvenida_piano", "Hecho para descubrir", "Encuentra canciones, artistas y mezclas que se sienten tuyas.", BiasAlignment(-0.6f, 0f)),
+    PaginaIntro("bienvenida_marmol", "Tu ritmo, tu lugar", "Guarda, reproduce y sumérgete en una experiencia más personal."),
 )
 
 private enum class Pregunta(val titulo: String, val texto: String) {
@@ -271,6 +271,14 @@ fun BienvenidaOnix(
         } else {
             Presentacion(e, pagina, dir, onSiguiente = ::siguienteIntro, onRegresar = ::anteriorIntro, onOmitir = { ocupadoHasta = 0; aPreguntas() })
         }
+        // "Todo listo": la galaxia encima de todo (no va dentro de las preguntas porque ahí deslizar cambia de página).
+        androidx.compose.animation.AnimatedVisibility(
+            visible = enPreguntas && pregunta == Pregunta.LISTO,
+            enter = fadeIn(tween(700)),
+            exit = fadeOut(tween(400)),
+        ) {
+            GalaxiaListo(perfil, artistas, onEntrar = ::siguientePregunta)
+        }
         if (cortina) {
             Cortina(
                 onMitad = { dir = 1; pregunta = Pregunta.GENEROS; enPreguntas = true },
@@ -304,7 +312,7 @@ private fun Presentacion(e: EstiloBienvenida, pagina: Int, dir: Int, onSiguiente
                 },
                 label = "franja",
             ) { i ->
-                ImagenOpcional(INTRO[i].imagen, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                ImagenOpcional(INTRO[i].imagen, contentScale = ContentScale.Crop, alignment = INTRO[i].alineacion, modifier = Modifier.fillMaxSize())
             }
             // Sombra hacia la orilla derecha y arriba (el texto de la barra de estado se lee).
             Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0.55f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.53f))))
@@ -321,7 +329,7 @@ private fun Presentacion(e: EstiloBienvenida, pagina: Int, dir: Int, onSiguiente
 
         // Columna de texto.
         Column(Modifier.padding(start = 138.dp, end = 18.dp, top = 110.dp)) {
-            TextoB("Foster", 38.sp, e.tinta, FontWeight.SemiBold, familia = CormorantGaramond, interlineado = 38.sp, espaciado = 0.5.sp)
+            TextoB("Foster", 28.sp, e.tinta, FontWeight.SemiBold, familia = Unbounded, interlineado = 32.sp, espaciado = (-0.3).sp)
             Box(Modifier.padding(top = 18.dp, bottom = 46.dp).width(24.dp).height(1.5.dp).background(e.raya))
             Ruleta(pagina, dir, retraso = 160) { i -> TextoB(INTRO[i].titulo, 30.sp, e.tinta, FontWeight.ExtraBold, interlineado = 32.sp, espaciado = (-0.6).sp, lineas = 3) }
             Spacer(Modifier.height(14.dp))
@@ -432,7 +440,7 @@ private fun Cortina(onMitad: () -> Unit, onFin: () -> Unit) {
             clipPath(forma(reloj.value, size.width, size.height, 0f, 0f)) { this@drawWithContent.drawContent() }
         }) {
             ImagenOpcional(
-                "bienvenida_transicion",
+                "bienvenida_rostro",
                 contentScale = ContentScale.Crop, alignment = BiasAlignment(0f, -0.3f),
                 modifier = Modifier.fillMaxSize().background(Color(0xFF050505)),
             )
@@ -464,7 +472,6 @@ private fun Preguntas(
     val fin = pregunta == Pregunta.LISTO
     var nombre by remember { mutableStateOf(perfil.nombre) }
     Box(Modifier.fillMaxSize().deslizable(onSiguiente, onRegresar)) {
-        FondoFinal(fin)
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars).padding(top = 8.dp)) {
             // Barras de avance + Omitir.
             Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -511,7 +518,7 @@ private fun Preguntas(
                     Pregunta.ARTISTAS -> PanelArtistas(e, generos, artistas, buscados)
                     Pregunta.PERFIL -> PanelPerfil(e, perfil, nombre, onNombre = { nombre = it; onNombre(it) }, onFoto = onFoto)
                     Pregunta.CARGA -> PanelCarga(e, generos, artistas, biblioteca, onCargaLista)
-                    Pregunta.LISTO -> PanelListo()
+                    Pregunta.LISTO -> Box(Modifier.fillMaxSize())
                 }
             }
         }
@@ -817,141 +824,6 @@ private fun Girando(e: EstiloBienvenida) {
         drawCircle(Color.White.copy(alpha = 0.2f), radius = size.minDimension / 2 - s / 2, style = Stroke(s))
         drawArc(e.ambar, angulo - 90f, 90f, false, topLeft = Offset(s / 2, s / 2), size = Size(size.width - s, size.height - s), style = Stroke(s, cap = StrokeCap.Round))
     }
-}
-
-/** "Todo listo": el fondo de la foto (oscurecido, con zoom lento) que aparece detrás de las preguntas. */
-@Composable
-private fun FondoFinal(visible: Boolean) {
-    val e = BIENVENIDA
-    val alfa by animateFloatAsState(if (visible) 1f else 0f, tween(1400), label = "fondoFinal")
-    val zoom by animateFloatAsState(if (visible) 1f else 1.06f, tween(6000, easing = CubicBezierEasing(0.2f, 0f, 0.2f, 1f)), label = "zoomFinal")
-    if (alfa <= 0f) return
-    val filtro = remember {
-        // saturate(.8) → brightness(.24) → contrast(1.05)
-        val m = ColorMatrix().apply { setToSaturation(0.8f) }
-        val k = 0.24f * 1.05f
-        val off = (0.5f - 0.5f * 1.05f) * 255f
-        val v = m.values
-        ColorMatrix(FloatArray(20) { i -> if (i % 5 == 4) (if (i < 15) off else 0f) else if (i < 15) v[i] * k else v[i] })
-    }
-    Box(Modifier.fillMaxSize().graphicsLayer { alpha = alfa }) {
-        ImagenOpcional(
-            "bienvenida_final",
-            contentScale = ContentScale.Crop, alignment = BiasAlignment(0f, -0.4f),
-            colorFilter = ColorFilter.colorMatrix(filtro),
-            modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = zoom; scaleY = zoom },
-        )
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to e.fondo, 0.3f to e.fondo.copy(alpha = 0f), 0.7f to e.fondo.copy(alpha = 0f), 1f to e.fondo)))
-    }
-}
-
-/**
- * El símbolo griego: anillo doble con marcas, ΜΟΥΣΙΚΗ · ΡΥΘΜΟΣ · ΑΡΜΟΝΙΑ · ΜΕΛΩΔΙΑ separadas por rombos, estrella
- * de 8 puntas de un trazo, cuentas y un núcleo que late. Se dibuja al aparecer y cada capa gira lento.
- */
-@Composable
-private fun PanelListo() {
-    val reloj = rememberReloj()
-    val context = LocalContext.current
-    val letra = remember {
-        android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-            typeface = androidx.core.content.res.ResourcesCompat.getFont(context, R.font.gfs_didot_griego)
-            textAlign = android.graphics.Paint.Align.CENTER
-            color = Color(0xFFA3A2A7).toArgb()
-        }
-    }
-    Box(Modifier.fillMaxWidth().padding(top = 64.dp), contentAlignment = Alignment.TopCenter) {
-        Canvas(Modifier.size(270.dp)) {
-            val u = size.width / 260f
-            scale(u, u, pivot = Offset.Zero) { dibujarSimbolo(reloj.value, letra, u) }
-        }
-    }
-}
-
-private const val C = 130f
-
-private fun punto(r: Float, a: Float) = Offset(C + r * sin(a), C - r * cos(a))
-
-private fun DrawScope.dibujarSimbolo(t: Float, letra: android.graphics.Paint, u: Float) {
-    val dibujo = tramo(t, 0.35f, 1.8f, VIAJE)
-    val dibujoC = tramo(t, 0.7f, 1.8f, VIAJE)
-    val aparece = tramo(t, 1.1f, 1.4f, CubicBezierEasing(0f, 0f, 0.58f, 1f))
-    val centro = Offset(C, C)
-
-    // Fondo oscuro detrás del símbolo.
-    drawCircle(
-        Brush.radialGradient(0f to Color(0xD90B0B0C), 0.85f to Color(0x8C0B0B0C), 1f to Color(0x000B0B0C), center = centro, radius = 132f),
-        radius = 132f, center = centro, alpha = tramo(t, 0.2f, 1.4f),
-    )
-    // Capa A: anillos exteriores y marcas (gira a la derecha, 80 s por vuelta).
-    rotate(360f * t / 80f, centro) {
-        arcoDibujado(124f, Color(0xFF5C5B60), 1f, dibujo)
-        arcoDibujado(112f, Color(0xFF5C5B60), 0.8f, dibujo)
-        for (i in 0 until 72) {
-            val a = i * PI.toFloat() / 36f
-            val mayor = i % 6 == 0
-            drawLine(Color(0xFF5C5B60).copy(alpha = aparece), punto(123f, a), punto(if (mayor) 113f else 118.5f, a), if (mayor) 1.1f else 0.7f)
-        }
-    }
-    // Capa B: anillo medio, palabras y rombos (gira a la izquierda, 55 s).
-    rotate(-360f * t / 55f, centro) {
-        arcoDibujado(86f, Color(0xFF4A494E), 0.8f, dibujo)
-        val palabras = listOf("ΜΟΥΣΙΚΗ", "ΡΥΘΜΟΣ", "ΑΡΜΟΝΙΑ", "ΜΕΛΩΔΙΑ")
-        letra.textSize = 11.5f * u
-        letra.letterSpacing = 3.2f / 11.5f
-        letra.alpha = (255 * aparece).toInt()
-        drawIntoCanvas { lienzo ->
-            palabras.forEachIndexed { i, w ->
-                val a0 = i * PI.toFloat() / 2f + PI.toFloat() / 4f + 0.2f
-                val barrido = PI.toFloat() / 2f - 0.4f
-                val r = 95f * u
-                val camino = android.graphics.Path().apply {
-                    addArc(android.graphics.RectF(C * u - r, C * u - r, C * u + r, C * u + r), Math.toDegrees(a0.toDouble()).toFloat() - 90f, Math.toDegrees(barrido.toDouble()).toFloat())
-                }
-                // El lienzo ya está escalado por u: se dibuja en píxeles reales y se deshace la escala.
-                lienzo.nativeCanvas.save()
-                lienzo.nativeCanvas.scale(1f / u, 1f / u)
-                lienzo.nativeCanvas.drawTextOnPath(w, camino, r * barrido / 2f, 0f, letra)
-                lienzo.nativeCanvas.restore()
-            }
-        }
-        for (i in 0 until 4) {
-            val p = punto(99f, i * PI.toFloat() / 2f + PI.toFloat() / 4f)
-            rotate(45f, p) { drawRect(Color(0xFF8A898E).copy(alpha = aparece), Offset(p.x - 2.6f, p.y - 2.6f), Size(5.2f, 5.2f)) }
-        }
-    }
-    // Capa C: cuentas, estrella, círculos y rayos (gira a la derecha, 120 s).
-    rotate(360f * t / 120f, centro) {
-        for (i in 0 until 24) drawCircle(Color(0xFF6A696E).copy(alpha = aparece), if (i % 3 == 0) 1.8f else 0.9f, punto(80f, i * PI.toFloat() / 12f))
-        val estrella = Path().apply {
-            for (k in 0 until 8) {
-                val p = punto(64f, k * 3 * PI.toFloat() / 4f)
-                if (k == 0) moveTo(p.x, p.y) else lineTo(p.x, p.y)
-            }
-            close()
-        }
-        val medida = PathMeasure().apply { setPath(estrella, false) }
-        val trozo = Path()
-        medida.getSegment(0f, medida.length * dibujoC, trozo, true)
-        drawPath(trozo, Color(0xFF7D7C81), style = Stroke(1f))
-        arcoDibujado(30f, Color(0xFF7D7C81), 1f, dibujoC)
-        for (i in 0 until 8) {
-            val a = i * PI.toFloat() / 4f + PI.toFloat() / 8f
-            drawLine(Color(0xFF9A999D).copy(alpha = aparece), punto(22f, a), punto(30f, a), 1f)
-        }
-        arcoDibujado(17f, Color(0xFF9A999D), 1f, dibujoC)
-    }
-    // Núcleo que late (3.6 s).
-    val latido = (1f - cos(2f * PI.toFloat() * t / 3.6f)) / 2f
-    scale(1f + 0.12f * latido, centro) {
-        drawCircle(Color(0xFFC9C8CB).copy(alpha = 1f - 0.3f * latido), 7.5f, centro, style = Stroke(1.2f))
-        drawCircle(Color(0xFFD8D7DA).copy(alpha = 1f - 0.3f * latido), 2.6f, centro)
-    }
-}
-
-private fun DrawScope.arcoDibujado(r: Float, color: Color, grosor: Float, avance: Float) {
-    if (avance <= 0f) return
-    drawArc(color, 0f, 360f * avance, false, topLeft = Offset(C - r, C - r), size = Size(2 * r, 2 * r), style = Stroke(grosor))
 }
 
 // ───────── Piezas comunes ─────────

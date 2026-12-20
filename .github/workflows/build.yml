@@ -53,7 +53,7 @@ jobs:
             cp --update=none "$RUNNER_TEMP/privado/$destino"/{arranque_,bienvenida_,grimorio_}* "$destino"/ || true
             rm -rf "$RUNNER_TEMP/privado"
           fi
-          if ! ls "$destino"/arranque_fondo.* >/dev/null 2>&1; then
+          if ! ls "$destino"/bienvenida_vinilo.* >/dev/null 2>&1; then
             echo "::error::Faltan las imágenes de fondo (secreto FOSTER_PRIVADO): no se publica sin ellas"
             exit 1
           fi
@@ -157,7 +157,7 @@ jobs:
             cp --update=none "$RUNNER_TEMP/privado/$destino"/{arranque_,bienvenida_,grimorio_}* "$destino"/ || true
             rm -rf "$RUNNER_TEMP/privado"
           fi
-          if ! ls "$destino"/arranque_fondo.* >/dev/null 2>&1; then
+          if ! ls "$destino"/bienvenida_vinilo.* >/dev/null 2>&1; then
             echo "::error::Faltan las imágenes de fondo (secreto FOSTER_PRIVADO): no se publica sin ellas"
             exit 1
           fi
