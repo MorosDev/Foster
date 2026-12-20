@@ -101,6 +101,7 @@ import dev.moros.onix.data.Reportes
 import kotlinx.coroutines.launch
 import dev.moros.onix.theme.AVISOS
 import dev.moros.onix.theme.Onix
+import dev.moros.onix.theme.inicio
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.Instant
@@ -778,13 +779,21 @@ private sealed interface Envio {
  * detalles técnicos se pueden quitar). Le llega a quien hace Foster como un Issue de GitHub (data/Reportes.kt).
  */
 @Composable
-private fun FormReporte(causa: CausaFallo, aviso: AvisoFallo?, tecnico: String?, onVolver: () -> Unit, onMandado: () -> Unit) {
+private fun FormReporte(
+    causa: CausaFallo,
+    aviso: AvisoFallo?,
+    tecnico: String?,
+    onVolver: () -> Unit,
+    onMandado: () -> Unit,
+    /** Reporte que la persona empieza sola (desde Ayuda): sin texto escrito por Foster. */
+    libre: Boolean = false,
+) {
     val o = Onix.current
     val p = o.palette
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val base = remember(causa, aviso) { Reportes.armar(context, causa, aviso, tecnico) }
-    var mensaje by remember { mutableStateOf(base.mensaje) }
+    var mensaje by remember { mutableStateOf(if (libre) "" else base.mensaje) }
     var conTecnico by remember { mutableStateOf(false) }
     var solos by remember { mutableStateOf(Reportes.cierresSolos(context)) }
     var envio by remember { mutableStateOf<Envio>(Envio.Editando) }
@@ -804,7 +813,7 @@ private fun FormReporte(causa: CausaFallo, aviso: AvisoFallo?, tecnico: String?,
                     color = p.textPrimary, weight = FontWeight.Bold, align = TextAlign.Start, maxLines = 2, modifier = Modifier.weight(1f))
             }
             Spacer(Modifier.height(24.dp))
-            BotonGuia("Volver a la guía", principal = true, onClick = onVolver)
+            BotonGuia(if (libre) "Listo" else "Volver a la guía", principal = true, onClick = onVolver)
             Spacer(Modifier.height(8.dp))
             return@Column
         }
@@ -815,6 +824,10 @@ private fun FormReporte(causa: CausaFallo, aviso: AvisoFallo?, tecnico: String?,
                 .background(p.textPrimary.copy(alpha = .05f)).border(1.dp, p.textPrimary.copy(alpha = .12f), RoundedCornerShape(16.dp))
                 .padding(16.dp),
         ) {
+            if (libre && mensaje.isEmpty()) {
+                OnixText("Qué pasó, qué estabas haciendo y si te pasa seguido.", size = o.text(14), color = p.textSecondary,
+                    align = TextAlign.Start, maxLines = 3, numerosFijos = false)
+            }
             BasicTextField(
                 mensaje, { mensaje = it.take(2000) },
                 textStyle = TextStyle(color = p.textPrimary, fontSize = o.text(14), lineHeight = 20.sp),
@@ -823,8 +836,10 @@ private fun FormReporte(causa: CausaFallo, aviso: AvisoFallo?, tecnico: String?,
             )
         }
         Spacer(Modifier.height(8.dp))
-        OnixText("Foster lo escribió por ti: cámbialo o agrega qué estabas haciendo y si te pasa seguido.", size = o.text(12),
-            color = p.textSecondary, align = TextAlign.Start, maxLines = 2, numerosFijos = false)
+        if (!libre) {
+            OnixText("Foster lo escribió por ti: cámbialo o agrega qué estabas haciendo y si te pasa seguido.", size = o.text(12),
+                color = p.textSecondary, align = TextAlign.Start, maxLines = 2, numerosFijos = false)
+        }
 
         TituloGuia("TAMBIÉN SE MANDA")
         listOf(
@@ -876,7 +891,7 @@ private fun FormReporte(causa: CausaFallo, aviso: AvisoFallo?, tecnico: String?,
         Spacer(Modifier.height(24.dp))
         BotonGuia(
             when (envio) { Envio.Mandando -> "Mandando…"; is Envio.Fallo -> "Intentar otra vez"; else -> "Mandar" },
-            principal = true, activo = envio != Envio.Mandando,
+            principal = true, activo = envio != Envio.Mandando && (!libre || mensaje.isNotBlank()),
         ) {
             envio = Envio.Mandando
             val r = Reportes.preparar(base, mensaje, conTecnico)
@@ -888,6 +903,17 @@ private fun FormReporte(causa: CausaFallo, aviso: AvisoFallo?, tecnico: String?,
             }
         }
         Spacer(Modifier.height(8.dp))
+    }
+}
+
+/**
+ * Ajustes → Ayuda → Reportar un problema: el mismo formulario de los avisos, pero lo escribe la persona. Va como
+ * "Falló la reproducción" (la causa más general que conoce la página de reportes).
+ */
+@Composable
+internal fun ReportarProblema(onCerrar: () -> Unit) {
+    OnixSheet(onDismiss = onCerrar) {
+        FormReporte(CausaFallo.REPRODUCCION, null, null, onVolver = onCerrar, onMandado = {}, libre = true)
     }
 }
 
@@ -914,47 +940,37 @@ private fun copiar(context: Context, texto: String) {
 
 // ─────────────────────────── Ajustes → Problemas comunes ───────────────────────────
 
-/** Todas las guías juntas y lo último que pasó (por si cerraste el aviso y luego quieres saber). */
+/** Todas las guías juntas y lo último que pasó (por si cerraste el aviso y luego quieres saber). Mismo estilo que Ajustes. */
 @Composable
 internal fun ProblemasComunes(
     onBack: () -> Unit,
     alReleer: (() -> Unit)? = null,
     alActualizar: (() -> Unit)? = null,
 ) {
-    val o = Onix.current
-    val p = o.palette
     val historial by Avisos.historial.collectAsState()
     var guia by remember { mutableStateOf<Pair<CausaFallo, AvisoFallo?>?>(null) }
-    BackHandler(onBack = onBack)
-    Box(Modifier.fillMaxSize().background(p.background).clickableSinOnda {}) {
-        Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                ControlSlot(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Volver", tint = p.textPrimary) }
-                Spacer(Modifier.width(8.dp))
-                OnixText("Problemas comunes", size = o.text(20), color = p.textPrimary, weight = FontWeight.SemiBold, align = TextAlign.Start)
+    val ahora = remember { System.currentTimeMillis() }
+    PaginaAjuste("Problemas comunes", onAtras = onBack) {
+        OnixText("Si algo falla, aquí está qué hacer.", size = Onix.current.text(14), color = Onix.inicio.tenue, align = TextAlign.Start,
+            numerosFijos = false, modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp))
+        Sec("Lo último que pasó")
+        if (historial.isEmpty()) {
+            Caja { NotaA("Nada ha fallado últimamente.", arriba = false) }
+        } else Grupo {
+            historial.take(5).forEachIndexed { i, a ->
+                if (i > 0) Separador()
+                // Lo de las últimas 24 h lleva un puntito ámbar: es lo que probablemente vienes a buscar.
+                Renglon(iconoAjusteDe(a.causa), a.titulo, listOf(cuandoFue(a.cuando), a.cancion).filter { it.isNotBlank() }.joinToString(" · "),
+                    onClick = { guia = a.causa to a }, punto = if (ahora - a.cuando < 24 * 3_600_000L) AVISOS.ambar else null)
             }
-            Column(
-                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).windowInsetsPadding(WindowInsets.navigationBars)
-                    .padding(bottom = 32.dp),
-            ) {
-                OnixText("Si algo falla, aquí está qué hacer.", size = o.text(13), color = p.textSecondary, weight = FontWeight.SemiBold,
-                    align = TextAlign.Start, numerosFijos = false, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
-                EtiquetaProblemas("LO ÚLTIMO QUE PASÓ")
-                if (historial.isEmpty()) {
-                    OnixText("Nada ha fallado últimamente.", size = o.text(14), color = p.textSecondary, align = TextAlign.Start,
-                        numerosFijos = false, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
-                }
-                historial.take(5).forEach { a ->
-                    FilaProblema(a.causa, a.titulo, listOf(cuandoFue(a.cuando), a.cancion).filter { it.isNotBlank() }.joinToString(" · ")) {
-                        guia = a.causa to a
-                    }
-                }
-                EtiquetaProblemas("GUÍAS")
-                // "YouTube está apagado" solo existe si se cierra su puerta desde el código: no va en la lista.
-                CausaFallo.entries.filter { it != CausaFallo.SERVICIO_APAGADO }.forEach { c ->
-                    val g = remember(c) { guiaDe(c) }
-                    FilaProblema(c, g.titulo, g.sub) { guia = c to null }
-                }
+        }
+        Sec("Guías")
+        Grupo {
+            // "YouTube está apagado" solo existe si se cierra su puerta desde el código: no va en la lista.
+            CausaFallo.entries.filter { it != CausaFallo.SERVICIO_APAGADO }.forEachIndexed { i, c ->
+                if (i > 0) Separador()
+                val g = remember(c) { guiaDe(c) }
+                Renglon(iconoAjusteDe(c), g.titulo, g.sub, onClick = { guia = c to null })
             }
         }
     }
@@ -963,29 +979,17 @@ internal fun ProblemasComunes(
     }
 }
 
-@Composable
-private fun EtiquetaProblemas(texto: String) {
-    val o = Onix.current
-    OnixText(texto, size = o.text(12), color = o.palette.textSecondary, weight = FontWeight.ExtraBold, letterSpacing = 1.sp,
-        align = TextAlign.Start, numerosFijos = false, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 8.dp))
-}
-
-@Composable
-private fun FilaProblema(causa: CausaFallo, titulo: String, sub: String, onClick: () -> Unit) {
-    val o = Onix.current
-    val p = o.palette
-    Row(
-        Modifier.fillMaxWidth().clickableSinOnda(onClick).padding(horizontal = 16.dp, vertical = 8.dp).height(48.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        IconoFallo(causa)
-        Column(Modifier.weight(1f)) {
-            OnixText(titulo, size = o.text(15), color = p.textPrimary, weight = FontWeight.SemiBold, align = TextAlign.Start, numerosFijos = false)
-            if (sub.isNotBlank()) OnixText(sub, size = o.text(13), color = p.textSecondary, align = TextAlign.Start, numerosFijos = false)
-        }
-        Icon(Icons.Filled.KeyboardArrowRight, null, tint = p.textSecondary, modifier = Modifier.size(20.dp))
-    }
+/** Íconos de línea en gris, como el resto de Ajustes (los círculos de colores quedan para los avisos). */
+private fun iconoAjusteDe(c: CausaFallo): ImageVector = when (c) {
+    CausaFallo.BLOQUEO -> IconosAjustes.bloqueo
+    CausaFallo.SIN_RED -> IconosAjustes.sinred
+    CausaFallo.NO_DISPONIBLE -> IconosAjustes.nodisp
+    CausaFallo.SIN_FUENTE, CausaFallo.SERVICIO_APAGADO -> IconosAjustes.sinfuente
+    CausaFallo.FUENTE_RETIRADA -> IconosAjustes.retirada
+    CausaFallo.REPRODUCCION -> IconosAjustes.reprod
+    CausaFallo.ARCHIVO -> IconosAjustes.archivo
+    CausaFallo.DESCARGA -> IconosAjustes.descarga
+    CausaFallo.CIERRE -> IconosAjustes.cerrado
 }
 
 private fun cuandoFue(ms: Long): String {

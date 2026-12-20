@@ -3,6 +3,20 @@
 Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>` se publica sola como descripción de su
 Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
 
+## 4.6.0 — 20 dic 2026
+- Toca tu foto (en Inicio, Explorar o Biblioteca): gira y abre un menú chico con Perfil, Tus estadísticas y Ajustes.
+- Tu perfil ahora es una pantalla completa: foto, nombre (se edita ahí mismo), sobre ti, tus números, tu música,
+  respaldo e importar.
+- El ⋮ del reproductor ahora es solo del reproductor: temporizador, velocidad y ecualizador con su valor, y cómo se
+  ve. Las opciones de la canción salen tocando su título (mantenlo presionado para los 5 círculos).
+- El engrane de la Biblioteca abre Ajustes directo. "Buscar canciones duplicadas" vive en Ajustes → Espacio y
+  respaldo.
+- Ayuda ordenada por grupos, con "Reportar un problema" para contarnos lo que sea.
+- Problemas comunes, Diagnóstico y Licencias con el diseño nuevo de Ajustes. El diagnóstico se carga sin trabar la
+  pantalla y se lee por partes.
+- Cambiar de página en Ajustes ya es más rápido y suave.
+- Las portadas del Top México se buscan más despacio, para no pedirle de más a YouTube.
+
 ## 4.5.0 — 20 dic 2026
 - Mantén presionada una canción y salen 5 círculos alrededor del dedo: Favorita, A continuación, A la cola, A una
   playlist y Compartir. Sin soltar, arrastra a uno y suelta. Si sueltas sin moverte, sale el menú completo.

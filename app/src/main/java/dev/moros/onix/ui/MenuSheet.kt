@@ -29,181 +29,117 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import dev.moros.onix.theme.BuiltInThemes
-import dev.moros.onix.theme.CoverFrame
-import dev.moros.onix.theme.CoverSize
-import dev.moros.onix.theme.RellenoMini
-import dev.moros.onix.theme.VueltaDisco
-import dev.moros.onix.theme.FontChoice
-import dev.moros.onix.theme.family
+import dev.moros.onix.theme.ConLetraInter
 import dev.moros.onix.theme.Onix
+import dev.moros.onix.theme.inicio
+import androidx.compose.ui.draw.clip
 import dev.moros.onix.theme.OnixTheme
 import dev.moros.onix.theme.resolve
 
-enum class Pantalla { BIBLIOTECA, REPRODUCTOR }
-
-/** Todo lo que el menú puede cambiar. */
+/** Lo que se cambia desde Ajustes y el menú (lo demás del menú viejo ya no hacía nada y se quitó). */
 class MenuActions(
     val onSelectTheme: (String) -> Unit,
-    val onSelectHeading: (FontChoice) -> Unit,
-    val onSelectCoverFrame: (CoverFrame) -> Unit,
-    val onSelectCoverSize: (CoverSize) -> Unit,
-    val onMiniGirar: (Boolean) -> Unit,
-    val onMiniVuelta: (VueltaDisco) -> Unit,
-    val onMiniRelleno: (RellenoMini) -> Unit,
-    val onDisenoReproductor: (dev.moros.onix.theme.DisenoReproductor) -> Unit = {},
-    val onFondoPortada: (Boolean) -> Unit = {},
     val onIncluirWhatsApp: (Boolean) -> Unit,
     val onDetenerAlCerrar: (Boolean) -> Unit,
 )
 
 /**
- * Menú de los tres puntos. Cambia según la pantalla:
- * - Pestañas: solo el tema (lo rápido) y "Todos los ajustes".
- * - Reproductor: tema, reproducción, dónde van las herramientas y la canción que suena.
- * El tema está en las dos porque cambia toda la app y se ve al instante.
+ * El ⋮ del reproductor: solo lo del reproductor. Arriba temporizador, velocidad y ecualizador con su valor; luego cómo
+ * se ve (herramientas y letra, solo en el reproductor predeterminado) y un paso a las opciones de la canción, que también
+ * salen tocando el título (o la rueda, manteniéndolo). El tema y lo demás viven en Ajustes.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MenuSheet(
-    pantalla: Pantalla,
-    current: OnixTheme,
-    acciones: MenuActions,
-    incluirWhatsApp: Boolean,
-    detenerAlCerrar: Boolean,
-    onSongAddToPlaylist: (() -> Unit)?,
-    /** La radio de lo que suena (canciones parecidas, como "Comenzar mix" de YouTube Music). */
-    onSongRadio: (() -> Unit)? = null,
-    onSongCompartir: (() -> Unit)? = null,
-    onSongInfo: (() -> Unit)?,
-    onSongDelete: (() -> Unit)?,
     onDismiss: () -> Unit,
-    /** Solo para canciones de internet que suenan sin descargar. */
-    onSongDescargar: (() -> Unit)? = null,
-    /** Volver a ver las pantallas de bienvenida. */
-    onVerBienvenida: (() -> Unit)? = null,
-    /** Abrir la pantalla de Ajustes. */
-    onAjustes: (() -> Unit)? = null,
-    onEstadisticas: (() -> Unit)? = null,
-    // ── Reproductor ──
-    onTemporizador: (() -> Unit)? = null,
-    onVelocidad: (() -> Unit)? = null,
-    onEcualizador: (() -> Unit)? = null,
+    onTemporizador: () -> Unit,
+    onVelocidad: () -> Unit,
+    onEcualizador: () -> Unit,
     velocidad: Float = 1f,
-    onSongEditar: (() -> Unit)? = null,
-    onSongVolumen: (() -> Unit)? = null,
-    onSongArtista: (() -> Unit)? = null,
-    onDuplicados: (() -> Unit)? = null,
-    /** Reproductor predeterminado: elegir Abajo/Lateral para las herramientas. */
+    /** Reproductor predeterminado: dónde van las herramientas y cómo se ve la letra. */
     herramientasReproductor: Boolean = false,
+    onOpcionesCancion: (() -> Unit)? = null,
 ) {
+    val e = Onix.inicio
     val o = Onix.current
-    val p = o.palette
+    val context = androidx.compose.ui.platform.LocalContext.current
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = p.surface,
+        containerColor = e.fondo,
         scrimColor = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.6f),
-        shape = RoundedCornerShape(topStart = o.cardRadius * 2, topEnd = o.cardRadius * 2),
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
         dragHandle = {
-            Box(
-                Modifier
-                    .padding(vertical = o.space(1))
-                    .size(width = 36.dp, height = 3.dp)
-                    .background(p.borderStrong, RoundedCornerShape(2.dp)),
-            )
+            Box(Modifier.padding(vertical = 8.dp).size(width = 36.dp, height = 4.dp).background(e.linea, RoundedCornerShape(2.dp)))
         },
     ) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .windowInsetsPadding(WindowInsets.navigationBars)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = o.space(3))
-                .padding(bottom = o.space(3)),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            OnixText("Foster", size = o.text(24), color = p.textPrimary, letterSpacing = 4.sp, title = true, weight = FontWeight.SemiBold)
-            Ornament(Modifier.width(140.dp).padding(vertical = o.space(1)))
-            Spacer(Modifier.height(o.space(1)))
-
-            Seccion("TEMA")
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(o.space(1))) {
-                BuiltInThemes.all.forEach { theme ->
-                    ThemeCard(
-                        theme = theme,
-                        selected = theme.id == current.id,
-                        onClick = { acciones.onSelectTheme(theme.id) },
-                        modifier = Modifier.weight(1f),
-                    )
+        ConLetraInter {
+            Column(
+                Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars).verticalScroll(rememberScrollState())
+                    .padding(bottom = 16.dp),
+            ) {
+                Sec("El reproductor")
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    CuadroMenu(IconosAjustes.temporizador, "Temporizador", textoTemporizador() ?: "Apagado", Modifier.weight(1f), onTemporizador)
+                    CuadroMenu(IconosAjustes.velocidad, "Velocidad", if (velocidad == 1f) "1×" else "${velocidad}×", Modifier.weight(1f), onVelocidad)
+                    CuadroMenu(IconosAjustes.ecualizador, "Ecualizador", textoEcualizador().substringAfter(" · "), Modifier.weight(1f), onEcualizador)
                 }
-            }
-
-            when (pantalla) {
-                Pantalla.BIBLIOTECA -> {
-                    onDuplicados?.let {
-                        Spacer(Modifier.height(o.space(2)))
-                        Accion("Buscar canciones duplicadas", it)
-                    }
-                    onEstadisticas?.let {
-                        Spacer(Modifier.height(o.space(2)))
-                        Accion("Tus estadísticas", it)
-                    }
-                    onAjustes?.let {
-                        Spacer(Modifier.height(o.space(2)))
-                        Accion("Todos los ajustes", it)
+                if (herramientasReproductor) {
+                    Sec("Cómo se ve")
+                    Caja {
+                        EtiquetaMenu("Herramientas", primera = true)
+                        Seg(listOf(true to "Abajo", false to "Lateral"), HerramientasReproductor.abajo.value) { HerramientasReproductor.poner(context, it) }
+                        EtiquetaMenu("Letra")
+                        Seg(EstiloLetraRepro.entries.map { it to it.nombre }, LetraReproductor.estilo.value) { LetraReproductor.ponerEstilo(context, it) }
+                        EtiquetaMenu("Tamaño de la letra")
+                        Seg(LetraReproductor.TAMANOS.indices.map { it to LetraReproductor.TAMANOS[it] }, LetraReproductor.tamano.intValue) {
+                            LetraReproductor.ponerTamano(context, it)
+                        }
                     }
                 }
-
-                Pantalla.REPRODUCTOR -> {
-                    if (onTemporizador != null || onVelocidad != null) {
-                        Spacer(Modifier.height(o.space(3)))
-                        Seccion("REPRODUCCIÓN")
-                        onTemporizador?.let { Accion(textoTemporizador()?.let { t -> "Temporizador · $t" } ?: "Temporizador", it) }
-                        onVelocidad?.let { Accion(if (velocidad == 1f) "Velocidad · Normal" else "Velocidad · ${velocidad}×", it) }
-                        onEcualizador?.let { Accion(textoEcualizador(), it) }
-                    }
-                    if (herramientasReproductor) {
-                        // El reproductor nuevo: dónde van las herramientas (también se cambia jalando la portada).
-                        val context = androidx.compose.ui.platform.LocalContext.current
-                        Spacer(Modifier.height(o.space(3)))
-                        Seccion("HERRAMIENTAS")
-                        Opciones(
-                            listOf(true to "Abajo", false to "Lateral"),
-                            HerramientasReproductor.abajo.value,
-                        ) { HerramientasReproductor.poner(context, it) }
-                        Spacer(Modifier.height(o.space(3)))
-                        Seccion("LETRA")
-                        Opciones(
-                            EstiloLetraRepro.entries.map { it to it.nombre },
-                            LetraReproductor.estilo.value,
-                        ) { LetraReproductor.ponerEstilo(context, it) }
-                        Spacer(Modifier.height(o.space(2)))
-                        Opciones(
-                            LetraReproductor.TAMANOS.indices.map { it to LetraReproductor.TAMANOS[it] },
-                            LetraReproductor.tamano.intValue,
-                        ) { LetraReproductor.ponerTamano(context, it) }
-                    }
-
-                    if (onSongInfo != null || onSongDelete != null || onSongAddToPlaylist != null || onSongDescargar != null) {
-                        Spacer(Modifier.height(o.space(3)))
-                        Seccion("CANCIÓN ACTUAL")
-                        onSongArtista?.let { Accion("Ir al artista", it) }
-                        onSongDescargar?.let { Accion("Descargar", it) }
-                        onSongRadio?.let { Accion("Comenzar radio", it) }
-                        onSongCompartir?.let { Accion("Compartir", it) }
-                        onSongAddToPlaylist?.let { Accion("Agregar a playlist", it) }
-                        onSongEditar?.let { Accion("Editar información", it) }
-                        onSongVolumen?.let { Accion("Volumen de esta canción", it) }
-                        onSongInfo?.let { Accion("Información del archivo", it) }
-                        onSongDelete?.let { Accion("Eliminar", it) }
+                onOpcionesCancion?.let { abrir ->
+                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(16.dp)).background(e.tarjeta)
+                            .clickableSinOnda(abrir).padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            OnixText("Opciones de la canción", size = o.text(15), color = e.texto, weight = FontWeight.SemiBold,
+                                align = androidx.compose.ui.text.style.TextAlign.Start, modifier = Modifier.fillMaxWidth())
+                            OnixText("También tocando el título (mantenlo para la rueda)", size = o.text(13), color = e.tenue,
+                                align = androidx.compose.ui.text.style.TextAlign.Start, maxLines = 2, modifier = Modifier.fillMaxWidth())
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        Chevron()
                     }
                 }
             }
-
-            Spacer(Modifier.height(o.space(3)))
-            OnixText(VERSION_ONIX, size = o.text(12), color = p.textSecondary)
         }
     }
+}
+
+@Composable
+private fun CuadroMenu(icono: androidx.compose.ui.graphics.vector.ImageVector, nombre: String, valor: String, modifier: Modifier, onClick: () -> Unit) {
+    val e = Onix.inicio
+    val o = Onix.current
+    Column(
+        modifier.height(96.dp).clip(RoundedCornerShape(16.dp)).background(e.tarjeta).clickableSinOnda(onClick).padding(horizontal = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        androidx.compose.material3.Icon(icono, null, tint = e.texto, modifier = Modifier.size(24.dp))
+        Spacer(Modifier.height(8.dp))
+        OnixText(nombre, size = o.text(13), color = e.texto, weight = FontWeight.SemiBold, maxLines = 1)
+        OnixText(valor, size = o.text(12), color = e.tenue, maxLines = 1)
+    }
+}
+
+@Composable
+private fun EtiquetaMenu(texto: String, primera: Boolean = false) {
+    OnixText(texto, size = Onix.current.text(13), color = Onix.inicio.tenue, weight = FontWeight.SemiBold,
+        align = androidx.compose.ui.text.style.TextAlign.Start,
+        modifier = Modifier.fillMaxWidth().padding(top = if (primera) 0.dp else 16.dp, bottom = 8.dp))
 }
 
 @Composable

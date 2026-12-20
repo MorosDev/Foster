@@ -259,7 +259,7 @@ fun BarraSuperior(
             OnixText("FOSTER", size = o.text(14), color = p.textPrimary, letterSpacing = 4.sp, weight = FontWeight.Medium)
             izquierda()
             Spacer(Modifier.weight(1f))
-            ControlSlot(onClick = onOpenPerfil) { Avatar(perfil, 32.dp) }
+            FotoConMenu(perfil, 32.dp)
             ControlSlot(onClick = onOpenMenu) {
                 Icon(Icons.Filled.MoreVert, "Menú", tint = p.textSecondary)
             }

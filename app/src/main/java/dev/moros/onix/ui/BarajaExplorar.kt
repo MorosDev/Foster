@@ -79,7 +79,7 @@ internal fun CabeceraBaraja(
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 10.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             OnixText("Explorar", o.text(28), e.texto, Modifier.weight(1f), letterSpacing = (-.8).sp,
                 weight = FontWeight.ExtraBold, align = TextAlign.Start, numerosFijos = false)
-            ControlSlot(onClick = onPerfil) { Avatar(perfil, 36.dp) }
+            FotoConMenu(perfil, 36.dp)
         }
         BuscadorExplorar(onBuscar, onDictar, onReconocer)
         val corta = LocalConfiguration.current.screenHeightDp < 770

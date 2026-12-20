@@ -500,9 +500,7 @@ private fun FirmaInicio(perfil: Perfil, onOpenPerfil: () -> Unit) {
             Spacer(Modifier.height(4.dp))
             OnixText(fecha, size = o.text(13), color = e.tenue, weight = FontWeight.SemiBold, numerosFijos = false)
         }
-        Box(Modifier.align(Alignment.CenterEnd).size(48.dp).clip(CircleShape).clickableSinOnda(onOpenPerfil), contentAlignment = Alignment.Center) {
-            Avatar(perfil, 36.dp)
-        }
+        FotoConMenu(perfil, 36.dp, Modifier.align(Alignment.CenterEnd))
     }
 }
 

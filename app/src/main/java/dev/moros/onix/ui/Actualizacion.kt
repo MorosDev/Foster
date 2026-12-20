@@ -79,7 +79,8 @@ fun AvisoActualizacion(revisarAhora: Int) {
     }
     LaunchedEffect(revisarAhora) {
         if (revisarAhora == 0) return@LaunchedEffect
-        if (lab && (LabCredencial.leer(context) == null || Actualizaciones.ultimaFallo)) {
+        // Pedir el token solo si no hay o si GitHub lo rechazó; cualquier otra falla (sin red, GitHub caído) es "No pude revisar".
+        if (lab && (LabCredencial.leer(context) == null || Actualizaciones.tokenRechazado)) {
             val campo = EditText(context).apply { inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD; hint = "github_pat_…"; setSingleLine(true) }
             AlertDialog.Builder(context).setTitle("Acceso privado de Foster Lab")
                 .setMessage("Usa un token fine-grained de GitHub limitado a On-x, con Contents: Read-only para leer Releases. Se guarda cifrado en este dispositivo.")
