@@ -64,4 +64,23 @@ class TopMexicoTest {
         assertEquals(TopMexico.APPLE, apple.fuente)
         assertTrue(TopMexico.armar(apple, emptyMap()).lista.autor.startsWith("Apple Music · "))
     }
+
+    @Test fun comparaSueltoTituloYArtistas() {
+        // Lo de entre paréntesis no cuenta y basta un artista de la colaboración.
+        assertTrue(TopMexico.coincide("Si No Es Contigo (Remix)", "Rey Quinto, Peso Pluma", "Si No Es Contigo", "Peso Pluma"))
+        // Un título dentro del otro.
+        assertTrue(TopMexico.coincide("Tu Sancho", "Fuerza Regida", "Tu Sancho - En Vivo", "Fuerza Regida"))
+        assertTrue(TopMexico.coincide("La Plena", "W Sound & Beéle", "La Plena (W Sound 05)", "W Sound, Beéle, Ovy On The Drums"))
+        // Otro artista o un título distinto: no.
+        assertFalse(TopMexico.coincide("Tu Sancho", "Fuerza Regida", "Tu Sancho", "Otro Grupo"))
+        assertFalse(TopMexico.coincide("Amor", "Artista", "Amor Prohibido", "Artista"))
+    }
+
+    @Test fun lasQueNoSalieronNoTraenId() {
+        val apple = requireNotNull(TopMexico.interpretar(fuente(), ahora))
+        val ids = mapOf("tema1|artista" to "!123", "tema2|artista" to "abc\thttps://x/p.jpg")
+        val top = TopMexico.armar(apple, ids)
+        assertNull(top.cien.canciones[0].ytId)
+        assertEquals("abc", top.cien.canciones[1].ytId)
+    }
 }

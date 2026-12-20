@@ -24,6 +24,9 @@ enum class AlTerminar(val nombre: String, val corto: String) {
     DETENER("Detener", "Detener"),
 }
 
+/** Cómo pasa de una canción a otra al empezar (en la cola se cambia al momento; esto es lo de siempre). */
+enum class EntreCanciones { CORTE, FUNDIDO, AUTOMIX }
+
 /** Favoritos, forma de ver la biblioteca y comportamiento, guardados entre sesiones. */
 class LibraryPrefs(private val context: Context) {
     private val estiloKey = stringPreferencesKey("animacion_letra")
@@ -87,6 +90,32 @@ class LibraryPrefs(private val context: Context) {
 
     suspend fun setFundido(segundos: Int) {
         context.ajustes.edit { it[fundidoKey] = segundos }
+    }
+
+    private val entreKey = stringPreferencesKey("entre_canciones")
+
+    /** Sin elegir todavía: lo que dijera el fundido de antes (con segundos = Fundido). */
+    val entreCanciones: Flow<EntreCanciones> = context.ajustes.data.map { p ->
+        EntreCanciones.entries.firstOrNull { it.name == p[entreKey] }
+            ?: if ((p[fundidoKey] ?: 0) > 0) EntreCanciones.FUNDIDO else EntreCanciones.CORTE
+    }
+
+    suspend fun setEntreCanciones(modo: EntreCanciones) {
+        context.ajustes.edit { it[entreKey] = modo.name }
+    }
+
+    /** Los segundos del fundido aunque ahora no se use (para no perderlos al cambiar a Corte y regresar). */
+    val segundosFundido: Flow<Int> = context.ajustes.data.map { (it[fundidoKey] ?: 0).takeIf { s -> s > 0 } ?: 3 }
+
+    /** El fundido que de verdad se aplica: solo con "Fundido" elegido. */
+    val fundidoEfectivo: Flow<Int> = context.ajustes.data.map { p ->
+        val modo = EntreCanciones.entries.firstOrNull { it.name == p[entreKey] }
+        val seg = p[fundidoKey] ?: 0
+        when (modo) {
+            null -> seg
+            EntreCanciones.FUNDIDO -> seg.takeIf { it > 0 } ?: 3
+            else -> 0
+        }
     }
 
     /** Al quitar Foster de recientes: detener la música (true) o seguir sonando (false). */

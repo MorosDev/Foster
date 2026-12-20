@@ -677,7 +677,7 @@ private fun pesoLegible(bytes: Long): String {
 }
 
 /** Cuánto pesan en el celular estos archivos (MediaStore). */
-private fun bytesDe(context: android.content.Context, ids: List<Long>): Long {
+internal fun bytesDe(context: android.content.Context, ids: List<Long>): Long {
     var total = 0L
     ids.chunked(400).forEach { grupo ->
         runCatching {

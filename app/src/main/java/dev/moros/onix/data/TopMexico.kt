@@ -65,24 +65,67 @@ object TopMexico {
 
     suspend fun pedir(context: Context) = withContext(Dispatchers.IO) {
         val c = context.applicationContext
-        val visibles = candado.withLock {
+        candado.withLock {
             val ahora = System.currentTimeMillis()
             val anterior = runCatching { json.decodeFromString<Guardado>(archivo(c).readText()) }
                 .getOrNull()?.takeIf { it.vigente(ahora) }
             val enlaces = ids(c)
             clasificacion = anterior?.let { armar(it, enlaces) }
-            if (anterior != null && ahora - anterior.cuando in 0L until 6 * HORA) return@withContext
-            if (intento?.let { ahora - it in 0L until HORA } == true || !hayInternet(c)) return@withContext
-            intento = ahora
-            val nuevo = leerApple(ahora, anterior) ?: leerShazam(ahora, anterior) ?: return@withContext
-            runCatching { archivo(c).writeText(json.encodeToString(nuevo)) }
-            val top = armar(nuevo, enlaces)
-            clasificacion = top
-            top.lista.canciones.take(5).filter { it.ytId == null }
+            val fresco = anterior != null && ahora - anterior.cuando in 0L until 6 * HORA
+            if (!fresco && intento?.let { ahora - it in 0L until HORA } != true && hayInternet(c)) {
+                intento = ahora
+                (leerApple(ahora, anterior) ?: leerShazam(ahora, anterior))?.let { nuevo ->
+                    runCatching { archivo(c).writeText(json.encodeToString(nuevo)) }
+                    clasificacion = armar(nuevo, enlaces)
+                }
+            }
         }
-        // Solo las cinco portadas visibles, al renovar el corte. El resto se resuelve al tocar.
-        for (cancion in visibles) {
-            YtDlp.deFondo { resolver(c, cancion, deFondo = true) }
+        resolverTodas(c)
+    }
+
+    /**
+     * Las portadas de las 100, de a poco y de fondo (en orden, de la 1 a la 100): una cada [PAUSA_MS] y con el freno
+     * de lo de fondo. Lo encontrado se guarda para siempre; lo que no salió se vuelve a intentar a los 3 días.
+     */
+    private suspend fun resolverTodas(c: Context) {
+        if (!resolviendo.compareAndSet(false, true)) return
+        try {
+            val faltan = clasificacion?.cien?.canciones.orEmpty().filter { it.ytId == null }
+            for (cancion in faltan) {
+                if (!hayInternet(c) || BloqueoYt.activo(c)) break
+                val marca = ids(c)[clave(cancion.titulo, cancion.artista)]
+                if (marca != null && sinEncontrarReciente(marca)) continue
+                YtDlp.deFondo { resolver(c, cancion, deFondo = true) }
+                kotlinx.coroutines.delay(PAUSA_MS)
+            }
+        } finally {
+            resolviendo.set(false)
+        }
+    }
+
+    private const val PAUSA_MS = 1_500L
+    private const val REINTENTO_MS = 3 * 24 * HORA
+    private val resolviendo = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    /** "!<ms>" = se buscó y no salió (cuándo). */
+    private fun sinEncontrarReciente(v: String) =
+        v.startsWith("!") && System.currentTimeMillis() - (v.drop(1).toLongOrNull() ?: 0L) in 0L until REINTENTO_MS
+
+    /**
+     * ¿Este resultado de YouTube es la canción del top? Sin lo de entre paréntesis, un título dentro del otro
+     * ("Si No Es Contigo" y "Si No Es Contigo - En Vivo"), y basta con uno de los artistas de la colaboración.
+     */
+    internal fun coincide(tituloTop: String, artistaTop: String, tituloYt: String, artistaYt: String): Boolean {
+        val a = normalTexto(tituloTop)
+        val b = normalTexto(tituloYt)
+        if (a.isEmpty() || b.isEmpty()) return false
+        // Contenido sí, pero no un título corto dentro de uno largo ("Amor" no es "Amor Prohibido").
+        val corto = minOf(a.length, b.length)
+        val titulo = a == b || (corto >= 6 && corto * 2 >= maxOf(a.length, b.length) && (a.contains(b) || b.contains(a)))
+        if (!titulo) return false
+        val deYt = artistasDe(artistaYt).map(::normalTexto).filter { it.isNotEmpty() } + normalTexto(artistaYt)
+        return artistasDe(artistaTop).map(::normalTexto).filter { it.length >= 2 }.any { n ->
+            deYt.any { it.contains(n) || (it.length >= 4 && n.contains(it)) }
         }
     }
 
@@ -91,7 +134,7 @@ object TopMexico {
     internal fun armar(g: Guardado, ids: Map<String, String>): Clasificacion {
         val puestos = mutableMapOf<String, Puesto>()
         val canciones = g.entradas.mapIndexed { i, e ->
-            val partes = ids[clave(e.titulo, e.artista)]?.split('\t')
+            val partes = ids[clave(e.titulo, e.artista)]?.takeUnless { it.startsWith("!") }?.split('\t')
             val id = partes?.firstOrNull()?.takeIf { it.isNotBlank() }
             val k = if (id == null) "top:${e.id}" else "yt:$id"
             puestos[k] = Puesto(i + 1, g.anteriores[e.id]?.minus(i + 1), e.genero)
@@ -110,17 +153,21 @@ object TopMexico {
             candado.withLock {
                 val enlaces = ids(context).toMutableMap()
                 val k = clave(c.titulo, c.artista)
-                if (k !in enlaces) {
+                val ya = enlaces[k]
+                // De fondo se respeta el "no salió" reciente; si lo tocas tú, se vuelve a buscar.
+                if (ya == null || (ya.startsWith("!") && !(deFondo && sinEncontrarReciente(ya)))) {
                     if (!hayInternet(context)) return@withLock null
-                    val artista = normalTexto(c.artista.split(",", "&", " y ").first())
-                    val r = ContadorYt.comoFondo(deFondo) {
-                        InnerTube.buscar("${c.artista} ${c.titulo}", InnerTube.SOLO_CANCIONES, 3)
-                    }.orEmpty().firstOrNull {
-                        !it.ytId.isNullOrBlank() && normalTexto(it.titulo) == normalTexto(c.titulo) &&
-                            normalTexto(it.artista).contains(artista)
+                    val resultados = ContadorYt.comoFondo(deFondo) {
+                        InnerTube.buscar("${c.artista} ${c.titulo}", InnerTube.SOLO_CANCIONES, 5)
                     } ?: return@withLock null
-                    enlaces[k] = r.ytId + (r.portada?.let { "\t$it" } ?: "")
+                    val r = resultados.firstOrNull {
+                        !it.ytId.isNullOrBlank() && coincide(c.titulo, c.artista, it.titulo, it.artista)
+                    }
+                    enlaces[k] = r?.let { it.ytId + (it.portada?.let { p -> "\t$p" } ?: "") } ?: "!${System.currentTimeMillis()}"
                     runCatching { archivoIds(context).writeText(json.encodeToString(enlaces.toMap())) }
+                    if (r == null) return@withLock null
+                } else if (ya.startsWith("!")) {
+                    return@withLock null
                 }
                 val partes = enlaces.getValue(k).split('\t')
                 val resuelta = c.copy(clave = "yt:${partes[0]}", ytId = partes[0], portada = partes.getOrNull(1))

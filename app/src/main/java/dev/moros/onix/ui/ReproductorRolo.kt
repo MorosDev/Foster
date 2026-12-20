@@ -369,6 +369,11 @@ private fun MenuRolo(onCerrar: () -> Unit, onOpcionesCancion: () -> Unit) {
             OpcionRolo("Opciones de la canción") { onCerrar(); onOpcionesCancion() }
             if (Dj.puedeRegresar) OpcionRolo("Regresar a lo de antes") { onCerrar(); Dj.regresar() }
             OpcionRolo(if (Dj.callado) "Que ${Dj.NOMBRE} vuelva a hablar" else "Callar a ${Dj.NOMBRE}") { onCerrar(); Dj.alternarCallar() }
+            val context = androidx.compose.ui.platform.LocalContext.current
+            val conVoz = remember { dev.moros.onix.playback.VozRolo.activa(context) }
+            OpcionRolo(if (conVoz) "Que solo escriba" else "Que hable con voz") {
+                onCerrar(); dev.moros.onix.playback.VozRolo.activar(context, !conVoz)
+            }
             OpcionRolo("Apagar a ${Dj.NOMBRE}") { onCerrar(); Dj.apagar() }
         }
     }

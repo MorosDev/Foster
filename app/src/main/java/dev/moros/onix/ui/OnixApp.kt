@@ -158,7 +158,8 @@ fun OnixApp(
     val incluirWhatsApp by prefs.incluirWhatsApp.collectAsState(initial = false)
     val detenerAlCerrar by prefs.detenerAlCerrar.collectAsState(initial = false)
     val alTerminar by prefs.alTerminar.collectAsState(initial = dev.moros.onix.data.AlTerminar.SEGUIR)
-    val fundido by prefs.fundido.collectAsState(initial = 0)
+    val entreCanciones by prefs.entreCanciones.collectAsState(initial = dev.moros.onix.data.EntreCanciones.CORTE)
+    val segundosFundido by prefs.segundosFundido.collectAsState(initial = 3)
     val orden by prefs.orden.collectAsState(initial = Orden.TITULO)
     // Veces que se escuchó cada canción (para "Más escuchadas"); se relee junto con la biblioteca.
     var escuchas by remember { mutableStateOf<Map<Long, Int>>(emptyMap()) }
@@ -1280,6 +1281,14 @@ fun OnixApp(
     }
     val descargarActual: (() -> Unit)? = state.song?.let { Remotas.recomendacion(it) }?.takeUnless { Remotas.esSoundCloud(it.ytId) }?.let { rec -> { descargarRecomendacion(rec) } }
 
+    /** Si la canción ya tiene corazón (tu archivo, o de internet guardada en Favoritos). */
+    fun esFavoritaDe(s: Song): Boolean =
+        if (!s.esRemota) s.id in favoritos
+        else Remotas.recomendacion(s)?.let { rec ->
+            tuyaDe(rec)?.let { it.id in favoritos }
+                ?: (rec.clave in favoritasAlBajar || favoritasRemotas.any { it.ytId == rec.ytId })
+        } == true
+
     /** El corazón de una canción (también al deslizar en Favoritos). Llamarla otra vez lo deshace. */
     fun alternarFavoritaDe(s: Song) {
         if (!s.esRemota) {
@@ -1347,7 +1356,7 @@ fun OnixApp(
         dev.moros.onix.playback.LocalPosicion provides player.posicion,
         LocalCambiarAutomix provides player::cambiarAutomix,
     ) {
-    Box(Modifier.fillMaxSize().background(Onix.current.palette.background)) {
+    Box(Modifier.fillMaxSize().background(Onix.current.palette.background).observarDedo()) {
         if (bienvenidaVista == null) {
             // Leyendo ajustes: pantalla vacía del color del tema.
         } else if (bienvenidaVista == false) {
@@ -1876,19 +1885,37 @@ fun OnixApp(
             AjustesScreen(
                 current = theme,
                 acciones = menuAcciones,
+                perfil = perfil,
                 alTerminar = alTerminar,
                 onAlTerminar = { v -> scope.launch { prefs.setAlTerminar(v) } },
-                fundido = fundido,
+                entre = entreCanciones,
+                onEntre = { v -> scope.launch { prefs.setEntreCanciones(v) } },
+                fundido = segundosFundido,
                 onFundido = { v -> scope.launch { prefs.setFundido(v) } },
                 incluirWhatsApp = incluirWhatsApp,
                 detenerAlCerrar = detenerAlCerrar,
                 respaldoAuto = guardadas,
+                idsMusica = remember(songs) { songs.orEmpty().filter { !it.esRemota }.map { it.id } },
                 onPerfilYRespaldo = { showPerfil = true },
                 onVerBienvenida = { showAjustes = false; scope.launch { prefs.setWelcomeSeen(false) } },
                 onBuscarActualizacion = { revisarActualizacion++ },
                 onReleerMusica = { recargas++ },
                 onBack = { showAjustes = false },
-                onEcualizador = { showEcualizador = true },
+                onIr = { destino ->
+                    when (destino) {
+                        DestinoAjuste.ECUALIZADOR -> showEcualizador = true
+                        DestinoAjuste.VELOCIDAD -> showVelocidad = true
+                        DestinoAjuste.TEMPORIZADOR -> showTemporizador = true
+                        DestinoAjuste.LETRA, DestinoAjuste.ROLO -> {
+                            if (state.song == null) {
+                                aviso = "Pon una canción y ábrelo desde el reproductor"
+                            } else {
+                                showAjustes = false
+                                showPlayer = true
+                            }
+                        }
+                    }
+                },
             )
         }
 
@@ -2046,7 +2073,37 @@ fun OnixApp(
                 menuSong = null
                 menuDesde = null
             }
-            SongMenuSheet(
+            val esRadio = dev.moros.onix.data.Radios.esRadio(song)
+            // Abierto manteniendo presionado (el dedo sigue abajo): primero la rueda. Con el ⋮, la hoja directo.
+            var enRueda by remember(song) { mutableStateOf(DedoApp.abajo && !esRadio) }
+            val centroRueda = remember(song) { DedoApp.pos }
+            if (enRueda) {
+                RuedaCancion(
+                    centro = centroRueda,
+                    favorita = esFavoritaDe(song),
+                    acciones = AccionRueda.entries.toList(),
+                    onSoltar = { accion ->
+                        when (accion) {
+                            null -> enRueda = false
+                            AccionRueda.FAVORITA -> {
+                                val era = esFavoritaDe(song)
+                                cerrar(); alternarFavoritaDe(song)
+                                aviso = if (era) "Quitada de Favoritas" else "Agregada a Favoritas"
+                            }
+                            AccionRueda.SIGUIENTE -> { cerrar(); player.playNext(song); aviso = "Sonará a continuación" }
+                            AccionRueda.COLA -> { cerrar(); player.addToQueue(song); aviso = "Agregada a la cola" }
+                            AccionRueda.PLAYLIST -> { cerrar(); agregarAPlaylist = listOf(song) }
+                            AccionRueda.COMPARTIR -> {
+                                cerrar(); compartir(song)
+                                dev.moros.onix.data.Acciones.anotar(context, dev.moros.onix.data.Acciones.COMPARTIR, song.id, song.title, song.artist)
+                            }
+                        }
+                    },
+                )
+            } else SongMenuSheet(
+                favorita = esFavoritaDe(song),
+                onFavorita = if (esRadio) null else ({ alternarFavoritaDe(song) }),
+                veces = escuchas[song.id] ?: 0,
                 song = song,
                 onPlayNext = { cerrar(); player.playNext(song); aviso = "Sonará a continuación" },
                 onAddToQueue = { cerrar(); player.addToQueue(song); aviso = "Agregada a la cola" },
