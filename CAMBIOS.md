@@ -3,6 +3,11 @@
 Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>` se publica sola como descripción de su
 Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
 
+## 4.7.5 — 20 dic 2026
+- El Inicio ocupa menos: menos aire entre secciones y todo un poco más chico (cartas de "Para ti, hoy", mixes, portadas, filas y artistas), sin cambiar el diseño.
+- Los accesos rápidos van en 4 renglones por página.
+- Los estrenos traen el artista y el año en un solo renglón.
+
 ## 4.7.4 — 20 dic 2026
 - Los accesos rápidos del Inicio abren la página de verdad: Favoritas y Descargas, sus pantallas de la Biblioteca (y
   atrás te regresa al Inicio); un artista, su página. Antes se abrían como un mix con la pantalla vieja.
