@@ -3,6 +3,17 @@
 Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>` se publica sola como descripción de su
 Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
 
+## 4.10.0 — 20 dic 2026
+- Cada playlist se puede ver a tu gusto por dentro: en su editor hay una parte nueva, "Por dentro". Arriba eliges
+  entre Pasillo (el de siempre), A sangre (una foto grande de orilla a orilla con el nombre encima), Portada, Abanico,
+  Disco (un vinilo que gira mientras suena) o Mínima (sin imágenes, la lista empieza luego luego).
+- También eliges qué se ve arriba: lo que suena, la portada de la playlist o hasta 6 fotos tuyas de la galería, que
+  se quedan quietas aunque cambie la canción. En A sangre la foto se funde poco a poco con cada canción nueva, o tus
+  fotos van pasando solas cada 5, 8 o 15 segundos.
+- Las canciones pueden ir con portadas, con números o con las dos, y el fondo con la luz de lo de arriba, con el tono
+  de la playlist o liso. Si no tocas nada, se ve como siempre.
+- La luz de la portada en el Inicio ya no se ve pixeleada.
+
 ## 4.9.0 — 20 dic 2026
 - Inicio nuevo arriba: el logo de Foster y tu foto, un saludo según la hora ("Buenas tardes") con la fecha, y "Para
   ti, hoy" como un tocadiscos. El disco de enfrente gira con la portada de su canción; deslízalo para cambiar de disco

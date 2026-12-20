@@ -200,10 +200,44 @@ internal fun CabezaInicio(perfil: Perfil, onOpenPerfil: () -> Unit) {
 }
 
 /**
- * La portada de enfrente, muy desenfocada, detrás de lo de arriba; se apaga hacia el carbón. El desenfoque sale de
- * achicar la imagen a 24 px y estirarla suave: así se ve igual en todos los Android (el blur de Compose solo existe
- * desde Android 12).
+ * La portada chica y ya desenfocada. Achicarla sin desenfocar dejaba cuadros al estirarla a toda la pantalla (cada
+ * pixel se volvía un bloque); con el desenfoque hecho aquí, estirarla queda liso en cualquier Android (el `blur` de
+ * Compose solo existe desde Android 12) y se calcula una vez por portada.
  */
+internal fun luzDesenfocada(original: android.graphics.Bitmap, lado: Int = 64, radio: Int = 6, pasadas: Int = 3): android.graphics.Bitmap {
+    val chica = android.graphics.Bitmap.createScaledBitmap(original, lado, lado, true)
+    val px = IntArray(lado * lado)
+    chica.getPixels(px, 0, lado, 0, 0, lado, lado)
+    val tmp = IntArray(px.size)
+    // Caja de un lado y luego del otro, varias veces: se parece a un desenfoque gaussiano y cuesta poco.
+    repeat(pasadas) {
+        cajaBorrosa(px, tmp, lado, radio, horizontal = true)
+        cajaBorrosa(tmp, px, lado, radio, horizontal = false)
+    }
+    return android.graphics.Bitmap.createBitmap(px, lado, lado, android.graphics.Bitmap.Config.ARGB_8888)
+}
+
+private fun cajaBorrosa(de: IntArray, a: IntArray, lado: Int, radio: Int, horizontal: Boolean) {
+    val n = radio * 2 + 1
+    for (fila in 0 until lado) {
+        var r = 0; var g = 0; var b = 0
+        fun en(i: Int): Int {
+            val k = i.coerceIn(0, lado - 1)
+            return if (horizontal) de[fila * lado + k] else de[k * lado + fila]
+        }
+        for (i in -radio..radio) { val c = en(i); r += (c shr 16) and 0xFF; g += (c shr 8) and 0xFF; b += c and 0xFF }
+        for (i in 0 until lado) {
+            val destino = if (horizontal) fila * lado + i else i * lado + fila
+            a[destino] = (0xFF shl 24) or ((r / n) shl 16) or ((g / n) shl 8) or (b / n)
+            val sale = en(i - radio); val entra = en(i + radio + 1)
+            r += ((entra shr 16) and 0xFF) - ((sale shr 16) and 0xFF)
+            g += ((entra shr 8) and 0xFF) - ((sale shr 8) and 0xFF)
+            b += (entra and 0xFF) - (sale and 0xFF)
+        }
+    }
+}
+
+/** La portada de enfrente, muy desenfocada, detrás de lo de arriba; se apaga hacia el carbón. */
 @Composable
 private fun LuzDeLaPortada(portada: ImageBitmap?, grimorio: Boolean, modifier: Modifier) {
     val e = Onix.inicio
@@ -213,7 +247,7 @@ private fun LuzDeLaPortada(portada: ImageBitmap?, grimorio: Boolean, modifier: M
                 runCatching {
                     val original = img.asAndroidBitmap()
                     val suave = if (original.config == android.graphics.Bitmap.Config.HARDWARE) original.copy(android.graphics.Bitmap.Config.ARGB_8888, false) else original
-                    android.graphics.Bitmap.createScaledBitmap(suave, 24, 24, true).asImageBitmap()
+                    luzDesenfocada(suave).asImageBitmap()
                 }.getOrNull()
             }
         }
@@ -282,7 +316,7 @@ private fun DiscoEnElPlato(
  * es donde se nota la vuelta.
  */
 @Composable
-private fun Disco(etiqueta: ImageBitmap?, lacre: Boolean, lado: Dp, giro: () -> Float) {
+internal fun Disco(etiqueta: ImageBitmap?, lacre: Boolean, lado: Dp, giro: () -> Float) {
     Box(
         Modifier.size(lado).graphicsLayer { shadowElevation = 16.dp.toPx(); shape = CircleShape; clip = true }
             .drawBehind { dibujarSurcos() },

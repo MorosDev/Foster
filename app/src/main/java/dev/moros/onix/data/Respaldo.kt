@@ -50,6 +50,10 @@ data class PlaylistRespaldo(
      * IDs cambian de un celular a otro).
      */
     val portadaModo: String? = null,
+    /** Cómo se ve por dentro (sin sus fotos: esas van en [fotosDentro]). */
+    val dentro: DentroPlaylist? = null,
+    /** Las fotos de adentro en JPG, como texto base64, en su orden. */
+    val fotosDentro: List<String> = emptyList(),
 )
 
 @Serializable
@@ -117,6 +121,8 @@ object Respaldo {
             is PortadaElegida.Estilo -> e.guardada
             else -> null
         },
+        dentro = pl.dentro?.copy(fotos = emptyList()),
+        fotosDentro = pl.dentro?.fotos.orEmpty().mapNotNull { portadaBase64(context, it) },
     )
 
     suspend fun armar(
@@ -297,6 +303,8 @@ object Respaldo {
                 reproducciones = r.reproducciones,
                 creador = r.creador ?: autor,
                 quitadas = emparejar(r.quitadas, biblioteca),
+                // Cada foto con su número en el nombre: guardadas en el mismo milisegundo se pisarían.
+                dentro = r.dentro?.copy(fotos = r.fotosDentro.mapIndexedNotNull { k, f -> guardarImagen(context, f, "${r.id}-d$k") }),
             )
         }
     }
