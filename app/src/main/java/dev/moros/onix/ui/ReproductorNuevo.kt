@@ -245,6 +245,8 @@ fun ReproductorOnix(
     actions: PlayerActions,
     onClose: () -> Unit,
     onOpenMenu: () -> Unit,
+    /** Tocar el título = opciones de la canción; mantenerlo = la rueda (OnixApp decide por el dedo). */
+    onMenuCancion: (() -> Unit)? = null,
     sonandoDesde: String? = null,
     onCompartir: (() -> Unit)? = null,
     onAgregarAPlaylist: (() -> Unit)? = null,
@@ -417,7 +419,7 @@ fun ReproductorOnix(
                 val ladoAbajo = minOf(ancho, maxHeight - fijoAbajo).coerceAtLeast(160.dp)
                 val ladoLateral = minOf(ancho - (e.columna + e.separacion).dp, maxHeight - fijoLateral).coerceAtLeast(144.dp)
                 Contenido(
-                    state = state, liked = liked, actions = actions, onClose = onClose, onOpenMenu = onOpenMenu,
+                    state = state, liked = liked, actions = actions, onClose = onClose, onOpenMenu = onOpenMenu, onMenuCancion = onMenuCancion,
                     sonandoDesde = sonandoDesde, dobleVelocidad = dobleVelocidad, remota = remota, onDescargar = onDescargar,
                     avanceDescarga = avanceDescarga, descargada = descargada, onDetenerDescarga = onDetenerDescarga,
                     onArtista = onArtista, enVivo = enVivo, videoclip = videoclip, enVideo = enVideo, onVideo = onVideo,
@@ -688,6 +690,7 @@ private fun Contenido(
     actions: PlayerActions,
     onClose: () -> Unit,
     onOpenMenu: () -> Unit,
+    onMenuCancion: (() -> Unit)?,
     sonandoDesde: String?,
     dobleVelocidad: Int,
     remota: Boolean,
@@ -871,7 +874,7 @@ private fun Contenido(
                 .graphicsLayer { alpha = (1f - a * 2.4f).coerceIn(0f, 1f) }
                 .onSizeChanged { if (a == 0f) tituloAlto = with(densidad) { it.height.toDp() } },
         ) {
-            TituloYCorazon(state, liked, actions, remota, descargada, avanceDescarga, onDescargar, onDetenerDescarga, onArtista, enVivo, avisoCorto)
+            TituloYCorazon(state, liked, actions, remota, descargada, avanceDescarga, onDescargar, onDetenerDescarga, onArtista, enVivo, avisoCorto, onMenuCancion)
         }
         // Abajo: píldoras que se deslizan de lado, de orilla a orilla.
         Box(Modifier.fillMaxWidth().height(huecoPildoras * (1f - ap)), contentAlignment = Alignment.BottomStart) {
@@ -942,6 +945,7 @@ private fun TituloYCorazon(
     onArtista: (() -> Unit)?,
     enVivo: Boolean,
     avisoCorto: String? = null,
+    onMenuCancion: (() -> Unit)? = null,
 ) {
     val e = REPRODUCTOR
     val o = Onix.current
@@ -967,9 +971,16 @@ private fun TituloYCorazon(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
+            val tocarTitulo = onMenuCancion?.takeIf { entrante == null && song != null && !enVivo }
             OnixText(
                 entrante?.titulo ?: song?.title ?: "Nada sonando", size = o.text(e.titulo), color = e.tinta, weight = FontWeight.ExtraBold, maxLines = 2,
-                align = TextAlign.Start, numerosFijos = false, modifier = Modifier.fillMaxWidth(),
+                align = TextAlign.Start, numerosFijos = false,
+                modifier = Modifier.fillMaxWidth().then(
+                    if (tocarTitulo != null) {
+                        // El toque abre la hoja; al mantenerlo el dedo sigue abajo y sale la rueda (ver MenuCancion.kt).
+                        Modifier.pointerInput(tocarTitulo) { detectTapGestures(onTap = { tocarTitulo() }, onLongPress = { tocarTitulo() }) }
+                    } else Modifier,
+                ),
             )
             Spacer(Modifier.height(2.dp))
             OnixText(

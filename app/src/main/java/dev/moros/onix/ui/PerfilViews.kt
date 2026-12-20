@@ -2,6 +2,17 @@ package dev.moros.onix.ui
 
 import dev.moros.onix.data.tomar
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.sp
+import dev.moros.onix.theme.ConLetraInter
+import dev.moros.onix.theme.inicio
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -49,32 +60,40 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * Perfil (nombre y foto, solo decoración y firma) y respaldo: exportar lo que elijas
- * como archivo .onix (compartir o guardar) e importar uno.
+ * Perfil en pantalla completa: tu foto, tu nombre (se guarda solo), tus números, lo tuyo (estadísticas, Grimorio, tu año)
+ * y el respaldo: elegir qué va en un archivo .foster para guardarlo o compartirlo, e importar uno. Mismo estilo que
+ * Ajustes. Se llega desde el menú de tu foto o desde Ajustes.
  */
 @Composable
-fun PerfilSheet(
+fun PerfilPantalla(
     perfil: Perfil,
     cuantasPlaylists: Int,
+    cuantasCanciones: Int,
+    /** Lo escuchado en total; null mientras se calcula. */
+    escuchadoMs: Long?,
     onNombre: (String) -> Unit,
     onFoto: (String?) -> Unit,
-    onDescripcion: (String) -> Unit = {},
+    onDescripcion: (String) -> Unit,
     onCompartir: (PartesExportar) -> Unit,
     onGuardar: (PartesExportar) -> Unit,
     onImportar: () -> Unit,
-    onDismiss: () -> Unit,
-    onAjustes: (() -> Unit)? = null,
-    onEstadisticas: (() -> Unit)? = null,
-    onGrimorio: (() -> Unit)? = null,
+    onBack: () -> Unit,
+    onEstadisticas: () -> Unit,
+    onGrimorio: () -> Unit,
     /** Solo durante el mes del aniversario: volver a ver "Tu año en Foster". */
     onTuAnio: (() -> Unit)? = null,
 ) {
+    val e = Onix.inicio
     val o = Onix.current
-    val p = o.palette
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var nombre by remember { mutableStateOf(perfil.nombre) }
     var descripcion by remember { mutableStateOf(perfil.descripcion) }
+    // Lo escrito se guarda solo, un momento después de dejar de escribir.
+    LaunchedEffect(nombre) {
+        delay(500)
+        if (nombre.trim() != perfil.nombre) onNombre(nombre.trim())
+    }
     LaunchedEffect(descripcion) {
         delay(500)
         if (descripcion.trim() != perfil.descripcion) onDescripcion(descripcion.trim())
@@ -85,12 +104,6 @@ fun PerfilSheet(
     var favoritas by remember { mutableStateOf(true) }
     val partes = PartesExportar(ajustes, playlists, conPerfil, favoritas)
     val algo = ajustes || playlists || conPerfil || favoritas
-
-    // El nombre se guarda solo, un momento después de dejar de escribir.
-    LaunchedEffect(nombre) {
-        delay(500)
-        if (nombre.trim() != perfil.nombre) onNombre(nombre.trim())
-    }
 
     val elegirFoto = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) {
@@ -103,100 +116,139 @@ fun PerfilSheet(
         }
     }
 
-    OnixSheet(onDismiss) {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
-            TituloSeccion("PERFIL")
-            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    Modifier.clickableSinOnda {
-                        elegirFoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                    },
-                ) { Avatar(perfil.copy(nombre = nombre), 72.dp) }
-                Spacer(Modifier.width(o.space(2)))
-                Column(Modifier.weight(1f)) {
-                    OnixField(nombre, { nombre = it.tomar(30) }, "Tu nombre")
-                    Spacer(Modifier.height(8.dp))
-                    OnixText(
-                        if (perfil.foto == null) "Toca el círculo para poner una foto" else "Quitar foto",
-                        size = o.text(12),
-                        color = p.textSecondary,
-                        align = TextAlign.Start,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickableSinOnda {
-                                if (perfil.foto != null) {
-                                    PortadasDePlaylist.borrar(context, perfil.foto)
-                                    onFoto(null)
-                                }
-                            },
-                    )
-                }
-            }
-            Box(Modifier.padding(horizontal = 8.dp).padding(top = 16.dp)) {
-                OnixField(descripcion, { descripcion = it.tomar(200) }, "Sobre ti (opcional)", unaLinea = false)
-            }
-            OnixText(
-                "Solo es decoración: tu nombre sale en tus playlists y firma lo que exportes. Lo de \"sobre ti\" no se ve en la app: viaja con lo que compartes.",
-                size = o.text(12),
-                color = p.textSecondary,
-                align = TextAlign.Start,
-                maxLines = 3,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 12.dp),
-            )
-
-            Spacer(Modifier.height(o.space(1)))
-            TituloSeccion("EXPORTAR")
-            Casilla("Tema y ajustes", "Tema, encabezado, portada, mini reproductor, orden…", ajustes) { ajustes = it }
-            Casilla("Playlists", if (cuantasPlaylists == 1) "1 playlist, con sus portadas" else "$cuantasPlaylists playlists, con sus portadas", playlists) { playlists = it }
-            Casilla("Favoritas", "Las canciones con corazón", favoritas) { favoritas = it }
-            Casilla("Perfil", "Tu nombre, tu foto y lo de sobre ti", conPerfil) { conPerfil = it }
-            Spacer(Modifier.height(o.space(1)))
-            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(o.space(1))) {
-                BotonDialogo("Compartir", principal = algo, modifier = Modifier.weight(1f)) { if (algo) onCompartir(partes) }
-                BotonDialogo("Guardar archivo", principal = false, modifier = Modifier.weight(1f)) { if (algo) onGuardar(partes) }
-            }
-
-            Spacer(Modifier.height(o.space(3)))
-            TituloSeccion("IMPORTAR")
-            OnixText(
-                "Abre un archivo .onix (tuyo o de alguien más) o el respaldo automático de Documentos/Foster.",
-                size = o.text(12),
-                color = p.textSecondary,
-                align = TextAlign.Start,
-                maxLines = 3,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp).padding(bottom = 8.dp),
-            )
-            Box(Modifier.padding(horizontal = 8.dp)) {
-                BotonDialogo("Abrir archivo", principal = false, modifier = Modifier.fillMaxWidth(), onClick = onImportar)
-            }
-            onEstadisticas?.let {
-                Spacer(Modifier.height(o.space(3)))
-                TituloSeccion("TU MÚSICA")
-                Box(Modifier.padding(horizontal = 8.dp)) {
-                    BotonDialogo("Tus estadísticas", principal = false, modifier = Modifier.fillMaxWidth(), onClick = it)
-                }
-                onGrimorio?.let { g ->
-                    Spacer(Modifier.height(8.dp))
-                    Box(Modifier.padding(horizontal = 8.dp)) {
-                        BotonDialogo("Tu Grimorio", principal = false, modifier = Modifier.fillMaxWidth(), onClick = g)
+    // Entra con el mismo fundido corto de las páginas de Ajustes.
+    val entrada = remember { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(Unit) { entrada.animateTo(1f, androidx.compose.animation.core.tween(250, easing = androidx.compose.animation.core.CubicBezierEasing(0.2f, 0f, 0f, 1f))) }
+    BackHandler(onBack = onBack)
+    ConLetraInter {
+        Box(
+            Modifier.fillMaxSize().graphicsLayer {
+                alpha = entrada.value
+                translationX = (1f - entrada.value) * 32.dp.toPx()
+            }.background(e.fondo).clickableSinOnda {},
+        ) {
+            PaginaAjuste("Perfil", onAtras = onBack, tituloGrande = false, umbralDp = 160) {
+                // Foto, nombre y para qué sirve
+                Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(
+                        Modifier.size(104.dp).clickableSinOnda {
+                            elegirFoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                        },
+                    ) {
+                        Box(Modifier.fillMaxSize().border(2.dp, e.texto, CircleShape).padding(4.dp)) {
+                            Avatar(perfil.copy(nombre = nombre), 96.dp)
+                        }
+                        Box(
+                            Modifier.align(Alignment.BottomEnd).size(32.dp).clip(CircleShape).background(e.fondo).padding(3.dp)
+                                .clip(CircleShape).background(e.texto),
+                            contentAlignment = Alignment.Center,
+                        ) { Icon(IconosAjustes.lapiz, "Cambiar foto", tint = e.fondo, modifier = Modifier.size(16.dp)) }
+                    }
+                    Spacer(Modifier.height(16.dp))
+                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        if (nombre.isEmpty()) {
+                            OnixText("Tu nombre", size = o.text(26), color = e.tenue, weight = FontWeight.ExtraBold, letterSpacing = (-0.4).sp)
+                        }
+                        BasicTextField(
+                            nombre, { nombre = it.tomar(30) }, singleLine = true, cursorBrush = SolidColor(e.texto),
+                            textStyle = TextStyle(color = e.texto, fontSize = o.text(26), fontWeight = FontWeight.ExtraBold,
+                                fontFamily = o.bodyFont, textAlign = TextAlign.Center, letterSpacing = (-0.4).sp),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    OnixText("Sale en tus playlists y firma lo que exportes", size = o.text(13), color = e.tenue, maxLines = 2)
+                    if (perfil.foto != null) {
+                        OnixText("Quitar foto", size = o.text(13), color = e.texto, weight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(top = 8.dp).clickableSinOnda {
+                                PortadasDePlaylist.borrar(context, perfil.foto)
+                                onFoto(null)
+                            }.padding(vertical = 6.dp, horizontal = 8.dp))
                     }
                 }
-                onTuAnio?.let { a ->
-                    Spacer(Modifier.height(8.dp))
-                    Box(Modifier.padding(horizontal = 8.dp)) {
-                        BotonDialogo("Tu año en Foster", principal = false, modifier = Modifier.fillMaxWidth(), onClick = a)
+                Caja {
+                    Box(Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                        if (descripcion.isEmpty()) OnixText("Sobre ti (opcional)", size = o.text(15), color = e.tenue, align = TextAlign.Start)
+                        BasicTextField(
+                            descripcion, { descripcion = it.tomar(200) }, cursorBrush = SolidColor(e.texto),
+                            textStyle = TextStyle(color = e.texto, fontSize = o.text(15), fontFamily = o.bodyFont),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                    NotaA("No se ve en la app: viaja con lo que compartes.")
+                }
+                Spacer(Modifier.height(8.dp))
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    CifraPerfil(miles(cuantasCanciones), if (cuantasCanciones == 1) "canción" else "canciones", Modifier.weight(1f))
+                    CifraPerfil(escuchadoMs?.let { horas(it) } ?: "…", "escuchadas", Modifier.weight(1f))
+                    CifraPerfil("$cuantasPlaylists", if (cuantasPlaylists == 1) "playlist" else "playlists", Modifier.weight(1f))
+                }
+
+                Sec("Tu música")
+                Grupo {
+                    Renglon(IconosAjustes.stats, "Tus estadísticas", "Lo que más escuchas, por mes y por año", onClick = onEstadisticas)
+                    Separador()
+                    Renglon(IconosAjustes.grimorio, "Tu Grimorio", "Páginas, sellos y recuerdos", onClick = onGrimorio)
+                    onTuAnio?.let {
+                        Separador()
+                        Renglon(IconosAjustes.anio, "Tu año en Foster", "Solo en diciembre", onClick = it)
                     }
                 }
-            }
-            onAjustes?.let {
-                Spacer(Modifier.height(o.space(3)))
-                TituloSeccion("AJUSTES")
-                Box(Modifier.padding(horizontal = 8.dp)) {
-                    BotonDialogo("Abrir ajustes", principal = false, modifier = Modifier.fillMaxWidth(), onClick = it)
+
+                Sec("Respaldo")
+                Caja {
+                    NotaA("Se guarda solo en Documentos/Foster. Para llevártelo a otro celular o pasárselo a alguien, elige qué va y guarda un archivo.", arriba = false)
+                    Spacer(Modifier.height(16.dp))
+                    Interruptor("Tema y ajustes", "Tema, orden y cómo pasa entre canciones", ajustes) { ajustes = it }
+                    Spacer(Modifier.height(16.dp))
+                    Interruptor("Playlists", if (cuantasPlaylists == 1) "1 playlist, con sus portadas" else "$cuantasPlaylists playlists, con sus portadas", playlists) { playlists = it }
+                    Spacer(Modifier.height(16.dp))
+                    Interruptor("Favoritas", "Las canciones con corazón", favoritas) { favoritas = it }
+                    Spacer(Modifier.height(16.dp))
+                    Interruptor("Perfil", "Tu nombre, tu foto y lo de sobre ti", conPerfil) { conPerfil = it }
+                    Spacer(Modifier.height(16.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        BotonPerfil("Guardar archivo", blanco = true, activo = algo, modifier = Modifier.weight(1f)) { onGuardar(partes) }
+                        BotonPerfil("Compartir", blanco = false, activo = algo, modifier = Modifier.weight(1f)) { onCompartir(partes) }
+                    }
+                }
+
+                Sec("Importar")
+                Grupo {
+                    Renglon(IconosAjustes.abrir, "Abrir un archivo .foster", "Tuyo, de alguien más o el respaldo automático", onClick = onImportar)
                 }
             }
         }
     }
+}
+
+@Composable
+private fun CifraPerfil(numero: String, etiqueta: String, modifier: Modifier) {
+    val e = Onix.inicio
+    Column(modifier.clip(RoundedCornerShape(16.dp)).background(e.tarjeta).padding(vertical = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        OnixText(numero, size = Onix.current.text(20), color = e.texto, weight = FontWeight.ExtraBold, maxLines = 1)
+        OnixText(etiqueta, size = Onix.current.text(12), color = e.tenue, maxLines = 1)
+    }
+}
+
+@Composable
+private fun BotonPerfil(texto: String, blanco: Boolean, activo: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val e = Onix.inicio
+    Box(
+        modifier.height(48.dp).graphicsLayer { alpha = if (activo) 1f else 0.4f }.clip(RoundedCornerShape(24.dp))
+            .background(if (blanco) e.texto else e.linea).clickableSinOnda { if (activo) onClick() },
+        contentAlignment = Alignment.Center,
+    ) {
+        OnixText(texto, size = Onix.current.text(14), color = if (blanco) e.fondo else e.texto, weight = FontWeight.SemiBold, maxLines = 1)
+    }
+}
+
+/** 1284 → "1 284" (como se escribe en México con espacio fino). */
+private fun miles(n: Int): String = "%,d".format(java.util.Locale.US, n).replace(',', ' ')
+
+private fun horas(ms: Long): String {
+    val h = ms / 3_600_000L
+    return if (h >= 1) "${miles(h.toInt())} h" else "${ms / 60_000L} min"
 }
 
 @Composable

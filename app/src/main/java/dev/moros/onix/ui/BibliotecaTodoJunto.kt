@@ -23,7 +23,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -120,7 +119,7 @@ internal fun CabezaTodoJunto(perfil: Perfil, onOpenPerfil: () -> Unit, onAjustes
     val o = Onix.current
     val p = o.palette
     Row(Modifier.fillMaxWidth().height(56.dp).padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(40.dp).clickableSinOnda(onOpenPerfil), contentAlignment = Alignment.Center) { Avatar(perfil, 32.dp) }
+        FotoConMenu(perfil, 32.dp, area = 40.dp)
         Spacer(Modifier.width(8.dp))
         OnixText(
             "Biblioteca", size = 24.sp, color = p.textPrimary, align = TextAlign.Start, weight = FontWeight.ExtraBold,
@@ -131,7 +130,7 @@ internal fun CabezaTodoJunto(perfil: Perfil, onOpenPerfil: () -> Unit, onAjustes
             Icon(Icons.Outlined.Search, "Buscar en tu música", tint = p.textPrimary, modifier = Modifier.size(24.dp))
         }
         Box(Modifier.size(48.dp).clickableSinOnda(onAjustes), contentAlignment = Alignment.Center) {
-            Icon(Icons.Outlined.Tune, "Ajustes de la Biblioteca", tint = p.textPrimary, modifier = Modifier.size(24.dp))
+            Icon(IconosAjustes.ajustes, "Ajustes", tint = p.textPrimary, modifier = Modifier.size(24.dp))
         }
     }
 }

@@ -958,14 +958,6 @@ fun OnixApp(
 
     val menuAcciones = MenuActions(
         onSelectTheme = { id -> scope.launch { themes.select(id) } },
-        onSelectHeading = { f -> scope.launch { themes.setHeadingFont(f) } },
-        onSelectCoverFrame = { f -> scope.launch { themes.setCoverFrame(f) } },
-        onSelectCoverSize = { t -> scope.launch { themes.setCoverSize(t) } },
-        onMiniGirar = { v -> scope.launch { themes.setMiniGirar(v) } },
-        onMiniVuelta = { v -> scope.launch { themes.setMiniVuelta(v) } },
-        onMiniRelleno = { v -> scope.launch { themes.setMiniRelleno(v) } },
-        onDisenoReproductor = { v -> scope.launch { themes.setDisenoReproductor(v) } },
-        onFondoPortada = { v -> scope.launch { themes.setFondoPortada(v) } },
         onIncluirWhatsApp = { v -> scope.launch { prefs.setIncluirWhatsApp(v) } },
         onDetenerAlCerrar = { v -> scope.launch { prefs.setDetenerAlCerrar(v) } },
     )
@@ -1355,6 +1347,15 @@ fun OnixApp(
     CompositionLocalProvider(
         dev.moros.onix.playback.LocalPosicion provides player.posicion,
         LocalCambiarAutomix provides player::cambiarAutomix,
+        // El menú de tu foto (Inicio, Explorar y Biblioteca) lleva a lo mismo desde cualquier lado.
+        // (Recordado: un objeto nuevo en cada vuelta haría repintar toda la app.)
+        LocalAccionesFoto provides remember {
+            AccionesFoto(
+                onPerfil = { showPerfil = true },
+                onEstadisticas = { showEstadisticas = true },
+                onAjustes = { showAjustes = true },
+            )
+        },
     ) {
     Box(Modifier.fillMaxSize().background(Onix.current.palette.background).observarDedo()) {
         if (bienvenidaVista == null) {
@@ -1482,7 +1483,7 @@ fun OnixApp(
                                 onTogglePlay = player::togglePlay,
                                 perfil = perfil,
                                 onOpenPerfil = { showPerfil = true },
-                                onOpenMenu = { showMenu = true },
+                                onOpenMenu = { showAjustes = true },
                                 onOpenDescargar = { linkParaDescargar = null; showDescargar = true },
                                 descargando = descargas.count {
                                     it.estado == EstadoDescarga.EN_COLA || it.estado == EstadoDescarga.DESCARGANDO || it.estado == EstadoDescarga.GUARDANDO
@@ -1504,7 +1505,7 @@ fun OnixApp(
                                     showPlayer = true
                                 },
                                 onTogglePlay = player::togglePlay,
-                                onOpenMenu = { showMenu = true },
+                                onOpenMenu = { showAjustes = true },
                                 onLongPress = { menuSong = it },
                                 selection = seleccion,
                                 onToggleSelect = { id ->
@@ -1900,6 +1901,7 @@ fun OnixApp(
                 onVerBienvenida = { showAjustes = false; scope.launch { prefs.setWelcomeSeen(false) } },
                 onBuscarActualizacion = { revisarActualizacion++ },
                 onReleerMusica = { recargas++ },
+                onDuplicados = { verDuplicados = true },
                 onBack = { showAjustes = false },
                 onIr = { destino ->
                     when (destino) {
@@ -1964,7 +1966,7 @@ fun OnixApp(
                         state = state,
                         actions = acciones,
                         onClose = { showPlayer = false },
-                        onOpcionesCancion = { showMenu = true },
+                        onOpcionesCancion = { state.song?.let { menuSong = it } },
                     )
                 }
             } else CerrarConPellizco(state.song, destino = ::destinoMini, onCerrar = { transicionSuave = true; showPlayer = false }) { ReproductorOnix(
@@ -1979,6 +1981,7 @@ fun OnixApp(
                 actions = acciones,
                 onClose = { showPlayer = false },
                 onOpenMenu = { showMenu = true },
+                onMenuCancion = { state.song?.let { menuSong = it } },
                 alTerminar = alTerminar,
                 onAlTerminar = { m -> scope.launch { prefs.setAlTerminar(m) } },
                 velocidad = player.velocidad(),
@@ -2492,20 +2495,25 @@ fun OnixApp(
                 onDismiss = { verQuitadas = null },
             )
         }
-        if (showPerfil) {
-            PerfilSheet(
+        if (showPerfil && bienvenidaVista == true) {
+            val escuchado = rememberEnFondo("perfil-escuchado", listOf(registroApp.size), null as Long?) {
+                registroApp.sumOf { it.escuchadoMs }
+            }
+            PerfilPantalla(
                 perfil = perfil,
                 cuantasPlaylists = playlists.size,
+                cuantasCanciones = songs.orEmpty().count { !it.esRemota },
+                escuchadoMs = escuchado,
                 onNombre = { n -> scope.launch { perfilStore.setNombre(n) } },
                 onFoto = { f -> scope.launch { perfilStore.setFoto(f) } },
                 onDescripcion = { d -> scope.launch { perfilStore.setDescripcion(d) } },
                 onCompartir = { partes -> exportar(partes, compartir = true) },
                 onGuardar = { partes -> exportar(partes, compartir = false) },
-                onImportar = { showPerfil = false; abrirArchivo.launch(arrayOf("*/*")) },
-                onDismiss = { showPerfil = false },
-                onAjustes = if (showAjustes) null else { { showPerfil = false; showAjustes = true } },
-                onEstadisticas = { showPerfil = false; showEstadisticas = true },
-                onGrimorio = { showPerfil = false; grimorioAbierto = true },
+                onImportar = { abrirArchivo.launch(arrayOf("*/*")) },
+                onBack = { showPerfil = false },
+                // Estadísticas y el Grimorio se pintan debajo de Ajustes: si el Perfil se abrió desde ahí, Ajustes se cierra.
+                onEstadisticas = { showPerfil = false; showAjustes = false; showEstadisticas = true },
+                onGrimorio = { showPerfil = false; showAjustes = false; grimorioAbierto = true },
                 onTuAnio = anioDisponible?.let { k -> { showPerfil = false; abrirTuAnio(k) } },
             )
         }
@@ -2614,45 +2622,15 @@ fun OnixApp(
         }
 
         if (showMenu) {
-            val enReproductor = showPlayer
-            val actual = state.song?.takeIf { !it.esRemota }
             MenuSheet(
-                pantalla = if (enReproductor) Pantalla.REPRODUCTOR else Pantalla.BIBLIOTECA,
-                current = theme,
-                acciones = menuAcciones,
-                incluirWhatsApp = incluirWhatsApp,
-                detenerAlCerrar = detenerAlCerrar,
-                onSongCompartir = state.song?.takeIf { enReproductor && !dev.moros.onix.data.Radios.esRadio(it) }?.let { s -> { showMenu = false; compartir(s) } },
-                onSongRadio = state.song?.takeIf { enReproductor && !dev.moros.onix.data.Radios.esRadio(it) }?.let { s -> { showMenu = false; comenzarRadio(s) } },
-                onSongAddToPlaylist = if (enReproductor && state.song != null) {
-                    { showMenu = false; agregarAPlaylist = listOfNotNull(state.song) }
-                } else {
-                    null
-                },
-                onSongInfo = if (enReproductor && actual != null) {
-                    { showMenu = false; infoSong = actual }
-                } else {
-                    null
-                },
-                onSongDelete = if (enReproductor && actual != null) {
-                    { showMenu = false; borrar = listOf(actual) }
-                } else {
-                    null
-                },
                 onDismiss = { showMenu = false },
-                onSongDescargar = if (enReproductor) descargarActual?.let { d -> { showMenu = false; d() } } else null,
-                onVerBienvenida = if (enReproductor) null else { { showMenu = false; scope.launch { prefs.setWelcomeSeen(false) } } },
-                onAjustes = if (enReproductor) null else { { showMenu = false; showAjustes = true } },
-                onEstadisticas = if (enReproductor) null else { { showMenu = false; showEstadisticas = true } },
-                onDuplicados = if (enReproductor) null else { { showMenu = false; verDuplicados = true } },
-                onTemporizador = if (enReproductor) ({ showMenu = false; showTemporizador = true }) else null,
-                onVelocidad = if (enReproductor) ({ showMenu = false; showVelocidad = true }) else null,
-                onEcualizador = if (enReproductor) ({ showMenu = false; showEcualizador = true }) else null,
+                onTemporizador = { showMenu = false; showTemporizador = true },
+                onVelocidad = { showMenu = false; showVelocidad = true },
+                onEcualizador = { showMenu = false; showEcualizador = true },
                 velocidad = player.velocidad(),
-                onSongEditar = if (enReproductor && actual != null) ({ showMenu = false; editarSong = actual }) else null,
-                onSongVolumen = if (enReproductor && actual != null) ({ showMenu = false; volumenSong = actual }) else null,
-                herramientasReproductor = enReproductor && paginaSonando == null,
-                onSongArtista = if (enReproductor && state.song?.artist?.isNotBlank() == true && state.song?.let { dev.moros.onix.data.Radios.esRadio(it) } != true) ({ showMenu = false; state.song?.let { irAlArtistaDe(it) } }) else null,
+                herramientasReproductor = showPlayer && paginaSonando == null,
+                // En el Grimorio, una canción aún velada no abre su hoja (se vería el título).
+                onOpcionesCancion = state.song?.takeIf { infoMiniGrimorio?.velada != true }?.let { s -> { showMenu = false; menuSong = s } },
             )
         }
     }

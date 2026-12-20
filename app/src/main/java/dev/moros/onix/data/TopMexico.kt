@@ -103,7 +103,9 @@ object TopMexico {
         }
     }
 
-    private const val PAUSA_MS = 1_500L
+    // A 1.5 s la primera pasada sola daba ~40 búsquedas por minuto y empujaba el pico de pedidos hacia el freno;
+    // las portadas no corren prisa.
+    private const val PAUSA_MS = 3_000L
     private const val REINTENTO_MS = 3 * 24 * HORA
     private val resolviendo = java.util.concurrent.atomic.AtomicBoolean(false)
 

@@ -2,6 +2,9 @@ package dev.moros.onix.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
@@ -128,16 +131,20 @@ fun AjustesScreen(
     onBuscarActualizacion: () -> Unit = {},
     /** Volver a leer la música del celular (botón de la guía "Una canción tuya no abre"). */
     onReleerMusica: () -> Unit = {},
+    onDuplicados: () -> Unit = {},
 ) {
     val e = Onix.inicio
     val context = LocalContext.current
-    var abierta by rememberSaveable { mutableStateOf<String?>(null) }
-    var verProblemas by rememberSaveable { mutableStateOf(false) }
-    var verLicencias by rememberSaveable { mutableStateOf(false) }
+    val densidad = LocalDensity.current
+    // Las páginas abiertas, una encima de otra (Ayuda → Diagnóstico…). Se guarda como texto para sobrevivir al girar.
+    var pilaTexto by rememberSaveable { mutableStateOf("") }
+    val pila = if (pilaTexto.isEmpty()) emptyList() else pilaTexto.split('\n')
+    fun ir(pagina: String) { pilaTexto = (pila + pagina).joinToString("\n") }
+    fun atras() { pilaTexto = pila.dropLast(1).joinToString("\n") }
     var consulta by rememberSaveable { mutableStateOf("") }
     BackHandler {
         when {
-            abierta != null -> abierta = null
+            pila.isNotEmpty() -> atras()
             consulta.isNotEmpty() -> consulta = ""
             else -> onBack()
         }
@@ -165,9 +172,11 @@ fun AjustesScreen(
             Buscable("Último cierre inesperado", Categoria.AYUDA),
             Buscable("Reporte de cierres", Categoria.AYUDA),
             Buscable("Diagnóstico", Categoria.AYUDA),
-            Buscable("Ver la bienvenida", Categoria.AYUDA),
+            *(if (dev.moros.onix.BuildConfig.LAB) arrayOf(Buscable("Ver la bienvenida", Categoria.AYUDA)) else emptyArray()),
             Buscable("Buscar actualización", accion = onBuscarActualizacion),
-            Buscable("Licencias", accion = { verLicencias = true }),
+            Buscable("Licencias", accion = { ir(PAGINA_LICENCIAS) }),
+            Buscable("Buscar canciones duplicadas", Categoria.ESPACIO),
+            Buscable("Reportar un problema", Categoria.AYUDA),
             Buscable("Ecualizador", destino = DestinoAjuste.ECUALIZADOR),
             Buscable("Velocidad", destino = DestinoAjuste.VELOCIDAD),
             Buscable("Temporizador para dormir", destino = DestinoAjuste.TEMPORIZADOR),
@@ -181,16 +190,28 @@ fun AjustesScreen(
     ConLetraInter {
         Box(Modifier.fillMaxSize().background(e.fondo).clickableSinOnda {}) {
             AnimatedContent(
-                targetState = abierta?.let { n -> Categoria.entries.firstOrNull { it.name == n } },
+                targetState = pila,
                 transitionSpec = {
-                    val entra = targetState != null
-                    (slideInHorizontally(tween(380)) { if (entra) it else -it / 4 }) togetherWith
-                        (slideOutHorizontally(tween(380)) { if (entra) -it / 4 else it })
+                    // La página nueva aparece encima con un fundido y un corrimiento corto; al regresar, se va igual y
+                    // deja ver la de abajo, que ya estaba lista. Deslizar la pantalla entera se sentía pesado y se trababa.
+                    val corrido = with(densidad) { 32.dp.roundToPx() }
+                    val entra = targetState.size >= initialState.size
+                    val cambio = if (entra) {
+                        (fadeIn(tween(250)) + slideInHorizontally(tween(250, easing = SALIDA)) { corrido }) togetherWith
+                            fadeOut(tween(250))
+                    } else {
+                        EnterTransition.None togetherWith
+                            (fadeOut(tween(200)) + slideOutHorizontally(tween(200, easing = SALIDA)) { corrido })
+                    }
+                    // Al regresar, la que se va queda encima mientras se desvanece.
+                    cambio.apply { targetContentZIndex = if (entra) 1f else -1f }
                 },
                 label = "ajustes",
-            ) { cat ->
-                if (cat == null) {
-                    Indice(
+            ) { paginas ->
+                val arriba = paginas.lastOrNull()
+                val cat = arriba?.let { n -> Categoria.entries.firstOrNull { it.name == n } }
+                when {
+                    arriba == null -> Indice(
                         perfil = perfil,
                         consulta = consulta,
                         onConsulta = { consulta = it },
@@ -203,34 +224,48 @@ fun AjustesScreen(
                                 else -> ""
                             }
                         },
-                        onAbrir = { abierta = it.name },
+                        onAbrir = { ir(it.name) },
                         onIr = onIr,
                         onPerfil = onPerfilYRespaldo,
                         onBuscarActualizacion = onBuscarActualizacion,
-                        onLicencias = { verLicencias = true },
+                        onLicencias = { ir(PAGINA_LICENCIAS) },
                         onBack = onBack,
                     )
-                } else {
-                    PaginaAjuste(cat.nombre, onAtras = { abierta = null }) {
+                    cat != null -> PaginaAjuste(cat.nombre, onAtras = ::atras) {
                         when (cat) {
                             Categoria.REPRODUCCION -> Reproduccion(entre, onEntre, fundido, onFundido, alTerminar, onAlTerminar,
                                 detenerAlCerrar, acciones.onDetenerAlCerrar, incluirWhatsApp, acciones.onIncluirWhatsApp)
                             Categoria.APARIENCIA -> Apariencia(current) { acciones.onSelectTheme(it) }
                             Categoria.LETRAS -> LetrasAjuste { onIr(DestinoAjuste.LETRA) }
-                            Categoria.ESPACIO -> Espacio(idsMusica, respaldoAuto, onPerfilYRespaldo)
+                            Categoria.ESPACIO -> Espacio(idsMusica, respaldoAuto, onPerfilYRespaldo, onDuplicados)
                             Categoria.PRIVACIDAD -> Privacidad()
-                            Categoria.AYUDA -> Ayuda({ verProblemas = true }, onVerBienvenida)
+                            Categoria.AYUDA -> Ayuda(
+                                onProblemas = { ir(PAGINA_PROBLEMAS) },
+                                onDiagnostico = { ir(PAGINA_DIAGNOSTICO) },
+                                onVerBienvenida = onVerBienvenida,
+                            )
                         }
                     }
+                    arriba == PAGINA_PROBLEMAS -> ProblemasComunes(onBack = ::atras, alReleer = onReleerMusica, alActualizar = onBuscarActualizacion)
+                    arriba == PAGINA_DIAGNOSTICO -> PaginaAjuste("Diagnóstico", onAtras = ::atras) { Diagnostico() }
+                    arriba == PAGINA_LICENCIAS -> Licencias(onBack = ::atras, onAbrir = { ir(PAGINA_LICENCIA + it) })
+                    arriba.startsWith(PAGINA_LICENCIA) -> TextoLicencia(arriba.removePrefix(PAGINA_LICENCIA), onBack = ::atras)
+                    else -> Box(Modifier.fillMaxSize())
                 }
             }
-            if (verLicencias) Licencias(onBack = { verLicencias = false })
-            if (verProblemas) ProblemasComunes(onBack = { verProblemas = false }, alReleer = onReleerMusica, alActualizar = onBuscarActualizacion)
         }
     }
 }
 
-const val VERSION_ONIX = "v4.5.0 · Foster"
+private const val PAGINA_PROBLEMAS = "problemas"
+private const val PAGINA_DIAGNOSTICO = "diagnostico"
+private const val PAGINA_LICENCIAS = "licencias"
+private const val PAGINA_LICENCIA = "licencia:"
+
+/** Arranca rápido y se asienta suave: la página "llega" en vez de deslizarse pareja. */
+private val SALIDA = androidx.compose.animation.core.CubicBezierEasing(0.2f, 0f, 0f, 1f)
+
+const val VERSION_ONIX = "v4.6.0 · Foster"
 
 private fun nombreEntre(m: EntreCanciones) = when (m) {
     EntreCanciones.CORTE -> "Corte"
@@ -341,7 +376,7 @@ private fun Indice(
                 Separador()
                 Renglon(IconosAjustes.acerca, "Buscar actualización", "Foster también revisa sola una vez al día", onClick = onBuscarActualizacion)
                 Separador()
-                Renglon(IconosAjustes.privacidad, "Licencias", onClick = onLicencias)
+                Renglon(IconosAjustes.licencia, "Licencias", onClick = onLicencias)
             }
             OnixText("Foster ${VERSION_ONIX.substringBefore(" ·")} · software libre (GPLv3)", size = o.text(12), color = TENUE_2,
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 40.dp))
@@ -360,39 +395,51 @@ private fun iconoDe(c: Categoria) = when (c) {
     Categoria.AYUDA -> IconosAjustes.ayuda
 }
 
-private val TENUE_2 = Color(0xFF5C5A62)
-private val VERDE = Color(0xFF4FB477)
+internal val TENUE_2 = Color(0xFF5C5A62)
+internal val VERDE = Color(0xFF4FB477)
 
 @Composable
-private fun Grupo(content: @Composable ColumnScope.() -> Unit) {
+internal fun Grupo(content: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 16.dp).clip(RoundedCornerShape(16.dp)).background(Onix.inicio.tarjeta), content = content)
 }
 
 @Composable
-private fun Separador() = Box(Modifier.fillMaxWidth().padding(start = 64.dp).height(1.dp).background(Onix.inicio.linea))
+/** La línea entre renglones arranca donde empieza el texto (64 con ícono, 16 sin él). */
+internal fun Separador(conIcono: Boolean = true) = Box(Modifier.fillMaxWidth().padding(start = if (conIcono) 64.dp else 16.dp).height(1.dp).background(Onix.inicio.linea))
 
 @Composable
-private fun Chevron() = Icon(IconosAjustes.chevron, null, tint = TENUE_2, modifier = Modifier.size(16.dp))
+internal fun Chevron() = Icon(IconosAjustes.chevron, null, tint = TENUE_2, modifier = Modifier.size(16.dp))
 
 @Composable
-private fun Renglon(
-    icono: ImageVector,
+internal fun Renglon(
+    icono: ImageVector?,
     nombre: String,
     sub: String? = null,
     valor: String = "",
-    onClick: () -> Unit,
+    onClick: (() -> Unit)?,
+    /** Puntito de color en la esquina del ícono (lo reciente). */
+    punto: Color? = null,
     final: (@Composable () -> Unit)? = null,
 ) {
     val e = Onix.inicio
     val o = Onix.current
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 56.dp).clickableSinOnda(onClick).padding(horizontal = 16.dp, vertical = 8.dp),
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).then(if (onClick != null) Modifier.clickableSinOnda(onClick) else Modifier)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(32.dp).clip(RoundedCornerShape(10.dp)).background(e.linea), contentAlignment = Alignment.Center) {
-            Icon(icono, null, tint = e.texto, modifier = Modifier.size(18.dp))
+        if (icono != null) {
+            Box(Modifier.size(32.dp)) {
+                Box(Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp)).background(e.linea), contentAlignment = Alignment.Center) {
+                    Icon(icono, null, tint = e.texto, modifier = Modifier.size(18.dp))
+                }
+                if (punto != null) {
+                    Box(Modifier.align(Alignment.TopEnd).offset(x = 3.dp, y = (-3).dp).size(10.dp).clip(CircleShape)
+                        .background(e.tarjeta).padding(2.dp).clip(CircleShape).background(punto))
+                }
+            }
+            Spacer(Modifier.width(16.dp))
         }
-        Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {
             OnixText(nombre, size = o.text(15), color = e.texto, weight = FontWeight.SemiBold, align = TextAlign.Start, modifier = Modifier.fillMaxWidth())
             sub?.let { OnixText(it, size = o.text(13), color = e.tenue, align = TextAlign.Start, maxLines = 2, modifier = Modifier.fillMaxWidth()) }
@@ -402,7 +449,7 @@ private fun Renglon(
             OnixText(valor, size = o.text(13), color = e.tenue, align = TextAlign.End, modifier = Modifier.widthIn(max = 120.dp), maxLines = 1)
             Spacer(Modifier.width(8.dp))
         }
-        if (final != null) final() else Chevron()
+        if (final != null) final() else if (onClick != null) Chevron()
     }
 }
 
@@ -410,11 +457,18 @@ private fun Renglon(
 
 /** Una sección: barra de 56 con atrás (el título chico aparece al bajar) y el título grande que se va con la lista. */
 @Composable
-private fun PaginaAjuste(titulo: String, onAtras: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+internal fun PaginaAjuste(
+    titulo: String,
+    onAtras: () -> Unit,
+    /** Sin el título grande (el Perfil empieza con tu foto); el chico de la barra sale al bajar [umbralDp]. */
+    tituloGrande: Boolean = true,
+    umbralDp: Int = 40,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     val e = Onix.inicio
     val o = Onix.current
     val scroll: ScrollState = rememberScrollState()
-    val umbral = with(LocalDensity.current) { 40.dp.toPx() }
+    val umbral = with(LocalDensity.current) { umbralDp.dp.toPx() }
     val solida = scroll.value > umbral
     Column(Modifier.fillMaxSize().background(e.fondo).windowInsetsPadding(WindowInsets.statusBars)) {
         Box(Modifier.fillMaxWidth().height(56.dp)) {
@@ -430,26 +484,28 @@ private fun PaginaAjuste(titulo: String, onAtras: () -> Unit, content: @Composab
             Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(1.dp).background(linea))
         }
         Column(Modifier.fillMaxSize().verticalScroll(scroll).windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = 32.dp)) {
-            OnixText(titulo, size = o.text(28), color = e.texto, weight = FontWeight.ExtraBold, align = TextAlign.Start,
-                letterSpacing = (-0.5).sp, modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp))
+            if (tituloGrande) {
+                OnixText(titulo, size = o.text(28), color = e.texto, weight = FontWeight.ExtraBold, align = TextAlign.Start,
+                    letterSpacing = (-0.5).sp, modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp))
+            }
             content()
         }
     }
 }
 
 @Composable
-private fun Sec(texto: String) {
+internal fun Sec(texto: String) {
     OnixText(texto.uppercase(), size = Onix.current.text(11), color = Onix.inicio.tenue, weight = FontWeight.SemiBold, letterSpacing = 0.9.sp,
         align = TextAlign.Start, modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp))
 }
 
 @Composable
-private fun Caja(content: @Composable ColumnScope.() -> Unit) {
+internal fun Caja(content: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 8.dp).clip(RoundedCornerShape(16.dp)).background(Onix.inicio.tarjeta).padding(16.dp), content = content)
 }
 
 @Composable
-private fun NotaA(texto: String, arriba: Boolean = true, extra: (@Composable () -> Unit)? = null) {
+internal fun NotaA(texto: String, arriba: Boolean = true, extra: (@Composable () -> Unit)? = null) {
     Row(Modifier.fillMaxWidth().padding(top = if (arriba) 8.dp else 0.dp), verticalAlignment = Alignment.CenterVertically) {
         OnixText(texto, size = Onix.current.text(13), color = Onix.inicio.tenue, align = TextAlign.Start, maxLines = 6, modifier = Modifier.weight(1f, fill = false))
         extra?.invoke()
@@ -458,7 +514,7 @@ private fun NotaA(texto: String, arriba: Boolean = true, extra: (@Composable () 
 
 /** Botones pegados (uno elegido en blanco). [vertical] = uno abajo del otro, alineados a la izquierda. */
 @Composable
-private fun <T> Seg(opciones: List<Pair<T, String>>, elegido: T?, vertical: Boolean = false, onElegir: (T) -> Unit) {
+internal fun <T> Seg(opciones: List<Pair<T, String>>, elegido: T?, vertical: Boolean = false, onElegir: (T) -> Unit) {
     val e = Onix.inicio
     val o = Onix.current
     val cuerpo: @Composable (Modifier, T, String) -> Unit = { m, v, nombre ->
@@ -479,7 +535,7 @@ private fun <T> Seg(opciones: List<Pair<T, String>>, elegido: T?, vertical: Bool
 }
 
 @Composable
-private fun Interruptor(nombre: String, sub: String?, prendido: Boolean, onCambiar: (Boolean) -> Unit) {
+internal fun Interruptor(nombre: String, sub: String?, prendido: Boolean, onCambiar: (Boolean) -> Unit) {
     val e = Onix.inicio
     val o = Onix.current
     Row(Modifier.fillMaxWidth().clickableSinOnda { onCambiar(!prendido) }, verticalAlignment = Alignment.CenterVertically) {
@@ -498,7 +554,7 @@ private fun Interruptor(nombre: String, sub: String?, prendido: Boolean, onCambi
 
 /** Una acción dentro de una caja (con línea arriba si no es la primera). */
 @Composable
-private fun AccionA(texto: String, valor: String = "", linea: Boolean = false, onClick: () -> Unit) {
+internal fun AccionA(texto: String, valor: String = "", linea: Boolean = false, onClick: () -> Unit) {
     val e = Onix.inicio
     val o = Onix.current
     if (linea) {
@@ -681,7 +737,7 @@ private fun LetrasAjuste(onIrALetra: () -> Unit) {
 @androidx.annotation.OptIn(UnstableApi::class)
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun Espacio(idsMusica: List<Long>, respaldoAuto: Boolean, onPerfil: () -> Unit) {
+private fun Espacio(idsMusica: List<Long>, respaldoAuto: Boolean, onPerfil: () -> Unit, onDuplicados: () -> Unit) {
     val e = Onix.inicio
     val o = Onix.current
     val context = LocalContext.current
@@ -730,6 +786,10 @@ private fun Espacio(idsMusica: List<Long>, respaldoAuto: Boolean, onPerfil: () -
                 }
             }
         }
+    }
+    Caja {
+        AccionA("Buscar canciones duplicadas", onClick = onDuplicados)
+        NotaA("La misma canción guardada dos veces (aunque tenga otro nombre de archivo).")
     }
     Sec("Canciones de internet")
     Caja {
@@ -786,108 +846,13 @@ private fun Privacidad() {
     }
 }
 
-@Composable
-private fun Ayuda(onProblemas: () -> Unit, onVerBienvenida: () -> Unit) {
-    val e = Onix.inicio
-    val o = Onix.current
-    val context = LocalContext.current
-    val pausas = remember { dev.moros.onix.playback.Pausas.lista(context).take(8) }
-    var fallo by remember { mutableStateOf(dev.moros.onix.data.Fallos.ultimo(context)) }
-    var verPausas by remember { mutableStateOf(false) }
-    var verCierre by remember { mutableStateOf(false) }
-    Caja {
-        AccionA("Problemas comunes", onClick = onProblemas)
-        AccionA("Últimas pausas", valor = if (pausas.isEmpty()) "Ninguna" else "${pausas.size}", linea = true) { if (pausas.isNotEmpty()) verPausas = !verPausas }
-        if (verPausas) {
-            Spacer(Modifier.height(8.dp))
-            var abiertas by remember { mutableStateOf(setOf<Long>()) }
-            pausas.forEach { pa ->
-                val abierta = pa.cuando in abiertas
-                Row(Modifier.fillMaxWidth().clickableSinOnda { abiertas = if (abierta) abiertas - pa.cuando else abiertas + pa.cuando }.padding(vertical = 4.dp)) {
-                    OnixText(cuandoPausa(pa.cuando), size = o.text(12), color = e.texto, weight = FontWeight.Medium, align = TextAlign.Start, modifier = Modifier.width(88.dp))
-                    OnixText(pa.motivo, size = o.text(12), color = e.tenue, align = TextAlign.Start, maxLines = if (abierta) Int.MAX_VALUE else 2, modifier = Modifier.weight(1f))
-                }
-            }
-            Spacer(Modifier.height(8.dp))
-            AccionA("Copiar las pausas") {
-                copiar(context, pausas.joinToString("\n") { "${cuandoPausa(it.cuando)} · ${it.motivo}" })
-            }
-        }
-        val f = fallo
-        AccionA("Último cierre inesperado", valor = if (f == null) "Ninguno" else "Hay uno", linea = true) { if (f != null) verCierre = !verCierre }
-        if (verCierre && f != null) {
-            Spacer(Modifier.height(8.dp))
-            OnixText(f.lines().take(8).joinToString("\n"), size = o.text(11), color = e.tenue, align = TextAlign.Start, maxLines = 8, modifier = Modifier.fillMaxWidth())
-            Spacer(Modifier.height(8.dp))
-            AccionA("Copiar para mandárselo a Claude") { copiar(context, f) }
-            AccionA("Borrar", linea = true) { dev.moros.onix.data.Fallos.borrar(context); fallo = null; verCierre = false }
-        }
-    }
-    Sec("Si Foster se cierra solo")
-    Caja {
-        var cierresSolos by remember { mutableStateOf(dev.moros.onix.data.Reportes.cierresSolos(context)) }
-        Seg(listOf(false to "Yo decido", true to "Mandar reporte solo"), cierresSolos) { v ->
-            cierresSolos = v
-            dev.moros.onix.data.Reportes.setCierresSolos(context, v)
-        }
-        NotaA("Si lo activas, Foster envía a GitHub la fecha, versión, Android, modelo del celular y un diagnóstico filtrado del cierre al volver a abrir la app.")
-    }
-    Sec("Diagnóstico")
-    Caja {
-        val marcadores by dev.moros.onix.data.EstadoFuentes.estado.collectAsState()
-        val lineas = remember(marcadores) { diagnostico(context) }
-        lineas.forEach { (n, t) ->
-            Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
-                OnixText(n, size = o.text(12), color = e.texto, weight = FontWeight.SemiBold, align = TextAlign.Start, modifier = Modifier.width(96.dp))
-                OnixText(t, size = o.text(12), color = e.tenue, align = TextAlign.Start, maxLines = 40, modifier = Modifier.weight(1f))
-            }
-        }
-        NotaA("Para escuchar, Foster prueba su cliente propio, luego NewPipe y al final yt-dlp, empezando por la que funcionó la última vez. Una fuente que falla 3 veces seguidas descansa 3 horas.")
-        AccionA("Copiar todo para Claude", linea = true) {
-            copiar(context, VERSION_ONIX + "\n" + lineas.joinToString("\n") { (n, t) -> "$n: $t" })
-        }
-        AccionA("Ver la bienvenida otra vez", linea = true, onClick = onVerBienvenida)
-    }
-}
-
-private fun copiar(context: android.content.Context, texto: String) {
+internal fun copiarAjuste(context: android.content.Context, texto: String) {
     context.getSystemService(android.content.ClipboardManager::class.java)?.setPrimaryClip(android.content.ClipData.newPlainText("Foster", texto))
     android.widget.Toast.makeText(context, "Copiado", android.widget.Toast.LENGTH_SHORT).show()
 }
 
-/** Lo técnico para cuando algo falla: estado de cada fuente, pedidos a YouTube, el algoritmo… */
-private fun diagnostico(context: android.content.Context): List<Pair<String, String>> {
-    val r = mutableListOf<Pair<String, String>>()
-    val marcadores = dev.moros.onix.data.EstadoFuentes.estado.value
-    dev.moros.onix.data.EstadoFuentes.Fuente.entries.forEach { f ->
-        val lineas = dev.moros.onix.data.EstadoFuentes.Tarea.entries.mapNotNull { t ->
-            val m = marcadores[dev.moros.onix.data.EstadoFuentes.clave(f, t)] ?: return@mapNotNull null
-            when {
-                m.seguidas > 0 && dev.moros.onix.data.EstadoFuentes.descansando(f, t) -> "${t.nombre}: descansando (${m.seguidas} fallas seguidas) · ${m.porque}"
-                m.seguidas > 0 -> "${t.nombre}: falló ${hace(m.ultimoMal)} · ${m.porque}"
-                // Perdonada tras un bloqueo pero nunca le ha salido una: no es "bien".
-                m.ultimoBien == 0L -> "${t.nombre}: lista para volver a probar (0 de ${m.mal}; falló ${hace(m.ultimoMal)})"
-                else -> "${t.nombre}: bien ${hace(m.ultimoBien)} (${m.bien} de ${m.bien + m.mal})"
-            }
-        }
-        r += f.nombre to lineas.joinToString("\n").ifBlank { "Sin usar todavía" }
-    }
-    dev.moros.onix.data.YtDlp.ultimoRegreso(context)?.let { (porque, cuando) -> r += "yt-dlp" to "Regresó a la versión anterior ${hace(cuando)} · $porque" }
-    r += "Video" to dev.moros.onix.data.Videos.diagnostico
-    r += "Pedidas" to (dev.moros.onix.data.ContadorYt.resumen() ?: "Ninguna en la última hora")
-    r += "Tu ADN" to dev.moros.onix.data.Nucleos.diagnostico()
-    r += "¿Le atina?" to dev.moros.onix.data.Aciertos.diagnostico()
-    dev.moros.onix.data.BloqueoYt.aviso(context)?.let { r += "Bloqueo" to it }
-    val c = dev.moros.onix.playback.EstadoColchon.estado
-    r += "Reserva" to buildString {
-        append(if (c.pedidas == 0) "Sin canciones de internet en la cola" else "${c.listas} de ${c.pedidas} listas sin internet" + (c.cuando?.let { " · ${hace(it)}" } ?: ""))
-        if (c.fallo != null && c.falloCuando != null) append("\nFalló ${hace(c.falloCuando)} · ${c.fallo}")
-    }
-    return r
-}
-
 /** Íconos de línea de Ajustes (caja de 24). */
-private object IconosAjustes {
+internal object IconosAjustes {
     private fun linea(d: String, grosor: Float = 1.8f): ImageVector =
         ImageVector.Builder(defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f)
             .addPath(pathData = addPathNodes(d), fill = null, stroke = SolidColor(Color.White), strokeLineWidth = grosor,
@@ -911,10 +876,40 @@ private object IconosAjustes {
     val lupa = linea("M4.5 11a6.5 6.5 0 1 0 13 0a6.5 6.5 0 1 0-13 0M16 16l4 4")
     val chevron = linea("M9 5l7 7-7 7", 2.2f)
     val atras = linea("M19 12H5M11 6l-6 6 6 6", 2f)
+    val lapiz = linea("M14.5 5.5l4 4M4 20l1-5L15.5 4.5a2.1 2.1 0 0 1 3 3L8 18z")
+    val stats = linea("M5 20V10M12 20V4M19 20v-7")
+    val grimorio = linea("M5 4.5h10a3 3 0 0 1 3 3v12H8a3 3 0 0 1-3-3z M5 16.5a3 3 0 0 1 3-3h10")
+    val anio = linea("M7 5h10a3 3 0 0 1 3 3v9a3 3 0 0 1 -3 3h-10a3 3 0 0 1 -3 -3v-9a3 3 0 0 1 3 -3z M4 10h16M9 3v4M15 3v4")
+    val abrir = linea("M4 7a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z M12 10v6M9 13l3-3 3 3")
+    val ajustes = linea("M9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0 M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8")
+    val artista = linea("M8 8a4 4 0 1 0 8 0a4 4 0 1 0 -8 0 M4.5 20.5a7.5 7.5 0 0 1 15 0")
+    val copiar = linea("M10.5 8h7a2.5 2.5 0 0 1 2.5 2.5v7a2.5 2.5 0 0 1 -2.5 2.5h-7a2.5 2.5 0 0 1 -2.5 -2.5v-7a2.5 2.5 0 0 1 2.5 -2.5z M16 4.5H6.5a2 2 0 0 0-2 2V16")
+    val reporte = linea("M5 20.5V4M5 4.5h11l-2 4 2 4H5")
+    val pausa = linea("M3.5 12a8.5 8.5 0 1 0 17 0a8.5 8.5 0 1 0 -17 0 M10 9v6M14 9v6")
+    val cierre = linea("M12 4l9 16H3z M12 10v4.5M12 17.3v.1")
+    val estrella = linea("M12 3.5l2.5 5.3 5.7.7-4.2 3.9 1.1 5.6L12 16.2 6.9 19l1.1-5.6-4.2-3.9 5.7-.7z")
+    val claude = linea("M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6L5.6 18.4")
+    val codigo = linea("M8.5 8L4.5 12l4 4M15.5 8l4 4-4 4M13.5 5.5l-3 13")
+    val letra = linea("M5 19L11 5h2l6 14M7.5 14h9")
+    val datos = linea("M3.5 12a8.5 8.5 0 1 0 17 0a8.5 8.5 0 1 0 -17 0 M3.5 12h17M12 3.5c2.4 2.4 3.5 5.2 3.5 8.5s-1.1 6.1-3.5 8.5c-2.4-2.4-3.5-5.2-3.5-8.5s1.1-6.1 3.5-8.5z")
+    val licencia = linea("M7 3.5h7l4 4V20a.5.5 0 0 1-.5.5h-10.5A.5.5 0 0 1 6.5 20V4a.5.5 0 0 1 .5-.5z M13.5 3.5V8h4.5M9.5 12h5M9.5 15.5h5")
+    val ok = linea("M5 12.5l4.5 4.5L19 7.5")
+    val temporizador = linea("M5 13a7 7 0 1 0 14 0a7 7 0 1 0 -14 0 M12 9.5V13l2.5 2M10 3h4")
+    val velocidad = linea("M4.5 17a7.5 7.5 0 1 1 15 0M12 17l3.5-5")
+    val ecualizador = linea("M6 4v4M6 12v8M12 4v10M12 18v2M18 4v1M18 9v11M4 10h4M10 16h4M16 7h4")
+    val bloqueo = linea("M3.5 12a8.5 8.5 0 1 0 17 0a8.5 8.5 0 1 0 -17 0 M6 6l12 12")
+    val sinred = linea("M2.5 9a14 14 0 0 1 19 0M5.5 12.5a9.5 9.5 0 0 1 13 0M8.5 16a5 5 0 0 1 7 0M12 19.5v.1M4 4l16 16")
+    val nodisp = linea("M6.5 5h11a2.5 2.5 0 0 1 2.5 2.5v7a2.5 2.5 0 0 1 -2.5 2.5h-11a2.5 2.5 0 0 1 -2.5 -2.5v-7a2.5 2.5 0 0 1 2.5 -2.5z M9.5 9l5 4M14.5 9l-5 4M9 20.5h6")
+    val sinfuente = linea("M4 12h3l2-5 3 10 2-5h6")
+    val retirada = linea("M4 15a4 4 0 0 1 3-6.5A5.5 5.5 0 0 1 18 9a3.5 3.5 0 0 1 1 6.8M9 19h6")
+    val reprod = linea("M4 9v6h4l5 4V5L8 9z M17 9.5l4 5M21 9.5l-4 5")
+    val archivo = linea("M7 3.5h7l4 4V20a.5.5 0 0 1-.5.5h-10.5A.5.5 0 0 1 6.5 20V4a.5.5 0 0 1 .5-.5z M12 11v4M12 17.5v.1")
+    val descarga = linea("M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19.5h14")
+    val cerrado = linea("M6 5h12a2.5 2.5 0 0 1 2.5 2.5v9a2.5 2.5 0 0 1 -2.5 2.5h-12a2.5 2.5 0 0 1 -2.5 -2.5v-9a2.5 2.5 0 0 1 2.5 -2.5z M3.5 9h17M9.5 12.5l5 4M14.5 12.5l-5 4")
 }
 
 /** "hace 3 min", "hace 2 h"… */
-private fun hace(cuando: Long): String {
+internal fun hace(cuando: Long): String {
     val s = (System.currentTimeMillis() - cuando) / 1000
     return when {
         s < 60 -> "hace un momento"
@@ -924,7 +919,7 @@ private fun hace(cuando: Long): String {
 }
 
 /** "hoy 21:40", "ayer 08:12", "26 nov 23:05". */
-private fun cuandoPausa(t: Long): String {
+internal fun cuandoPausa(t: Long): String {
     val c = java.util.Calendar.getInstance().apply { timeInMillis = t }
     val hoy = java.util.Calendar.getInstance()
     val hora = "%02d:%02d".format(c.get(java.util.Calendar.HOUR_OF_DAY), c.get(java.util.Calendar.MINUTE))

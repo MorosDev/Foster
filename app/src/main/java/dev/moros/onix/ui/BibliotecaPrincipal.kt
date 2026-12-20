@@ -133,7 +133,7 @@ internal fun CabezaBibliotecaNueva(perfil: Perfil, onOpenPerfil: () -> Unit, onA
             Box(Modifier.size(48.dp).clickableSinOnda(onAjustes), contentAlignment = Alignment.Center) {
                 Icon(Icons.Outlined.Tune, "Ajustes de la Biblioteca", tint = p.textPrimary, modifier = Modifier.size(24.dp))
             }
-            Box(Modifier.size(48.dp).clickableSinOnda(onOpenPerfil), contentAlignment = Alignment.Center) { Avatar(perfil, 40.dp) }
+            FotoConMenu(perfil, 40.dp)
         }
         Spacer(Modifier.height(16.dp))
         val forma = RoundedCornerShape(12.dp)

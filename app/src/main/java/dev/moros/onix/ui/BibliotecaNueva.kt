@@ -91,7 +91,7 @@ internal fun CabezaBiblioteca(
                 "Biblioteca", size = o.text(o.biblioteca.tituloPantalla), color = p.textPrimary, align = TextAlign.Start,
                 weight = FontWeight.ExtraBold, letterSpacing = o.biblioteca.tituloEspaciado, modifier = Modifier.weight(1f),
             )
-            Box(Modifier.size(40.dp).clickableSinOnda(onOpenPerfil), contentAlignment = Alignment.Center) { Avatar(perfil, 40.dp) }
+            FotoConMenu(perfil, 40.dp, area = 40.dp)
         }
         Spacer(Modifier.height(16.dp))
         val forma = RoundedCornerShape(24.dp)
