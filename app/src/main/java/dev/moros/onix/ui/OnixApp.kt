@@ -552,6 +552,7 @@ fun OnixApp(
     var showMenu by remember { mutableStateOf(false) }
     var showAjustes by rememberSaveable { mutableStateOf(false) }
     var showEstadisticas by rememberSaveable { mutableStateOf(false) }
+    var estadisticasSobrePerfil by rememberSaveable { mutableStateOf(false) }
     var estadisticasSong by remember { mutableStateOf<Song?>(null) }
     var showEcualizador by remember { mutableStateOf(false) }
     // El Grimorio (pantalla completa aparte) y la página suya que está sonando.
@@ -1845,6 +1846,19 @@ fun OnixApp(
         }
 
         // Las escuchadas de la página las cuenta el SERVICIO (ver PlaybackService.revisarGrimorio).
+        val pantallaEstadisticas: @Composable (Boolean) -> Unit = { enGrimorio ->
+            EstadisticasScreen(
+                porId = porId,
+                onPlay = { lista, i -> reproducir(lista, i, nombreDesde = "Tus estadísticas") },
+                onArtista = { nombre ->
+                    // La página del artista va debajo de Ajustes y del Perfil: se cierra lo que la taparía.
+                    showEstadisticas = false; estadisticasSobrePerfil = false; showPerfil = false; showAjustes = false
+                    abrirArtistaYt(dev.moros.onix.data.InnerTube.ArtistaYt(nombre, "", null))
+                },
+                onBack = { showEstadisticas = false; estadisticasSobrePerfil = false; estadisticasDelGrimorio = false },
+                grimorio = enGrimorio,
+            )
+        }
         if (grimorioAbierto && bienvenidaVista == true) {
             dev.moros.onix.grimorio.GrimorioScreen(
                 porId = porId,
@@ -1866,7 +1880,8 @@ fun OnixApp(
                 onAbrirReproductor = { Sesion.reproductorMostrado = true; showPlayer = true },
             )
         }
-        if (showEstadisticas && bienvenidaVista == true) {
+        // Abiertas desde el Perfil se pintan encima de él (más abajo): atrás regresa al Perfil y luego a Ajustes.
+        if (showEstadisticas && !estadisticasSobrePerfil && bienvenidaVista == true) {
             val enGrimorio = estadisticasDelGrimorio && grimorioAbierto
             if (enGrimorio) Box(Modifier.fillMaxSize()) {
                 val hoy = dev.moros.onix.grimorio.Grimorio.hoy()
@@ -1874,12 +1889,7 @@ fun OnixApp(
                 Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(androidx.compose.ui.graphics.Color(0xD90A0607), androidx.compose.ui.graphics.Color(0xEB0A0607), androidx.compose.ui.graphics.Color(0xF50A0607)))))
             }
             dev.moros.onix.theme.ConTemaSi(enGrimorio) {
-            EstadisticasScreen(
-                porId = porId,
-                onPlay = { lista, i -> reproducir(lista, i, nombreDesde = "Tus estadísticas") },
-                onArtista = { nombre -> showEstadisticas = false; abrirArtistaYt(dev.moros.onix.data.InnerTube.ArtistaYt(nombre, "", null)) },
-                onBack = { showEstadisticas = false; estadisticasDelGrimorio = false },
-            )
+                pantallaEstadisticas(enGrimorio)
             }
         }
         if (showAjustes && bienvenidaVista == true) {
@@ -2511,11 +2521,14 @@ fun OnixApp(
                 onGuardar = { partes -> exportar(partes, compartir = false) },
                 onImportar = { abrirArchivo.launch(arrayOf("*/*")) },
                 onBack = { showPerfil = false },
-                // Estadísticas y el Grimorio se pintan debajo de Ajustes: si el Perfil se abrió desde ahí, Ajustes se cierra.
-                onEstadisticas = { showPerfil = false; showAjustes = false; showEstadisticas = true },
+                onEstadisticas = { estadisticasSobrePerfil = true; showEstadisticas = true },
+                // El Grimorio se pinta debajo de Ajustes: si el Perfil se abrió desde ahí, Ajustes se cierra.
                 onGrimorio = { showPerfil = false; showAjustes = false; grimorioAbierto = true },
                 onTuAnio = anioDisponible?.let { k -> { showPerfil = false; abrirTuAnio(k) } },
             )
+        }
+        if (showEstadisticas && estadisticasSobrePerfil && bienvenidaVista == true) {
+            pantallaEstadisticas(false)
         }
         archivoAbierto?.let { archivo ->
             ImportarDialog(

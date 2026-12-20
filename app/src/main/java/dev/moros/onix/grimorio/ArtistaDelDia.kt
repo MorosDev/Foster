@@ -30,7 +30,8 @@ import dev.moros.onix.data.InnerTube
 import dev.moros.onix.data.artistaPrincipal
 import dev.moros.onix.data.normalTexto
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.async
+import kotlinx.coroutines.sync.withPermit
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -47,29 +48,72 @@ fun artistasDeLaPagina(p: PaginaGrimorio): List<String> =
         .map { it.first() }
 
 /**
- * Fotos de artista por NOMBRE para el Grimorio. La foto se busca una vez (InnerTube: el artista por su nombre; si no
- * da foto, la de su canal) y el link se guarda en SharedPreferences "grimorio_fotos" para siempre: la imagen misma ya
- * la guarda `ImagenRemota` en el celular, así que las cartas viejas se ven también sin internet.
+ * Fotos de artista por NOMBRE (Grimorio, estadísticas, artistas sin canal). La foto se busca una vez (InnerTube: el
+ * artista por su nombre; si no da foto, la de su canal) y el link se guarda en SharedPreferences "grimorio_fotos" para
+ * siempre: la imagen misma ya la guarda `ImagenRemota` en el celular, así que se ven también sin internet.
+ *
+ * Cuidar las búsquedas: cada una es un "search" a YouTube y una lista de artistas puede pedir muchas al deslizar.
+ * Por eso: el mismo nombre se pide UNA vez aunque varias pantallas lo quieran a la vez, van de dos en dos, "no tiene
+ * foto" se anota ("!<ms>") y no se vuelve a preguntar en [REINTENTAR_SIN_FOTO], y si la red falló se espera
+ * [ESPERA_FALLO] antes de intentar otra vez ese nombre.
  */
 object FotosDelGrimorio {
     private val memoria = ConcurrentHashMap<String, String>()
+    private val enCamino = ConcurrentHashMap<String, kotlinx.coroutines.Deferred<String?>>()
+    private val fallo = ConcurrentHashMap<String, Long>()
+    private val turnos = kotlinx.coroutines.sync.Semaphore(2)
+    private val alcance = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO)
+    private const val SIN_FOTO = "!"
+    private const val REINTENTAR_SIN_FOTO = 3 * 24 * 60 * 60_000L
+    private const val ESPERA_FALLO = 10 * 60_000L
 
     private fun prefs(context: Context) = context.getSharedPreferences("grimorio_fotos", Context.MODE_PRIVATE)
 
-    fun enMemoria(context: Context, nombre: String): String? {
-        val clave = normalTexto(nombre)
-        return memoria[clave] ?: prefs(context).getString(clave, null)?.also { memoria[clave] = it }
+    /** Lo guardado tal cual (link o "!<ms>"). */
+    private fun guardado(context: Context, clave: String): String? =
+        memoria[clave] ?: prefs(context).getString(clave, null)?.also { memoria[clave] = it }
+
+    fun enMemoria(context: Context, nombre: String): String? =
+        guardado(context, normalTexto(nombre))?.takeUnless { it.startsWith(SIN_FOTO) }
+
+    /** ¿Ya se sabe que no tiene foto (y aún no toca volver a preguntar), o falló hace poco? */
+    private fun noPreguntar(context: Context, clave: String): Boolean {
+        val ahora = System.currentTimeMillis()
+        fallo[clave]?.let { if (ahora - it < ESPERA_FALLO) return true }
+        val g = guardado(context, clave) ?: return false
+        if (!g.startsWith(SIN_FOTO)) return false
+        val cuando = g.removePrefix(SIN_FOTO).toLongOrNull() ?: 0L
+        return ahora - cuando < REINTENTAR_SIN_FOTO
     }
 
-    suspend fun foto(context: Context, nombre: String): String? = withContext(Dispatchers.IO) {
-        enMemoria(context, nombre)?.let { return@withContext it }
-        val a = InnerTube.buscarArtista(nombre) ?: return@withContext null
-        val url = a.foto ?: FotosDeArtista.foto(context, a.canal)
-        url?.takeIf { it.isNotBlank() }?.also {
-            FotosDeArtista.anotar(a.canal, it)
-            memoria[normalTexto(nombre)] = it
-            prefs(context).edit().putString(normalTexto(nombre), it).apply()
+    suspend fun foto(context: Context, nombre: String): String? {
+        val clave = normalTexto(nombre)
+        if (clave.isBlank()) return null
+        enMemoria(context, nombre)?.let { return it }
+        if (noPreguntar(context, clave)) return null
+        val app = context.applicationContext
+        val tarea = enCamino.computeIfAbsent(clave) {
+            alcance.async {
+                try {
+                    turnos.withPermit { buscar(app, nombre, clave) }
+                } finally {
+                    enCamino.remove(clave)
+                }
+            }
         }
+        return tarea.await()
+    }
+
+    private suspend fun buscar(context: Context, nombre: String, clave: String): String? {
+        enMemoria(context, nombre)?.let { return it }
+        val (respondio, a) = InnerTube.buscarArtistaRespondio(nombre)
+        if (!respondio) { fallo[clave] = System.currentTimeMillis(); return null }
+        val url = a?.let { it.foto ?: FotosDeArtista.foto(context, it.canal) }?.takeIf { it.isNotBlank() }
+        val valor = url ?: (SIN_FOTO + System.currentTimeMillis())
+        if (url != null && a != null) FotosDeArtista.anotar(a.canal, url)
+        memoria[clave] = valor
+        prefs(context).edit().putString(clave, valor).apply()
+        return url
     }
 }
 

@@ -95,11 +95,17 @@ object Estadisticas {
         val inicio = desde(periodo, ahora)
         val del = registro.filter { it.inicio >= inicio }
         val cuentan = del.filter(::cuenta)
-        val porCancion = cuentan.groupBy { it.id }
-        val topCanciones = porCancion.entries
-            .sortedWith(compareByDescending<Map.Entry<Long, List<Escucha>>> { it.value.size }.thenByDescending { e -> e.value.maxOf { it.inicio } })
+        // Por canción y no por id: la que oíste de internet y luego bajaste tiene dos ids, pero es la misma.
+        val porCancion = cuentan.groupBy { claveDeEscucha(it) }
+        val topCanciones = porCancion.values
+            .sortedWith(compareByDescending<List<Escucha>> { it.size }.thenByDescending { l -> l.maxOf { it.inicio } })
             .take(5)
-            .map { (id, l) -> val ult = l.maxBy { it.inicio }; TopCancion(id, ult.titulo, ult.artista, l.size, ult) }
+            .map { l ->
+                val ult = l.maxBy { it.inicio }
+                // El id del archivo (positivo) si ya la tienes: así sale con su portada y suena sin internet.
+                val id = l.filter { it.id >= 0 }.maxByOrNull { it.inicio }?.id ?: ult.id
+                TopCancion(id, ult.titulo, ult.artista, l.size, ult)
+            }
         val porArtista = cuentan.filter { it.artista.isNotBlank() }.groupBy { normalTexto(artistaPrincipal(it.artista)) }
         val topArtistas = porArtista.values
             .sortedByDescending { it.size }
@@ -112,8 +118,8 @@ object Estadisticas {
             porHora[cal.get(Calendar.HOUR_OF_DAY)] += e.escuchadoMs / 60_000
         }
         // Nuevas: su primera escucha (de todo el registro) cae en el periodo.
-        val primeras = HashMap<Long, Escucha>()
-        registro.filter(::cuenta).forEach { e -> val p = primeras[e.id]; if (p == null || e.inicio < p.inicio) primeras[e.id] = e }
+        val primeras = HashMap<String, Escucha>()
+        registro.filter(::cuenta).forEach { e -> val k = claveDeEscucha(e); val p = primeras[k]; if (p == null || e.inicio < p.inicio) primeras[k] = e }
         val nuevas = primeras.values.filter { it.inicio >= inicio }
         val (racha, mejor) = rachas(registro, ahora)
         return Resumen(
@@ -155,3 +161,6 @@ object Estadisticas {
         }
     }
 }
+
+/** La misma canción aunque haya sonado con ids distintos (de internet y ya bajada). */
+internal fun claveDeEscucha(e: Escucha): String = normalTexto(e.titulo) + "|" + normalTexto(artistaPrincipal(e.artista))

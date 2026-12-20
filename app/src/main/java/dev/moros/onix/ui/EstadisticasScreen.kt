@@ -62,7 +62,10 @@ fun EstadisticasScreen(
     onPlay: (List<Song>, Int) -> Unit,
     onArtista: (String) -> Unit,
     onBack: () -> Unit,
+    /** Dentro del Grimorio se queda con su tema y su fondo; fuera, con el diseño de Ajustes. */
+    grimorio: Boolean = false,
 ) {
+    if (!grimorio) { EstadisticasNuevas(porId, onPlay, onArtista, onBack); return }
     val o = Onix.current
     val p = o.palette
     val context = LocalContext.current
