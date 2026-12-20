@@ -184,7 +184,7 @@ private fun PortadaVinilo(funda: ImageBitmap?, etiqueta: ImageBitmap?, tono: Col
     }
 }
 
-private fun DrawScope.dibujarSurcos() {
+internal fun DrawScope.dibujarSurcos() {
     val r = size.minDimension / 2
     drawCircle(TintasPortada.disco)
     val grosor = max(1f, r / 90f)

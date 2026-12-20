@@ -3,6 +3,12 @@
 Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>` se publica sola como descripción de su
 Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
 
+## 4.9.0 — 20 dic 2026
+- Inicio nuevo arriba: el logo de Foster y tu foto, un saludo según la hora ("Buenas tardes") con la fecha, y "Para
+  ti, hoy" como un tocadiscos. El disco de enfrente gira con la portada de su canción; deslízalo para cambiar de disco
+  o toca uno de las fundas de abajo. Detrás se enciende la luz de la portada que está sonando en el plato.
+- El Grimorio es el primer disco, con su lacre: enseña al artista del día y cuántas llevas. Tócalo para abrirlo.
+
 ## 4.8.0 — 20 dic 2026
 - Portadas hechas por Foster: al editar una playlist, en "Portada" hay cuatro estilos nuevos que la app dibuja sola con
   el nombre, el tono y las canciones de la playlist:
