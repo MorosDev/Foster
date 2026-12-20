@@ -3,6 +3,11 @@
 Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>` se publica sola como descripción de su
 Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
 
+## 4.7.4 — 20 dic 2026
+- Los accesos rápidos del Inicio abren la página de verdad: Favoritas y Descargas, sus pantallas de la Biblioteca (y
+  atrás te regresa al Inicio); un artista, su página. Antes se abrían como un mix con la pantalla vieja.
+- Un álbum de los accesos rápidos se pone a sonar, como en la Biblioteca.
+
 ## 4.7.3 — 20 dic 2026
 - Las sugerencias de cada playlist ahora salen de la playlist misma: Foster toma algunas de sus canciones (las que
   más pones y las últimas que agregaste), busca sus parecidas y pone primero lo que más encaja. Una playlist de rap ya

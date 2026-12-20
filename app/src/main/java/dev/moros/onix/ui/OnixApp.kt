@@ -1414,6 +1414,16 @@ fun OnixApp(
                                 onOpenPerfil = { showPerfil = true },
                                 onOpenPlaylist = { abierta = it },
                                 cargando = songs == null,
+                                onAbrirBiblioteca = { f ->
+                                    PedidoBiblioteca.filtro = f
+                                    PedidoBiblioteca.volverAlInicio = true
+                                    irA(Pestana.BIBLIOTECA)
+                                },
+                                onAbrirArtista = { n ->
+                                    val canal = dev.moros.onix.data.ArtistasSeguidos.lista
+                                        .firstOrNull { dev.moros.onix.data.normalTexto(it.nombre) == dev.moros.onix.data.normalTexto(n) }?.canal.orEmpty()
+                                    abrirArtistaYt(dev.moros.onix.data.InnerTube.ArtistaYt(n, if (enLinea) canal else ARTISTA_LOCAL, null))
+                                },
                             ) }
                             Pestana.EXPLORAR -> dev.moros.onix.theme.ConLetraInter { DescubrirScreen(
                                 biblioteca = songs.orEmpty(),
@@ -1502,6 +1512,7 @@ fun OnixApp(
                                 onDarPermiso = if (permitido) null else ({ pedirPermiso.launch(permisoAudio) }),
                                 // Con internet, su página de internet; sin internet, la tuya.
                                 onAbrirArtista = { n, c -> abrirArtistaYt(dev.moros.onix.data.InnerTube.ArtistaYt(n, if (enLinea) c else ARTISTA_LOCAL, null)) },
+                                onVolverAlInicio = { irA(Pestana.INICIO) },
                                 onPlay = { lista, i -> reproducir(lista, i, nombreDesde = "Tu biblioteca") },
                                 onOpenPlayer = {
                                     Sesion.reproductorMostrado = true

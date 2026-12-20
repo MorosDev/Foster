@@ -150,7 +150,7 @@ private fun diaDe(ms: Long): Long {
  * o al deslizar para refrescar.
  */
 @Composable
-fun InicioOnix(
+internal fun InicioOnix(
     biblioteca: List<Song>,
     porId: Map<Long, Song>,
     favoritos: Set<Long>,
@@ -171,6 +171,10 @@ fun InicioOnix(
     /** Abre una playlist tuya (desde los accesos rápidos). */
     onOpenPlaylist: (String) -> Unit = {},
     cargando: Boolean = false,
+    /** Abre Favoritas o Descargas en su pantalla de la Biblioteca. */
+    onAbrirBiblioteca: (Filtro) -> Unit = {},
+    /** La página del artista (la de internet o, sin conexión, la tuya), como desde la Biblioteca. */
+    onAbrirArtista: (String) -> Unit = {},
 ) {
     val o = Onix.current
     val e = Onix.inicio
@@ -262,12 +266,14 @@ fun InicioOnix(
     }
     val abrirAcceso: (Acceso) -> Unit = { a ->
         when (a) {
-            is Acceso.Favoritas -> onOpenMix(Mix("favoritas", "Favoritas", "Las que tienen corazón", a.canciones))
-            is Acceso.Descargas -> onOpenMix(Mix("descargas", "Descargas", "Lo que Foster bajó a tu celular", a.canciones))
+            // Cada acceso abre su página de verdad (antes Favoritas, Descargas y artistas se armaban como un mix).
+            is Acceso.Favoritas -> onAbrirBiblioteca(Filtro.FAVORITAS)
+            is Acceso.Descargas -> onAbrirBiblioteca(Filtro.DESCARGADAS)
             is Acceso.DePlaylist -> onOpenPlaylist(a.playlist.id)
             is Acceso.DeMix -> onOpenMix(a.mix)
-            is Acceso.DeArtista -> onOpenMix(Mix("art:" + a.nombre, a.nombre, "Tus canciones de ${a.nombre}", a.canciones))
-            is Acceso.DeAlbum -> onOpenMix(Mix("alb:" + a.nombre, a.nombre, "Álbum · ${a.canciones.firstOrNull()?.artist.orEmpty()}", a.canciones))
+            is Acceso.DeArtista -> onAbrirArtista(a.nombre)
+            // Aún no hay página de álbum: suena, igual que al tocarlo en la Biblioteca.
+            is Acceso.DeAlbum -> onPlay(a.canciones, 0)
             is Acceso.DeCancion -> onPlay(listOf(a.cancion), 0)
         }
     }

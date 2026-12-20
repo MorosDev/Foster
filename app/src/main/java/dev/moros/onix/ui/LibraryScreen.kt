@@ -103,6 +103,15 @@ import dev.moros.onix.theme.RellenoMini
 import dev.moros.onix.theme.Onix
 import dev.moros.onix.theme.biblioteca
 
+/**
+ * Lo que otra pantalla pide abrir en la Biblioteca (los accesos rápidos del Inicio abren Favoritas y Descargas aquí,
+ * en su pantalla de verdad). Con [volverAlInicio], atrás regresa al Inicio en vez de quedarse en la Biblioteca.
+ */
+internal object PedidoBiblioteca {
+    var filtro by mutableStateOf<Filtro?>(null)
+    var volverAlInicio = false
+}
+
 internal enum class Filtro(val nombre: String) {
     TODO("Todo"), FAVORITAS("Favoritos"), PLAYLISTS("Playlists"), ALBUMES("Álbumes"), ARTISTAS("Artistas"), DESCARGADAS("Descargadas")
 }
@@ -161,12 +170,17 @@ fun LibraryScreen(
     /** Id de la playlist que suena (para que su fila se llene) y cómo darle play/pausa desde la fila. */
     sonandoPlaylistId: String? = null,
     onTogglePlaylist: (Playlist) -> Unit = {},
+    /** Atrás desde lo que se abrió con [PedidoBiblioteca] (viniendo del Inicio). */
+    onVolverAlInicio: () -> Unit = {},
 ) {
     val seleccionando = selection != null
     val o = Onix.current
     val p = o.palette
     val actualId = player.song?.id
-    var filtro by remember { mutableStateOf(Filtro.TODO) }
+    var filtro by remember { mutableStateOf(PedidoBiblioteca.filtro ?: Filtro.TODO) }
+    LaunchedEffect(PedidoBiblioteca.filtro) {
+        PedidoBiblioteca.filtro?.let { filtro = it; PedidoBiblioteca.filtro = null }
+    }
     var vistaTodo by remember { mutableStateOf(VistaTodo.CANCIONES) }
     // "Todo junto": filtro de arriba (null = todo), orden de las colecciones y lista o cuadrícula (se recuerdan).
     var filtroTodo by remember { mutableStateOf<FiltroTodo?>(null) }
@@ -461,7 +475,10 @@ fun LibraryScreen(
             }
             .margenSistema(),
     ) {
-        if (filtro != Filtro.TODO && !seleccionando && !buscando) BackHandler { filtro = Filtro.TODO }
+        if (filtro != Filtro.TODO && !seleccionando && !buscando) BackHandler {
+            filtro = Filtro.TODO
+            if (PedidoBiblioteca.volverAlInicio) { PedidoBiblioteca.volverAlInicio = false; onVolverAlInicio() }
+        }
         // Con un filtro de "Todo" puesto, atrás lo quita (antes te sacaba de la Biblioteca).
         if (filtro == Filtro.TODO && filtroTodo != null && !seleccionando && !buscando) BackHandler { filtroTodo = null }
         if (seleccionando) {
