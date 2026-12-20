@@ -90,23 +90,24 @@ fun ArtistaScreen(
     val context = LocalContext.current
     BackHandler(onBack = onBack)
 
-    // Sin canal (p. ej. desde una canción tuya) se busca por nombre. Si el canal no es la página de artista de
-    // YouTube Music (un canal de videos), también se intenta por nombre.
-    val clave = artista.canal.ifEmpty { "n:" + dev.moros.onix.data.normalTexto(artista.nombre) }
+    val clave = artista.canal + ":" + artista.nombre.trim().lowercase()
     val inicial = remember(clave) { paginasLeidas[clave]?.let { VistaArtista(it, it.canciones) } }
     val vista by produceState(inicial, clave) {
         value = inicial
         if (inicial != null) return@produceState
         val pagina = withContext(Dispatchers.IO) {
-            artista.canal.takeIf { it.isNotEmpty() }?.let { InnerTube.artista(it) }?.takeIf { it.canciones.isNotEmpty() }
-                ?: InnerTube.buscarArtista(artista.nombre)?.let { InnerTube.artista(it.canal) }
+            InnerTube.resolverPerfil(artista)
         }
         value = if (pagina != null) {
-            paginasLeidas[clave] = pagina
+            if (pagina.canciones.isNotEmpty()) paginasLeidas[clave] = pagina
             pagina.parecidos.forEach { FotosDeArtista.anotar(it.canal, it.foto) }
             VistaArtista(pagina, pagina.canciones)
         } else {
-            VistaArtista(null, YouTubeMusica.cancionesDeArtista(context, artista.nombre))
+            val alternativas = if (artista.canal.isBlank()) {
+                YouTubeMusica.cancionesDeArtista(context, artista.nombre)
+                    .filter { it.artista.trim().equals(artista.nombre.trim(), ignoreCase = true) }
+            } else emptyList()
+            VistaArtista(null, alternativas)
         }
     }
     val pagina = vista?.pagina
@@ -180,7 +181,7 @@ fun ArtistaScreen(
                 item(key = "cargando") { Column { repeat(5) { SiluetaResultado() } } }
             } else if (canciones.isEmpty()) {
                 item(key = "vacio") {
-                    OnixText("No encontré su música", size = o.text(15), color = p.textSecondary, modifier = Modifier.fillMaxWidth().padding(vertical = o.space(4)))
+                    OnixText(if (pagina == null) "No se pudo confirmar el perfil de este artista" else "No encontré su música", size = o.text(15), color = p.textSecondary, modifier = Modifier.fillMaxWidth().padding(vertical = o.space(4)))
                 }
             } else {
                 item(key = "t-canciones") { Seccion("Canciones", null) }
