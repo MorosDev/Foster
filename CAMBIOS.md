@@ -3,6 +3,12 @@
 Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>` se publica sola como descripción de su
 Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
 
+## 4.7.2 — 20 dic 2026
+- Las portadas de arriba de una playlist pasan de una en una al deslizarlas: ya no se te van tres de golpe. Para
+  avanzar rápido, desliza varias veces seguidas.
+- La carpeta vinculada ya no ocupa un renglón debajo del nombre: ahora es un ícono a la derecha de "Canciones".
+  Tócalo para ver el nombre de la carpeta.
+
 ## 4.7.1 — 20 dic 2026
 - La ruleta de las playlists gira de corrido: al prenderla, las portadas pasan sin brincos del orden de antes al nuevo y
   van frenando hasta caer en la canción que suena (o en la primera, si no suena nada).
