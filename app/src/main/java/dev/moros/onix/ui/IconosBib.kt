@@ -36,6 +36,8 @@ internal object IconosBib {
     val mas = linea("M12 5v14M5 12h14", 2.2f)
     val masFino = linea("M12 5v14M5 12h14", 1.6f)
     val check = linea("M5 12.5l4.5 4.5L19 7.5", 2.2f)
+    /** Persona con un "+": seguir a un artista. */
+    val personaMas = linea("M13.6 8.2a3.9 3.9 0 1 1-7.8 0a3.9 3.9 0 1 1 7.8 0zM2.7 20.2c.9-3.9 3.8-6 7-6s6.1 2.1 7 6M18.8 6.8v6M15.8 9.8h6", 2f)
     val listo = linea("M21 12a9 9 0 1 1-18 0a9 9 0 1 1 18 0zM8 12.5l3 3 5-6", 2f)
     val carpeta = linea("M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z", 1.6f)
     val pin = relleno("M14 3l7 7-2 1-3 3 1 5-1 1-4-4-5 5-1-1 5-5-4-4 1-1 5 1 3-3z")
