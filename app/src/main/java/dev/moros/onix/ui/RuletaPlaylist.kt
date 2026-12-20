@@ -106,19 +106,43 @@ internal fun PasilloPlaylist(
             Modifier.fillMaxSize().pointerInput(n, girando) {
                 if (girando || n < 2) return@pointerInput
                 val velocidad = VelocityTracker()
+                // De una en una: cada arrastre pasa como mucho a la de al lado (con el impulso libre se pasaba de
+                // varias y costaba dejar la que querías). Para avanzar rápido se dan varios jalones seguidos: cada uno
+                // cuenta desde la que ya iba llegando, no desde donde iba la animación.
+                var base = 0
                 detectHorizontalDragGestures(
-                    onDragStart = { velocidad.resetTracking(); alcance.launch { fase.stop() } },
-                    onDragEnd = {
-                        // Con impulso: un jalón rápido pasa varias, uno lento se queda en la más cercana.
-                        val v = velocidad.calculateVelocity().x / pasoPx
-                        val destino = (fase.value - v * .18f).roundToInt().toFloat()
-                        alcance.launch { fase.animateTo(destino, spring(dampingRatio = .85f, stiffness = 220f), initialVelocity = -v) }
+                    onDragStart = {
+                        velocidad.resetTracking()
+                        base = (if (fase.isRunning) fase.targetValue else fase.value).roundToInt()
+                        alcance.launch { fase.stop() }
                     },
-                    onDragCancel = { alcance.launch { fase.animateTo(fase.value.roundToInt().toFloat(), tween(240)) } },
+                    onDragEnd = {
+                        val v = velocidad.calculateVelocity().x / pasoPx
+                        val movido = fase.value - base
+                        val paso = when {
+                            v < -1.2f -> 1
+                            v > 1.2f -> -1
+                            movido > .35f -> 1
+                            movido < -.35f -> -1
+                            else -> 0
+                        }
+                        alcance.launch {
+                            fase.animateTo((base + paso).toFloat(), spring(dampingRatio = .9f, stiffness = 320f),
+                                initialVelocity = (-v).coerceIn(-6f, 6f))
+                        }
+                    },
+                    onDragCancel = { alcance.launch { fase.animateTo(base.toFloat(), tween(240)) } },
                 ) { change, delta ->
                     change.consume()
                     velocidad.addPosition(change.uptimeMillis, change.position)
-                    alcance.launch { fase.snapTo(fase.value - delta / pasoPx) }
+                    // Más allá de la de al lado, el dedo encuentra resistencia en vez de seguir pasando cartas.
+                    alcance.launch {
+                        val libre = fase.value - delta / pasoPx
+                        val sobra = libre - base
+                        val limitado = if (kotlin.math.abs(sobra) <= 1f) libre
+                            else base + kotlin.math.sign(sobra) * (1f + (kotlin.math.abs(sobra) - 1f) * .25f).coerceAtMost(1.15f)
+                        fase.snapTo(limitado)
+                    }
                 }
             },
             contentAlignment = Alignment.Center,

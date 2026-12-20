@@ -469,6 +469,30 @@ internal fun FilaPunteada(
     }
 }
 
+/**
+ * Solo el ícono de la carpeta a la que está vinculada la playlist; tocarlo enseña su nombre un momento
+ * (con el nombre siempre a la vista, la cabeza quedaba muy larga).
+ */
+@Composable
+private fun IconoCarpetaVinculada(nombre: String, color: Color) {
+    var ver by remember { mutableStateOf(false) }
+    LaunchedEffect(ver) { if (ver) { delay(2500); ver = false } }
+    Row(
+        Modifier.height(40.dp).clip(RoundedCornerShape(20.dp)).clickableSinOnda { ver = !ver }.padding(horizontal = 8.dp)
+            .semantics { contentDescription = "Vinculada a la carpeta $nombre" },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        androidx.compose.animation.AnimatedVisibility(
+            ver,
+            enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.expandHorizontally(expandFrom = Alignment.End),
+            exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.shrinkHorizontally(shrinkTowards = Alignment.End),
+        ) {
+            OnixText(nombre, size = Onix.current.text(13), color = color, maxLines = 1, modifier = Modifier.padding(end = 8.dp))
+        }
+        Icon(Icons.Outlined.Folder, null, tint = color, modifier = Modifier.size(20.dp))
+    }
+}
+
 /** Carpeta detectada que puede volverse playlist (fila punteada + "Crear"). Mantener presionada = ya no sugerirla. */
 @Composable
 internal fun CarpetaDetectada(carpeta: String, cantidad: Int, onCrear: () -> Unit, onIgnorar: () -> Unit) {
@@ -916,8 +940,14 @@ fun PlaylistScreen(
                         }
                     }
                     if (redisenada && canciones.isNotEmpty()) item(key = "titulo-canciones") {
-                        OnixText("CANCIONES", size = o.text(13), color = p.textSecondary, weight = FontWeight.Bold,
-                            align = TextAlign.Start, modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp))
+                        Row(
+                            Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp).height(40.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            OnixText("CANCIONES", size = o.text(13), color = p.textSecondary, weight = FontWeight.Bold,
+                                align = TextAlign.Start, modifier = Modifier.weight(1f))
+                            playlist.carpeta?.let { carpeta -> IconoCarpetaVinculada(nombreDeCarpeta(carpeta), p.textSecondary) }
+                        }
                     }
                     if (canciones.isEmpty()) {
                         item(key = "vacia") {
@@ -1371,14 +1401,7 @@ private fun CabeceraSimetrica(
             ).joinToString(" · ")
             OnixText(datos, size = o.text(13), color = e.tenue, weight = FontWeight.Medium, maxLines = 1, numerosFijos = false)
         }
-        playlist.carpeta?.let { carpeta ->
-            Spacer(Modifier.height(6.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Outlined.Folder, null, tint = e.tenue, modifier = Modifier.size(14.dp))
-                Spacer(Modifier.width(6.dp))
-                OnixText("Carpeta ${nombreDeCarpeta(carpeta)}", size = o.text(12), color = e.tenue, maxLines = 1)
-            }
-        }
+        // La carpeta vinculada ya no va aquí: es un ícono junto a "CANCIONES", para que la cabeza quede más junta.
         if (playlist.descripcion.isNotBlank()) {
             Spacer(Modifier.height(8.dp))
             OnixText(playlist.descripcion, size = o.text(14), color = e.tenue, maxLines = 3,
