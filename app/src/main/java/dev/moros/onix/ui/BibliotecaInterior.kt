@@ -383,10 +383,10 @@ internal fun FilaSiguiendo(seguidos: List<dev.moros.onix.data.ArtistaSeguido>, b
                         .graphicsLayer {
                             val v = entrada.value
                             scaleX = 0.4f + 0.6f * v; scaleY = scaleX; alpha = v.coerceIn(0f, 1f)
-                        }
-                        .border(2.dp, e.lineaSuave, CircleShape).padding(4.dp),
+                        },
                 ) {
-                    FotoArtista(a.nombre, a.canal, suyas[a.nombre], 60.dp)
+                    // La foto llena todo el círculo (con el aro gris alrededor se veía chica y enmarcada).
+                    FotoArtista(a.nombre, a.canal, suyas[a.nombre], 72.dp)
                 }
                 Spacer(Modifier.height(8.dp))
                 OnixText(a.nombre, size = o.text(13), color = p.textPrimary, weight = FontWeight.Medium, maxLines = 1, numerosFijos = false)

@@ -493,7 +493,10 @@ private fun FirmaInicio(perfil: Perfil, onOpenPerfil: () -> Unit) {
                 contentDescription = "Foster",
                 colorFilter = if (e.oscuro) null else androidx.compose.ui.graphics.ColorFilter.tint(e.texto),
                 // El arranque sube su logo justo aquí: se le dice dónde quedó (y que ya no está al salir).
-                modifier = Modifier.height(56.dp).onGloballyPositioned { Arranque.destino = it.boundsInWindow() }
+                modifier = Modifier.height(56.dp).onGloballyPositioned {
+                    Arranque.destino = it.boundsInWindow()
+                    Arranque.colorDestino = if (e.oscuro) null else e.texto
+                }
                     .graphicsLayer { alpha = if (Arranque.enCurso) 0f else 1f },
             )
             DisposableEffect(Unit) { onDispose { Arranque.destino = null } }

@@ -91,7 +91,9 @@ class MainActivity : ComponentActivity() {
             }
 
             // Animación de arranque solo la primera vez que se abre (encima de la app, que ya va cargando debajo).
-            var arranque by remember { mutableStateOf(!dev.moros.onix.ui.Arranque.visto) }
+            // Si Android está restaurando la app donde la dejaste (la cerró en segundo plano), no hay arranque:
+            // estabas en medio de algo y la animación saldría encima de otra pantalla.
+            var arranque by remember { mutableStateOf(!dev.moros.onix.ui.Arranque.visto && savedInstanceState == null) }
             androidx.compose.foundation.layout.Box {
                 OnixThemeProvider(theme) {
                     OnixApp(

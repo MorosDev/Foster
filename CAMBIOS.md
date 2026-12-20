@@ -3,6 +3,17 @@
 Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>` se publica sola como descripción de su
 Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
 
+## 4.7.3 — 20 dic 2026
+- Las sugerencias de cada playlist ahora salen de la playlist misma: Foster toma algunas de sus canciones (las que
+  más pones y las últimas que agregaste), busca sus parecidas y pone primero lo que más encaja. Una playlist de rap ya
+  no te sugiere corridos.
+- Botón "Matches" en las sugerencias: ves las canciones de una en una con su muestra; a la derecha se agrega a la
+  playlist y a la izquierda la pasas.
+- Las fotos de "Siguiendo" llenan todo el círculo, sin el aro gris alrededor.
+- Arranque: si tocas la pantalla mientras corre la animación, se salta con un desvanecido (antes podías abrir otra
+  pantalla y la animación seguía encima). Con tema claro, el logo llega ya de su color.
+- Si Android cerró Foster en segundo plano y lo vuelves a abrir donde estabas, ya no sale la animación encima.
+
 ## 4.7.2 — 20 dic 2026
 - Las portadas de arriba de una playlist pasan de una en una al deslizarlas: ya no se te van tres de golpe. Para
   avanzar rápido, desliza varias veces seguidas.

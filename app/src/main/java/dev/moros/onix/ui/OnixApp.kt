@@ -1640,6 +1640,7 @@ fun OnixApp(
                                     onRefrescar = { recargas++ },
                                     onProbarSugerencia = { rec -> player.probar(Remotas.registrar(rec)) },
                                     onAgregarSugerencia = { rec -> agregarA(pl, listOf(Remotas.registrar(rec))) },
+                                    onColaSugerencia = { rec -> player.addToQueue(Remotas.registrar(rec)) },
                                     seleccionarDesde = seleccionarEnPlaylist,
                                     onSeleccionUsada = { seleccionarEnPlaylist = null },
                                     onAgregarSeleccion = { lista -> agregarAPlaylist = lista },

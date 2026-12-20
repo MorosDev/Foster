@@ -497,7 +497,7 @@ object Recomendaciones {
      * resultado debe traer el mismo título, el mismo artista y, si se sabe, durar lo mismo (±15 s). Si ninguno
      * cuadra, esa semilla no se usa: mejor sin fila que una fila de otra persona.
      */
-    private fun semillaEnYoutube(semilla: Song): Recomendacion? {
+    internal fun semillaEnYoutube(semilla: Song): Recomendacion? {
         Remotas.recomendacion(semilla)?.takeIf { it.ytId != null }?.let { return it }
         val artista = artistaPrincipal(semilla.artist)
         val titulo = normalTexto(semilla.title.substringBefore(" (").substringBefore(" - ").substringBefore(" ["))
