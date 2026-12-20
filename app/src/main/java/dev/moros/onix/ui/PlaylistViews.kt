@@ -565,6 +565,7 @@ fun PlaylistScreen(
     /** Sugerencias al final (solo playlists propias): escuchar una sin agregarla y agregarla. */
     onProbarSugerencia: ((dev.moros.onix.data.Recomendacion) -> Unit)? = null,
     onAgregarSugerencia: ((dev.moros.onix.data.Recomendacion) -> Unit)? = null,
+    onColaSugerencia: ((dev.moros.onix.data.Recomendacion) -> Unit)? = null,
     // ── Seleccionar varias (desde "Seleccionar varias" del ⋮ de una canción de esta playlist) ──
     /** ID de la canción con la que empieza la selección (null = no empezar). */
     seleccionarDesde: Long? = null,
@@ -1036,7 +1037,8 @@ fun PlaylistScreen(
                     }
                     if (!soloLectura && !eligiendo && !marcando && onAgregarSugerencia != null) {
                         item(key = "sugerencias") {
-                            SugerenciasPlaylist(playlist.id, orden, onProbarSugerencia, onAgregarSugerencia)
+                            SugerenciasPlaylist(playlist.id, playlist.nombre, orden, onProbarSugerencia, onAgregarSugerencia, onColaSugerencia,
+                                pausar = { if (player.isPlaying) onTogglePlay() })
                         }
                     }
                 }
@@ -2089,69 +2091,3 @@ fun GuardarMixSheet(
 }
 
 
-/** Canciones que combinan con la playlist (de lo que ya trajo internet); se agregan con un toque y se pueden refrescar. */
-@Composable
-private fun SugerenciasPlaylist(
-    playlistId: String,
-    canciones: List<Song>,
-    onProbar: ((dev.moros.onix.data.Recomendacion) -> Unit)?,
-    onAgregar: (dev.moros.onix.data.Recomendacion) -> Unit,
-) {
-    val o = Onix.current
-    val p = o.palette
-    val filas = dev.moros.onix.data.Recomendaciones.enMemoria
-    var vuelta by remember(playlistId) { mutableStateOf(0) }
-    var agregadas by remember(playlistId) { mutableStateOf(emptySet<String>()) }
-    val yaEsta = remember(canciones) { canciones.map { dev.moros.onix.data.normalTexto(it.title) + "|" + dev.moros.onix.data.normalTexto(dev.moros.onix.data.artistaPrincipal(it.artist)) }.toSet() }
-    val pool = remember(filas, yaEsta, playlistId) {
-        (filas ?: emptyList()).flatMap { it.canciones }.filter { it.ytId != null }
-            .distinctBy { it.clave }
-            .filter { (dev.moros.onix.data.normalTexto(it.titulo) + "|" + dev.moros.onix.data.normalTexto(dev.moros.onix.data.artistaPrincipal(it.artista))) !in yaEsta }
-            .shuffled(java.util.Random(playlistId.hashCode().toLong()))
-    }
-    if (filas == null || pool.size < 2) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 24.dp)) {
-            OnixText("SUGERENCIAS", size = o.text(12), color = p.textSecondary, weight = FontWeight.Bold, align = TextAlign.Start, modifier = Modifier.fillMaxWidth())
-            OnixText("Aún no hay sugerencias. Aparecen cuando Foster trae recomendaciones de internet.", size = o.text(13), color = p.textSecondary, align = TextAlign.Start, modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
-        }
-        return
-    }
-    val visibles = remember(pool, vuelta, agregadas) {
-        val sin = pool.filter { it.clave !in agregadas }
-        if (sin.isEmpty()) emptyList() else List(minOf(4, sin.size)) { i -> sin[(vuelta * 4 + i) % sin.size] }
-    }
-    Column(Modifier.fillMaxWidth().padding(top = 24.dp)) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                OnixText("SUGERENCIAS", size = o.text(12), color = p.textSecondary, weight = FontWeight.Bold, align = TextAlign.Start, modifier = Modifier.fillMaxWidth())
-                OnixText("Canciones que combinan con esta playlist.", size = o.text(13), color = p.textSecondary, align = TextAlign.Start, modifier = Modifier.fillMaxWidth())
-            }
-            ControlSlot(size = 40, onClick = { vuelta++ }) {
-                Icon(Icons.Filled.Refresh, "Actualizar sugerencias", tint = p.textSecondary, modifier = Modifier.size(20.dp))
-            }
-        }
-        Spacer(Modifier.height(8.dp))
-        visibles.forEach { r ->
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(64.dp)
-                    .then(if (onProbar != null) Modifier.clickableSinOnda { onProbar(r) } else Modifier),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                val img = dev.moros.onix.data.rememberImagenRemota(r.portada)
-                Box(Modifier.size(48.dp).clip(RoundedCornerShape(8.dp)).background(p.border)) { ImagenSuave(img, Modifier.fillMaxSize(), r.titulo) }
-                Spacer(Modifier.width(16.dp))
-                Column(Modifier.weight(1f)) {
-                    OnixText(r.titulo, size = o.text(15), color = p.textPrimary, weight = FontWeight.SemiBold, align = TextAlign.Start, modifier = Modifier.fillMaxWidth())
-                    OnixText(r.artista, size = o.text(13), color = p.textSecondary, align = TextAlign.Start, modifier = Modifier.fillMaxWidth())
-                }
-                Spacer(Modifier.width(8.dp))
-                Box(
-                    Modifier.height(32.dp).border(1.dp, p.borderStrong, RoundedCornerShape(10.dp))
-                        .clickableSinOnda { onAgregar(r); agregadas = agregadas + r.clave }
-                        .padding(horizontal = 12.dp),
-                    contentAlignment = Alignment.Center,
-                ) { OnixText("+ Agregar", size = o.text(13), color = p.textPrimary, weight = FontWeight.Bold) }
-            }
-        }
-    }
-}

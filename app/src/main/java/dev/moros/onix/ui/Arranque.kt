@@ -16,6 +16,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -54,7 +56,13 @@ object Arranque {
 
     /** Mientras corre, la firma del Inicio se esconde: el logo que sube ocupa su lugar y no se ven dos. */
     var enCurso by mutableStateOf(false)
+
+    /** El color con que la firma se pinta en el tema actual (null = el logo tal cual, hueso). El logo llega ya así. */
+    var colorDestino by mutableStateOf<Color?>(null)
 }
+
+/** Cuánto tarda en desvanecerse todo si se toca la pantalla a media animación. */
+private const val SALTAR_DURA = 0.25f
 
 /** Segundos desde que apareció (se lee en las fases de dibujo para no recomponer cada cuadro). */
 @Composable
@@ -131,13 +139,16 @@ fun ArranqueOnix(onTerminar: () -> Unit) {
     val (f, logo, estrella) = imagenes
     // Se decide UNA vez, al empezar a subir: si en ese momento la firma del Inicio está en pantalla.
     var subir by remember { mutableStateOf<Boolean?>(null) }
+    // Tocar a media animación la salta (se desvanece rápido). Antes el toque pasaba a la app de abajo: podías
+    // abrir Ajustes y la animación seguía encima como si nada.
+    var saltarEn by remember { mutableStateOf<Float?>(null) }
     LaunchedEffect(Unit) {
         Arranque.enCurso = true
         while (true) {
             withFrameNanos { }
             val t = reloj.value
             if (subir == null && t >= SUBE_EN) subir = Arranque.destino != null
-            val fin = when (subir) { true -> FIN_SUBIENDO; false -> FIN_SOLO; null -> Float.MAX_VALUE }
+            val fin = saltarEn?.let { it + SALTAR_DURA } ?: when (subir) { true -> FIN_SUBIENDO; false -> FIN_SOLO; null -> Float.MAX_VALUE }
             if (t >= fin) break
         }
         Arranque.visto = true
@@ -145,7 +156,19 @@ fun ArranqueOnix(onTerminar: () -> Unit) {
         onTerminar()
     }
 
-    Canvas(Modifier.fillMaxSize()) {
+    Canvas(
+        Modifier.fillMaxSize()
+            .pointerInput(Unit) {
+                awaitPointerEventScope {
+                    while (true) {
+                        val ev = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                        ev.changes.forEach { it.consume() }
+                        if (saltarEn == null && ev.changes.any { it.pressed }) saltarEn = reloj.value
+                    }
+                }
+            }
+            .graphicsLayer { alpha = saltarEn?.let { 1f - tramo(reloj.value, it, SALTAR_DURA) } ?: 1f },
+    ) {
         val t = reloj.value
         val destino = if (subir == true) Arranque.destino else null
         // Antes de Android 12 no hay ícono del sistema: el cuadro aparece rápido en vez de estar desde el inicio.
@@ -178,6 +201,8 @@ fun ArranqueOnix(onTerminar: () -> Unit) {
         val k = if (destino != null) 1f + (destino.height / (LOGO_H * s) - 1f) * u else 1f
         val haciaArriba = if (destino != null) (destino.center - origen) * u else Offset.Zero
         val alfaLogo = (1f - salidaSola) * entrada
+        // En tema claro la firma es oscura: el logo se va tiñendo mientras sube para llegar ya de su color.
+        val tinta = Arranque.colorDestino?.let { lerp(HUESO, it, u) } ?: HUESO
         val esquinaLogo = Offset(origen.x - LOGO_W * s / 2f, origen.y - LOGO_H * s / 2f)
 
         translate(haciaArriba.x, haciaArriba.y) {
@@ -192,7 +217,7 @@ fun ArranqueOnix(onTerminar: () -> Unit) {
                     // La capa mide lo que el logo (una del tamaño de la pantalla o más cuesta mucho en cada cuadro).
                     val zona = Rect(esquinaLogo, Size(LOGO_W * s, LOGO_H * s))
                     drawIntoCanvas { it.saveLayer(zona, Paint()) }
-                    pintar(logo, esquinaLogo, zona.size, HUESO, alfaLogo)
+                    pintar(logo, esquinaLogo, zona.size, tinta, alfaLogo)
                     drawRect(
                         Brush.horizontalGradient(0f to Color.White, 1f to Color.Transparent, startX = borde - suave, endX = borde),
                         topLeft = zona.topLeft, size = zona.size, blendMode = BlendMode.DstIn,
@@ -208,7 +233,7 @@ fun ArranqueOnix(onTerminar: () -> Unit) {
                 val escalaF = k0 + (s - k0) * viaja
                 pintar(
                     f, centroF - Offset(F_W * escalaF / 2f, F_H * escalaF / 2f), Size(F_W * escalaF, F_H * escalaF),
-                    lerp(CARBON, HUESO, oscurece), alfaLogo,
+                    lerp(CARBON, tinta, oscurece), alfaLogo,
                 )
 
                 // Las estrellas brincan una tras otra.
@@ -218,7 +243,7 @@ fun ArranqueOnix(onTerminar: () -> Unit) {
                         val c = esquinaLogo + Offset(x, y) * s
                         val lado2 = z * s * rebote(e)
                         rotate((1f - e) * -60f, pivot = c) {
-                            pintar(estrella, c - Offset(lado2 / 2f, lado2 / 2f), Size(lado2, lado2), HUESO, alfaLogo)
+                            pintar(estrella, c - Offset(lado2 / 2f, lado2 / 2f), Size(lado2, lado2), tinta, alfaLogo)
                         }
                     }
                 }
