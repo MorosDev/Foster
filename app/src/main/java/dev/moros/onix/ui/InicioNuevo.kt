@@ -319,12 +319,13 @@ internal fun InicioOnix(
             modifier = Modifier.fillMaxSize(),
         ) {
             LazyColumn(Modifier.fillMaxSize(), state = lista, contentPadding = PaddingValues(bottom = 16.dp + espacioAbajo)) {
-                // 1 · Para ti, hoy (cartas enmarcadas). Sin las de hoy (sin internet, o aún no llegan): solo la firma.
+                // 1 · Saludo y "Para ti, hoy" en el tocadiscos. Sin las de hoy (sin internet, o aún no llegan): solo el saludo.
                 if (hoy.isNotEmpty()) item(key = "hoy") {
-                    ParaTiHoy(hoy, player, perfil, onPlay, onRecomendacionMenu, onOpenPerfil, onAbrirGrimorio)
+                    TocadiscosInicio(hoy, player, perfil, onPlay, onRecomendacionMenu, onOpenPerfil, onAbrirGrimorio)
                 } else item(key = "firma") {
                     Column(Modifier.windowInsetsPadding(WindowInsets.statusBars)) {
-                        FirmaInicio(perfil, onOpenPerfil)
+                        CabezaInicio(perfil, onOpenPerfil)
+                        Spacer(Modifier.height(16.dp))
                         AvisoConexion()
                         if (!soloLocal && enLinea && filas == null) {
                             Spacer(Modifier.height(8.dp))
@@ -481,39 +482,6 @@ internal fun InicioOnix(
 }
 
 /**
- * Arriba de Inicio, sobre el carbón: la firma de Foster centrada, la fecha
- * debajo y el perfil a la derecha. Sin ⋮: los ajustes viven en el perfil.
- */
-@Composable
-private fun FirmaInicio(perfil: Perfil, onOpenPerfil: () -> Unit) {
-    val o = Onix.current
-    val e = Onix.inicio
-    val fecha = remember {
-        SimpleDateFormat("EEEE, d 'de' MMMM", Locale("es", "MX")).format(Date()).replaceFirstChar { it.uppercase() }
-    }
-    Box(Modifier.fillMaxWidth().height(80.dp).padding(horizontal = 8.dp)) {
-        Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
-            // El logo: 48 de alto; el ancho sale de su propia proporción.
-            androidx.compose.foundation.Image(
-                androidx.compose.ui.res.painterResource(dev.moros.onix.R.drawable.firma_foster),
-                contentDescription = "Foster",
-                colorFilter = if (e.oscuro) null else androidx.compose.ui.graphics.ColorFilter.tint(e.texto),
-                // El arranque sube su logo justo aquí: se le dice dónde quedó (y que ya no está al salir).
-                modifier = Modifier.height(48.dp).onGloballyPositioned {
-                    Arranque.destino = it.boundsInWindow()
-                    Arranque.colorDestino = if (e.oscuro) null else e.texto
-                }
-                    .graphicsLayer { alpha = if (Arranque.enCurso) 0f else 1f },
-            )
-            DisposableEffect(Unit) { onDispose { Arranque.destino = null } }
-            Spacer(Modifier.height(4.dp))
-            OnixText(fecha, size = o.text(13), color = e.tenue, weight = FontWeight.SemiBold, numerosFijos = false)
-        }
-        FotoConMenu(perfil, 36.dp, Modifier.align(Alignment.CenterEnd))
-    }
-}
-
-/**
  * Una sección del Inicio que entra subiendo y apareciendo la PRIMERA vez que llega a la pantalla (así, al bajar, van
  * entrando escalonadas). Lo que ya se vio no vuelve a animarse.
  */
@@ -529,175 +497,6 @@ private fun EntraAlVer(clave: String, vistas: HashSet<String>, contenido: @Compo
     }
     Column(Modifier.graphicsLayer { alpha = avance.value; translationY = (1f - avance.value) * 24.dp.toPx() }) { contenido() }
 }
-
-/**
- * Las 10 de hoy en cartas enmarcadas (sin llegar hasta arriba): arriba la firma sobre el carbón; cada carta con su razón, título en letra antigua, artista y play, y la
- * siguiente asomándose. Detrás, una luz muy suave del color de la carta que tienes enfrente. Abajo, la tira de las 10.
- */
-@Composable
-private fun ParaTiHoy(
-    hoy: List<Descubrimiento>,
-    player: PlayerState,
-    perfil: Perfil,
-    onPlay: (List<Song>, Int) -> Unit,
-    onMenu: (dev.moros.onix.data.Recomendacion) -> Unit,
-    onOpenPerfil: () -> Unit,
-    /** Con Grimorio, su carta va PRIMERO y en la tira es un lacre. */
-    onAbrirGrimorio: (() -> Unit)? = null,
-) {
-    val o = Onix.current
-    val e = Onix.inicio
-    val pantalla = LocalConfiguration.current.screenWidthDp
-    val ancho = (pantalla - 96).coerceIn(232, 312).dp
-    val alto = ancho * 1.06f
-    val forma = RoundedCornerShape(24.dp)
-    // Página 0 = el Grimorio (si hay); las de hoy van después. `p` = página del pager, `i` = índice en `hoy`.
-    val extra = if (onAbrirGrimorio != null) 1 else 0
-    val estado = rememberPagerState(pageCount = { hoy.size + extra })
-    val alcance = rememberCoroutineScope()
-    val canciones = remember(hoy) { hoy.map { Remotas.registrar(it.rec) } }
-
-    // La luz de ambiente: el color de cada portada (se calcula al llegar su imagen), muy bajo de saturación.
-    val colores = remember(hoy, extra) { androidx.compose.runtime.mutableStateMapOf<Int, Color>().also { if (extra == 1) it[0] = dev.moros.onix.grimorio.ColoresGrimorio.vino } }
-    // Qué tan clara es la parte de abajo de cada portada (donde va el texto): con portadas claras el velo se oscurece.
-    val claridades = remember(hoy, extra) { androidx.compose.runtime.mutableStateMapOf<Int, Float>() }
-    val base = colores[estado.currentPage] ?: colores.values.firstOrNull()
-    val luz by androidx.compose.animation.animateColorAsState(
-        base?.let { luzDe(it, e.oscuro) } ?: Color.Transparent,
-        androidx.compose.animation.core.tween(800), label = "luz",
-    )
-
-    Column(
-        Modifier.drawBehind {
-            // Resplandor bajo las cartas (no pinta la pantalla): centrado en la carta, se apaga hacia afuera y hacia abajo.
-            val centro = androidx.compose.ui.geometry.Offset(size.width / 2f, 80.dp.toPx() + alto.toPx() * 0.55f)
-            drawRect(Brush.radialGradient(listOf(luz, luz.copy(alpha = 0f)), center = centro, radius = size.width * 0.95f))
-        },
-    ) {
-        Box(Modifier.windowInsetsPadding(WindowInsets.statusBars)) { FirmaInicio(perfil, onOpenPerfil) }
-        AvisoConexion()
-        HorizontalPager(
-            estado,
-            Modifier.fillMaxWidth().height(alto),
-            contentPadding = PaddingValues(start = 16.dp, end = (pantalla.dp - 16.dp - ancho)),
-            pageSpacing = 12.dp,
-            key = { if (it < extra) "grimorio" else hoy[it - extra].rec.clave },
-        ) { p ->
-            if (p < extra) {
-                Box(
-                    Modifier.fillMaxSize().clip(forma).border(1.dp, dev.moros.onix.grimorio.ColoresGrimorio.vinoBorde, forma)
-                        .tocableHundido({ onAbrirGrimorio?.invoke() }, 0.98f),
-                ) { dev.moros.onix.grimorio.CartaGrimorioInicio(Modifier.fillMaxSize()) }
-            } else {
-            val i = p - extra
-            val d = hoy[i]
-            val portada = rememberImagenRemota(d.rec.portada, grande = true)
-            LaunchedEffect(portada) {
-                if (portada != null && p !in colores) {
-                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { colorDominante(portada) }?.let { colores[p] = it }
-                }
-                if (portada != null && p !in claridades) {
-                    claridades[p] = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { claridadAbajo(portada) }
-                }
-            }
-            val esta = player.song?.id == canciones[i].id
-            // Como las tarjetas de antes de Explorar: al quedar enfrente, la foto se acerca despacio desde 1.14 y el
-            // texto llega desvanecido un instante después. Al salir se prepara para la próxima vez.
-            val acercamiento = remember { androidx.compose.animation.core.Animatable(1.14f) }
-            val textoAlfa = remember { androidx.compose.animation.core.Animatable(0f) }
-            val enfrente = estado.settledPage == p
-            LaunchedEffect(enfrente, portada != null) {
-                if (!enfrente) {
-                    if (estado.currentPage != p) { acercamiento.snapTo(1.14f); textoAlfa.snapTo(0f) }
-                    return@LaunchedEffect
-                }
-                if (portada == null) return@LaunchedEffect
-                launch { acercamiento.animateTo(1f, androidx.compose.animation.core.tween(1400, easing = androidx.compose.animation.core.CubicBezierEasing(0.2f, 0f, 0f, 1f))) }
-                launch { kotlinx.coroutines.delay(300); textoAlfa.animateTo(1f, androidx.compose.animation.core.tween(700)) }
-            }
-            Box(
-                Modifier.fillMaxSize().clip(forma).background(e.tarjeta).border(1.dp, Color.White.copy(alpha = 0.08f), forma)
-                    .toqueSinOnda({ onPlay(canciones, i) }, { onMenu(d.rec) }),
-            ) {
-                // La foto va un poco más lenta que el dedo (paralaje) y se acerca al llegar; todo dentro del marco.
-                ImagenSuave(portada, Modifier.fillMaxSize().graphicsLayer {
-                    val desfase = (estado.currentPage - p) + estado.currentPageOffsetFraction
-                    translationX = desfase * size.width * 0.25f
-                    scaleX = acercamiento.value
-                    scaleY = acercamiento.value
-                })
-                // Velo abajo para que se lea el texto (siempre oscuro: el texto va encima de la foto). Con portadas
-                // claras ("Para ti, hoy" no se leía) empieza más arriba y es más oscuro.
-                val clara = (((claridades[p] ?: 0f) - 0.35f) / 0.35f).coerceIn(0f, 1f)
-                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
-                    (0.45f - 0.15f * clara) to Color.Transparent,
-                    0.72f to Color.Black.copy(alpha = 0.38f + 0.30f * clara),
-                    1f to Color.Black.copy(alpha = 0.78f + 0.14f * clara),
-                )))
-                val sombra = androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = 0.35f + 0.35f * clara), androidx.compose.ui.geometry.Offset(0f, 1f), 8f)
-                val tenue = e.sobreFotoTenue.copy(alpha = e.sobreFotoTenue.alpha + (1f - e.sobreFotoTenue.alpha) * clara * 0.6f)
-                Row(
-                    Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(20.dp).graphicsLayer { alpha = textoAlfa.value },
-                    verticalAlignment = Alignment.Bottom,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        OnixText("Para ti, hoy · ${d.razon}".uppercase(), size = 11.sp, color = tenue, weight = FontWeight.Bold, letterSpacing = 1.6.sp,
-                            align = TextAlign.Start, numerosFijos = false, sombra = sombra, modifier = Modifier.fillMaxWidth())
-                        Spacer(Modifier.height(8.dp))
-                        OnixText(d.rec.titulo, size = 22.sp, color = e.sobreFoto, weight = FontWeight.Bold, letterSpacing = (-0.6).sp,
-                            align = TextAlign.Start, maxLines = 2, numerosFijos = false, sombra = sombra, modifier = Modifier.fillMaxWidth())
-                        Spacer(Modifier.height(4.dp))
-                        OnixText(d.rec.artista, size = 15.sp, color = tenue, weight = FontWeight.Medium, align = TextAlign.Start,
-                            numerosFijos = false, sombra = sombra, modifier = Modifier.fillMaxWidth())
-                    }
-                    Spacer(Modifier.width(12.dp))
-                    Box(Modifier.size(48.dp).clip(CircleShape).background(e.sobreFoto).tocableHundido({ onPlay(canciones, i) }, 0.9f), contentAlignment = Alignment.Center) {
-                        Icon(if (esta && player.isPlaying) IconosRepro.pausa else IconosRepro.play, if (esta && player.isPlaying) "Pausar" else "Escuchar",
-                            tint = Color(0xFF151417), modifier = Modifier.size(24.dp))
-                    }
-                }
-            }
-            }
-        }
-        // La tira de las 10: dónde vas, y tocar una lleva a ella.
-        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (extra == 1) {
-                val elegida = estado.currentPage == 0
-                Box(
-                    Modifier.weight(1f).aspectRatio(1f).graphicsLayer { alpha = if (elegida) 1f else 0.55f }
-                        .clip(RoundedCornerShape(6.dp))
-                        .then(if (elegida) Modifier.border(2.dp, e.texto, RoundedCornerShape(6.dp)) else Modifier)
-                        .clickableSinOnda { alcance.launch { estado.animateScrollToPage(0) } },
-                ) { dev.moros.onix.grimorio.MiniaturaGrimorio(Modifier.fillMaxSize()) }
-            }
-            hoy.forEachIndexed { i, d ->
-                val elegida = estado.currentPage == i + extra
-                val mini = rememberImagenRemota(d.rec.portada)
-                Box(
-                    Modifier.weight(1f).aspectRatio(1f).graphicsLayer { alpha = if (elegida) 1f else 0.45f }
-                        .clip(RoundedCornerShape(6.dp)).background(e.tarjeta)
-                        .then(if (elegida) Modifier.border(2.dp, e.texto, RoundedCornerShape(6.dp)) else Modifier)
-                        .clickableSinOnda { alcance.launch { estado.animateScrollToPage(i + extra) } },
-                ) { ImagenSuave(mini, Modifier.fillMaxSize()) }
-            }
-        }
-    }
-}
-
-/** Qué tan clara es la franja de abajo de una portada (el 45 % de abajo, donde va el texto): 0 = negra, 1 = blanca. */
-private fun claridadAbajo(img: androidx.compose.ui.graphics.ImageBitmap): Float = runCatching {
-    val original = img.asAndroidBitmap()
-    val suave = if (original.config == android.graphics.Bitmap.Config.HARDWARE) original.copy(android.graphics.Bitmap.Config.ARGB_8888, false) else original
-    val chico = android.graphics.Bitmap.createScaledBitmap(suave, 16, 16, true)
-    val px = IntArray(16 * 7)
-    chico.getPixels(px, 0, 16, 0, 9, 16, 7)
-    px.map { c ->
-        val r = (c shr 16) and 0xFF
-        val g = (c shr 8) and 0xFF
-        val b = c and 0xFF
-        (0.2126f * r + 0.7152f * g + 0.0722f * b) / 255f
-    }.average().toFloat()
-}.getOrDefault(0f)
 
 /** La luz de ambiente a partir del color de una portada: su tono, poca saturación; tenue en oscuro, aún más en claro. */
 internal fun luzDe(c: Color, oscuro: Boolean): Color {
