@@ -650,6 +650,18 @@ object InnerTube {
     fun cancionesTodas(id: String, tope: Int = 2000, alPaso: (List<Recomendacion>) -> Unit = {}): List<Recomendacion>? =
         seguro("cancionesTodas") { cancionesTodasCrudo(id, tope, alPaso) }
     fun buscarArtista(nombre: String): ArtistaYt? = seguro("buscarArtista") { buscarArtistaCrudo(nombre) }
+
+    /**
+     * Como [buscarArtista], pero dice si YouTube contestó: (true, null) = contestó y no hay tal artista; (false, null) =
+     * no se pudo preguntar. Sirve para recordar "no tiene" sin confundirlo con una falla de red.
+     */
+    fun buscarArtistaRespondio(nombre: String): Pair<Boolean, ArtistaYt?> = seguro("buscarArtista") {
+        val r = llamar("search", "buscar artista «$nombre»") {
+            put("query", nombre)
+            put("params", SOLO_ARTISTAS)
+        } ?: return@seguro false to null
+        true to buscarTodas(r, "musicResponsiveListItemRenderer").firstNotNullOfOrNull(::aArtista)
+    } ?: (false to null)
     fun buscarVarios(texto: String): Varios? = seguro("buscarVarios") { buscarVariosCrudo(texto) }
     fun listasDeAnimo(nombre: String): List<ListaYt>? = seguro("listasDeAnimo") { listasDeAnimoCrudo(nombre) }
 

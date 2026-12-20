@@ -3,6 +3,14 @@
 Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>` se publica sola como descripción de su
 Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
 
+## 4.6.1 — 20 dic 2026
+- Tus estadísticas con el diseño nuevo, y ahora salen las fotos de los artistas.
+- Ya salen las portadas de las canciones que escuchaste por internet y luego bajaste (antes quedaba un cuadro vacío).
+  También se cuentan juntas: si la oíste de las dos formas, suma todas.
+- Si abres tus estadísticas desde tu perfil, atrás te regresa al perfil (antes te sacaba de Ajustes).
+- Foster le pregunta menos a YouTube por las fotos de los artistas: cada una se busca una sola vez, y si un artista
+  no tiene foto ya no se vuelve a preguntar a cada rato.
+
 ## 4.6.0 — 20 dic 2026
 - Toca tu foto (en Inicio, Explorar o Biblioteca): gira y abre un menú chico con Perfil, Tus estadísticas y Ajustes.
 - Tu perfil ahora es una pantalla completa: foto, nombre (se edita ahí mismo), sobre ti, tus números, tu música,
