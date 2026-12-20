@@ -1,5 +1,6 @@
 package dev.moros.onix.ui
 
+import dev.moros.onix.theme.ConTema
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -293,6 +294,11 @@ internal fun OpcionMenu(icono: ImageVector, texto: String, onClick: () -> Unit) 
 /** Marco común de las ventanas de Foster. */
 @Composable
 internal fun OnixDialog(onDismiss: () -> Unit, content: @Composable () -> Unit) {
+    ConTema(temaDeHoja()) { DialogoOnix(onDismiss, content) }
+}
+
+@Composable
+private fun DialogoOnix(onDismiss: () -> Unit, content: @Composable () -> Unit) {
     val o = Onix.current
     val p = o.palette
     val shape = RoundedCornerShape(o.cardRadius + 4.dp)
@@ -318,7 +324,7 @@ fun DeleteDialog(
     onDelete: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val o = Onix.current
+    val o = Onix.hoja
     val p = o.palette
     val varias = songs.size > 1
     OnixDialog(onDismiss) {
@@ -393,7 +399,7 @@ internal fun BotonDialogo(texto: String, principal: Boolean, modifier: Modifier,
 /** Datos del archivo: nombre real, carpeta, tamaño, formato y calidad. */
 @Composable
 fun InfoDialog(song: Song, onDismiss: () -> Unit) {
-    val o = Onix.current
+    val o = Onix.hoja
     val p = o.palette
     val context = LocalContext.current
     val info by produceState<FileInfo?>(null, song.id) { value = FileOps.info(context, song) }

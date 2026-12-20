@@ -50,7 +50,7 @@ import kotlin.math.roundToInt
  */
 @Composable
 fun EcualizadorSheet(onDismiss: () -> Unit) {
-    val o = Onix.current
+    val o = Onix.hoja
     val p = o.palette
     val context = LocalContext.current
     remember { Ecualizador.cargar(context) }

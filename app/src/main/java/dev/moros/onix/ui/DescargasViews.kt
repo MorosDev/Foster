@@ -59,7 +59,7 @@ fun DescargarSheet(
     onDescargar: (url: String, playlist: Playlist?) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val o = Onix.current
+    val o = Onix.hoja
     val p = o.palette
     val context = LocalContext.current
     val portapapeles = LocalClipboardManager.current

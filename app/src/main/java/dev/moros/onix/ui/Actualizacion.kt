@@ -112,7 +112,7 @@ fun AvisoActualizacion(revisarAhora: Int) {
 
 @Composable
 private fun HojaActualizacion(nueva: Actualizaciones.Nueva, onCerrar: () -> Unit) {
-    val o = Onix.current
+    val o = Onix.hoja
     val p = o.palette
     val context = LocalContext.current
     val scope = rememberCoroutineScope()

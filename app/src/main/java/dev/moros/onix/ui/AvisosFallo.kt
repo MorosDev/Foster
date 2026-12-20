@@ -490,7 +490,7 @@ internal fun GuiaFallo(
     alReleer: (() -> Unit)? = null,
     alActualizar: (() -> Unit)? = null,
 ) {
-    val o = Onix.current
+    val o = Onix.hoja
     val p = o.palette
     val context = LocalContext.current
     val g = remember(causa) { guiaDe(causa) }

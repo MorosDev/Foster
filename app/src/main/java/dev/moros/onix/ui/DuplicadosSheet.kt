@@ -45,7 +45,7 @@ fun DuplicadosSheet(
     onBorrar: (quedan: Map<Long, Song>, borrar: List<Song>) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val o = Onix.current
+    val o = Onix.hoja
     val p = o.palette
     // Cuál se queda en cada grupo (por el ID de su primera canción sugerida).
     var elegidas by remember(grupos) { mutableStateOf(grupos.associate { it.queda.id to it.queda }) }

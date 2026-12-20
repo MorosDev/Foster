@@ -94,7 +94,7 @@ internal fun AutomixCola(state: PlayerState) {
 
 @Composable
 private fun AccesoDiagnosticoAutomix() {
-    val o = Onix.current
+    val o = Onix.hoja
     var abierto by remember { mutableStateOf(false) }
     OnixText("Ver diagnóstico", size = o.text(14), color = o.palette.textPrimary, align = TextAlign.Start,
         modifier = Modifier.fillMaxWidth().clickableSinOnda { abierto = true }.padding(horizontal = 16.dp, vertical = 12.dp))

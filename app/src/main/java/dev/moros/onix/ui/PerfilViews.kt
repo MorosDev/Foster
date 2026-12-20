@@ -276,7 +276,7 @@ fun ImportarDialog(
     onAplicar: (ajustes: Boolean, playlists: Boolean, perfil: Boolean, favoritas: Boolean) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val o = Onix.current
+    val o = Onix.hoja
     val p = o.palette
     val tieneAjustes = !archivo.ajustes.isNullOrEmpty()
     val numPlaylists = archivo.playlists?.size ?: 0

@@ -200,7 +200,7 @@ internal fun AccionesPegadas(onPlay: (() -> Unit)?, onRuleta: (() -> Unit)?, der
     val p = o.palette
     val e = o.biblioteca
     Row(
-        Modifier.aSangre(8.dp).background(p.background).padding(horizontal = 16.dp, vertical = 8.dp).height(48.dp),
+        Modifier.aSangre(8.dp).fondoBib(p.background).padding(horizontal = 16.dp, vertical = 8.dp).height(48.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (onPlay != null) Box(
@@ -277,7 +277,7 @@ internal fun <T> PildorasOrden(opciones: List<T>, elegida: T, nombre: (T) -> Str
     val p = o.palette
     val e = o.biblioteca
     Row(
-        Modifier.aSangre(8.dp).background(p.background).padding(horizontal = 16.dp, vertical = 8.dp).height(48.dp),
+        Modifier.aSangre(8.dp).fondoBib(p.background).padding(horizontal = 16.dp, vertical = 8.dp).height(48.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -320,7 +320,7 @@ internal enum class OrdenArtistas(val nombre: String) { MAS("Más canciones"), A
 internal fun FotoArtista(nombre: String, canal: String, suya: Song?, lado: androidx.compose.ui.unit.Dp) {
     val o = Onix.current
     val p = o.palette
-    if (suya != null) { ArtThumb(suya, lado, round = true); return }
+    // La foto del artista va primero; la portada de una canción suya solo mientras llega o si no tiene foto.
     val context = androidx.compose.ui.platform.LocalContext.current
     val inicial = remember(nombre, canal) {
         if (canal.isNotBlank()) dev.moros.onix.data.FotosDeArtista.enMemoria(canal)?.ifEmpty { null }
@@ -335,7 +335,10 @@ internal fun FotoArtista(nombre: String, canal: String, suya: Song?, lado: andro
     }
     val foto = dev.moros.onix.data.rememberImagenRemota(url)
     Box(Modifier.size(lado).clip(CircleShape).background(p.border), contentAlignment = Alignment.Center) {
-        if (foto == null) OnixText(dev.moros.onix.data.inicial(nombre), size = o.text(20), color = p.textSecondary, weight = FontWeight.Medium)
+        if (foto == null) {
+            if (suya != null) ArtThumb(suya, lado, round = true)
+            else OnixText(dev.moros.onix.data.inicial(nombre), size = o.text(20), color = p.textSecondary, weight = FontWeight.Medium)
+        }
         ImagenSuave(foto, Modifier.fillMaxSize(), nombre)
     }
 }

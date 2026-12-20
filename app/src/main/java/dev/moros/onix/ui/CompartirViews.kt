@@ -62,7 +62,7 @@ import dev.moros.onix.theme.Onix
 /** Elegir cómo compartir: normal (se ve qué canción es) u oculta (se revela al escucharla). */
 @Composable
 fun CompartirSheet(song: Song, admiteOculta: Boolean, onElegir: (oculta: Boolean) -> Unit, onDismiss: () -> Unit) {
-    val o = Onix.current
+    val o = Onix.hoja
     val p = o.palette
     OnixSheet(onDismiss) {
         TituloSeccion("COMPARTIR «${song.title.uppercase()}»")
@@ -100,7 +100,7 @@ fun CancionCompartidaSheet(
     onDescargar: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val o = Onix.current
+    val o = Onix.hoja
     val p = o.palette
     val forma = RoundedCornerShape(o.coverRadius + 2.dp)
     val portada = rememberImagenRemota(rec.portada, grande = true)
@@ -249,7 +249,7 @@ private fun AccionCompartida(icono: ImageVector, texto: String, modifier: Modifi
  */
 @Composable
 fun NoSalioElLink(titulo: String, porque: String, onReintentar: (() -> Unit)?, onSoloNombre: (() -> Unit)?, onDismiss: () -> Unit) {
-    val o = Onix.current
+    val o = Onix.hoja
     val p = o.palette
     OnixSheet(onDismiss) {
         TituloSeccion("NO SALIÓ EL LINK")
@@ -274,7 +274,7 @@ fun NoSalioElLink(titulo: String, porque: String, onReintentar: (() -> Unit)?, o
 /** Elegir cómo compartir una playlist: normal o oculta (sus canciones se revelan al escucharla). */
 @Composable
 fun CompartirPlaylistSheet(nombre: String, cuantas: Int, onElegir: (oculta: Boolean) -> Unit, onDismiss: () -> Unit) {
-    val o = Onix.current
+    val o = Onix.hoja
     val p = o.palette
     OnixSheet(onDismiss) {
         TituloSeccion("COMPARTIR «${nombre.uppercase()}»")
@@ -310,7 +310,7 @@ fun PlaylistCompartidaSheet(
     onDescargar: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val o = Onix.current
+    val o = Onix.hoja
     val p = o.palette
     val forma = RoundedCornerShape(o.coverRadius + 2.dp)
     val velo by animateFloatAsState(if (oculta) 1f else 0f, tween(1100), label = "velo")

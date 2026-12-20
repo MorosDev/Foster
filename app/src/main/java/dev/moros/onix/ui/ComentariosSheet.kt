@@ -74,7 +74,7 @@ fun cuentaCorta(n: Int): String = when {
  */
 @Composable
 fun ComentariosSheet(song: Song, onDismiss: () -> Unit) {
-    val o = Onix.current
+    val o = Onix.hoja
     val p = o.palette
     val context = LocalContext.current
     val alcance = rememberCoroutineScope()

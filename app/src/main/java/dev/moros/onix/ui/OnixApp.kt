@@ -1,5 +1,6 @@
 package dev.moros.onix.ui
 
+import dev.moros.onix.theme.ConTema
 import android.Manifest
 import android.app.Activity
 import android.content.pm.PackageManager
@@ -1413,7 +1414,7 @@ fun OnixApp(
                                 onOpenPlaylist = { abierta = it },
                                 cargando = songs == null,
                             ) }
-                            Pestana.EXPLORAR -> DescubrirScreen(
+                            Pestana.EXPLORAR -> dev.moros.onix.theme.ConLetraInter { DescubrirScreen(
                                 biblioteca = songs.orEmpty(),
                                 porId = porId,
                                 capsulas = capsulas,
@@ -1489,7 +1490,7 @@ fun OnixApp(
                                 descargando = descargas.count {
                                     it.estado == EstadoDescarga.EN_COLA || it.estado == EstadoDescarga.DESCARGANDO || it.estado == EstadoDescarga.GUARDANDO
                                 },
-                            )
+                            ) }
                             Pestana.BIBLIOTECA -> dev.moros.onix.theme.ConEstiloDeBiblioteca { LibraryScreen(
                                 songs = ordenadas,
                                 favorites = favoritos,
@@ -1594,7 +1595,7 @@ fun OnixApp(
                                     onSongMenu = { song -> menuSong = song },
                                 )
                             } else if (pl != null) {
-                                PlaylistScreen(
+                                ConTema(temaDeHoja()) { PlaylistScreen(
                                     playlist = pl,
                                     canciones = cancionesDe(pl).filter { enLinea || !it.esRemota },
                                     player = state,
@@ -1656,7 +1657,7 @@ fun OnixApp(
                                         }
                                     },
                                     onDeslizarAPlaylist = { song -> agregarAPlaylist = listOf(song) },
-                                )
+                                ) }
                             }
                         }
 
@@ -1693,7 +1694,7 @@ fun OnixApp(
 
                         mixAbierto?.let { m -> AparecerSuave(m.id) {
                             val esListaYt = m.id in listasYt
-                            PlaylistScreen(
+                            ConTema(temaDeHoja()) { PlaylistScreen(
                                 playlist = m.comoPlaylist(),
                                 canciones = m.canciones.filter { enLinea || !it.esRemota },
                                 player = state,
@@ -1764,7 +1765,7 @@ fun OnixApp(
                                 // Los de artistas recomendados no se pueden seguir (no se rehacen solos).
                                 onGuardar = { guardarMix = m },
                                 onRefrescar = { recargas++ },
-                            )
+                            ) }
                         } }
                     }
                     // La mini barra y la barra de pestañas flotan ENCIMA del contenido (sin franja detrás); las listas

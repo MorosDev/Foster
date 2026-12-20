@@ -106,7 +106,7 @@ fun AvisoPermiso(onTocar: () -> Unit, onCerrar: () -> Unit, modifier: Modifier =
 /** Antes de pedir el permiso para descargar: para qué es. "Dar permiso" abre el aviso de Android. */
 @Composable
 fun HojaPermiso(onDar: () -> Unit, onAhoraNo: () -> Unit) {
-    val o = Onix.current
+    val o = Onix.hoja
     val p = o.palette
     OnixSheet(onAhoraNo) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {

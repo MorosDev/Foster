@@ -1358,7 +1358,7 @@ private fun TarjetaCapsula(c: Capsula, cancion: Song?, onPlay: () -> Unit, onBor
 /** Guardar una canción con una nota para que aparezca en Descubrir dentro de un tiempo. */
 @Composable
 fun CapsulaDialog(song: Song, onCrear: (nota: String, dias: Int) -> Unit, onDismiss: () -> Unit) {
-    val o = Onix.current
+    val o = Onix.hoja
     val p = o.palette
     var nota by remember { mutableStateOf("") }
     var dias by remember { mutableIntStateOf(30) }
