@@ -32,6 +32,9 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -489,8 +492,11 @@ private fun FirmaInicio(perfil: Perfil, onOpenPerfil: () -> Unit) {
                 androidx.compose.ui.res.painterResource(dev.moros.onix.R.drawable.firma_foster),
                 contentDescription = "Foster",
                 colorFilter = if (e.oscuro) null else androidx.compose.ui.graphics.ColorFilter.tint(e.texto),
-                modifier = Modifier.height(56.dp),
+                // El arranque sube su logo justo aquí: se le dice dónde quedó (y que ya no está al salir).
+                modifier = Modifier.height(56.dp).onGloballyPositioned { Arranque.destino = it.boundsInWindow() }
+                    .graphicsLayer { alpha = if (Arranque.enCurso) 0f else 1f },
             )
+            DisposableEffect(Unit) { onDispose { Arranque.destino = null } }
             Spacer(Modifier.height(4.dp))
             OnixText(fecha, size = o.text(13), color = e.tenue, weight = FontWeight.SemiBold, numerosFijos = false)
         }

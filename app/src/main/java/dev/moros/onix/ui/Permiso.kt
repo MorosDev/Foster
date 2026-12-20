@@ -84,7 +84,7 @@ fun AvisoPermiso(onTocar: () -> Unit, onCerrar: () -> Unit, modifier: Modifier =
                 .padding(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(Color.Black).border(1.dp, Color.White.copy(alpha = 0.1f), RoundedCornerShape(12.dp))) {
+            Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFFF2F1F4))) {
                 Image(painterResource(R.drawable.ic_launcher_foreground), null, Modifier.size(40.dp).graphicsLayer { scaleX = 1.5f; scaleY = 1.5f })
             }
             Spacer(Modifier.width(12.dp))

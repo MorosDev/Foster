@@ -54,8 +54,11 @@ val ManropeConLigera = FontFamily(
     manropeVar(FontWeight.ExtraBold),
 )
 
-/** "Foster" de la bienvenida (Cormorant Garamond 600, OFL). */
-val CormorantGaramond = FontFamily(Font(R.font.cormorant_garamond_semibold, FontWeight.SemiBold))
+@OptIn(ExperimentalTextApi::class)
+private fun unboundedVar(w: FontWeight) = Font(R.font.unbounded, weight = w, variationSettings = FontVariation.Settings(FontVariation.weight(w.weight)))
 
-/** Las palabras griegas del símbolo de "Todo listo" (GFS Didot, OFL: Cormorant no trae griego). */
-val DidotGriego = FontFamily(Font(R.font.gfs_didot_griego))
+/** "Foster" de la bienvenida y "Todo listo" (Unbounded, OFL, variable). */
+val Unbounded = FontFamily(unboundedVar(FontWeight.Medium), unboundedVar(FontWeight.SemiBold), unboundedVar(FontWeight.Bold))
+
+/** Títulos con serif de Explorar y Matches (Cormorant Garamond 600, OFL). */
+val CormorantGaramond = FontFamily(Font(R.font.cormorant_garamond_semibold, FontWeight.SemiBold))

@@ -3,6 +3,15 @@
 Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>` se publica sola como descripción de su
 Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
 
+## 4.4.0 — 20 dic 2026
+- Ícono nuevo: la F de Foster en carbón sobre blanco hueso. En Android 13+ también sale en los íconos temáticos.
+- Arranque nuevo: empieza desde el ícono, crece, se oscurece y la F se va a su lugar mientras aparece el resto del
+  logo. Al terminar, el logo sube y se acomoda arriba del Inicio.
+- La pantalla con que abre Android 12+ ya enseña el ícono (antes salía vacía) y empata con el arranque.
+- Bienvenida: fotos nuevas en la presentación y en la transición, y "Foster" con letra nueva.
+- "Todo listo" es ahora una galaxia: los artistas que elegiste son planetas alrededor de ti. Se gira con el dedo, se
+  inclina de arriba abajo y responde al tocarla. Sin nombre ni foto, en el centro va la F de Foster.
+
 ## 4.3.2 — 19 dic 2026
 - Biblioteca: el botón de atrás del celular quita el filtro que tengas puesto (antes te sacaba al Inicio).
 - El filtro Descargas vuelve a enseñar lo de siempre: el espacio que ocupan, lo que se está bajando y la palomita verde.
