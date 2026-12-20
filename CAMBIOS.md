@@ -3,6 +3,19 @@
 Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>` se publica sola como descripción de su
 Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
 
+## 4.5.0 — 20 dic 2026
+- Mantén presionada una canción y salen 5 círculos alrededor del dedo: Favorita, A continuación, A la cola, A una
+  playlist y Compartir. Sin soltar, arrastra a uno y suelta. Si sueltas sin moverte, sale el menú completo.
+- El menú completo (también con el ⋮) está ordenado: la canción con su corazón arriba, 4 botones grandes para lo de
+  diario, luego radio, artista y tus números, lo del archivo guardado en "Más opciones" y, hasta abajo, No me
+  interesa y Eliminar.
+- Ajustes nuevo: un índice con buscador y tu perfil arriba. Solo trae lo que cambia la app; si buscas algo que se
+  cambia al escuchar (ecualizador, velocidad, letra, voz de Rolo), te dice dónde está y te lleva.
+- "Entre canciones": elige cómo empieza siempre: corte, fundido o Automix. En la cola lo sigues cambiando al momento.
+- La voz de Rolo ahora se prende y apaga desde su menú (⋮).
+- Top México: ya salen las portadas de las 100 (se buscan solas, de a poco).
+- Fuera de Ajustes las opciones que ya no hacían nada.
+
 ## 4.4.1 — 20 dic 2026
 - La animación al abrir ya va fluida (antes se trababa mientras la app cargaba debajo).
 

@@ -101,6 +101,8 @@ class PlaybackService : MediaSessionService() {
     private var bajandoVolumen = false
     /** Fundido entre canciones: cuánto (ms) y en qué punto va (0 = callada, 1 = normal). */
     private var fundidoMs = 0L
+    /** Ajustes → Entre canciones = Automix. */
+    private var automixPorDefecto = false
     private var factorFundido = 1f
     /** ¿La canción actual empezó sola (al terminar la anterior)? Solo entonces sube con fundido. */
     private var entroSola = false
@@ -270,7 +272,7 @@ class PlaybackService : MediaSessionService() {
             }
 
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-                if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED) cambiarAutomix(false)
+                if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED) cambiarAutomix(automixPorDefecto)
             }
 
             override fun onEvents(player: Player, events: Player.Events) {
@@ -485,7 +487,15 @@ class PlaybackService : MediaSessionService() {
 
         // Fundido entre canciones (ajuste): los últimos segundos bajan y los primeros de la siguiente suben.
         // El fundido de Ajustes se usa cuando Automix no está cruzando dos canciones.
-        scope.launch { dev.moros.onix.data.LibraryPrefs(applicationContext).fundido.collect { fundidoMs = it * 1000L } }
+        scope.launch { dev.moros.onix.data.LibraryPrefs(applicationContext).fundidoEfectivo.collect { fundidoMs = it * 1000L } }
+        // Automix como predeterminado (Ajustes): prende con cada cola nueva; en la cola se apaga o prende al momento.
+        scope.launch {
+            dev.moros.onix.data.LibraryPrefs(applicationContext).entreCanciones.collect { modo ->
+                val antes = automixPorDefecto
+                automixPorDefecto = modo == dev.moros.onix.data.EntreCanciones.AUTOMIX
+                if (antes != automixPorDefecto) cambiarAutomix(automixPorDefecto)
+            }
+        }
         scope.launch {
             while (isActive) {
                 val activo = EstadoAutomix.activo.value

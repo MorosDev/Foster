@@ -62,6 +62,11 @@ import dev.moros.onix.data.FileInfo
 import dev.moros.onix.data.FileOps
 import dev.moros.onix.data.Song
 import dev.moros.onix.theme.Onix
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.clip
+import dev.moros.onix.theme.ConLetraInter
+import dev.moros.onix.theme.inicio
 
 /** Toque y toque largo, sin la onda gris de Material. */
 @OptIn(ExperimentalFoundationApi::class)
@@ -87,7 +92,11 @@ fun Modifier.toqueHundido(onClick: () -> Unit, onLongClick: () -> Unit, hundir: 
     return base.combinedClickable(interactionSource = fuente, indication = null, onClick = onClick, onLongClick = onLongClick)
 }
 
-/** Menú al mantener presionada una canción. Crecerá con playlists, cola, etc. */
+/**
+ * La hoja de una canción (el ⋮, o soltar la rueda sin elegir): arriba la canción con su corazón, 4 cuadros con lo
+ * de diario, luego ir a otro lado, "Más opciones" plegado con lo del archivo y, hasta abajo y en rojo, lo que no
+ * tiene regreso.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SongMenuSheet(
@@ -108,9 +117,9 @@ fun SongMenuSheet(
     onEditar: (() -> Unit)? = null,
     /** Volumen propio de la canción. */
     onVolumen: (() -> Unit)? = null,
-    /** Abrir la página del artista (YouTube Music). */
+    /** Abrir la página del artista. */
     onIrAlArtista: (() -> Unit)? = null,
-    /** La radio de esta canción: ella y sus parecidas (como "Comenzar mix" de YouTube Music). */
+    /** La radio de esta canción: ella y sus parecidas. */
     onRadio: (() -> Unit)? = null,
     /** Recortarla y guardarla como tono de llamada, notificación o alarma (solo tus archivos). */
     onTono: (() -> Unit)? = null,
@@ -122,69 +131,146 @@ fun SongMenuSheet(
     onNoMeInteresa: (() -> Unit)? = null,
     noMeInteresa: Boolean = false,
     onRecortar: (() -> Unit)? = null,
+    favorita: Boolean = false,
+    onFavorita: (() -> Unit)? = null,
+    /** Veces que la has puesto (va junto a "Tus números"). */
+    veces: Int = 0,
 ) {
-    val o = Onix.current
-    val p = o.palette
+    val e = Onix.inicio
+    val grupo = if (e.oscuro) Color(0xFF26252A) else e.fondo
+    var masAbierto by remember { mutableStateOf(false) }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = p.surface,
+        containerColor = e.tarjeta,
         scrimColor = Color.Black.copy(alpha = 0.6f),
-        shape = RoundedCornerShape(topStart = o.cardRadius * 2, topEnd = o.cardRadius * 2),
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
         dragHandle = {
-            Box(
-                Modifier
-                    .padding(vertical = o.space(1))
-                    .size(width = 36.dp, height = 3.dp)
-                    .background(p.borderStrong, RoundedCornerShape(2.dp)),
-            )
+            Box(Modifier.padding(vertical = 8.dp).size(width = 40.dp, height = 4.dp).background(e.linea, RoundedCornerShape(2.dp)))
         },
     ) {
+      ConLetraInter {
+        val o = Onix.current
         Column(
             Modifier
                 .fillMaxWidth()
                 .windowInsetsPadding(WindowInsets.navigationBars)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = o.space(2))
-                .padding(bottom = o.space(2)),
+                .padding(bottom = 24.dp),
         ) {
-            // Encabezado: la canción
+            // La canción, con su corazón.
             Row(
-                Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
+                Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                ArtThumb(song, 48.dp)
-                Spacer(Modifier.width(o.space(2)))
+                Box(Modifier.size(56.dp).clip(RoundedCornerShape(8.dp))) { ArtThumb(song, 56.dp) }
+                Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    OnixText(song.title, size = o.text(15), color = p.textPrimary, weight = FontWeight.SemiBold, align = TextAlign.Start, modifier = Modifier.fillMaxWidth())
-                    if (song.artist.isNotBlank()) {
-                        Spacer(Modifier.height(3.dp))
-                        OnixText(song.artist, size = o.text(13), color = p.textSecondary, align = TextAlign.Start, modifier = Modifier.fillMaxWidth())
+                    OnixText(song.title, size = o.text(17), color = e.texto, weight = FontWeight.Bold, align = TextAlign.Start, modifier = Modifier.fillMaxWidth())
+                    val datos = listOfNotNull(song.artist.takeIf { it.isNotBlank() }, song.durationMs.takeIf { it > 0 }?.let { tiempo(it) }).joinToString(" · ")
+                    if (datos.isNotBlank()) {
+                        Spacer(Modifier.height(2.dp))
+                        OnixText(datos, size = o.text(13), color = e.tenue, align = TextAlign.Start, modifier = Modifier.fillMaxWidth())
+                    }
+                }
+                onFavorita?.let { alternar ->
+                    Box(Modifier.size(48.dp).clickableSinOnda(alternar), contentAlignment = Alignment.Center) {
+                        Icon(
+                            if (favorita) IconosRepro.corazon else IconosRepro.corazonLinea,
+                            if (favorita) "Quitar de favoritas" else "Agregar a favoritas",
+                            tint = if (favorita) CORAZON_ROJO else e.texto,
+                            modifier = Modifier.size(26.dp),
+                        )
                     }
                 }
             }
-            Box(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp).height(1.dp).background(p.border))
-            OpcionMenu(Icons.AutoMirrored.Outlined.PlaylistPlay, "Reproducir a continuación", onPlayNext)
-            OpcionMenu(Icons.AutoMirrored.Outlined.QueueMusic, "Agregar a la cola", onAddToQueue)
-            OpcionMenu(Icons.AutoMirrored.Outlined.PlaylistAdd, "Agregar a playlist", onAddToPlaylist)
-            onRadio?.let { OpcionMenu(Icons.Outlined.Sensors, "Comenzar radio", it) }
-            onCompartir?.let { OpcionMenu(Icons.Outlined.Share, "Compartir", it) }
-            onRemoveFromPlaylist?.let { OpcionMenu(Icons.Outlined.RemoveCircleOutline, "Quitar de esta playlist", it) }
-            if (song.artist.isNotBlank()) onIrAlArtista?.let { OpcionMenu(Icons.Outlined.Person, "Ir al artista", it) }
-            onEstadisticas?.let { OpcionMenu(Icons.Outlined.BarChart, "Estadísticas", it) }
-            onNoMeInteresa?.let { OpcionMenu(Icons.Outlined.Block, if (noMeInteresa) "Volver a recomendarla" else "No me interesa", it) }
-            if (song.id < 0) {
-                // De internet: no hay archivo que ver, seleccionar o borrar; se puede bajar.
-                onDescargar?.let { OpcionMenu(Icons.Outlined.Download, "Descargar", it) }
+            // Lo de diario.
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                CuadroMenu(IconosMenu.siguiente, "A continuación", grupo, onPlayNext)
+                CuadroMenu(IconosMenu.cola, "A la cola", grupo, onAddToQueue)
+                CuadroMenu(IconosMenu.playlist, "A una playlist", grupo, onAddToPlaylist)
+                onCompartir?.let { CuadroMenu(IconosMenu.compartir, "Compartir", grupo, it) }
+            }
+            Spacer(Modifier.height(8.dp))
+            // Ir a otro lado.
+            GrupoMenu(grupo, listOfNotNull(
+                onRadio?.let { FilaMenu(IconosMenu.radio, "Comenzar radio", it) },
+                onIrAlArtista?.takeIf { song.artist.isNotBlank() }?.let { FilaMenu(IconosMenu.artista, "Ir al artista", it) },
+                onDescargar?.takeIf { song.id < 0 }?.let { FilaMenu(IconosMenu.descargar, "Descargar", it) },
+                onEstadisticas?.let { FilaMenu(IconosMenu.numeros, "Tus números", it, valor = if (veces > 0) veces(veces) else null) },
+            ))
+            // Lo del archivo, plegado.
+            val mas = if (song.id < 0) emptyList() else listOfNotNull(
+                onEditar?.let { FilaMenu(IconosMenu.editar, "Editar información", it) },
+                onVolumen?.let { FilaMenu(IconosMenu.volumen, "Volumen de esta canción", it) },
+                onRecortar?.let { FilaMenu(IconosMenu.recortar, "Recortar audio", it) },
+                onTono?.let { FilaMenu(IconosMenu.tono, "Usar como tono", it) },
+                FilaMenu(IconosMenu.capsula, "Cápsula del tiempo", onCapsula),
+                FilaMenu(IconosMenu.info, "Información del archivo", onInfo),
+                FilaMenu(IconosMenu.seleccionar, "Seleccionar varias", onSelect),
+            )
+            if (mas.isNotEmpty()) {
+                val giro by androidx.compose.animation.core.animateFloatAsState(if (masAbierto) 180f else 0f, label = "mas")
+                Row(
+                    Modifier.fillMaxWidth().height(40.dp).clickableSinOnda { masAbierto = !masAbierto },
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    OnixText("Más opciones", size = o.text(13), color = e.tenue, weight = FontWeight.SemiBold)
+                    Spacer(Modifier.width(8.dp))
+                    Icon(IconosMenu.bajar, null, tint = e.tenue, modifier = Modifier.size(16.dp).graphicsLayer { rotationZ = giro })
+                }
+                androidx.compose.animation.AnimatedVisibility(masAbierto) { GrupoMenu(grupo, mas, arriba = 0.dp) }
             } else {
-                onEditar?.let { OpcionMenu(Icons.Outlined.Edit, "Editar información", it) }
-                onVolumen?.let { OpcionMenu(Icons.AutoMirrored.Outlined.VolumeUp, "Volumen de esta canción", it) }
-                onRecortar?.let { OpcionMenu(Icons.Outlined.Edit, "Recortar audio", it) }
-                onTono?.let { OpcionMenu(Icons.Outlined.NotificationsActive, "Usar como tono", it) }
-                OpcionMenu(Icons.Outlined.HourglassEmpty, "Cápsula del tiempo", onCapsula)
-                OpcionMenu(Icons.Outlined.Info, "Información del archivo", onInfo)
-                OpcionMenu(Icons.Outlined.CheckCircle, "Seleccionar varias", onSelect)
-                OpcionMenu(Icons.Outlined.DeleteOutline, "Eliminar", onDelete)
+                Spacer(Modifier.height(8.dp))
+            }
+            // Lo que no tiene regreso, hasta abajo.
+            GrupoMenu(grupo, listOfNotNull(
+                onRemoveFromPlaylist?.let { FilaMenu(IconosMenu.quitar, "Quitar de esta playlist", it) },
+                onNoMeInteresa?.let { FilaMenu(IconosMenu.noMeInteresa, if (noMeInteresa) "Volver a recomendarla" else "No me interesa", it, peligro = !noMeInteresa) },
+                if (song.id < 0) null else FilaMenu(IconosMenu.eliminar, "Eliminar del celular", onDelete, peligro = true),
+            ))
+        }
+      }
+    }
+}
+
+private class FilaMenu(val icono: ImageVector, val texto: String, val accion: () -> Unit, val valor: String? = null, val peligro: Boolean = false)
+
+private val ROJO_MENU = Color(0xFFFF6B7F)
+
+private fun veces(n: Int) = if (n == 1) "1 vez" else "$n veces"
+
+@Composable
+private fun androidx.compose.foundation.layout.RowScope.CuadroMenu(icono: ImageVector, texto: String, fondo: Color, onClick: () -> Unit) {
+    val e = Onix.inicio
+    Column(
+        Modifier.weight(1f).height(72.dp).clip(RoundedCornerShape(16.dp)).background(fondo).tocableHundido(onClick, 0.95f).padding(horizontal = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Icon(icono, null, tint = e.texto, modifier = Modifier.size(24.dp))
+        Spacer(Modifier.height(4.dp))
+        OnixText(texto, size = Onix.current.text(11), color = e.texto, weight = FontWeight.SemiBold, maxLines = 2, numerosFijos = false)
+    }
+}
+
+@Composable
+private fun GrupoMenu(fondo: Color, filas: List<FilaMenu>, arriba: androidx.compose.ui.unit.Dp = 8.dp) {
+    if (filas.isEmpty()) return
+    val e = Onix.inicio
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = arriba).clip(RoundedCornerShape(16.dp)).background(fondo)) {
+        filas.forEachIndexed { i, f ->
+            if (i > 0) Box(Modifier.fillMaxWidth().padding(start = 56.dp).height(1.dp).background(e.linea))
+            val color = if (f.peligro) ROJO_MENU else e.texto
+            Row(
+                Modifier.fillMaxWidth().height(48.dp).clickableSinOnda(f.accion).padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(f.icono, null, tint = color, modifier = Modifier.size(24.dp))
+                Spacer(Modifier.width(16.dp))
+                OnixText(f.texto, size = Onix.current.text(15), color = color, weight = FontWeight.Medium, align = TextAlign.Start, modifier = Modifier.weight(1f))
+                f.valor?.let { OnixText(it, size = Onix.current.text(13), color = e.tenue) }
             }
         }
     }
