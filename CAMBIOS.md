@@ -3,6 +3,15 @@
 Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>` se publica sola como descripción de su
 Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
 
+## 4.12.0 — 20 dic 2026
+- Cada estilo de arriba de la playlist se mueve a su manera al cambiar de canción: en A sangre la foto nueva aparece
+  acercándose; la Portada sola se inclina y la nueva sube con un rebotito y un resplandor de sus colores que respira;
+  el Abanico gira como rueda (al revés si regresas); el Disco se cambia por otro; y en Mínima la raya toma el color de
+  la canción y el renglón "Sonando" sube como marcador.
+- A sangre ya no se ve como una foto pegada encima de otro fondo: abajo se funde con el resto de la playlist. En el
+  editor eliges cómo: Se apaga, Con sus colores (la predeterminada; toda la playlist toma el tono de la foto) o Niebla.
+- En "Tus fotos" puedes poner las que quieras, hasta 15, y elegir varias de una vez.
+
 ## 4.11.0 — 20 dic 2026
 - Los mixes de Foster tienen su propia pantalla por dentro (ya no la de una playlist). Arriba se ven a su manera y
   debajo están Guardar, la ruleta, el play, bajar y compartir; las canciones que nunca has oído llevan la marca NUEVA y

@@ -19,9 +19,11 @@ data class DentroPlaylist(
     val lista: String = ListaPlaylist.PORTADAS.clave,
     /** null = luz de lo de arriba, o el tono si la playlist ya tenía uno elegido (como antes de que esto existiera). */
     val fondo: String? = null,
+    /** Cómo se funde la foto de "A sangre" con lo de abajo; null = [FundeSangre.COLORES]. */
+    val funde: String? = null,
 ) {
     companion object {
-        const val MAX_FOTOS = 6
+        const val MAX_FOTOS = 15
         val CADA = listOf(5, 8, 15)
     }
 }
@@ -69,6 +71,22 @@ enum class FondoPlaylist(val clave: String, val nombre: String) {
         fun de(clave: String?): FondoPlaylist? = entries.firstOrNull { it.clave == clave }
     }
 }
+
+/**
+ * La orilla de abajo de "A sangre". En las tres, lo de abajo de la página es del mismo color en que acaba la foto: si
+ * no, la foto se ve pegada encima de otro fondo.
+ */
+enum class FundeSangre(val clave: String, val nombre: String) {
+    APAGA("apaga", "Se apaga"),
+    COLORES("colores", "Con sus colores"),
+    NIEBLA("niebla", "Niebla");
+
+    companion object {
+        fun de(clave: String?): FundeSangre = entries.firstOrNull { it.clave == clave } ?: COLORES
+    }
+}
+
+val DentroPlaylist.fundeE: FundeSangre get() = FundeSangre.de(funde)
 
 val DentroPlaylist.arribaE: ArribaPlaylist get() = ArribaPlaylist.de(arriba)
 

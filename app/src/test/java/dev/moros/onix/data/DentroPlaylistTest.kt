@@ -11,6 +11,9 @@ class DentroPlaylistTest {
         assertEquals(ArribaPlaylist.PASILLO, d.arribaE)
         assertEquals(QueSeVe.SUENA, d.queE)
         assertEquals(ListaPlaylist.PORTADAS, d.listaE)
+        assertEquals(FundeSangre.COLORES, d.fundeE)
+        assertEquals(FundeSangre.COLORES, DentroPlaylist(funde = "otra").fundeE)
+        assertEquals(FundeSangre.NIEBLA, DentroPlaylist(funde = "niebla").fundeE)
     }
 
     @Test fun aSangreSinElegirCambiaConCadaCancion() {
