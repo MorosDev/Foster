@@ -973,6 +973,10 @@ internal fun SongRow(
     trailing: (@Composable () -> Unit)? = null,
     /** Fila como las de la Biblioteca nueva: 64 dp, sin bordes; la que suena lleva un velo claro que se desvanece. */
     nueva: Boolean = false,
+    /** Su número en la lista (las playlists que se ven "con números"); null = sin número. */
+    numero: Int? = null,
+    /** Sin portada (solo número): la que suena lleva la onda donde va el número. */
+    conPortada: Boolean = true,
 ) {
     val o = Onix.current
     val p = o.palette
@@ -994,8 +998,16 @@ internal fun SongRow(
                 .then(if (nueva) Modifier.height(64.dp).padding(horizontal = 8.dp) else Modifier.padding(horizontal = 8.dp, vertical = 10.dp)),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            if (numero != null) {
+                Box(Modifier.width(32.dp), contentAlignment = Alignment.CenterEnd) {
+                    if (isCurrent && !conPortada) Onda(animada = isPlaying, color = p.textPrimary)
+                    else OnixText("$numero", size = o.text(14), color = if (isCurrent) p.textPrimary else p.textSecondary,
+                        weight = if (isCurrent) FontWeight.SemiBold else FontWeight.Medium)
+                }
+                Spacer(Modifier.width(if (conPortada) 12.dp else 0.dp))
+            }
             // La canción que suena lleva la onda encima de su portada: no ocupa espacio propio.
-            Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+            if (conPortada || numero == null) Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
                 ArtThumb(song, 48.dp)
                 if (isCurrent) {
                     Box(

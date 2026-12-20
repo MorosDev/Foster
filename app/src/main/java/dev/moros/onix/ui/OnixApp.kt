@@ -73,6 +73,7 @@ import dev.moros.onix.data.Orden
 import dev.moros.onix.data.PlayLog
 import dev.moros.onix.data.Playlist
 import dev.moros.onix.data.imagenPropia
+import dev.moros.onix.data.imagenesPropias
 import dev.moros.onix.data.PlaylistStore
 import dev.moros.onix.data.Descargador
 import dev.moros.onix.data.YouTubeMusica
@@ -2355,16 +2356,16 @@ fun OnixApp(
                 canciones = e.original?.let { cancionesDe(it) } ?: e.agregar.mapNotNull { porId[it] },
                 perfil = perfil,
                 fijadaAntes = e.original?.id?.let { it in FijadasPl.ids } ?: false,
-                onSave = { nombre, descripcion, color, portada, fijada ->
+                onSave = { nombre, descripcion, color, portada, dentro, fijada ->
                     editor = null
                     if (fijada != (e.nuevaId in FijadasPl.ids)) FijadasPl.alternar(context, e.nuevaId)
                     val o = e.original
                     if (o == null) {
-                        store.crear(Playlist(id = e.nuevaId, nombre = nombre, descripcion = descripcion, color = color, portada = portada, canciones = e.agregar))
+                        store.crear(Playlist(id = e.nuevaId, nombre = nombre, descripcion = descripcion, color = color, portada = portada, canciones = e.agregar, dentro = dentro))
                         aviso = if (e.agregar.isEmpty()) "Playlist creada" else "Creada con ${cuantas(e.agregar.size)}"
                         seleccion = null
                     } else {
-                        store.actualizar(o.id, nombre, descripcion, color, portada)
+                        store.actualizar(o.id, nombre, descripcion, color, portada, dentro)
                     }
                 },
                 onDismiss = { editor = null },
@@ -2459,7 +2460,7 @@ fun OnixApp(
                 onConfirm = {
                     borrarPlaylist = null
                     store.borrar(pl.id)
-                    dev.moros.onix.data.PortadasDePlaylist.borrar(context, pl.imagenPropia)
+                    pl.imagenesPropias.forEach { dev.moros.onix.data.PortadasDePlaylist.borrar(context, it) }
                     aviso = "Playlist eliminada"
                 },
                 onDismiss = { borrarPlaylist = null },

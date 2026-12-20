@@ -68,6 +68,8 @@ data class Playlist(
     val sincronizada: Long = 0,
     /** Página del Grimorio guardada ("2026-11-27"): no se edita; solo se agrega o se quita de tu biblioteca. */
     val grimorio: String? = null,
+    /** Cómo se ve por dentro; null = como viene (ver [dentroE]). */
+    val dentro: DentroPlaylist? = null,
 ) {
     /** Página del Grimorio, mix que se rehace o lista de YouTube al día: nadie le agrega ni le quita canciones a mano. */
     val soloLectura: Boolean get() = grimorio != null || mixId != null || ytLista != null
@@ -269,8 +271,8 @@ class PlaylistStore private constructor(context: Context) {
         it.copy(canciones = canciones, remotas = remotas, sincronizada = System.currentTimeMillis())
     }
 
-    fun actualizar(id: String, nombre: String, descripcion: String, color: String?, portada: String?) =
-        cambiarUna(id) { it.copy(nombre = nombre, descripcion = descripcion, color = color, portada = portada) }
+    fun actualizar(id: String, nombre: String, descripcion: String, color: String?, portada: String?, dentro: DentroPlaylist?) =
+        cambiarUna(id) { it.copy(nombre = nombre, descripcion = descripcion, color = color, portada = portada, dentro = dentro) }
 
     fun borrar(id: String) = cambiar { lista -> lista.filterNot { it.id == id } }
 

@@ -71,6 +71,38 @@ internal fun PasilloPlaylist(
     onTocar: (Song) -> Unit = {},
     onDeslizar: (Int) -> Unit,
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    PasilloDeCartas(
+        canciones, fase, girando, lados, precargarCerca,
+        precargar = { cerca, px ->
+            canciones.indices.sortedBy { abs(it - cerca) }.forEach { i ->
+                dev.moros.onix.data.Artwork.cargarLista(context, canciones[i].uri, px)
+            }
+        },
+        descripcion = { "Portada: ${it.title}, ${it.artist}" },
+        onTocar = onTocar,
+        carta = { real, song, lado -> if (esPortada(real)) portada() else PortadaDeAbanico(song, lado) },
+        onDeslizar = onDeslizar,
+    )
+}
+
+/**
+ * El Pasillo con cualquier cosa en las cartas (las portadas de la playlist o tus fotos): la de enfrente plana y las
+ * demás giradas hacia ella y hundidas.
+ */
+@Composable
+internal fun <T> PasilloDeCartas(
+    canciones: List<T>,
+    fase: Animatable<Float, *>,
+    girando: Boolean,
+    lados: Int = canciones.size,
+    precargarCerca: Int? = null,
+    precargar: (suspend (cerca: Int, px: Int) -> Unit)? = null,
+    descripcion: (T) -> String,
+    onTocar: (T) -> Unit = {},
+    carta: @Composable (real: Int, item: T, lado: androidx.compose.ui.unit.Dp) -> Unit,
+    onDeslizar: (Int) -> Unit,
+) {
     if (canciones.isEmpty()) return
     val n = canciones.size
     val forma = RoundedCornerShape(16.dp)
@@ -93,14 +125,9 @@ internal fun PasilloPlaylist(
         val escala = lado / 208.dp
         val densidad = LocalDensity.current
         val pasoPx = with(densidad) { (120.dp * escala).toPx() }
-        if (precargarCerca != null) {
-            val context = androidx.compose.ui.platform.LocalContext.current
+        if (precargarCerca != null && precargar != null) {
             val px = with(densidad) { lado.roundToPx() }
-            LaunchedEffect(canciones, precargarCerca, px) {
-                canciones.indices.sortedBy { abs(it - precargarCerca) }.forEach { i ->
-                    dev.moros.onix.data.Artwork.cargarLista(context, canciones[i].uri, px)
-                }
-            }
+            LaunchedEffect(canciones, precargarCerca, px) { precargar(precargarCerca, px) }
         }
         Box(
             Modifier.fillMaxSize().pointerInput(n, girando) {
@@ -175,9 +202,9 @@ internal fun PasilloPlaylist(
                                 clip = true
                             }
                             .clickableSinOnda { if (!girando) { if (i == centro) tocar(song) else desplazar(i - centro) } }
-                            .semantics { contentDescription = "Portada: ${song.title}, ${song.artist}" },
+                            .semantics { contentDescription = descripcion(song) },
                     ) {
-                        if (esPortada(real)) portada() else PortadaDeAbanico(song, lado)
+                        carta(real, song, lado)
                         // Las de los lados, un poco más oscuras (como en la maqueta).
                         Box(Modifier.matchParentSize().drawBehind {
                             val ad = abs(i - fase.value)
