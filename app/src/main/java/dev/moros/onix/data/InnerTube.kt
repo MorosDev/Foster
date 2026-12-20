@@ -369,16 +369,26 @@ object InnerTube {
         val radio: String?,
     )
 
-    /**
-     * [estricto]: la tarjeta misma tiene que llevar al canal. Sin eso, una tarjeta de VIDEO (que lleva al video y solo
-     * menciona al artista en el subtítulo) pasaba por artista: salía "Agua (Film Version)" con la imagen del video y al
-     * tocarla abría a Tainy (el que aparecía en el subtítulo).
-     */
-    private fun aArtista(t: JsonObject, estricto: Boolean = false): ArtistaYt? {
-        val canal = t.obj("navigationEndpoint").obj("browseEndpoint").str("browseId")?.takeIf { it.startsWith("UC") }
-            ?: (if (estricto) null else primerTexto(t, "browseId")?.takeIf { it.startsWith("UC") }) ?: return null
-        val nombre = texto(t["title"]) ?: t.arr("flexColumns")?.firstOrNull()?.let { texto(it.obj("musicResponsiveListItemFlexColumnRenderer")?.get("text")) } ?: return null
-        return ArtistaYt(nombre, canal, portada(imagen(t), null))
+    // El enlace de reproducción y el canal del subtítulo pertenecen a una canción, no a su título.
+    internal fun aArtista(fila: JsonObject): ArtistaYt? {
+        val enlace = fila.obj("navigationEndpoint")
+        if (enlace.obj("watchEndpoint") != null || enlace.obj("watchPlaylistEndpoint") != null ||
+            fila.obj("playlistItemData").str("videoId") != null) return null
+        val titulo = fila["title"] ?: fila.arr("flexColumns")?.firstOrNull()
+            .obj("musicResponsiveListItemFlexColumnRenderer")?.get("text")
+        val nombre = texto(titulo)?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        val propio = enlace.obj("browseEndpoint")
+        if (runs(titulo).any { it.obj("navigationEndpoint").obj("watchEndpoint") != null }) return null
+        val enlaces = runs(titulo).filter { browseDe(it) != null }
+        val delTitulo = enlaces.singleOrNull()?.takeIf { it.str("text")?.trim() == nombre }
+            .obj("navigationEndpoint").obj("browseEndpoint")
+        if (enlaces.isNotEmpty() && delTitulo == null) return null
+        if (propio != null && delTitulo != null && propio.str("browseId") != delTitulo.str("browseId")) return null
+        val destino = propio ?: delTitulo ?: return null
+        val canal = destino.str("browseId")?.takeIf { it.startsWith("UC") && it.length > 2 } ?: return null
+        val tipo = destino.obj("browseEndpointContextSupportedConfigs").obj("browseEndpointContextMusicConfig").str("pageType")
+        if (tipo != "MUSIC_PAGE_TYPE_ARTIST") return null
+        return ArtistaYt(nombre, canal, portada(fila.obj("thumbnail")?.let(::imagen), null))
     }
 
     private fun aAlbum(t: JsonObject): ListaYt? {
@@ -415,8 +425,8 @@ object InnerTube {
                 titulo.contains("album") -> tarjetas.mapNotNullTo(albumes, ::aAlbum)
                 // Solo repisas de artistas de verdad (cada tarjeta abre un canal): fuera videos, playlists y presentaciones.
                 titulo.contains("video") || titulo.contains("playlist") || titulo.contains("presentad") -> Unit
-                tarjetas.isNotEmpty() && tarjetas.all { aArtista(it, estricto = true) != null } ->
-                    tarjetas.mapNotNullTo(parecidos) { aArtista(it, estricto = true) }
+                tarjetas.isNotEmpty() && tarjetas.all { aArtista(it) != null } ->
+                    tarjetas.mapNotNullTo(parecidos) { aArtista(it) }
             }
         }
         val radio = buscarTodas(h, "watchPlaylistEndpoint").mapNotNull { it.str("playlistId") }.firstOrNull { it.startsWith("RD") }
@@ -437,7 +447,25 @@ object InnerTube {
         llamar("search", "buscar artista «$nombre»") {
             put("query", nombre)
             put("params", SOLO_ARTISTAS)
-        }?.let { r -> buscarTodas(r, "musicResponsiveListItemRenderer").firstNotNullOfOrNull(::aArtista) }
+        }?.let { r -> artistaPorNombre(r, nombre) }
+
+    internal fun artistaPorNombre(r: JsonObject, nombre: String): ArtistaYt? =
+        buscarTodas(r, "musicResponsiveListItemRenderer").mapNotNull(::aArtista)
+            .filter { it.nombre.equals(nombre.trim(), ignoreCase = true) }
+            .distinctBy { it.canal }.singleOrNull()
+
+    // Un fallo de red o un perfil sin canciones no justifican cambiar de canal.
+    internal fun resolverPerfil(
+        seleccionado: ArtistaYt,
+        buscar: (String) -> ArtistaYt? = ::buscarArtista,
+        cargar: (String) -> PaginaArtista? = ::artista,
+    ): PaginaArtista? {
+        val canal = seleccionado.canal.ifBlank { buscar(seleccionado.nombre)?.canal.orEmpty() }
+        if (canal.isBlank()) return null
+        return cargar(canal)?.takeIf {
+            it.canal == canal && it.nombre.trim().equals(seleccionado.nombre.trim(), ignoreCase = true)
+        }
+    }
 
     /** Lo demás que encuentra una búsqueda: artistas, álbumes y playlists (las canciones van aparte, con filtro). */
     data class Varios(val artistas: List<ArtistaYt>, val albumes: List<ListaYt>, val listas: List<ListaYt>)
@@ -451,9 +479,11 @@ object InnerTube {
             val albumes = mutableListOf<ListaYt>()
             val listas = mutableListOf<ListaYt>()
             filas.forEach { f ->
+                aArtista(f)?.let {
+                    artistas += it
+                    return@forEach
+                }
                 val nombre = texto(f["title"]) ?: f.arr("flexColumns")?.firstOrNull()?.let { texto(it.obj("musicResponsiveListItemFlexColumnRenderer")?.get("text")) } ?: return@forEach
-                // A dónde lleva la fila. Si el link no es de la fila entera sino de un pedazo del título, solo vale si ese
-                // pedazo ES el nombre (antes, una canción "hola" se colaba como artista "hola" con el canal de su cantante).
                 val propio = f.obj("navigationEndpoint").obj("browseEndpoint")
                 val delTitulo = ((f["title"] as? JsonObject)?.let { runs(it) }
                     ?: f.arr("flexColumns")?.firstOrNull()?.let { col -> runs(col.obj("musicResponsiveListItemFlexColumnRenderer")?.get("text")) })
@@ -462,15 +492,11 @@ object InnerTube {
                     ?.obj("navigationEndpoint").obj("browseEndpoint")
                 val destino = propio ?: delTitulo ?: return@forEach
                 val browse = destino.str("browseId") ?: return@forEach
-                val tipoPagina = destino.obj("browseEndpointContextSupportedConfigs").obj("browseEndpointContextMusicConfig").str("pageType")
-                // Un canal solo es "artista" si YouTube Music lo dice (los perfiles de gente van fuera).
-                if (browse.startsWith("UC") && tipoPagina != null && tipoPagina != "MUSIC_PAGE_TYPE_ARTIST") return@forEach
                 val detalle = f.arr("flexColumns")?.getOrNull(1)?.let { texto(it.obj("musicResponsiveListItemFlexColumnRenderer")?.get("text")) }
                     ?: texto(f["subtitle"]).orEmpty()
                 // La foto de la fila misma (la tarjeta trae dentro canciones con sus portadas: no tomar esas).
                 val img = portada(imagen(f.obj("thumbnail") ?: f), null)
                 when {
-                    browse.startsWith("UC") -> artistas += ArtistaYt(nombre, browse, img)
                     browse.startsWith("MPREb") -> albumes += ListaYt(
                         id = primerTexto(f, "playlistId") ?: browse, titulo = nombre, autor = detalle, portada = img,
                         album = browse, anio = ANIO.find(detalle)?.value,
