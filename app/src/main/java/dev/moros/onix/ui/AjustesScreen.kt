@@ -265,7 +265,7 @@ private const val PAGINA_LICENCIA = "licencia:"
 /** Arranca rápido y se asienta suave: la página "llega" en vez de deslizarse pareja. */
 private val SALIDA = androidx.compose.animation.core.CubicBezierEasing(0.2f, 0f, 0f, 1f)
 
-const val VERSION_ONIX = "v4.10.0 · Foster"
+const val VERSION_ONIX = "v4.11.0 · Foster"
 
 private fun nombreEntre(m: EntreCanciones) = when (m) {
     EntreCanciones.CORTE -> "Corte"
@@ -652,13 +652,40 @@ private fun Apariencia(current: OnixTheme, onTema: (String) -> Unit) {
         Spacer(Modifier.height(16.dp))
         // Lo que llega con los temas (punteado = todavía no).
         androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("Temas completos", "Letra de la app", "Reproductor", "Listas").forEach { n ->
+            listOf("Temas completos", "Letra de la app", "Reproductor").forEach { n ->
                 Box(
                     Modifier.drawBehindPunteado(e.tenue).padding(horizontal = 12.dp, vertical = 6.dp),
                 ) { OnixText(n, size = o.text(12), color = e.tenue, weight = FontWeight.Medium) }
             }
         }
         NotaA("Lo punteado llega con los temas.")
+    }
+    Sec("Mixes por dentro")
+    Caja {
+        val elegido = dev.moros.onix.data.AparienciaMix.estilo
+        val context = LocalContext.current
+        // Dos por renglón; el quinto queda solo a la izquierda con un hueco del mismo ancho para no estirarse.
+        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            dev.moros.onix.data.EstiloMix.entries.chunked(2).forEach { par ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    par.forEach { est ->
+                        val si = est == elegido
+                        Column(Modifier.weight(1f).clickableSinOnda { dev.moros.onix.data.AparienciaMix.elegir(context, est) }) {
+                            Box(
+                                Modifier.fillMaxWidth().height(96.dp).clip(RoundedCornerShape(12.dp)).background(e.tarjeta)
+                                    .border(2.dp, if (si) e.texto else Color.Transparent, RoundedCornerShape(12.dp)),
+                            ) { MiniEstiloMix(est, Modifier.matchParentSize()) }
+                            Spacer(Modifier.height(8.dp))
+                            OnixText(est.nombre, size = o.text(13), color = if (si) e.texto else e.tenue,
+                                weight = if (si) FontWeight.SemiBold else FontWeight.Medium, align = TextAlign.Start, modifier = Modifier.fillMaxWidth())
+                            OnixText(if (est == dev.moros.onix.data.EstiloMix.CARTA) "Predeterminada" else est.corto,
+                                size = o.text(11), color = e.tenue, align = TextAlign.Start, maxLines = 2, modifier = Modifier.fillMaxWidth())
+                        }
+                    }
+                    if (par.size == 1) Spacer(Modifier.weight(1f))
+                }
+            }
+        }
     }
 }
 

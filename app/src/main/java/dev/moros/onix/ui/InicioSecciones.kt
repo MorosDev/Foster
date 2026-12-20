@@ -277,7 +277,7 @@ internal fun TituloInicio(texto: String, sub: String? = null, accion: String? = 
 }
 
 /** El color de la raya de un mix: su propio tono, sacado del nombre (siempre el mismo para el mismo mix). */
-private fun tonoDeMix(id: String) = Color.hsl((((id.hashCode() % 360) + 360) % 360).toFloat(), 0.45f, 0.45f)
+internal fun tonoDeMix(id: String) = Color.hsl((((id.hashCode() % 360) + 360) % 360).toFloat(), 0.45f, 0.45f)
 
 /** Un mix en "Carta": fondo casi negro, tres portadas encimadas, una raya de su color y el nombre; debajo, de qué va. */
 @Composable
