@@ -132,15 +132,32 @@ val tonosDePlaylist: List<Pair<String, String>> = listOf(
 )
 
 /**
+ * Portadas que Foster dibuja al vuelo con lo que ya sabe de la playlist (nombre, tono, portadas de sus canciones y
+ * cuánto las pones). No se guarda ninguna imagen: cambian solas si cambias el nombre, el tono o las canciones.
+ * [clave] es lo que se escribe en el archivo: no cambiarla.
+ */
+enum class EstiloPortada(val clave: String, val nombre: String) {
+    RECORTE("recorte", "Recorte"),
+    VINILO("vinilo", "Vinilo"),
+    HUELLA("huella", "Huella"),
+    SELLO("sello", "Sello");
+
+    companion object {
+        fun de(clave: String): EstiloPortada? = entries.firstOrNull { it.clave == clave }
+    }
+}
+
+/**
  * Qué se ve como portada. Se guarda en [Playlist.portada] como texto para no cambiar el archivo de playlists:
  * null = su primera canción; "mosaico" = cuatro de sus portadas; "cancion:<id>" = la de esa canción;
- * cualquier otro texto = el nombre de una imagen propia ([PortadasDePlaylist]).
+ * "estilo:<clave>" = una de [EstiloPortada]; cualquier otro texto = el nombre de una imagen propia ([PortadasDePlaylist]).
  */
 sealed interface PortadaElegida {
     data object Primera : PortadaElegida
     data object Mosaico : PortadaElegida
     data class DeCancion(val id: Long) : PortadaElegida
     data class Imagen(val nombre: String) : PortadaElegida
+    data class Estilo(val estilo: EstiloPortada) : PortadaElegida
 
     /** Cómo se guarda en [Playlist.portada]. */
     val guardada: String? get() = when (this) {
@@ -148,16 +165,20 @@ sealed interface PortadaElegida {
         Mosaico -> MOSAICO
         is DeCancion -> "$CANCION$id"
         is Imagen -> nombre
+        is Estilo -> "$ESTILO${estilo.clave}"
     }
 
     companion object {
         private const val MOSAICO = "mosaico"
         private const val CANCION = "cancion:"
+        // Ninguna imagen propia empieza así: se llaman "<id de la playlist>-<hora>.jpg".
+        private const val ESTILO = "estilo:"
 
         fun de(portada: String?): PortadaElegida = when {
             portada.isNullOrBlank() -> Primera
             portada == MOSAICO -> Mosaico
             portada.startsWith(CANCION) -> portada.removePrefix(CANCION).toLongOrNull()?.let { DeCancion(it) } ?: Primera
+            portada.startsWith(ESTILO) -> EstiloPortada.de(portada.removePrefix(ESTILO))?.let { Estilo(it) } ?: Primera
             else -> Imagen(portada)
         }
     }

@@ -30,3 +30,9 @@ class CintaPasilloTest {
         }
     }
 }
+
+class PasoPasilloTest {
+    @org.junit.Test fun unJalonRapidoCortoPasa() = org.junit.Assert.assertEquals(1, pasoPasillo(.1f, -3f))
+    @org.junit.Test fun unJalonLentoCortoSeRegresa() = org.junit.Assert.assertEquals(0, pasoPasillo(.2f, -.5f))
+    @org.junit.Test fun haciaAtras() = org.junit.Assert.assertEquals(-1, pasoPasillo(-.5f, 0f))
+}

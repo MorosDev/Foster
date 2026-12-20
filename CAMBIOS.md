@@ -3,6 +3,17 @@
 Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>` se publica sola como descripción de su
 Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
 
+## 4.8.0 — 20 dic 2026
+- Portadas hechas por Foster: al editar una playlist, en "Portada" hay cuatro estilos nuevos que la app dibuja sola con
+  el nombre, el tono y las canciones de la playlist:
+  - **Recorte**: el nombre en grande; la portada de la primera canción se ve a través de las letras.
+  - **Vinilo**: la primera canción de funda y el disco asomándose con la segunda en la etiqueta.
+  - **Huella**: una barra por canción, más alta mientras más la pones. Cambia sola con el tiempo.
+  - **Sello**: la portada de la primera canción como estampilla, con el nombre debajo.
+  Se ven igual en la Biblioteca, el Inicio y dentro de la playlist, y se guardan en el respaldo.
+- El Pasillo de portadas ya deja dar varios jalones seguidos: cada uno cuenta desde donde iba la portada, en vez de
+  gastarse en terminar el anterior.
+
 ## 4.7.6 — 20 dic 2026
 - El Inicio regresa a sus medidas de antes, salvo la parte de arriba: el logo y la carta de "Para ti, hoy" se quedan más chicos.
 

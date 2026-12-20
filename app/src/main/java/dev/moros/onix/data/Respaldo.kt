@@ -114,6 +114,7 @@ object Respaldo {
         portadaModo = when (val e = pl.portadaElegida) {
             PortadaElegida.Mosaico -> "mosaico"
             is PortadaElegida.DeCancion -> canciones.indexOfFirst { it.id == e.id }.takeIf { it >= 0 }?.let { "pos:$it" }
+            is PortadaElegida.Estilo -> e.guardada
             else -> null
         },
     )
@@ -258,6 +259,7 @@ object Respaldo {
      */
     private fun portadaDeModo(modo: String?, refs: List<CancionRef>, canciones: List<Long>): String? = when {
         modo == "mosaico" -> PortadaElegida.Mosaico.guardada
+        modo?.startsWith("estilo:") == true -> (PortadaElegida.de(modo) as? PortadaElegida.Estilo)?.guardada
         modo?.startsWith("pos:") == true -> {
             val n = modo.removePrefix("pos:").toIntOrNull()
             // Solo si cada referencia se emparejó (si no, las posiciones ya no coinciden).
