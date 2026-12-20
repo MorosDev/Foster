@@ -3,6 +3,17 @@
 Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>` se publica sola como descripción de su
 Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
 
+## 4.11.0 — 20 dic 2026
+- Los mixes de Foster tienen su propia pantalla por dentro (ya no la de una playlist). Arriba se ven a su manera y
+  debajo están Guardar, la ruleta, el play, bajar y compartir; las canciones que nunca has oído llevan la marca NUEVA y
+  al final puedes brincar a tus otros mixes.
+- "¿Por qué este mix?" va cerrado en un renglón con cuántas son tuyas y cuántas nuevas; tócalo para ver de dónde salió,
+  sus artistas y cuándo cambia.
+- En Ajustes → Apariencia eliges cómo se ven todos los mixes: Carta (la de siempre, tres portadas encimadas que se
+  recorren con cada canción), Mosaico vivo (nueve portadas que se van cambiando), Al aire (como una estación de radio,
+  con su dial y la portada en círculo), Desfile (dos filas de portadas que pasan despacio mientras suena) o Cartel (el
+  nombre en letras enormes sobre su color).
+
 ## 4.10.0 — 20 dic 2026
 - Cada playlist se puede ver a tu gusto por dentro: en su editor hay una parte nueva, "Por dentro". Arriba eliges
   entre Pasillo (el de siempre), A sangre (una foto grande de orilla a orilla con el nombre encima), Portada, Abanico,

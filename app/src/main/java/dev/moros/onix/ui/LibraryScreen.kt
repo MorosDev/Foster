@@ -977,6 +977,8 @@ internal fun SongRow(
     numero: Int? = null,
     /** Sin portada (solo número): la que suena lleva la onda donde va el número. */
     conPortada: Boolean = true,
+    /** Pastilla chica junto al título ("NUEVA" en los mixes). */
+    etiqueta: String? = null,
 ) {
     val o = Onix.current
     val p = o.palette
@@ -1021,14 +1023,22 @@ internal fun SongRow(
             }
             Spacer(Modifier.width(o.space(2)))
             Column(Modifier.weight(1f)) {
-                OnixText(
-                    song.title,
-                    size = o.text(if (nueva) 16 else 15),
-                    color = p.textPrimary,
-                    weight = if (nueva || isCurrent) FontWeight.SemiBold else FontWeight.Medium,
-                    align = TextAlign.Start,
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    OnixText(
+                        song.title,
+                        size = o.text(if (nueva) 16 else 15),
+                        color = p.textPrimary,
+                        weight = if (nueva || isCurrent) FontWeight.SemiBold else FontWeight.Medium,
+                        align = TextAlign.Start,
+                        modifier = if (etiqueta == null) Modifier.fillMaxWidth() else Modifier.weight(1f, fill = false),
+                    )
+                    if (etiqueta != null) {
+                        Spacer(Modifier.width(8.dp))
+                        Box(Modifier.clip(RoundedCornerShape(6.dp)).background(p.textPrimary.copy(alpha = .1f)).padding(horizontal = 6.dp, vertical = 2.dp)) {
+                            OnixText(etiqueta, size = o.text(10), color = p.textPrimary, weight = FontWeight.ExtraBold, letterSpacing = 0.6.sp)
+                        }
+                    }
+                }
                 val segunda = subtitle ?: song.artist
                 if (segunda.isNotBlank()) {
                     Spacer(Modifier.height(if (nueva) 2.dp else 3.dp))

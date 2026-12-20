@@ -173,6 +173,7 @@ fun OnixApp(
     // pasada (al instante, aunque sea viejo), luego lo nuevo en silencio. Después se adelantan fotos de artistas y
     // portadas, para que Inicio y Explorar ya estén llenos al llegar.
     LaunchedEffect(Unit) {
+        dev.moros.onix.data.AparienciaMix.cargar(context)
         dev.moros.onix.data.Ediciones.cargar(context)
         dev.moros.onix.data.Estrenos.cargarGuardados(context)
         dev.moros.onix.data.ListasYt.precargar(context)
@@ -1066,6 +1067,29 @@ fun OnixApp(
         // Sin aviso: el ⬇ ya se vuelve círculo de progreso (los avisos rompían la estética).
     }
 
+    /**
+     * Un mix completo (no unas cuantas elegidas): además se guarda como playlist con su nombre y fecha, para que lo
+     * bajado no se pierda cuando el mix se rearme; cada canción bajada se cambia sola por su archivo.
+     */
+    fun descargarMixCompleto(m: dev.moros.onix.data.Mix, lista: List<Song>) {
+        val faltantes = m.canciones.count { it.esRemota }
+        if (lista.size >= faltantes && !m.id.startsWith("ytpl:")) {
+            val fecha = java.text.SimpleDateFormat("d MMM", java.util.Locale("es", "MX")).format(java.util.Date())
+            val nombre = "${m.nombre} · $fecha"
+            if (todasLasPlaylists.none { it.nombre == nombre }) {
+                store.crear(
+                    Playlist(
+                        nombre = nombre,
+                        descripcion = m.descripcion,
+                        canciones = m.canciones.map { it.id },
+                        remotas = m.canciones.mapNotNull { Remotas.guardada(it) },
+                    ),
+                )
+            }
+        }
+        descargarDe("mix:${m.id}", lista)
+    }
+
     // ── "Tu año en Foster" (wrapped del aniversario de tu primer día en la app) ──
     /** Lo que se está mostrando (null = nada). [tuAnioK] = el año cumplido (0 = vista previa escondida). */
     var tuAnio by remember { mutableStateOf<dev.moros.onix.aniversario.DatosDelAnio?>(null) }
@@ -1708,7 +1732,36 @@ fun OnixApp(
 
                         mixAbierto?.let { m -> AparecerSuave(m.id) {
                             val esListaYt = m.id in listasYt
-                            ConTema(temaDeHoja()) { PlaylistScreen(
+                            // Los mixes que arma Foster tienen su pantalla propia; listas de internet y artistas, la de playlist.
+                            if (!esListaYt && mixesHoy.any { it.id == m.id }) {
+                                val nuevasMix = remember(m.id, m.canciones, registroApp) { dev.moros.onix.data.nuevasDelMix(m, registroApp) }
+                                val porQue = remember(m.id, m.canciones, nuevasMix) { dev.moros.onix.data.porQueDelMix(m, nuevasMix) }
+                                ConTema(temaDeHoja()) { MixPorDentro(
+                                    mix = m,
+                                    canciones = m.canciones.filter { enLinea || !it.esRemota },
+                                    estilo = dev.moros.onix.data.AparienciaMix.estilo,
+                                    player = state,
+                                    sonandoAqui = origenCola == "mix:${m.id}" && state.song != null,
+                                    porQue = porQue,
+                                    nuevas = nuevasMix,
+                                    otros = mixesHoy.filter { it.id != m.id },
+                                    guardado = todasLasPlaylists.any { it.mixId == m.id },
+                                    faltan = m.canciones.count { it.esRemota },
+                                    avanceDescarga = dev.moros.onix.data.avanceDe(descargas) { it.grupo == "mix:${m.id}" },
+                                    onBack = { mixAbierto = null },
+                                    onPlay = { lista, i, aleatorio -> reproducir(lista, i, aleatorio, origen = "mix:${m.id}", nombreDesde = m.nombre) },
+                                    onTogglePlay = player::togglePlay,
+                                    onSiguiente = player::next,
+                                    onSongMenu = { song -> menuSong = song },
+                                    onGuardar = { guardarMix = m },
+                                    onDescargar = { descargarMixCompleto(m, m.canciones.filter { it.esRemota }) },
+                                    onDetenerDescarga = { Descargador.cancelarGrupo("mix:${m.id}") },
+                                    onCompartir = { compartirPlaylist = m.comoPlaylist() to m.canciones },
+                                    onPlayNext = { player.playNextAll(m.canciones); aviso = "Sonará a continuación" },
+                                    onAddToQueue = { player.addAllToQueue(m.canciones); aviso = "Agregado a la cola" },
+                                    onAbrirMix = { mixAbierto = it },
+                                ) }
+                            } else ConTema(temaDeHoja()) { PlaylistScreen(
                                 playlist = m.comoPlaylist(),
                                 canciones = m.canciones.filter { enLinea || !it.esRemota },
                                 player = state,
@@ -1754,24 +1807,7 @@ fun OnixApp(
                                         if (todasLasPlaylists.none { it.carpeta == carpeta }) store.crear(Playlist(nombre = nombre, carpeta = carpeta))
                                         descargarDe("mix:${m.id}", lista, carpeta)
                                     } else {
-                                        // Mix completo (lo de "⬇" de la cabecera): además se guarda como playlist con su
-                                        // nombre y fecha, y cada canción bajada se cambia sola por su archivo.
-                                        val faltantes = m.canciones.count { it.esRemota }
-                                        if (lista.size >= faltantes && !m.id.startsWith("ytpl:")) {
-                                            val fecha = java.text.SimpleDateFormat("d MMM", java.util.Locale("es", "MX")).format(java.util.Date())
-                                            val nombre = "${m.nombre} · $fecha"
-                                            if (todasLasPlaylists.none { it.nombre == nombre }) {
-                                                store.crear(
-                                                    Playlist(
-                                                        nombre = nombre,
-                                                        descripcion = m.descripcion,
-                                                        canciones = m.canciones.map { it.id },
-                                                        remotas = m.canciones.mapNotNull { Remotas.guardada(it) },
-                                                    ),
-                                                )
-                                            }
-                                        }
-                                        descargarDe("mix:${m.id}", lista)
+                                        descargarMixCompleto(m, lista)
                                     }
                                 },
                                 onDetenerFaltantes = { Descargador.cancelarGrupo("mix:${m.id}") },
