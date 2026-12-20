@@ -31,10 +31,14 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.painter.Painter
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.graphics.vector.rememberVectorPainter
-import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.core.content.ContextCompat
+import androidx.core.graphics.drawable.toBitmap
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import kotlin.math.min
+import kotlin.math.roundToInt
 import androidx.compose.ui.unit.dp
 import dev.moros.onix.R
 
@@ -109,10 +113,22 @@ private const val FIN_SOLO = 2.75f
  */
 @Composable
 fun ArranqueOnix(onTerminar: () -> Unit) {
-    val reloj = rememberReloj()
-    val f = rememberVectorPainter(ImageVector.vectorResource(R.drawable.foster_f))
-    val logo = rememberVectorPainter(ImageVector.vectorResource(R.drawable.firma_foster))
-    val estrella = rememberVectorPainter(ImageVector.vectorResource(R.drawable.foster_estrella))
+    val reloj = rememberRelojParejo()
+    // Los vectores se pasan a imagen UNA vez (al tamaño más grande en que salen) y luego solo se mueven y escalan:
+    // trazar sus curvas en cada cuadro, y más con tamaños que cambian, era lo que trababa la animación.
+    val context = LocalContext.current
+    val densidad = LocalDensity.current.density
+    val imagenes = remember {
+        val s = 292f * densidad / LOGO_W
+        fun imagen(id: Int, w: Float, h: Float) =
+            requireNotNull(ContextCompat.getDrawable(context, id)).toBitmap(w.roundToInt().coerceAtLeast(1), h.roundToInt().coerceAtLeast(1)).asImageBitmap()
+        Triple(
+            imagen(R.drawable.foster_f, F_W * s, F_H * s),
+            imagen(R.drawable.firma_foster, LOGO_W * s, LOGO_H * s),
+            imagen(R.drawable.foster_estrella, 200f * s * 1.3f, 198f * s * 1.3f),
+        )
+    }
+    val (f, logo, estrella) = imagenes
     // Se decide UNA vez, al empezar a subir: si en ese momento la firma del Inicio está en pantalla.
     var subir by remember { mutableStateOf<Boolean?>(null) }
     LaunchedEffect(Unit) {
@@ -173,13 +189,13 @@ fun ArranqueOnix(onTerminar: () -> Unit) {
                     val fin = esquinaLogo.x + (LOGO_W + 40f) * s
                     val borde = ini + (fin - ini) * descubre
                     val suave = 30.dp.toPx()
-                    drawIntoCanvas { it.saveLayer(Rect(Offset.Zero, size).inflate(size.maxDimension), Paint()) }
-                    pintar(logo, esquinaLogo, Size(LOGO_W * s, LOGO_H * s), HUESO, alfaLogo)
+                    // La capa mide lo que el logo (una del tamaño de la pantalla o más cuesta mucho en cada cuadro).
+                    val zona = Rect(esquinaLogo, Size(LOGO_W * s, LOGO_H * s))
+                    drawIntoCanvas { it.saveLayer(zona, Paint()) }
+                    pintar(logo, esquinaLogo, zona.size, HUESO, alfaLogo)
                     drawRect(
                         Brush.horizontalGradient(0f to Color.White, 1f to Color.Transparent, startX = borde - suave, endX = borde),
-                        topLeft = Offset(-size.maxDimension, -size.maxDimension),
-                        size = Size(size.maxDimension * 3f, size.maxDimension * 3f),
-                        blendMode = BlendMode.DstIn,
+                        topLeft = zona.topLeft, size = zona.size, blendMode = BlendMode.DstIn,
                     )
                     drawIntoCanvas { it.restore() }
                 }
@@ -211,10 +227,36 @@ fun ArranqueOnix(onTerminar: () -> Unit) {
     }
 }
 
-/** Dibuja un vector teñido de un color en el rectángulo dado. */
-private fun DrawScope.pintar(p: Painter, esquina: Offset, medida: Size, color: Color, alfa: Float) {
+/** Dibuja una imagen ya hecha, teñida de un color y escalada al rectángulo dado (sin volver a trazar nada). */
+private fun DrawScope.pintar(img: ImageBitmap, esquina: Offset, medida: Size, color: Color, alfa: Float) {
     if (alfa <= 0f || medida.width <= 0f) return
     translate(esquina.x, esquina.y) {
-        with(p) { draw(medida, alpha = alfa, colorFilter = ColorFilter.tint(color)) }
+        scale(medida.width / img.width, medida.height / img.height, pivot = Offset.Zero) {
+            drawImage(img, alpha = alfa, colorFilter = ColorFilter.tint(color))
+        }
     }
+}
+
+/**
+ * Reloj del arranque. No empieza hasta que salen 3 cuadros parejos (el primero es igual a la pantalla de Android, así
+ * que esperar no se nota) y nunca avanza más de 1/30 s por cuadro: si la app se atora al cargar debajo, la animación
+ * se frena un instante en vez de brincar.
+ */
+@Composable
+private fun rememberRelojParejo(): State<Float> {
+    val t = remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(Unit) {
+        var antes = withFrameNanos { it }
+        val inicio = antes
+        var parejos = 0
+        while (parejos < 3 && antes - inicio < 700_000_000L) withFrameNanos { ahora ->
+            parejos = if (ahora - antes < 24_000_000L) parejos + 1 else 0
+            antes = ahora
+        }
+        while (true) withFrameNanos { ahora ->
+            t.floatValue += min((ahora - antes) / 1e9f, 1f / 30f)
+            antes = ahora
+        }
+    }
+    return t
 }
