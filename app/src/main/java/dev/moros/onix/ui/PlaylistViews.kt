@@ -128,6 +128,8 @@ import dev.moros.onix.data.ArribaPlaylist
 import dev.moros.onix.data.QueSeVe
 import dev.moros.onix.data.ListaPlaylist
 import dev.moros.onix.data.FondoPlaylist
+import dev.moros.onix.data.FundeSangre
+import dev.moros.onix.data.fundeE
 import dev.moros.onix.data.dentroE
 import dev.moros.onix.data.fondoE
 import dev.moros.onix.data.arribaE
@@ -746,7 +748,7 @@ fun PlaylistScreen(
 
     // Fondo de la playlist: carbón con grano y, detrás del abanico, la portada de enfrente desenfocada.
     val estiloInicio = Onix.inicio
-    val fondoPl = if (redisenada) estiloInicio.fondo else p.background
+    val fondoCarbon = if (redisenada) estiloInicio.fondo else p.background
     // Mientras no suena ni está revuelta, la primera carta del Pasillo es la portada de la playlist (la que elegiste).
     val portadaEnId = orden.firstOrNull()?.id?.takeIf { redisenada && !sonandoAqui && !mezclaActiva && portadasProvisionales == null }
     val imagenPropia = rememberPortadaDePlaylist(playlist.imagenPropia?.takeIf { redisenada })
@@ -777,25 +779,21 @@ fun PlaylistScreen(
     val imagenSuena: ImagenArriba = actualAbanico?.let { ImagenArriba.DeCancion(it) } ?: ImagenArriba.Portada
     // En el abanico: la de enfrente sigue al foco (que sigue a la que suena), con la portada en su lugar si no suena.
     val cancionEnfrente = abanicoVisto.takeIf { it.isNotEmpty() }?.let { l -> l[Math.floorMod(foco.value.roundToInt(), l.size)] }
-    val imagenesAbanico: List<ImagenArriba> = if (queDentro == QueSeVe.FOTOS) {
-        fotosDentro.take(5).map { ImagenArriba.Foto(it) }
+    // La rueda del abanico: todas, en el orden de la cola (o tus fotos); el foco dice cuál va enfrente.
+    val fotosEnRueda = queDentro == QueSeVe.FOTOS && fotosDentro.isNotEmpty()
+    val imagenesRueda: List<ImagenArriba> = if (fotosEnRueda) {
+        fotosDentro.map { ImagenArriba.Foto(it) }
     } else {
-        val l = abanicoVisto
-        if (l.isEmpty()) listOf(ImagenArriba.Portada) else {
-            val centro = foco.value.roundToInt()
-            val mitad = minOf(l.size, 5) / 2
-            (-mitad..(minOf(l.size, 5) - 1 - mitad)).map { k ->
-                val song = l[Math.floorMod(centro + k, l.size)]
-                if (song.id == portadaEnId) ImagenArriba.Portada else ImagenArriba.DeCancion(song)
-            }
-        }
+        abanicoVisto.map { song -> if (song.id == portadaEnId) ImagenArriba.Portada else ImagenArriba.DeCancion(song) }
+            .ifEmpty { listOf(ImagenArriba.Portada) }
     }
+    val focoRueda = if (fotosEnRueda) focoFotos else foco
     val imagenArriba: ImagenArriba = when {
         queDentro == QueSeVe.FOTOS && fotosDentro.isNotEmpty() -> when (arribaDentro) {
             ArribaPlaylist.SANGRE -> ImagenArriba.Foto(fotosDentro[Math.floorMod(fotoSangre, fotosDentro.size)])
             else -> ImagenArriba.Foto(fotosDentro[Math.floorMod(focoFotos.value.roundToInt(), fotosDentro.size)])
         }
-        arribaDentro == ArribaPlaylist.ABANICO -> imagenesAbanico.getOrElse(imagenesAbanico.size / 2) { ImagenArriba.Portada }
+        arribaDentro == ArribaPlaylist.ABANICO -> imagenesRueda[Math.floorMod(focoRueda.value.roundToInt(), imagenesRueda.size)]
         queDentro == QueSeVe.SUENA || queDentro == QueSeVe.CON_CADA -> imagenSuena
         else -> ImagenArriba.Portada
     }
@@ -803,6 +801,17 @@ fun PlaylistScreen(
     val pasilloDeCanciones = arribaDentro == ArribaPlaylist.PASILLO && queDentro != QueSeVe.FOTOS
     val luzOtra = rememberBitmapArriba(if (redisenada && !pasilloDeCanciones) imagenArriba else null, playlist, orden, 48.dp)
     val tonoAuto = rememberTonoDePlaylist(playlist, orden)
+    // "A sangre · Con sus colores": toda la página toma el tono de la foto, para que su orilla no tenga dónde cortarse.
+    val fundeSangre = dentroPl.fundeE
+    val conTonoDeSangre = redisenada && arribaDentro == ArribaPlaylist.SANGRE && fundeSangre == FundeSangre.COLORES
+    val tonoFoto by produceState<Color?>(null, luzOtra, conTonoDeSangre) {
+        val b = luzOtra?.takeIf { conTonoDeSangre } ?: return@produceState
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { colorDominante(b) }
+            ?.let { tonoDeSangre(it, estiloInicio.oscuro) }
+    }
+    val fondoPl by androidx.compose.animation.animateColorAsState(
+        if (conTonoDeSangre) tonoFoto ?: fondoCarbon else fondoCarbon, tween(1600), label = "fondoPlaylist",
+    )
     fun tocarArriba() {
         if (sonandoAqui) onTogglePlay() else ordenVisto.firstOrNull()?.let { iniciarDesdeVista(it) }
     }
@@ -820,7 +829,8 @@ fun PlaylistScreen(
             )
             .clickableSinOnda {}, // no deja pasar toques a la biblioteca
     ) {
-        if (redisenada && playlist.fondoE != FondoPlaylist.LISO) {
+        // "A sangre" no lleva luz detrás: la foto misma es el fondo (con la luz, la foto se veía pegada encima).
+        if (redisenada && playlist.fondoE != FondoPlaylist.LISO && arribaDentro != ArribaPlaylist.SANGRE) {
             val conTono = playlist.fondoE == FondoPlaylist.TONO
             FondoDeAbanico(
                 if (pasilloDeCanciones) portadaEnfrente else luzOtra, fondoPl,
@@ -891,14 +901,19 @@ fun PlaylistScreen(
                                 if (arribaDentro != ArribaPlaylist.SANGRE) Spacer(Modifier.windowInsetsPadding(WindowInsets.statusBars).height(48.dp))
                                 when {
                                     arribaDentro == ArribaPlaylist.SANGRE -> ArribaSangre(
-                                        imagenArriba, mueve = queDentro != QueSeVe.QUIETA, playlist, orden,
+                                        imagenArriba,
+                                        // Se mueve mientras suena (tus fotos pasan solas, suene o no).
+                                        mueve = queDentro != QueSeVe.QUIETA && (queDentro == QueSeVe.FOTOS || (sonandoAqui && player.isPlaying)),
+                                        fundeSangre, fondoPl, playlist, orden,
                                         puntos = if (queDentro == QueSeVe.FOTOS) Math.floorMod(fotoSangre, fotosDentro.size) to fotosDentro.size else null,
                                     ) { Box(Modifier.align(Alignment.BottomStart)) { textos() } }
-                                    arribaDentro == ArribaPlaylist.MINIMA -> Unit
-                                    arribaDentro == ArribaPlaylist.PORTADA -> ArribaPortadaSola(imagenArriba, playlist, orden, ::tocarArriba)
-                                    arribaDentro == ArribaPlaylist.DISCO -> ArribaDisco(imagenArriba, girando = sonandoAqui && player.isPlaying, playlist, orden, ::tocarArriba)
-                                    arribaDentro == ArribaPlaylist.ABANICO -> ArribaAbanico(imagenesAbanico, playlist, orden) {
-                                        cancionEnfrente?.let { tocarCancion(it) } ?: tocarArriba()
+                                    arribaDentro == ArribaPlaylist.MINIMA -> ArribaMinima(actualAbanico, abanicoVisto, playlist, orden) { textos() }
+                                    arribaDentro == ArribaPlaylist.PORTADA -> ArribaPortadaSola(imagenArriba, sonando = sonandoAqui && player.isPlaying, playlist, orden, ::tocarArriba)
+                                    arribaDentro == ArribaPlaylist.DISCO -> ArribaDisco(imagenArriba, girando = sonandoAqui && player.isPlaying, abanicoVisto, playlist, orden, ::tocarArriba)
+                                    arribaDentro == ArribaPlaylist.ABANICO -> ArribaAbanico(imagenesRueda, { focoRueda.value }, playlist, orden) { i, alFrente ->
+                                        // La de enfrente hace lo de siempre; una de los lados se pone (si es canción).
+                                        if (alFrente) cancionEnfrente?.let { tocarCancion(it) } ?: tocarArriba()
+                                        else (imagenesRueda.getOrNull(i) as? ImagenArriba.DeCancion)?.let { tocarCancion(it.song) }
                                     }
                                     queDentro == QueSeVe.FOTOS -> PasilloDeCartas(
                                         fotosDentro, focoFotos, girando = false,
@@ -1521,16 +1536,13 @@ private fun CabeceraSimetrica(
                     datos()
                 }
             }
-            ArribaPlaylist.MINIMA -> {
-                pasillo {}
-                Spacer(Modifier.height(24.dp))
-                Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-                    Box(Modifier.size(48.dp, 4.dp).clip(RoundedCornerShape(2.dp)).background(rememberTonoDePlaylist(playlist, canciones)))
+            // La raya y el renglón de lo que suena los pone lo de arriba (saben qué suena); aquí, el nombre y los datos.
+            ArribaPlaylist.MINIMA -> pasillo {
+                Column(Modifier.fillMaxWidth()) {
+                    nombre(40)
+                    Spacer(Modifier.height(8.dp))
+                    datos()
                 }
-                Spacer(Modifier.height(16.dp))
-                nombre(40)
-                Spacer(Modifier.height(8.dp))
-                datos()
             }
             else -> {
                 pasillo {}
@@ -1864,12 +1876,16 @@ fun PlaylistEditor(
         }
     }
 
-    val elegirFoto = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        if (uri != null) {
+    // Varias de una vez (hasta las que falten para el tope).
+    val elegirFotos = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(DentroPlaylist.MAX_FOTOS)) { uris ->
+        if (uris.isNotEmpty()) {
             scope.launch {
-                PortadasDePlaylist.guardar(context, uri, id)?.let { nombreArchivo ->
-                    temporales = temporales + nombreArchivo
-                    if (dentro.fotos.size < DentroPlaylist.MAX_FOTOS) dentro = dentro.copy(fotos = dentro.fotos + nombreArchivo)
+                for (uri in uris) {
+                    if (dentro.fotos.size >= DentroPlaylist.MAX_FOTOS) break
+                    PortadasDePlaylist.guardar(context, uri, id)?.let { nombreArchivo ->
+                        temporales = temporales + nombreArchivo
+                        dentro = dentro.copy(fotos = dentro.fotos + nombreArchivo)
+                    }
                 }
             }
         }
@@ -2052,7 +2068,7 @@ fun PlaylistEditor(
                 dentro,
                 fondo = (original ?: Playlist(id = id, nombre = "")).copy(color = color, dentro = dentro).fondoE,
                 onCambiar = { dentro = it },
-                onAgregarFoto = { elegirFoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                onAgregarFoto = { elegirFotos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
                 onQuitarFoto = { n -> dentro = dentro.copy(fotos = dentro.fotos - n) },
             )
 
