@@ -65,5 +65,23 @@ class PlayLog(context: Context) {
         @Volatile
         var enMemoria: List<Escucha>? = null
             private set
+
+        @Volatile private var conteoDe: List<Escucha>? = null
+        @Volatile private var conteo: Map<Long, Int> = emptyMap()
+
+        /**
+         * Cuántas veces sonó cada canción (30 s o más), de lo que hay en memoria. Se recalcula solo cuando el registro
+         * cambia: [add] pone una lista nueva, así que basta comparar por identidad.
+         */
+        fun vecesPorCancion(): Map<Long, Int> {
+            val l = enMemoria ?: return emptyMap()
+            if (l !== conteoDe) {
+                val m = HashMap<Long, Int>()
+                l.forEach { if (it.escuchadoMs >= 30_000L) m[it.id] = (m[it.id] ?: 0) + 1 }
+                conteo = m
+                conteoDe = l
+            }
+            return conteo
+        }
     }
 }

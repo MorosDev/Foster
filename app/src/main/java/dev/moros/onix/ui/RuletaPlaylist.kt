@@ -110,22 +110,20 @@ internal fun PasilloPlaylist(
                 // varias y costaba dejar la que querías). Para avanzar rápido se dan varios jalones seguidos: cada uno
                 // cuenta desde la que ya iba llegando, no desde donde iba la animación.
                 var base = 0
+                // Dónde estaba la carta al poner el dedo. Si la anterior aún iba llegando, el jalón se mide desde aquí
+                // y no desde [base]: medido desde [base], el segundo jalón se gastaba en terminar el primero y
+                // varios jalones seguidos se trababan.
+                var origen = 0f
                 detectHorizontalDragGestures(
                     onDragStart = {
                         velocidad.resetTracking()
                         base = (if (fase.isRunning) fase.targetValue else fase.value).roundToInt()
+                        origen = fase.value
                         alcance.launch { fase.stop() }
                     },
                     onDragEnd = {
                         val v = velocidad.calculateVelocity().x / pasoPx
-                        val movido = fase.value - base
-                        val paso = when {
-                            v < -1.2f -> 1
-                            v > 1.2f -> -1
-                            movido > .35f -> 1
-                            movido < -.35f -> -1
-                            else -> 0
-                        }
+                        val paso = pasoPasillo(fase.value - origen, v)
                         alcance.launch {
                             fase.animateTo((base + paso).toFloat(), spring(dampingRatio = .9f, stiffness = 320f),
                                 initialVelocity = (-v).coerceIn(-6f, 6f))
@@ -191,6 +189,18 @@ internal fun PasilloPlaylist(
             }
         }
     }
+}
+
+/**
+ * A cuál pasar al soltar el Pasillo: [movido] = cuántas cartas recorrió el dedo (positivo = hacia la siguiente),
+ * [velocidad] = cartas por segundo en x (negativa = hacia la siguiente). Un jalón rápido pasa aunque sea corto.
+ */
+internal fun pasoPasillo(movido: Float, velocidad: Float): Int = when {
+    velocidad < -1.2f -> 1
+    velocidad > 1.2f -> -1
+    movido > .35f -> 1
+    movido < -.35f -> -1
+    else -> 0
 }
 
 @Composable

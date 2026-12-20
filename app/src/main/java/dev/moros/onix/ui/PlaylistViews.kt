@@ -118,6 +118,7 @@ import dev.moros.onix.data.PortadasDePlaylist
 import dev.moros.onix.data.Song
 import dev.moros.onix.data.tonosDePlaylist
 import dev.moros.onix.data.PortadaElegida
+import dev.moros.onix.data.EstiloPortada
 import dev.moros.onix.data.portadaElegida
 import dev.moros.onix.data.imagenPropia
 import dev.moros.onix.data.rememberArtwork
@@ -173,6 +174,11 @@ internal fun PortadaDePlaylistAdentro(
     // La canción de la portada: la elegida si sigue en la playlist; si no (o si la imagen propia ya no está), la primera.
     val cancion = remember(elegida, canciones) {
         (elegida as? PortadaElegida.DeCancion)?.let { e -> canciones.firstOrNull { it.id == e.id } } ?: canciones.firstOrNull()
+    }
+    val estilo = (elegida as? PortadaElegida.Estilo)?.estilo
+    if (estilo != null) {
+        PortadaConEstilo(estilo, playlist, canciones, lado, modifier)
+        return
     }
     Box(modifier.background(fondo), contentAlignment = Alignment.Center) {
         when {
@@ -1788,6 +1794,40 @@ fun PlaylistEditor(
                             maxLines = 2, numerosFijos = false)
                     }
                 }
+            }
+            Spacer(Modifier.height(16.dp))
+            OnixText("Hechas por Foster", size = o.text(12), color = e.tenue, weight = FontWeight.SemiBold,
+                align = TextAlign.Start, modifier = Modifier.fillMaxWidth())
+            Spacer(Modifier.height(8.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                EstiloPortada.entries.forEach { estilo ->
+                    val opcion = PortadaElegida.Estilo(estilo)
+                    val si = elegida == opcion
+                    Column(Modifier.weight(1f).clickableSinOnda { elegida = opcion }, horizontalAlignment = Alignment.CenterHorizontally) {
+                        val forma = RoundedCornerShape(10.dp)
+                        Box(
+                            Modifier.fillMaxWidth().aspectRatio(1f).clip(forma)
+                                .border(if (si) 2.dp else 1.dp, if (si) e.texto else e.linea, forma),
+                        ) {
+                            PortadaDePlaylistAdentro(vista, canciones, 72.dp, Modifier.fillMaxSize().padding(if (si) 2.dp else 1.dp).clip(RoundedCornerShape(8.dp)), elegida = opcion)
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        OnixText(estilo.nombre, size = o.text(11), color = if (si) e.texto else e.tenue, weight = if (si) FontWeight.SemiBold else FontWeight.Medium,
+                            maxLines = 2, numerosFijos = false)
+                    }
+                }
+            }
+            val explicacion = when ((elegida as? PortadaElegida.Estilo)?.estilo) {
+                EstiloPortada.RECORTE -> "El nombre en grande; la portada de la primera canción se ve a través de las letras."
+                EstiloPortada.VINILO -> "La primera canción de funda y la segunda en la etiqueta del disco."
+                EstiloPortada.HUELLA -> "Una barra por canción, más alta mientras más la pones. Cambia sola con el tiempo."
+                EstiloPortada.SELLO -> "La portada de la primera canción como estampilla, con el nombre debajo."
+                null -> null
+            }
+            if (explicacion != null) {
+                Spacer(Modifier.height(8.dp))
+                OnixText(explicacion, size = o.text(12), color = e.tenue, align = TextAlign.Start, maxLines = 3,
+                    modifier = Modifier.fillMaxWidth())
             }
             if (elegida is PortadaElegida.Imagen) {
                 Spacer(Modifier.height(8.dp))
