@@ -328,7 +328,7 @@ internal fun InicioOnix(
                         AvisoConexion()
                         if (!soloLocal && enLinea && filas == null) {
                             Spacer(Modifier.height(8.dp))
-                            Box(Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(336.dp).clip(RoundedCornerShape(24.dp)).background(e.tarjeta))
+                            Box(Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(280.dp).clip(RoundedCornerShape(24.dp)).background(e.tarjeta))
                         }
                         Spacer(Modifier.height(16.dp))
                     }
@@ -446,7 +446,7 @@ internal fun InicioOnix(
                     TituloInicio("Hace mucho no suenan", "Canciones tuyas que dejaste de poner", "Ver todo") {
                         onOpenMix(Mix("olvidadas", "Hace mucho no suenan", "Canciones tuyas que no pones hace mucho", canciones))
                     }
-                    tuyo.olvidadas.take(4).forEachIndexed { i, (s, cuando) ->
+                    tuyo.olvidadas.take(3).forEachIndexed { i, (s, cuando) ->
                         FilaOlvidada(s, haceCuanto(cuando), sonando = player.song?.id == s.id, onClick = { onPlay(canciones, i) }, onMantener = { onSongMenu(s) })
                     }
                 } }
@@ -457,13 +457,13 @@ internal fun InicioOnix(
                     LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                         items(seguidos, key = { "s-" + it.nombre }) { a ->
                             val ar = ArtistaRecomendado(a.nombre, a.canal, emptyList())
-                            CirculoArtista(ar) { onOpenArtista(ar) }
+                            CirculoArtista(ar, lado = 72.dp) { onOpenArtista(ar) }
                         }
                     }
                 } }
 
                 if (listo && biblioteca.isNotEmpty()) item(key = "fin") {
-                    OnixText("Eso es todo por hoy.", size = o.text(13), color = e.tenue, modifier = Modifier.fillMaxWidth().padding(top = 48.dp))
+                    OnixText("Eso es todo por hoy.", size = o.text(13), color = e.tenue, modifier = Modifier.fillMaxWidth().padding(top = 32.dp))
                 }
 
                 if (listo && biblioteca.isEmpty() && !cargando) itemSuave(key = "sin-musica") {
@@ -491,15 +491,15 @@ private fun FirmaInicio(perfil: Perfil, onOpenPerfil: () -> Unit) {
     val fecha = remember {
         SimpleDateFormat("EEEE, d 'de' MMMM", Locale("es", "MX")).format(Date()).replaceFirstChar { it.uppercase() }
     }
-    Box(Modifier.fillMaxWidth().height(96.dp).padding(horizontal = 8.dp)) {
+    Box(Modifier.fillMaxWidth().height(80.dp).padding(horizontal = 8.dp)) {
         Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
-            // El logo: 56 de alto; el ancho sale de su propia proporción.
+            // El logo: 48 de alto; el ancho sale de su propia proporción.
             androidx.compose.foundation.Image(
                 androidx.compose.ui.res.painterResource(dev.moros.onix.R.drawable.firma_foster),
                 contentDescription = "Foster",
                 colorFilter = if (e.oscuro) null else androidx.compose.ui.graphics.ColorFilter.tint(e.texto),
                 // El arranque sube su logo justo aquí: se le dice dónde quedó (y que ya no está al salir).
-                modifier = Modifier.height(56.dp).onGloballyPositioned {
+                modifier = Modifier.height(48.dp).onGloballyPositioned {
                     Arranque.destino = it.boundsInWindow()
                     Arranque.colorDestino = if (e.oscuro) null else e.texto
                 }
@@ -548,8 +548,8 @@ private fun ParaTiHoy(
     val o = Onix.current
     val e = Onix.inicio
     val pantalla = LocalConfiguration.current.screenWidthDp
-    val ancho = (pantalla - 72).coerceIn(240, 336).dp
-    val alto = ancho * 1.1f
+    val ancho = (pantalla - 96).coerceIn(232, 312).dp
+    val alto = ancho * 1.06f
     val forma = RoundedCornerShape(24.dp)
     // Página 0 = el Grimorio (si hay); las de hoy van después. `p` = página del pager, `i` = índice en `hoy`.
     val extra = if (onAbrirGrimorio != null) 1 else 0
@@ -570,7 +570,7 @@ private fun ParaTiHoy(
     Column(
         Modifier.drawBehind {
             // Resplandor bajo las cartas (no pinta la pantalla): centrado en la carta, se apaga hacia afuera y hacia abajo.
-            val centro = androidx.compose.ui.geometry.Offset(size.width / 2f, 96.dp.toPx() + alto.toPx() * 0.55f)
+            val centro = androidx.compose.ui.geometry.Offset(size.width / 2f, 80.dp.toPx() + alto.toPx() * 0.55f)
             drawRect(Brush.radialGradient(listOf(luz, luz.copy(alpha = 0f)), center = centro, radius = size.width * 0.95f))
         },
     ) {
@@ -644,7 +644,7 @@ private fun ParaTiHoy(
                         OnixText("Para ti, hoy · ${d.razon}".uppercase(), size = 11.sp, color = tenue, weight = FontWeight.Bold, letterSpacing = 1.6.sp,
                             align = TextAlign.Start, numerosFijos = false, sombra = sombra, modifier = Modifier.fillMaxWidth())
                         Spacer(Modifier.height(8.dp))
-                        OnixText(d.rec.titulo, size = 26.sp, color = e.sobreFoto, weight = FontWeight.Bold, letterSpacing = (-0.6).sp,
+                        OnixText(d.rec.titulo, size = 22.sp, color = e.sobreFoto, weight = FontWeight.Bold, letterSpacing = (-0.6).sp,
                             align = TextAlign.Start, maxLines = 2, numerosFijos = false, sombra = sombra, modifier = Modifier.fillMaxWidth())
                         Spacer(Modifier.height(4.dp))
                         OnixText(d.rec.artista, size = 15.sp, color = tenue, weight = FontWeight.Medium, align = TextAlign.Start,
@@ -660,7 +660,7 @@ private fun ParaTiHoy(
             }
         }
         // La tira de las 10: dónde vas, y tocar una lleva a ella.
-        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             if (extra == 1) {
                 val elegida = estado.currentPage == 0
                 Box(
@@ -712,7 +712,7 @@ private fun VolverAEscuchar(canciones: List<Song>, player: PlayerState, onPlay: 
     val ancho = (LocalConfiguration.current.screenWidthDp - 64).dp
     LazyHorizontalGrid(
         rows = GridCells.Fixed(3),
-        modifier = Modifier.fillMaxWidth().height(64.dp * 3),
+        modifier = Modifier.fillMaxWidth().height(56.dp * 3),
         contentPadding = PaddingValues(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
@@ -724,16 +724,16 @@ private fun VolverAEscuchar(canciones: List<Song>, player: PlayerState, onPlay: 
     }
 }
 
-/** Una canción en fila de 64: portada de 48, título y una línea tenue. La que suena, en negritas. */
+/** Una canción en fila de 56: portada de 40, título y una línea tenue. La que suena, en negritas. */
 @Composable
 private fun FilaInicio(s: Song, linea: String, sonando: Boolean, conMargen: Boolean = true, onClick: () -> Unit, onMantener: () -> Unit) {
     val o = Onix.current
     val e = Onix.inicio
     Row(
-        Modifier.fillMaxWidth().height(64.dp).toqueSinOnda(onClick, onMantener).then(if (conMargen) Modifier.padding(horizontal = 16.dp) else Modifier),
+        Modifier.fillMaxWidth().height(56.dp).toqueSinOnda(onClick, onMantener).then(if (conMargen) Modifier.padding(horizontal = 16.dp) else Modifier),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        ArtThumb(s, 48.dp)
+        ArtThumb(s, 40.dp)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             OnixText(s.title, size = o.text(15), color = e.texto, weight = if (sonando) FontWeight.ExtraBold else FontWeight.SemiBold,
@@ -803,26 +803,25 @@ private fun TarjetaEstreno(es: Estrenos.Estreno, onClick: () -> Unit) {
     val e = Onix.inicio
     val forma = RoundedCornerShape(16.dp)
     val portada = rememberImagenRemota(es.lista.portada, grande = true)
-    Box(Modifier.size(280.dp, 160.dp).clip(forma).background(e.tarjeta).tocableHundido(onClick, 0.97f)) {
+    Box(Modifier.size(264.dp, 128.dp).clip(forma).background(e.tarjeta).tocableHundido(onClick, 0.97f)) {
         // El desenfoque solo existe en Android 12+; antes queda la portada oscurecida, que también funciona de fondo.
         ImagenSuave(portada, Modifier.fillMaxSize().graphicsLayer { scaleX = 1.2f; scaleY = 1.2f }.blur(20.dp))
         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)))
-        Box(Modifier.align(Alignment.TopEnd).padding(16.dp).size(128.dp).clip(RoundedCornerShape(8.dp)).background(e.linea)) {
+        Box(Modifier.align(Alignment.TopEnd).padding(16.dp).size(96.dp).clip(RoundedCornerShape(8.dp)).background(e.linea)) {
             ImagenSuave(portada, Modifier.fillMaxSize())
         }
-        Column(Modifier.padding(16.dp).width(116.dp).fillMaxHeight()) {
+        Column(Modifier.padding(16.dp).width(120.dp).fillMaxHeight()) {
             Box(Modifier.clip(RoundedCornerShape(6.dp)).background(e.sobreFoto).padding(horizontal = 6.dp, vertical = 2.dp)) {
                 OnixText("NUEVO", size = 10.sp, color = Color(0xFF151417), weight = FontWeight.ExtraBold, letterSpacing = 1.sp)
             }
             Spacer(Modifier.height(8.dp))
-            OnixText(es.lista.titulo, size = 17.sp, color = e.sobreFoto, weight = FontWeight.Bold, maxLines = 3,
+            OnixText(es.lista.titulo, size = 15.sp, color = e.sobreFoto, weight = FontWeight.Bold, maxLines = 2,
                 align = TextAlign.Start, numerosFijos = false, modifier = Modifier.fillMaxWidth())
             Spacer(Modifier.weight(1f))
-            es.artista?.let {
-                OnixText(it, size = o.text(13), color = Color.White.copy(alpha = 0.75f), align = TextAlign.Start, numerosFijos = false, modifier = Modifier.fillMaxWidth())
-            }
-            es.lista.anio?.let {
-                OnixText(it.toString(), size = o.text(13), color = Color.White.copy(alpha = 0.75f), align = TextAlign.Start, numerosFijos = false, modifier = Modifier.fillMaxWidth())
+            // Artista y año en un renglón: a 128 de alto no caben en dos.
+            val pie = listOfNotNull(es.artista, es.lista.anio?.toString()).joinToString(" · ")
+            if (pie.isNotEmpty()) {
+                OnixText(pie, size = o.text(13), color = Color.White.copy(alpha = 0.75f), align = TextAlign.Start, maxLines = 1, numerosFijos = false, modifier = Modifier.fillMaxWidth())
             }
         }
     }
