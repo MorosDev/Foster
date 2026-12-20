@@ -169,7 +169,7 @@ internal sealed class Acceso(val nombre: String) {
     class DeCancion(val cancion: Song) : Acceso(cancion.title)
 }
 
-private const val POR_PAGINA = 8
+private const val POR_PAGINA = 10
 private const val PAGINAS = 3
 
 /** Arma los accesos turnándose entre tipos, sin repetir nombres, hasta llenar las 3 páginas. */
@@ -204,8 +204,8 @@ internal fun AccesosRapidos(accesos: List<Acceso>, onAbrir: (Acceso) -> Unit) {
     val e = Onix.inicio
     val paginas = remember(accesos) { accesos.chunked(POR_PAGINA) }
     val estado = rememberPagerState(pageCount = { paginas.size })
-    // Alto fijo: 4 renglones de 48 con 8 entre ellos (la última página, aunque traiga menos, no brinca).
-    HorizontalPager(estado, Modifier.fillMaxWidth().height(48.dp * 4 + 8.dp * 3), pageSpacing = 16.dp, verticalAlignment = Alignment.Top) { p ->
+    // Alto fijo: 5 renglones de 56 con 8 entre ellos (la última página, aunque traiga menos, no brinca).
+    HorizontalPager(estado, Modifier.fillMaxWidth().height(56.dp * 5 + 8.dp * 4), pageSpacing = 16.dp, verticalAlignment = Alignment.Top) { p ->
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             paginas[p].chunked(2).forEach { par ->
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -231,22 +231,22 @@ private fun PildoraAcceso(a: Acceso, modifier: Modifier, onClick: () -> Unit) {
     val o = Onix.current
     val e = Onix.inicio
     Row(
-        modifier.height(48.dp).clip(RoundedCornerShape(24.dp)).background(e.tarjeta).tocableHundido(onClick, 0.96f)
+        modifier.height(56.dp).clip(RoundedCornerShape(28.dp)).background(e.tarjeta).tocableHundido(onClick, 0.96f)
             .padding(start = 8.dp, end = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(32.dp).clip(CircleShape).background(e.linea)) {
+        Box(Modifier.size(40.dp).clip(CircleShape).background(e.linea)) {
             when (a) {
                 is Acceso.Favoritas -> a.portada?.let { ArtFill(it, round = true, lado = 64.dp) }
                 is Acceso.Descargas -> a.portada?.let { ArtFill(it, round = true, lado = 64.dp) }
-                is Acceso.DePlaylist -> PlaylistCover(a.playlist, a.canciones, size = 32.dp, plana = true)
-                is Acceso.DeMix -> PlaylistCover(a.mix.comoPlaylist(), a.mix.canciones, size = 32.dp, plana = true, mosaico = true)
+                is Acceso.DePlaylist -> PlaylistCover(a.playlist, a.canciones, size = 40.dp, plana = true)
+                is Acceso.DeMix -> PlaylistCover(a.mix.comoPlaylist(), a.mix.canciones, size = 40.dp, plana = true, mosaico = true)
                 is Acceso.DeArtista -> CaraArtista(a.nombre, a.canciones.firstOrNull(), Modifier.fillMaxSize())
                 is Acceso.DeAlbum -> a.canciones.firstOrNull()?.let { ArtFill(it, round = true, lado = 64.dp) }
                 is Acceso.DeCancion -> ArtFill(a.cancion, round = true, lado = 64.dp)
             }
         }
-        Spacer(Modifier.width(8.dp))
+        Spacer(Modifier.width(12.dp))
         OnixText(a.nombre, size = o.text(14), color = e.texto, weight = FontWeight.Bold, align = TextAlign.Start,
             numerosFijos = false, modifier = Modifier.weight(1f))
     }
@@ -256,12 +256,12 @@ private fun PildoraAcceso(a: Acceso, modifier: Modifier, onClick: () -> Unit) {
 // Piezas de las secciones.
 // ---------------------------------------------------------------------------------------------------------------------
 
-/** Título de sección con una línea tenue debajo (opcional) y "Ver todo" a la derecha. 32 de aire arriba. */
+/** Título de sección con una línea tenue debajo (opcional) y "Ver todo" a la derecha. 40 de aire arriba. */
 @Composable
 internal fun TituloInicio(texto: String, sub: String? = null, accion: String? = null, onAccion: (() -> Unit)? = null) {
     val o = Onix.current
     val e = Onix.inicio
-    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 32.dp, bottom = 8.dp), verticalAlignment = Alignment.Bottom) {
+    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 40.dp, bottom = 16.dp), verticalAlignment = Alignment.Bottom) {
         Column(Modifier.weight(1f)) {
             OnixText(texto, size = o.text(20), color = e.texto, weight = FontWeight.Bold, letterSpacing = (-0.4).sp,
                 align = TextAlign.Start, numerosFijos = false, modifier = Modifier.fillMaxWidth())
@@ -286,17 +286,17 @@ internal fun TarjetaMixCarta(m: Mix, onClick: () -> Unit) {
     val e = Onix.inicio
     val forma = RoundedCornerShape(12.dp)
     val fondo = Color(0xFF0F0F11)
-    Column(Modifier.width(136.dp).tocableHundido(onClick, 0.96f)) {
-        Column(Modifier.size(136.dp).clip(forma).background(fondo).border(1.dp, e.linea, forma).padding(12.dp), verticalArrangement = Arrangement.SpaceBetween) {
-            Box(Modifier.height(48.dp).fillMaxWidth()) {
+    Column(Modifier.width(160.dp).tocableHundido(onClick, 0.96f)) {
+        Column(Modifier.size(160.dp).clip(forma).background(fondo).border(1.dp, e.linea, forma).padding(12.dp), verticalArrangement = Arrangement.SpaceBetween) {
+            Box(Modifier.height(56.dp).fillMaxWidth()) {
                 m.canciones.distinctBy { it.album.ifBlank { it.title } }.take(3).forEachIndexed { i, s ->
-                    PortadaPlana(s, 64.dp, Modifier.offset(x = (28 * i).dp).size(48.dp).clip(RoundedCornerShape(8.dp)).border(2.dp, fondo, RoundedCornerShape(8.dp)))
+                    PortadaPlana(s, 64.dp, Modifier.offset(x = (32 * i).dp).size(56.dp).clip(RoundedCornerShape(8.dp)).border(2.dp, fondo, RoundedCornerShape(8.dp)))
                 }
             }
             Column {
                 Box(Modifier.size(40.dp, 3.dp).clip(RoundedCornerShape(2.dp)).background(tonoDeMix(m.id)))
                 Spacer(Modifier.height(8.dp))
-                OnixText(m.nombre, size = 15.sp, color = e.texto, weight = FontWeight.ExtraBold, letterSpacing = (-0.4).sp,
+                OnixText(m.nombre, size = 17.sp, color = e.texto, weight = FontWeight.ExtraBold, letterSpacing = (-0.4).sp,
                     align = TextAlign.Start, maxLines = 2, numerosFijos = false, modifier = Modifier.fillMaxWidth())
             }
         }
@@ -306,14 +306,14 @@ internal fun TarjetaMixCarta(m: Mix, onClick: () -> Unit) {
     }
 }
 
-/** Tarjeta cuadrada de 128 con título y artista; [marcador] va en una pastilla arriba a la izquierda ("9 veces"). */
+/** Tarjeta cuadrada de 144 con título y artista; [marcador] va en una pastilla arriba a la izquierda ("9 veces"). */
 @Composable
 internal fun TarjetaCancion(s: Song, marcador: String? = null, onClick: () -> Unit, onMantener: () -> Unit) {
     val o = Onix.current
     val e = Onix.inicio
-    Column(Modifier.width(128.dp).toqueSinOnda(onClick, onMantener)) {
-        Box(Modifier.size(128.dp).clip(RoundedCornerShape(8.dp)).background(e.tarjeta)) {
-            PortadaPlana(s, 144.dp, Modifier.fillMaxSize())
+    Column(Modifier.width(144.dp).toqueSinOnda(onClick, onMantener)) {
+        Box(Modifier.size(144.dp).clip(RoundedCornerShape(8.dp)).background(e.tarjeta)) {
+            PortadaPlana(s, 160.dp, Modifier.fillMaxSize())
             if (marcador != null) {
                 Box(Modifier.padding(8.dp).height(24.dp).clip(RoundedCornerShape(12.dp)).background(Color.Black.copy(alpha = 0.6f))
                     .padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
@@ -332,8 +332,8 @@ internal fun TarjetaCancion(s: Song, marcador: String? = null, onClick: () -> Un
 internal fun CabezaPorqueEscuchas(artista: String, cancion: Song?) {
     val o = Onix.current
     val e = Onix.inicio
-    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 32.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        CaraArtista(artista, cancion, Modifier.size(40.dp))
+    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 40.dp, bottom = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+        CaraArtista(artista, cancion, Modifier.size(48.dp))
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             OnixText("Porque escuchas", size = o.text(12), color = e.tenue, weight = FontWeight.SemiBold, align = TextAlign.Start)
@@ -381,17 +381,17 @@ internal fun HaceUnAnioFoto(canciones: List<Song>, onClick: () -> Unit) {
         artistas.size > 2 -> "${artistas[0]}, ${artistas[1]} y ${artistas.size - 2} más"
         else -> artistas.joinToString(" y ")
     }
-    Box(Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(136.dp).clip(RoundedCornerShape(16.dp)).background(e.tarjeta).tocableHundido(onClick, 0.98f)) {
+    Box(Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(168.dp).clip(RoundedCornerShape(16.dp)).background(e.tarjeta).tocableHundido(onClick, 0.98f)) {
         PortadaPlana(primera, 64.dp, Modifier.fillMaxSize().graphicsLayer { scaleX = 1.2f; scaleY = 1.2f }.blur(18.dp).enGrises(0.6f))
         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.5f)))
-        Column(Modifier.align(Alignment.TopEnd).padding(16.dp).width(96.dp).graphicsLayer { rotationZ = 4f }
-            .clip(RoundedCornerShape(4.dp)).background(Color(0xFFEFE9DF)).padding(start = 6.dp, end = 6.dp, top = 6.dp, bottom = 16.dp)) {
-            PortadaPlana(primera, 96.dp, Modifier.fillMaxWidth().aspectRatio(1f))
+        Column(Modifier.align(Alignment.TopEnd).padding(20.dp).width(112.dp).graphicsLayer { rotationZ = 4f }
+            .clip(RoundedCornerShape(4.dp)).background(Color(0xFFEFE9DF)).padding(start = 6.dp, end = 6.dp, top = 6.dp, bottom = 20.dp)) {
+            PortadaPlana(primera, 104.dp, Modifier.fillMaxWidth().aspectRatio(1f))
         }
-        Column(Modifier.align(Alignment.TopStart).padding(16.dp).width(176.dp).fillMaxHeight()) {
+        Column(Modifier.align(Alignment.TopStart).padding(20.dp).width(168.dp).fillMaxHeight()) {
             OnixText(fecha, size = o.text(12), color = Color.White.copy(alpha = 0.7f), weight = FontWeight.SemiBold, align = TextAlign.Start, numerosFijos = false)
             Spacer(Modifier.height(8.dp))
-            OnixText("Esto sonaba en tu $mes pasado", size = o.text(20), color = Color.White, weight = FontWeight.Bold, letterSpacing = (-0.5).sp,
+            OnixText("Esto sonaba en tu $mes pasado", size = o.text(22), color = Color.White, weight = FontWeight.Bold, letterSpacing = (-0.5).sp,
                 align = TextAlign.Start, numerosFijos = false, modifier = Modifier.fillMaxWidth())
             Spacer(Modifier.weight(1f))
             OnixText(linea, size = o.text(13), color = Color.White.copy(alpha = 0.75f), align = TextAlign.Start, maxLines = 2, numerosFijos = false, modifier = Modifier.fillMaxWidth())
@@ -446,13 +446,13 @@ internal fun Modifier.enGrises(saturacion: Float = 0.15f): Modifier = drawWithCo
     drawIntoCanvas { it.restore() }
 }
 
-/** Una canción olvidada: fila de 56 con la portada en gris (vuelve a su color si está sonando) y hace cuánto. */
+/** Una canción olvidada: fila de 64 con la portada en gris (vuelve a su color si está sonando) y hace cuánto. */
 @Composable
 internal fun FilaOlvidada(s: Song, cuando: String, sonando: Boolean, onClick: () -> Unit, onMantener: () -> Unit) {
     val o = Onix.current
     val e = Onix.inicio
-    Row(Modifier.fillMaxWidth().height(56.dp).toqueSinOnda(onClick, onMantener).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-        PortadaPlana(s, 64.dp, Modifier.size(40.dp).clip(RoundedCornerShape(6.dp)).then(if (sonando) Modifier else Modifier.enGrises().graphicsLayer { alpha = 0.85f }))
+    Row(Modifier.fillMaxWidth().height(64.dp).toqueSinOnda(onClick, onMantener).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+        PortadaPlana(s, 64.dp, Modifier.size(48.dp).clip(RoundedCornerShape(6.dp)).then(if (sonando) Modifier else Modifier.enGrises().graphicsLayer { alpha = 0.85f }))
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             OnixText(s.title, size = o.text(15), color = e.texto, weight = if (sonando) FontWeight.ExtraBold else FontWeight.SemiBold,

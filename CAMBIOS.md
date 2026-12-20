@@ -3,6 +3,9 @@
 Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>` se publica sola como descripción de su
 Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
 
+## 4.7.6 — 20 dic 2026
+- El Inicio regresa a sus medidas de antes, salvo la parte de arriba: el logo y la carta de "Para ti, hoy" se quedan más chicos.
+
 ## 4.7.5 — 20 dic 2026
 - El Inicio ocupa menos: menos aire entre secciones y todo un poco más chico (cartas de "Para ti, hoy", mixes, portadas, filas y artistas), sin cambiar el diseño.
 - Los accesos rápidos van en 4 renglones por página.
