@@ -225,7 +225,7 @@ internal fun FiltrosTodoJunto(
 private val TINTA_FAVORITAS = Color(0xFF3B2A4F)
 private val TINTA_DESCARGAS = Color(0xFF1F3D34)
 
-/** El cuadro de cada cosa: Favoritas y Descargas en su color con ícono, playlists en mosaico, álbum, artista en círculo. */
+/** El cuadro de cada cosa: Favoritas y Descargas en su color con ícono, playlists con su portada, álbum, artista en círculo. */
 @Composable
 private fun CuadroElemento(el: ElementoBib, modifier: Modifier, iconoLado: Dp) {
     val forma: Shape = if (el is ElementoBib.DeArtista) CircleShape else RoundedCornerShape(6.dp)
@@ -240,17 +240,8 @@ private fun CuadroElemento(el: ElementoBib, modifier: Modifier, iconoLado: Dp) {
                 Icon(if (el is ElementoBib.Favoritas) IconosBib.corazon else IconosRepro.descargar, null, tint = Color.White, modifier = Modifier.size(iconoLado))
             }
         }
-        is ElementoBib.DePlaylist -> {
-            val c = el.canciones
-            Box(modifier.clip(forma).background(linea)) {
-                if (c.size >= 4) Column(Modifier.fillMaxSize()) {
-                    c.take(4).chunked(2).forEach { par ->
-                        Row(Modifier.weight(1f).fillMaxWidth()) { par.forEach { s -> PortadaPlana(s, 48.dp, Modifier.weight(1f).fillMaxHeight()) } }
-                    }
-                } else if (c.isNotEmpty()) PortadaPlana(c.first(), 96.dp, Modifier.fillMaxSize())
-                else Icon(IconosRepro.cancion, null, tint = Onix.current.palette.textSecondary, modifier = Modifier.align(Alignment.Center).size(iconoLado))
-            }
-        }
+        // La misma portada que en todos lados (la que elegiste, o la primera canción); los mixes guardados, en mosaico.
+        is ElementoBib.DePlaylist -> PortadaDePlaylistAdentro(el.pl, el.canciones, 96.dp, modifier.clip(forma), mosaicoSiNada = el.pl.mixId != null)
         is ElementoBib.DeAlbum -> Box(modifier.clip(forma).background(linea)) { el.g.canciones.firstOrNull()?.let { PortadaPlana(it, 96.dp, Modifier.fillMaxSize()) } }
         is ElementoBib.DeArtista -> CaraArtista(el.nombre, el.g.canciones.firstOrNull(), modifier)
     }

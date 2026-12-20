@@ -72,6 +72,7 @@ import dev.moros.onix.data.MusicLibrary
 import dev.moros.onix.data.Orden
 import dev.moros.onix.data.PlayLog
 import dev.moros.onix.data.Playlist
+import dev.moros.onix.data.imagenPropia
 import dev.moros.onix.data.PlaylistStore
 import dev.moros.onix.data.Descargador
 import dev.moros.onix.data.YouTubeMusica
@@ -2339,8 +2340,12 @@ fun OnixApp(
             PlaylistEditor(
                 original = e.original,
                 nuevaId = e.nuevaId,
-                onSave = { nombre, descripcion, color, portada ->
+                canciones = e.original?.let { cancionesDe(it) } ?: e.agregar.mapNotNull { porId[it] },
+                perfil = perfil,
+                fijadaAntes = e.original?.id?.let { it in FijadasPl.ids } ?: false,
+                onSave = { nombre, descripcion, color, portada, fijada ->
                     editor = null
+                    if (fijada != (e.nuevaId in FijadasPl.ids)) FijadasPl.alternar(context, e.nuevaId)
                     val o = e.original
                     if (o == null) {
                         store.crear(Playlist(id = e.nuevaId, nombre = nombre, descripcion = descripcion, color = color, portada = portada, canciones = e.agregar))
@@ -2442,7 +2447,7 @@ fun OnixApp(
                 onConfirm = {
                     borrarPlaylist = null
                     store.borrar(pl.id)
-                    dev.moros.onix.data.PortadasDePlaylist.borrar(context, pl.portada)
+                    dev.moros.onix.data.PortadasDePlaylist.borrar(context, pl.imagenPropia)
                     aviso = "Playlist eliminada"
                 },
                 onDismiss = { borrarPlaylist = null },
