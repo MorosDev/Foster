@@ -209,9 +209,16 @@ fun LibraryScreen(
         ordenSeguidos = it; contexto.getSharedPreferences("vistas_biblioteca", 0).edit().putString("orden_seguidos", it).apply(); hojaSeguidos = false
     }, onDismiss = { hojaSeguidos = false })
     val filasYt = dev.moros.onix.data.Recomendaciones.enMemoria
-    val recomendados = remember(filasYt, songs, dev.moros.onix.data.ArtistasSeguidos.lista) {
+    // Quien sigues desde "Para ti" se queda ahí (con su aro) mientras no salgas; la próxima vez ya no sale.
+    val seguidosAqui = remember(filtro, filtroTodo) { androidx.compose.runtime.mutableStateListOf<String>() }
+    val recomendados = remember(filasYt, songs, dev.moros.onix.data.ArtistasSeguidos.lista, seguidosAqui.toList()) {
         if (filasYt == null) emptyList()
-        else dev.moros.onix.data.artistasRecomendados(filasYt, songs.orEmpty(), 12).filter { !dev.moros.onix.data.ArtistasSeguidos.sigue(it.nombre) }
+        else dev.moros.onix.data.artistasRecomendados(filasYt, songs.orEmpty(), 12)
+            .filter { !dev.moros.onix.data.ArtistasSeguidos.sigue(it.nombre) || it.nombre in seguidosAqui }
+    }
+    val seguirDesdeParaTi: (dev.moros.onix.data.ArtistaRecomendado) -> Unit = { a ->
+        if (a.nombre !in seguidosAqui) seguidosAqui += a.nombre
+        dev.moros.onix.data.ArtistasSeguidos.alternar(contexto, a.nombre, a.canal.orEmpty())
     }
     var ordenAlb by remember { mutableStateOf(OrdenAlbumes.RECIENTES) }
     var ordenArt by remember { mutableStateOf(OrdenArtistas.MAS) }
@@ -620,7 +627,7 @@ fun LibraryScreen(
                                         FilaParaTi(
                                             recomendados,
                                             onAbrir = { a -> onAbrirArtista(a.nombre, a.canal.orEmpty()) },
-                                            onSeguir = { a -> dev.moros.onix.data.ArtistasSeguidos.alternar(contexto, a.nombre, a.canal.orEmpty()) },
+                                            onSeguir = seguirDesdeParaTi,
                                         )
                                     }
                                 }
@@ -706,7 +713,7 @@ fun LibraryScreen(
                                     FilaParaTi(
                                         recomendados,
                                         onAbrir = { a -> onAbrirArtista(a.nombre, a.canal.orEmpty()) },
-                                        onSeguir = { a -> dev.moros.onix.data.ArtistasSeguidos.alternar(contexto, a.nombre, a.canal.orEmpty()) },
+                                        onSeguir = seguirDesdeParaTi,
                                     )
                                 }
                             }

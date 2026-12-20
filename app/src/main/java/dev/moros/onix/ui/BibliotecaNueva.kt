@@ -1,5 +1,8 @@
 package dev.moros.onix.ui
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.background
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
@@ -482,14 +485,25 @@ internal fun PildoraSeguir(siguiendo: Boolean, onClick: () -> Unit) {
     val p = o.palette
     val e = o.biblioteca
     val forma = RoundedCornerShape(16.dp)
+    // Un brinquito al cambiar (no al aparecer): se nota que el toque sí hizo algo.
+    val escala = remember { androidx.compose.animation.core.Animatable(1f) }
+    var antes by remember { androidx.compose.runtime.mutableStateOf(siguiendo) }
+    LaunchedEffect(siguiendo) {
+        if (siguiendo != antes) {
+            antes = siguiendo
+            escala.snapTo(0.9f)
+            escala.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.4f, stiffness = 500f))
+        }
+    }
     Row(
-        Modifier.height(32.dp).tocableHundido(onClick, hundir = 0.94f)
+        Modifier.height(32.dp).graphicsLayer { scaleX = escala.value; scaleY = escala.value }
+            .tocableHundido(onClick, hundir = 0.94f)
             .background(e.velo, forma)
             .border(1.dp, if (siguiendo) e.lineaSuave else p.textPrimary, forma)
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(if (siguiendo) IconosBib.check else IconosBib.mas, null, tint = if (siguiendo) p.textSecondary else p.textPrimary, modifier = Modifier.size(16.dp))
+        Icon(if (siguiendo) IconosBib.check else IconosBib.personaMas, null, tint = if (siguiendo) p.textSecondary else p.textPrimary, modifier = Modifier.size(16.dp))
         Spacer(Modifier.width(6.dp))
         OnixText(
             if (siguiendo) "Siguiendo" else "Seguir", size = o.text(13),

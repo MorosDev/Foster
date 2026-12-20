@@ -1,5 +1,7 @@
 package dev.moros.onix.ui
 
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.runtime.LaunchedEffect
 import android.os.Build
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -353,14 +355,37 @@ internal fun FilaSiguiendo(seguidos: List<dev.moros.onix.data.ArtistaSeguido>, b
         val porArtista = biblioteca.groupBy { dev.moros.onix.data.normalTexto(dev.moros.onix.data.artistaPrincipal(it.artist)) }
         seguidos.associate { it.nombre to porArtista[dev.moros.onix.data.normalTexto(it.nombre)]?.firstOrNull() }
     }
+    // Los que ya estaban al entrar; uno que se sigue después entra al principio con un rebote.
+    val yaEstaban = remember { seguidos.map { it.nombre }.toMutableSet() }
+    val fila = androidx.compose.foundation.lazy.rememberLazyListState()
+    LaunchedEffect(seguidos.firstOrNull()?.nombre) {
+        if (seguidos.firstOrNull()?.nombre?.let { it !in yaEstaban } == true) fila.animateScrollToItem(0)
+    }
     LazyRow(
         Modifier.aSangre(8.dp),
+        state = fila,
         contentPadding = PaddingValues(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         items(seguidos, key = { "sg-" + it.nombre }) { a ->
-            Column(Modifier.width(72.dp).tocableHundido({ onAbrir(a) }, hundir = 0.94f), horizontalAlignment = Alignment.CenterHorizontally) {
-                Box(Modifier.size(72.dp).border(2.dp, e.lineaSuave, CircleShape).padding(4.dp)) {
+            val nuevo = remember(a.nombre) { a.nombre !in yaEstaban }
+            val entrada = remember(a.nombre) { androidx.compose.animation.core.Animatable(if (nuevo) 0f else 1f) }
+            LaunchedEffect(a.nombre) {
+                yaEstaban += a.nombre
+                if (nuevo) entrada.animateTo(1f, androidx.compose.animation.core.tween(480, delayMillis = 120, easing = REBOTE_SEGUIR))
+            }
+            Column(
+                Modifier.animateItem().width(72.dp).tocableHundido({ onAbrir(a) }, hundir = 0.94f),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Box(
+                    Modifier.size(72.dp)
+                        .graphicsLayer {
+                            val v = entrada.value
+                            scaleX = 0.4f + 0.6f * v; scaleY = scaleX; alpha = v.coerceIn(0f, 1f)
+                        }
+                        .border(2.dp, e.lineaSuave, CircleShape).padding(4.dp),
+                ) {
                     FotoArtista(a.nombre, a.canal, suyas[a.nombre], 60.dp)
                 }
                 Spacer(Modifier.height(8.dp))
@@ -368,6 +393,37 @@ internal fun FilaSiguiendo(seguidos: List<dev.moros.onix.data.ArtistaSeguido>, b
             }
         }
     }
+}
+
+/** Pasa de 0.4 a un poco más de su tamaño y regresa: el rebote del que acabas de seguir. */
+private val REBOTE_SEGUIR = androidx.compose.animation.core.Easing { t ->
+    // Sube a 1.17 (escala 1.1) al 70 % y se asienta en 1.
+    if (t < 0.7f) { val u = t / 0.7f; 1.17f * (1f - (1f - u) * (1f - u)) } else { val u = (t - 0.7f) / 0.3f; 1.17f - 0.17f * u }
+}
+
+/** Aro blanco que se dibuja alrededor de la foto al seguir (como las historias) y se recoge al dejar de seguir. */
+@Composable
+private fun AroSeguir(siguiendo: Boolean, content: @Composable () -> Unit) {
+    val avance = remember { androidx.compose.animation.core.Animatable(if (siguiendo) 1f else 0f) }
+    LaunchedEffect(siguiendo) {
+        avance.animateTo(if (siguiendo) 1f else 0f, androidx.compose.animation.core.tween(480, easing = androidx.compose.animation.core.CubicBezierEasing(0.2f, 0f, 0f, 1f)))
+    }
+    val color = Onix.current.palette.textPrimary
+    Box(
+        Modifier.drawWithContent {
+            drawContent()
+            if (avance.value > 0f) {
+                val grosor = 2.dp.toPx()
+                val r = size.minDimension / 2f + 5.dp.toPx() - grosor / 2f
+                drawArc(
+                    color, -90f, 360f * avance.value, useCenter = false,
+                    topLeft = androidx.compose.ui.geometry.Offset(center.x - r, center.y - r),
+                    size = androidx.compose.ui.geometry.Size(r * 2, r * 2),
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(grosor, cap = androidx.compose.ui.graphics.StrokeCap.Round),
+                )
+            }
+        },
+    ) { content() }
 }
 
 /** "Para ti": artistas que te recomendamos, cada uno con su botón de Seguir. */
@@ -387,7 +443,9 @@ internal fun FilaParaTi(
         items(recomendados, key = { "pt-" + it.nombre }) { a ->
             val sigue = dev.moros.onix.data.ArtistasSeguidos.sigue(a.nombre)
             Column(Modifier.width(96.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Box(Modifier.tocableHundido({ onAbrir(a) }, hundir = 0.94f)) { FotoArtista(a.nombre, a.canal.orEmpty(), null, 96.dp) }
+                AroSeguir(sigue) {
+                    Box(Modifier.tocableHundido({ onAbrir(a) }, hundir = 0.94f)) { FotoArtista(a.nombre, a.canal.orEmpty(), null, 96.dp) }
+                }
                 Spacer(Modifier.height(8.dp))
                 OnixText(a.nombre, size = o.text(13), color = p.textPrimary, weight = FontWeight.Medium, maxLines = 1, numerosFijos = false)
                 Spacer(Modifier.height(8.dp))

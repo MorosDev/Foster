@@ -3,6 +3,12 @@
 Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>` se publica sola como descripción de su
 Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
 
+## 4.6.3 — 20 dic 2026
+- Seguir a un artista se siente: un aro blanco se dibuja alrededor de su foto, el botón cambia a "Siguiendo" con un
+  brinquito y el artista entra al principio de Siguiendo con un rebote. Se queda en "Para ti" mientras estés ahí, por si
+  te arrepientes; la próxima vez ya no sale.
+- Botón de Seguir con ícono nuevo.
+
 ## 4.6.2 — 20 dic 2026
 - Artistas: "Más escuchados" ahora cuenta lo que de verdad escuchas, también lo que oyes por internet. Quien solo
   sale de invitado en una canción ya no llena la lista (lo encuentras al buscar), y "Los que más pones" ya aparece.
