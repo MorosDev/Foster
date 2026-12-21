@@ -143,10 +143,10 @@ private val DESFASES_VOZ = intArrayOf(200, 500, 100, 700, 350)
  */
 @Composable
 internal fun BarrasVoz(alturas: List<Dp>, ancho: Dp, hueco: Dp, color: Color, activo: Boolean, modifier: Modifier = Modifier) {
-    val ciclo = rememberInfiniteTransition(label = "voz")
+    // En modo ligero cada barra se queda en su forma (escala 1), como el ícono.
     val escalas = alturas.indices.map { i ->
         val d = RITMOS_VOZ[i % RITMOS_VOZ.size]
-        ciclo.animateFloat(
+        cicloInfinito(
             0.22f, 0.22f,
             infiniteRepeatable(
                 keyframes<Float> {
@@ -162,6 +162,7 @@ internal fun BarrasVoz(alturas: List<Dp>, ancho: Dp, hueco: Dp, color: Color, ac
                 StartOffset(DESFASES_VOZ[i % DESFASES_VOZ.size], StartOffsetType.FastForward),
             ),
             label = "barra$i",
+            quieto = 1f,
         )
     }
     val fuerza by animateFloatAsState(if (activo) 1f else 0f, tween(400), label = "fuerzaVoz")
@@ -382,8 +383,7 @@ private val MUESTRA_EXPLORAR = Dj.Habla(
 internal fun CartaRoloExplorar(modifier: Modifier = Modifier) {
     val prender = rememberPrender(Dj.Fuente.EXPLORAR)
     val c = DJ.colorDe(TemaRolo.NUEVAS)
-    val ciclo = rememberInfiniteTransition(label = "cartaRolo")
-    val respira by ciclo.animateFloat(0.75f, 1f, infiniteRepeatable(tween(1200), RepeatMode.Reverse), label = "respira")
+    val respira by cicloInfinito(0.75f, 1f, infiniteRepeatable(tween(1200), RepeatMode.Reverse), "respira", quieto = 1f)
     // La muestra se vuelve a decir cada 9 s.
     val muestra by produceState(MUESTRA_EXPLORAR.copy(cuando = System.currentTimeMillis())) {
         while (true) {

@@ -43,6 +43,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import dev.moros.onix.data.ModoLigero
 import dev.moros.onix.data.Song
 import dev.moros.onix.theme.Onix
 import kotlin.math.abs
@@ -172,8 +173,13 @@ internal fun <T> PasilloDeCartas(
             },
             contentAlignment = Alignment.Center,
         ) {
-            // Solo las cercanas (hasta 4 por lado): no lee todas las portadas de una playlist larga.
-            val (izq, der) = ladosPasillo(lados)
+            // Solo las cercanas (hasta 4 por lado): no lee todas las portadas de una playlist larga. En modo ligero,
+            // 2 por lado y sin sombra: cada carta es una capa 3D con su propia sombra que se repinta al moverse.
+            val ligero = ModoLigero.activo
+            val maximo = if (ligero) 2 else 4
+            val (izqTodas, derTodas) = ladosPasillo(lados)
+            val izq = minOf(izqTodas, maximo)
+            val der = minOf(derTodas, maximo)
             for (i in (centro - izq)..(centro + der)) {
                 val real = Math.floorMod(i, n)
                 val song = canciones[real]
@@ -196,8 +202,8 @@ internal fun <T> PasilloDeCartas(
                                 cameraDistance = 12.5f * density
                                 scaleX = (1f - .12f * cerca) * k
                                 scaleY = scaleX
-                                alpha = ((4.5f - ad) / .5f).coerceIn(0f, 1f)
-                                shadowElevation = 16.dp.toPx() * (1f - .5f * cerca)
+                                alpha = ((maximo + .5f - ad) / .5f).coerceIn(0f, 1f)
+                                shadowElevation = if (ligero) 0f else 16.dp.toPx() * (1f - .5f * cerca)
                                 shape = forma
                                 clip = true
                             }

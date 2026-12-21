@@ -61,6 +61,10 @@ class MainActivity : ComponentActivity() {
         )
         super.onCreate(savedInstanceState)
         dev.moros.onix.data.Rendimiento.iniciar(applicationContext)
+        // Después de Rendimiento: el modo ligero usa su "celular modesto".
+        dev.moros.onix.data.ModoLigero.iniciar(applicationContext)
+        // Solo en Lab: cuenta los cuadros trabados por pantalla (Ayuda → Diagnóstico).
+        if (BuildConfig.LAB) dev.moros.onix.data.Cuadros.escuchar(this)
         dev.moros.onix.data.ImagenRemota.iniciar(applicationContext)
         dev.moros.onix.data.EstadoFuentes.iniciar(applicationContext)
         dev.moros.onix.data.Fallos.instalar(applicationContext, dev.moros.onix.ui.VERSION_ONIX)

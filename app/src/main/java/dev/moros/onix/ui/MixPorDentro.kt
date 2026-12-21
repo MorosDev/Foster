@@ -94,6 +94,7 @@ import androidx.compose.ui.zIndex
 import dev.moros.onix.data.Avance
 import dev.moros.onix.data.EstiloMix
 import dev.moros.onix.data.Mix
+import dev.moros.onix.data.ModoLigero
 import dev.moros.onix.data.PorQueMix
 import dev.moros.onix.data.Song
 import dev.moros.onix.data.fechaCorta
@@ -138,6 +139,7 @@ internal fun MixPorDentro(
     onAddToQueue: () -> Unit,
     onAbrirMix: (Mix) -> Unit,
 ) {
+    MedirCuadros("Mix")
     // Sin esto, atrás lo atendía la app entera, que seguía creyéndose en el Inicio, y se salía.
     androidx.activity.compose.BackHandler(onBack = onBack)
     val e = Onix.inicio
@@ -595,7 +597,7 @@ private fun ArribaMosaico(mix: Mix, canciones: List<Song>, actual: Song?) {
     val o = Onix.current
     val pool = remember(canciones) { canciones.distinctBy { it.album.ifBlank { it.title } }.ifEmpty { canciones } }
     var vuelta by remember { mutableIntStateOf(0) }
-    LaunchedEffect(pool) { while (true) { delay(3000); vuelta++ } }
+    LaunchedEffect(pool, ModoLigero.activo) { if (!ModoLigero.activo) while (true) { delay(3000); vuelta++ } }
     // Lo que muestra cada celda: se recorre de 9 en 9 por el mix; solo cambian las que les toca en esta vuelta.
     val celdas = remember(pool) { mutableStateListOf<Song?>().apply { repeat(9) { add(pool.getOrNull(it % pool.size.coerceAtLeast(1))) } } }
     LaunchedEffect(vuelta) {
@@ -698,8 +700,7 @@ private fun Dial(indice: Int) {
 @Composable
 private fun EnElAire(tocando: Boolean) {
     val o = Onix.current
-    val t = rememberInfiniteTransition(label = "alAire")
-    val parpadeo by t.animateFloat(1f, .25f, infiniteRepeatable(tween(800, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "luz")
+    val parpadeo by cicloInfinito(1f, .25f, infiniteRepeatable(tween(800, easing = FastOutSlowInEasing), RepeatMode.Reverse), "luz")
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(8.dp).graphicsLayer { alpha = if (tocando) parpadeo else .5f }.clip(CircleShape).background(ROJO_AIRE))
         Spacer(Modifier.width(6.dp))
@@ -711,9 +712,9 @@ private fun EnElAire(tocando: Boolean) {
 @Composable
 private fun Ondas(activas: Boolean, modifier: Modifier) {
     val e = Onix.inicio
-    val t = rememberInfiniteTransition(label = "ondas")
-    val fase by t.animateFloat(0f, 1f, infiniteRepeatable(tween(2400, easing = LinearEasing)), label = "fase")
-    val fuerza by animateFloatAsState(if (activas) 1f else 0f, tween(600), label = "fuerzaOndas")
+    val fase by cicloInfinito(0f, 1f, infiniteRepeatable(tween(2400, easing = LinearEasing)), "fase")
+    // En modo ligero solo queda el aro quieto: tres ondas fijas se verían como un tiro al blanco.
+    val fuerza by animateFloatAsState(if (activas && !ModoLigero.activo) 1f else 0f, tween(600), label = "fuerzaOndas")
     Canvas(modifier) {
         val base = 104.dp.toPx()
         val hasta = size.minDimension / 2
@@ -741,8 +742,9 @@ private fun ArribaDesfile(mix: Mix, canciones: List<Song>, actual: Song?, tocand
     val ida = remember(canciones) { canciones.take(mitad).withIndex().toList() }
     val vuelta = remember(canciones) { canciones.drop(mitad).withIndex().map { IndexedValue(it.index + mitad, it.value) }.ifEmpty { ida } }
     var corrido by remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(tocando) {
-        if (!tocando) return@LaunchedEffect
+    val mueve = tocando && !ModoLigero.activo
+    LaunchedEffect(mueve) {
+        if (!mueve) return@LaunchedEffect
         var antes = 0L
         // 20 dp por segundo: se alcanza a ver cada portada pasar sin que maree.
         val porSegundo = 20f

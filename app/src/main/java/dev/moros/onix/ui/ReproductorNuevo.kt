@@ -114,6 +114,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import dev.moros.onix.data.AlTerminar
+import dev.moros.onix.data.ModoLigero
 import dev.moros.onix.data.rememberArtwork
 import dev.moros.onix.playback.DOBLE_FIJO
 import dev.moros.onix.playback.DOBLE_MANTENIDO
@@ -283,6 +284,7 @@ fun ReproductorOnix(
     onAvisoCerrar: () -> Unit = {},
     onAvisoReintentar: (() -> Unit)? = null,
 ) = ConEstiloDeReproductor { ConTonoDeLaPortada(state.song, desfaseLetra(state, enVideo)) {
+    MedirCuadros("Reproductor")
     val e = REPRODUCTOR
     val song = state.song
     val context = LocalContext.current
@@ -1980,11 +1982,14 @@ private fun VersosSincronizados(
         ) {
             itemsIndexed(lineas, key = { i, l -> "${l.ms}-$i" }) { i, l ->
                 val esta = i == actual
-                val alfa by animateFloatAsState(if (esta) 1f else if (i < actual) 0.45f else 0.62f, tween(250), label = "alfa")
+                val lejos = kotlin.math.abs(i - actual).coerceAtMost(3)
+                // El desenfoque por verso es una capa más por cuadro; en modo ligero se cambia por transparencia.
+                val ligero = ModoLigero.activo
+                val apagado = if (ligero && siguiendo) 1f - 0.2f * (lejos - 1).coerceAtLeast(0) else 1f
+                val alfa by animateFloatAsState(if (esta) 1f else (if (i < actual) 0.45f else 0.62f) * apagado, tween(250), label = "alfa")
                 val escala by animateFloatAsState(if (esta) 1f else 0.94f, tween(260, easing = ASENTAR), label = "escala")
                 // Los que no suenan, borrosos según qué tan lejos están (si lees por tu cuenta, nítidos).
-                val lejos = kotlin.math.abs(i - actual).coerceAtMost(3)
-                val borroso by animateFloatAsState(if (siguiendo) lejos * 1.5f else 0f, tween(300), label = "borroso")
+                val borroso by animateFloatAsState(if (siguiendo && !ligero) lejos * 1.5f else 0f, tween(300), label = "borroso")
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()

@@ -273,6 +273,10 @@ internal fun textoDiagnostico(context: android.content.Context): String {
         append("\n¿Le atina?: ").append(d.atina)
         d.bloqueo?.let { append("\nBloqueo: ").append(it) }
         append("\nReserva: ").append(d.reserva)
+        if (BuildConfig.LAB) {
+            append("\nModo ligero: ").append(dev.moros.onix.data.ModoLigero.motivo?.texto ?: "apagado")
+            dev.moros.onix.data.Cuadros.texto()?.let { append("\nCuadros trabados:\n").append(it) }
+        }
     }
 }
 
@@ -364,6 +368,26 @@ internal fun ColumnScope.Diagnostico() {
                     Barras(p.busquedas.take(6))
                 }
             }
+        }
+    }
+
+    if (BuildConfig.LAB) {
+        // Se vuelve a leer al tocar: los cuadros se cuentan en otro hilo y esta página no se entera sola.
+        var vuelta by remember { mutableStateOf(0) }
+        val cuadros = remember(vuelta) { dev.moros.onix.data.Cuadros.texto() }
+        val ligero = dev.moros.onix.data.ModoLigero.motivo
+        Sec("Cuadros trabados · esta sesión")
+        Grupo {
+            Plegable("cuadros", "Por pantalla", cuadros?.let { "Toca para ver cada pantalla\n$it" } ?: "Aún nada: usa la app y vuelve",
+                abiertos, ::alternar)
+            Separador(conIcono = false)
+            Renglon(null, "Modo ligero", ligero?.texto ?: "Apagado", onClick = null)
+            Separador(conIcono = false)
+            Renglon(null, "Leer otra vez", onClick = { vuelta++ })
+            Separador(conIcono = false)
+            Renglon(null, "Empezar de cero", "Para comparar con el modo ligero prendido y apagado", onClick = {
+                dev.moros.onix.data.Cuadros.reiniciar(); vuelta++
+            })
         }
     }
 
