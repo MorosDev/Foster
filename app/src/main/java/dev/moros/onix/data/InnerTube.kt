@@ -212,6 +212,57 @@ object InnerTube {
             put("params", filtro)
         }?.let { cancionesDe(it).take(cuantas) }
 
+    // Cada llamada lee solo una respuesta. La vista decide cuándo mostrar el resto o pedir otra.
+    internal fun paginaBusqueda(texto: String, grupo: GrupoBusqueda, paso: PasoBusqueda = PasoBusqueda()): ResultadosBusqueda? =
+        seguro("página de búsqueda") {
+            if (grupo == GrupoBusqueda.OTROS) {
+                val pag = buscarYoutubeCrudo(texto, paso.token) ?: return@seguro null
+                return@seguro pag.copy(otros = pag.otros.filter { it.duracion <= 30 * 60 })
+            }
+            val token = paso.token
+            val r = when {
+                token == null -> llamar("search", "buscar en ${grupo.titulo}") {
+                    put("query", texto)
+                    put("params", when (grupo) {
+                        GrupoBusqueda.CANCIONES -> SOLO_CANCIONES
+                        GrupoBusqueda.VIDEOS -> SOLO_VIDEOS
+                        GrupoBusqueda.ARTISTAS -> SOLO_ARTISTAS
+                        GrupoBusqueda.ALBUMES -> "Eg-KAQwIABAAGAEgACgAMABqChAEEAUQAxAKEAk="
+                        GrupoBusqueda.LISTAS -> SOLO_PLAYLISTS
+                        GrupoBusqueda.OTROS -> error("Fuente distinta")
+                    })
+                }
+                paso.enUrl -> {
+                    val t = java.net.URLEncoder.encode(token, "UTF-8")
+                    llamar("search", "continuación", extra = "&ctoken=$t&continuation=$t&type=next") {}
+                }
+                else -> llamar("search", "continuación") { put("continuation", token) }
+            } ?: return@seguro null
+            leerPaginaBusqueda(r, grupo)
+        }
+
+    internal fun leerPaginaBusqueda(r: JsonObject, grupo: GrupoBusqueda): ResultadosBusqueda {
+        val paginas = siguientePagina(r)?.let { (token, enUrl) ->
+            mapOf(grupo to PasoBusqueda(token, enUrl))
+        }.orEmpty()
+        return when (grupo) {
+            GrupoBusqueda.CANCIONES -> ResultadosBusqueda(canciones = cancionesDe(r), paginas = paginas)
+            GrupoBusqueda.VIDEOS -> ResultadosBusqueda(videos = cancionesDe(r), paginas = paginas)
+            GrupoBusqueda.ARTISTAS -> ResultadosBusqueda(artistas = variosDe(r, true).artistas, paginas = paginas)
+            GrupoBusqueda.ALBUMES -> ResultadosBusqueda(albumes = variosDe(r, true).albumes, paginas = paginas)
+            GrupoBusqueda.LISTAS -> ResultadosBusqueda(listas = variosDe(r, true).listas, paginas = paginas)
+            GrupoBusqueda.OTROS -> error("Fuente distinta")
+        }
+    }
+
+    internal fun gruposBusqueda(texto: String): ResultadosBusqueda? = seguro("grupos de búsqueda") {
+        val v = buscarVariosCrudo(texto, completo = true) ?: return@seguro null
+        // La respuesta mixta no tiene un cursor común. Al pulsar se consulta solo la categoría elegida.
+        val grupos = listOf(GrupoBusqueda.ARTISTAS, GrupoBusqueda.ALBUMES, GrupoBusqueda.LISTAS)
+        ResultadosBusqueda(artistas = v.artistas, albumes = v.albumes, listas = v.listas,
+            paginas = grupos.associateWith { PasoBusqueda() })
+    }
+
     /** Sugerencias mientras escribes ("peso plu" → "peso pluma", …). null = falló. */
     private fun sugerenciasCrudo(texto: String): List<String>? =
         llamar("music/get_search_suggestions", "sugerencias") { put("input", texto) }?.let { r ->
@@ -512,8 +563,10 @@ object InnerTube {
     /** Lo demás que encuentra una búsqueda: artistas, álbumes y playlists (las canciones van aparte, con filtro). */
     data class Varios(val artistas: List<ArtistaYt>, val albumes: List<ListaYt>, val listas: List<ListaYt>)
 
-    private fun buscarVariosCrudo(texto: String): Varios? =
-        llamar("search", "buscar «$texto» (todo)") { put("query", texto) }?.let { r ->
+    private fun buscarVariosCrudo(texto: String, completo: Boolean = false): Varios? =
+        llamar("search", "buscar «$texto» (todo)") { put("query", texto) }?.let { variosDe(it, completo) }
+
+    private fun variosDe(r: JsonObject, completo: Boolean): Varios {
             // El "resultado principal" (la tarjeta grande de arriba) va PRIMERO: si buscas a un artista, YouTube Music lo
             // pone ahí y no lo repite en la lista; al final se cortaba con el límite de 6 (Vicente Fernández no salía).
             val filas = buscarTodas(r, "musicCardShelfRenderer") + buscarTodas(r, "musicResponsiveListItemRenderer")
@@ -546,7 +599,8 @@ object InnerTube {
                     browse.startsWith("VL") -> listas += ListaYt(id = browse.removePrefix("VL"), titulo = nombre, autor = detalle, portada = img)
                 }
             }
-            Varios(artistas.distinctBy { it.canal }.take(6), albumes.distinctBy { it.album }.take(8), listas.distinctBy { it.id }.take(8))
+            val v = Varios(artistas.distinctBy { it.canal }, albumes.distinctBy { it.album }, listas.distinctBy { it.id })
+            return if (completo) v else Varios(v.artistas.take(6), v.albumes.take(8), v.listas.take(8))
         }
 
     // ── Estados de ánimo y géneros ──
@@ -576,7 +630,7 @@ object InnerTube {
     }
     // ── YouTube normal (no Music): para "Más de YouTube" en la búsqueda ──
 
-    private fun buscarYoutubeCrudo(texto: String, cuantos: Int): List<Recomendacion>? = try {
+    private fun buscarYoutubeCrudo(texto: String, token: String? = null): ResultadosBusqueda? = try {
         NewPipeYt.asegurarInicio()
         val datos = buildJsonObject {
             putJsonObject("context") {
@@ -587,8 +641,10 @@ object InnerTube {
                     put("gl", "MX")
                 }
             }
-            put("query", texto)
-            put("params", "EgIQAQ==")  // solo videos
+            if (token == null) {
+                put("query", texto)
+                put("params", "EgIQAQ==")  // solo videos
+            } else put("continuation", token)
         }
         val r = NewPipe.getDownloader().postWithContentTypeJson(
             "https://www.youtube.com/youtubei/v1/search?prettyPrint=false", YoutubeParsingHelper.getYouTubeHeaders(), datos.toString().toByteArray(),
@@ -599,7 +655,7 @@ object InnerTube {
         } else {
             val j = json.parseToJsonElement(r.responseBody())
             EstadoFuentes.bien(EstadoFuentes.Fuente.INNERTUBE)
-            buscarTodas(j, "videoRenderer").mapNotNull { v ->
+            val otros = buscarTodas(j, "videoRenderer").mapNotNull { v ->
                 val vid = v.str("videoId") ?: return@mapNotNull null
                 val canalRuns = runs(v["ownerText"]).ifEmpty { runs(v["longBylineText"]) }
                 val artista = YouTubeMusica.limpiarArtista(canalRuns.mapNotNull { it.str("text") }.joinToString(""))
@@ -613,7 +669,12 @@ object InnerTube {
                     ytId = vid,
                     canal = canalRuns.firstNotNullOfOrNull { browseDe(it) }?.takeIf { it.startsWith("UC") },
                 )
-            }.distinctBy { it.ytId }.take(cuantos)
+            }.distinctBy { it.ytId }
+            val siguiente = buscarTodas(j, "continuationItemRenderer")
+                .firstNotNullOfOrNull { it.obj("continuationEndpoint").obj("continuationCommand").str("token") }
+            ResultadosBusqueda(otros = otros, paginas = siguiente?.let {
+                mapOf(GrupoBusqueda.OTROS to PasoBusqueda(it))
+            }.orEmpty())
         }
     } catch (e: Throwable) {
         android.util.Log.w("Foster", "InnerTube: buscar en YouTube falló", e)
@@ -655,7 +716,7 @@ object InnerTube {
         opciones.firstOrNull { it.str("videoId") != null && tipo(it) != "MUSIC_VIDEO_TYPE_ATV" }?.str("videoId").orEmpty()
     }
 
-    fun buscarYoutube(texto: String, cuantos: Int = 15): List<Recomendacion>? = seguro("buscarYoutube") { buscarYoutubeCrudo(texto, cuantos) }
+    fun buscarYoutube(texto: String, cuantos: Int = 15): List<Recomendacion>? = seguro("buscarYoutube") { buscarYoutubeCrudo(texto)?.otros?.take(cuantos) }
 
     /** La foto de un artista: la de su página de YouTube Music. "" = no tiene; null = falló. */
     fun fotoDeArtista(canal: String): String? = seguro("fotoDeArtista") {
