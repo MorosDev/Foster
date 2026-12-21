@@ -117,6 +117,9 @@ object InnerTube {
             .maxByOrNull { (it.str("width")?.toIntOrNull() ?: 0) }?.str("url")
 
     private val TAMANO = Regex("=w\\d+-h\\d+")
+    // Los parámetros de tamaño al final de la dirección ("=s120", "=w60-h60-l90-rj"…). Pegarle otro "=w800" a una que
+    // ya traía "=s120" la rompe (sale cuadro negro en las playlists).
+    private val PARAMETROS = Regex("=(?:w\\d+-h\\d+|s\\d+)[^/=]*$")
 
     /**
      * Portada lista para Foster: las de YouTube Music (lh3.googleusercontent.com) son la portada CUADRADA del álbum y
@@ -127,7 +130,11 @@ object InnerTube {
     private fun portadaNormal(url: String?, vid: String?): String? = when {
         url == null -> vid?.let { "https://i.ytimg.com/vi/$it/maxresdefault.jpg" }
         url.contains("googleusercontent.com") || url.contains("ggpht.com") ->
-            if (TAMANO.containsMatchIn(url)) url.replace(TAMANO, "=w800-h800") else "$url=w800-h800-l90-rj"
+            when {
+                PARAMETROS.containsMatchIn(url) -> url.replace(PARAMETROS, "=w800-h800-l90-rj")
+                TAMANO.containsMatchIn(url) -> url.replace(TAMANO, "=w800-h800")
+                else -> "$url=w800-h800-l90-rj"
+            }
         else -> vid?.let { "https://i.ytimg.com/vi/$it/maxresdefault.jpg" } ?: url
     }
 

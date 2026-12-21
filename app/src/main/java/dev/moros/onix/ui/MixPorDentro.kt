@@ -138,6 +138,8 @@ internal fun MixPorDentro(
     onAddToQueue: () -> Unit,
     onAbrirMix: (Mix) -> Unit,
 ) {
+    // Sin esto, atrás lo atendía la app entera, que seguía creyéndose en el Inicio, y se salía.
+    androidx.activity.compose.BackHandler(onBack = onBack)
     val e = Onix.inicio
     val o = Onix.current
     val tono = remember(mix.id) { tonoDeMix(mix.id) }
