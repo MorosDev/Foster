@@ -385,9 +385,15 @@ internal fun CerrarConPellizco(
     /** Dónde termina, en px dentro de esta caja (que ocupa toda la pantalla), según su tamaño. */
     destino: (ancho: Float, alto: Float) -> androidx.compose.ui.geometry.Rect,
     onCerrar: () -> Unit,
+    /** true mientras el pellizco va encogiendo el reproductor: ya se asoma lo de abajo y debe dibujarse. */
+    onDestapando: (Boolean) -> Unit = {},
     content: @Composable () -> Unit,
 ) {
     val avance = remember { Animatable(0f) }
+    val destapando by androidx.compose.runtime.rememberUpdatedState(onDestapando)
+    LaunchedEffect(Unit) {
+        androidx.compose.runtime.snapshotFlow { avance.value > 0f }.collect { destapando(it) }
+    }
     val alcance = androidx.compose.runtime.rememberCoroutineScope()
     val haptico = androidx.compose.ui.platform.LocalHapticFeedback.current
     val cerrar by androidx.compose.runtime.rememberUpdatedState(onCerrar)

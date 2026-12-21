@@ -10,6 +10,7 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.MediaStore
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.lifecycle.Lifecycle
@@ -524,6 +525,11 @@ fun OnixApp(
     var showPlayer by rememberSaveable { mutableStateOf(false) }
     /** El reproductor grande se abre/cierra por pellizco: sin el deslizar desde abajo. Vuelve a false solo. */
     var transicionSuave by remember { mutableStateOf(false) }
+    // El reproductor grande ya terminó de abrir y nada lo encoge: tapa toda la app. Lo de abajo deja de moverse y de
+    // dibujarse (sigue vivo: al cerrar está donde lo dejaste). Al pellizcar para cerrar ya se asoma, así que vuelve.
+    var reproductorEncima by remember { mutableStateOf(false) }
+    var pellizcoDestapa by remember { mutableStateOf(false) }
+    val reproductorTapa = reproductorEncima && !pellizcoDestapa
     LaunchedEffect(showPlayer) {
         kotlinx.coroutines.delay(700)
         transicionSuave = false
@@ -1401,23 +1407,28 @@ fun OnixApp(
             // pestaña (con la barra de abajo visible); el reproductor grande, encima de todo.
             CompositionLocalProvider(
                 LocalEnPestanas provides true, LocalYaLaTengo provides yaLaTengo, LocalIrABiblioteca provides { irA(Pestana.BIBLIOTECA) },
+                LocalTapado provides reproductorTapa,
                 // Aire al final de las listas: la barra de pestañas flotante + la mini barra (si está) + la barra del sistema.
                 LocalEspacioMini provides (
                     (if (state.song != null && !miniFuera) MedidasMini.espacio else 0.dp) + ALTO_BARRA_PESTANAS +
                         WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
                     ),
             ) {
-                Box(Modifier.fillMaxSize()) {
+                Box(Modifier.fillMaxSize().drawWithContent { if (!reproductorTapa) drawContent() }) {
                     // Atrás desde Explorar o Biblioteca regresa a Inicio (lo de adentro, como la búsqueda o una
                     // playlist abierta, se cierra primero porque registra su propio "atrás" después).
                     BackHandler(enabled = pestana != Pestana.INICIO && abierta == null && mixAbierto == null) { irA(Pestana.INICIO) }
+                    // Una playlist, un mix o un artista abiertos encima tapan la pestaña con fondo sólido desde el primer instante.
+                    val capaEncima = abierta != null || mixAbierto != null || pilaArtistas.isNotEmpty()
+                    val pestanaTapada = reproductorTapa || capaEncima
                     Box(Modifier.fillMaxSize()) {
                         // Cada pestaña recuerda dónde ibas (scroll, búsqueda) al cambiar y regresar.
                         // Cambio instantáneo: el desvanecido dibujaba las dos pestañas a la vez justo al cambiar,
-                        // y eso era lo que se sentía trabado.
-                        run {
+                        // y eso era lo que se sentía trabado. Solo la pestaña se deja de dibujar si está tapada: las
+                        // playlists, mixes y artistas de encima viven en esta misma caja.
+                        Box(Modifier.fillMaxSize().drawWithContent { if (!pestanaTapada) drawContent() }) {
                         val pestanaVista = pestana
-                        CompositionLocalProvider(LocalAlTope provides (alTope[pestanaVista] ?: 0)) {
+                        CompositionLocalProvider(LocalAlTope provides (alTope[pestanaVista] ?: 0), LocalTapado provides pestanaTapada) {
                         estadoPestanas.SaveableStateProvider(pestanaVista.name) {
                         when (pestanaVista) {
                             Pestana.INICIO -> dev.moros.onix.theme.ConLetraInter { InicioOnix(
@@ -2007,6 +2018,11 @@ fun OnixApp(
             enter = if (transicionSuave) androidx.compose.animation.fadeIn(tween(120)) else slideInVertically(tween(320)) { it },
             exit = if (transicionSuave) androidx.compose.animation.fadeOut(tween(160)) else slideOutVertically(tween(260)) { it },
         ) {
+            // Solo cuando ya quedó quieto y entero: mientras sube o baja todavía se ve lo de abajo.
+            val asentado = transition.currentState == androidx.compose.animation.EnterExitState.Visible &&
+                transition.targetState == androidx.compose.animation.EnterExitState.Visible
+            LaunchedEffect(asentado) { reproductorEncima = asentado }
+            DisposableEffect(Unit) { onDispose { reproductorEncima = false; pellizcoDestapa = false } }
             if (paginaSonando != null) {
                 dev.moros.onix.grimorio.ReproductorSello(
                     state = state,
@@ -2025,7 +2041,7 @@ fun OnixApp(
                 )
             } else if (dev.moros.onix.playback.Dj.suena(state.mediaId)) {
                 // Rolo (el DJ): su propio reproductor mientras suena lo que él puso.
-                CerrarConPellizco(state.song, destino = ::destinoMini, onCerrar = { transicionSuave = true; showPlayer = false }) {
+                CerrarConPellizco(state.song, destino = ::destinoMini, onCerrar = { transicionSuave = true; showPlayer = false }, onDestapando = { pellizcoDestapa = it }) {
                     ReproductorRolo(
                         state = state,
                         actions = acciones,
@@ -2033,7 +2049,7 @@ fun OnixApp(
                         onOpcionesCancion = { state.song?.let { menuSong = it } },
                     )
                 }
-            } else CerrarConPellizco(state.song, destino = ::destinoMini, onCerrar = { transicionSuave = true; showPlayer = false }) { ReproductorOnix(
+            } else CerrarConPellizco(state.song, destino = ::destinoMini, onCerrar = { transicionSuave = true; showPlayer = false }, onDestapando = { pellizcoDestapa = it }) { ReproductorOnix(
                 state = state,
                 liked = state.song?.let { s ->
                     if (!s.esRemota) s.id in favoritos

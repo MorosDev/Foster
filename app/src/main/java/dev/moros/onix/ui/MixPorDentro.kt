@@ -94,7 +94,6 @@ import androidx.compose.ui.zIndex
 import dev.moros.onix.data.Avance
 import dev.moros.onix.data.EstiloMix
 import dev.moros.onix.data.Mix
-import dev.moros.onix.data.ModoLigero
 import dev.moros.onix.data.PorQueMix
 import dev.moros.onix.data.Song
 import dev.moros.onix.data.fechaCorta
@@ -597,7 +596,8 @@ private fun ArribaMosaico(mix: Mix, canciones: List<Song>, actual: Song?) {
     val o = Onix.current
     val pool = remember(canciones) { canciones.distinctBy { it.album.ifBlank { it.title } }.ifEmpty { canciones } }
     var vuelta by remember { mutableIntStateOf(0) }
-    LaunchedEffect(pool, ModoLigero.activo) { if (!ModoLigero.activo) while (true) { delay(3000); vuelta++ } }
+    val parado = quieto()
+    LaunchedEffect(pool, parado) { if (!parado) while (true) { delay(3000); vuelta++ } }
     // Lo que muestra cada celda: se recorre de 9 en 9 por el mix; solo cambian las que les toca en esta vuelta.
     val celdas = remember(pool) { mutableStateListOf<Song?>().apply { repeat(9) { add(pool.getOrNull(it % pool.size.coerceAtLeast(1))) } } }
     LaunchedEffect(vuelta) {
@@ -714,7 +714,7 @@ private fun Ondas(activas: Boolean, modifier: Modifier) {
     val e = Onix.inicio
     val fase by cicloInfinito(0f, 1f, infiniteRepeatable(tween(2400, easing = LinearEasing)), "fase")
     // En modo ligero solo queda el aro quieto: tres ondas fijas se verían como un tiro al blanco.
-    val fuerza by animateFloatAsState(if (activas && !ModoLigero.activo) 1f else 0f, tween(600), label = "fuerzaOndas")
+    val fuerza by animateFloatAsState(if (activas && !quieto()) 1f else 0f, tween(600), label = "fuerzaOndas")
     Canvas(modifier) {
         val base = 104.dp.toPx()
         val hasta = size.minDimension / 2
@@ -742,7 +742,7 @@ private fun ArribaDesfile(mix: Mix, canciones: List<Song>, actual: Song?, tocand
     val ida = remember(canciones) { canciones.take(mitad).withIndex().toList() }
     val vuelta = remember(canciones) { canciones.drop(mitad).withIndex().map { IndexedValue(it.index + mitad, it.value) }.ifEmpty { ida } }
     var corrido by remember { mutableFloatStateOf(0f) }
-    val mueve = tocando && !ModoLigero.activo
+    val mueve = tocando && !quieto()
     LaunchedEffect(mueve) {
         if (!mueve) return@LaunchedEffect
         var antes = 0L

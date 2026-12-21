@@ -90,7 +90,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.moros.onix.data.LibraryView
-import dev.moros.onix.data.ModoLigero
 import dev.moros.onix.data.Orden
 import dev.moros.onix.data.Playlist
 import androidx.compose.material.icons.automirrored.filled.Sort
@@ -1065,7 +1064,7 @@ internal fun SongRow(
 internal fun Onda(animada: Boolean, color: Color) {
     val reposo = listOf(0.5f, 0.9f, 0.6f)
     // Quieta (sin pedir cuadros) si no suena o en modo ligero: una lista larga puede traer varias.
-    val alturas = if (!animada || ModoLigero.activo) reposo else {
+    val alturas = if (!animada || quieto()) reposo else {
         val t = rememberInfiniteTransition(label = "onda")
         List(3) { i ->
             val v by t.animateFloat(

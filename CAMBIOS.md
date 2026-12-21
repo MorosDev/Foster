@@ -3,6 +3,11 @@
 Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>` se publica sola como descripción de su
 Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
 
+## 4.18.1 — 21 dic 2026
+- Lo que queda tapado por el reproductor, una playlist o un mix ya no se sigue moviendo ni dibujando a escondidas
+  (el disco del Inicio, las barritas, los mixes). Al regresar está donde lo dejaste. Así el celular gasta menos y
+  lo que sí ves va más fluido. Funciona siempre, con o sin Modo ligero.
+
 ## 4.18.0 — 21 dic 2026
 - En el estudio de Foster Audio puedes activar True Peak para reducir los picos entre muestras. Viene apagado
   para que puedas comparar. Añade unos 2 ms de retardo y protege cada pista por separado.
