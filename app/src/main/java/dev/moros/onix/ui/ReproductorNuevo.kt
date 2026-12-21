@@ -284,7 +284,7 @@ fun ReproductorOnix(
     onAvisoGuia: () -> Unit = {},
     onAvisoCerrar: () -> Unit = {},
     onAvisoReintentar: (() -> Unit)? = null,
-) = ConEstiloDeReproductor { ConLetraInter { ConTonoDeLaPortada(state.song, desfaseLetra(state, enVideo)) {
+) = ConEstiloDeReproductor { ConTonoDeLaPortada(state.song, desfaseLetra(state, enVideo)) {
     MedirCuadros("Reproductor")
     val e = REPRODUCTOR
     val song = state.song
@@ -576,7 +576,7 @@ fun ReproductorOnix(
             }
         }
     }
-} } }
+} }
 
 /** El tono de la portada para las píldoras y la cola (cambia suave con la canción). */
 private val LocalTonoRepro = androidx.compose.runtime.compositionLocalOf { REPRODUCTOR.tonoDe(null) }
@@ -752,7 +752,8 @@ private fun Contenido(
     onAvisoGuia: () -> Unit = {},
     onAvisoCerrar: () -> Unit = {},
     onAvisoReintentar: (() -> Unit)? = null,
-) {
+) = ConLetraInter {
+    // La cola y los bloques de Rolo conservan la tipografía del tema.
     val e = REPRODUCTOR
     val song = state.song
     val densidad = LocalDensity.current
