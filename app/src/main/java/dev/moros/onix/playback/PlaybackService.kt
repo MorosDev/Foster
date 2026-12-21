@@ -140,8 +140,8 @@ class PlaybackService : MediaSessionService() {
         val enPrimerPlano = java.util.concurrent.atomic.AtomicBoolean(principal)
         val fuentes = Fuentes.fabrica(this) { enPrimerPlano.get() }
         // El balance izquierda/derecha va dentro de ExoPlayer (ver Efectos.kt).
-        val balance = Balance()
         val salida = SalidaDeMotor()
+        val balance = Balance(if (principal) 0 else 1, salida)
         val renderers = object : androidx.media3.exoplayer.DefaultRenderersFactory(this) {
             override fun buildAudioSink(
                 context: android.content.Context,
@@ -170,6 +170,7 @@ class PlaybackService : MediaSessionService() {
                 efectos[motor] = efecto
                 salidas[motor] = salida
                 motor.addListener(object : Player.Listener {
+                    override fun onVolumeChanged(volume: Float) { salida.volumen = volume }
                     override fun onAudioSessionIdChanged(audioSessionId: Int) = efecto.nuevaSesion()
                 })
             }
