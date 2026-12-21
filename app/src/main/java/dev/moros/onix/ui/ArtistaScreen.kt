@@ -90,6 +90,7 @@ fun ArtistaScreen(
     suyas: List<Song> = emptyList(),
     onAbrirTuyas: (() -> Unit)? = null,
 ) {
+    MedirCuadros("Artista")
     val o = Onix.current
     val p = o.palette
     val context = LocalContext.current

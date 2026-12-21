@@ -117,13 +117,15 @@ private fun Modifier.fondoConLuz(t: TonoMini): Modifier = drawBehind {
 /** Tres barritas de ecualizador (de mentiras: no escuchan el audio) que bailan mientras suena. En pausa se quedan bajitas. */
 @Composable
 internal fun BarritasSonando(sonando: Boolean, modifier: Modifier = Modifier, alto: Dp = 12.dp) {
-    val ciclo = rememberInfiniteTransition(label = "barritas")
     val ritmos = listOf(900, 600, 750)
+    // En modo ligero se quedan quietas a distintas alturas: siguen diciendo "suena" sin pedir un cuadro tras otro.
+    val quietas = listOf(0.55f, 0.9f, 0.7f)
     val alturas = ritmos.mapIndexed { i, ms ->
-        ciclo.animateFloat(
+        cicloInfinito(
             0.25f, 1f,
             infiniteRepeatable(tween(ms, delayMillis = i * 90, easing = LinearEasing), RepeatMode.Reverse),
             label = "barra$i",
+            quieto = quietas[i],
         )
     }
     val fuerza by animateFloatAsState(if (sonando) 1f else 0f, tween(300), label = "fuerza")

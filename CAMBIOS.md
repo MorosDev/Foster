@@ -3,6 +3,13 @@
 Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>` se publica sola como descripción de su
 Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
 
+## 4.17.0 — 21 dic 2026
+- Nuevo Modo ligero en Ajustes → Apariencia: deja quietas las animaciones que nunca paran (el disco del Inicio, las
+  barritas de lo que suena, Rolo, el anillo del Grimorio, los mixes) y aligera las más pesadas (menos cartas en el
+  Pasillo, letra sin desenfoque, galaxia con menos estrellas). Lo que se mueve al tocar algo sigue animado.
+- En Automático se prende solo con el ahorro de batería, si quitaste las animaciones de Android o si tu celular tiene
+  poca memoria. También puedes dejarlo siempre prendido o nunca.
+
 ## 4.16.1 — 21 dic 2026
 - Al desconectar los audífonos o borrar el perfil en uso vuelven los ajustes anteriores, incluida tu curva manual.
 - Los perfiles nuevos también guardan Volumen bajito y Mezcla para audífonos. El estudio muestra el margen

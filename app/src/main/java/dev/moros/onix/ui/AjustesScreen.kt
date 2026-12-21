@@ -133,6 +133,7 @@ fun AjustesScreen(
     onReleerMusica: () -> Unit = {},
     onDuplicados: () -> Unit = {},
 ) {
+    MedirCuadros("Ajustes")
     val e = Onix.inicio
     val context = LocalContext.current
     val densidad = LocalDensity.current
@@ -153,6 +154,7 @@ fun AjustesScreen(
     val buscables = remember {
         listOf(
             Buscable("Tema", Categoria.APARIENCIA),
+            Buscable("Modo ligero", Categoria.APARIENCIA),
             Buscable("Fundido entre canciones", Categoria.REPRODUCCION),
             Buscable("Automix", Categoria.REPRODUCCION),
             Buscable("Al terminar la cola", Categoria.REPRODUCCION),
@@ -265,7 +267,7 @@ private const val PAGINA_LICENCIA = "licencia:"
 /** Arranca rápido y se asienta suave: la página "llega" en vez de deslizarse pareja. */
 private val SALIDA = androidx.compose.animation.core.CubicBezierEasing(0.2f, 0f, 0f, 1f)
 
-const val VERSION_ONIX = "v4.16.1 · Foster"
+const val VERSION_ONIX = "v4.17.0 · Foster"
 
 private fun nombreEntre(m: EntreCanciones) = when (m) {
     EntreCanciones.CORTE -> "Corte"
@@ -686,6 +688,16 @@ private fun Apariencia(current: OnixTheme, onTema: (String) -> Unit) {
                 }
             }
         }
+    }
+    Sec("Modo ligero")
+    Caja {
+        val context = LocalContext.current
+        val ligero = dev.moros.onix.data.ModoLigero
+        Seg(dev.moros.onix.data.ModoLigero.Preferencia.entries.map { it to it.nombre }, ligero.preferencia) { ligero.elegir(context, it) }
+        NotaA("Deja quietas las animaciones que nunca paran (discos que giran, barritas, luces que respiran) y aligera " +
+            "las más pesadas. Lo que cambia al tocar algo sigue animado. Automático se prende con el ahorro de batería, " +
+            "si quitaste las animaciones de Android o si el celular tiene poca memoria.")
+        NotaA(ligero.motivo?.texto ?: "Ahora está apagado.")
     }
 }
 

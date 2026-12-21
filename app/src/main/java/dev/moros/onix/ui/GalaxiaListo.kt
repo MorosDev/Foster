@@ -57,6 +57,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.withFrameNanos
+import dev.moros.onix.data.ModoLigero
 import dev.moros.onix.R
 import dev.moros.onix.data.Perfil
 import dev.moros.onix.data.inicial
@@ -122,9 +123,11 @@ private fun sale(x: Float) = 1f - (1f - x).pow(3)
 internal fun GalaxiaListo(perfil: Perfil, artistas: List<String>, onEntrar: () -> Unit) {
     val reloj = rememberReloj()
     val giro = remember { Giro() }
-    val puntos = remember {
+    // En modo ligero, menos de la mitad de puntos: la forma de los brazos se sigue viendo.
+    val cuantosPuntos = if (ModoLigero.activo) 360 else 900
+    val puntos = remember(cuantosPuntos) {
         val r = semilla(9)
-        List(900) { i ->
+        List(cuantosPuntos) { i ->
             val d = r().pow(0.7f) * 150f
             Punto(d, d * 0.036f + (i % 2) * PI.toFloat() + (r() - 0.5f) * 0.6f, r())
         }
@@ -136,7 +139,7 @@ internal fun GalaxiaListo(perfil: Perfil, artistas: List<String>, onEntrar: () -
     val f = rememberVectorPainter(ImageVector.vectorResource(R.drawable.foster_f))
     val densidad = LocalDensity.current
     val pintura = remember { android.graphics.Paint().apply { strokeCap = android.graphics.Paint.Cap.SQUARE } }
-    val tandas = remember { Array(10) { FloatArray(puntos.size * 2) } }
+    val tandas = remember(puntos) { Array(10) { FloatArray(puntos.size * 2) } }
     val cuantos = remember { IntArray(10) }
 
     // Inercia: al soltar, la velocidad se apaga y vuelve al paso lento de siempre.

@@ -179,6 +179,7 @@ fun DescubrirScreen(
     /** Reproducir con nombre propio en "Sonando desde" (mix de un momento, Top México). */
     onPlayDesde: (List<Song>, Int, String) -> Unit = { l, i, _ -> onPlay(l, i) },
 ) {
+    MedirCuadros("Explorar")
     val o = Onix.current
     val p = o.palette
     val context = LocalContext.current

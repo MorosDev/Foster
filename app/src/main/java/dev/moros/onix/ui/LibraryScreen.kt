@@ -90,6 +90,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.moros.onix.data.LibraryView
+import dev.moros.onix.data.ModoLigero
 import dev.moros.onix.data.Orden
 import dev.moros.onix.data.Playlist
 import androidx.compose.material.icons.automirrored.filled.Sort
@@ -173,6 +174,7 @@ fun LibraryScreen(
     /** Atrás desde lo que se abrió con [PedidoBiblioteca] (viniendo del Inicio). */
     onVolverAlInicio: () -> Unit = {},
 ) {
+    MedirCuadros("Biblioteca")
     val seleccionando = selection != null
     val o = Onix.current
     val p = o.palette
@@ -1061,16 +1063,19 @@ internal fun SongRow(
 /** Tres barritas que suben y bajan mientras suena la canción. */
 @Composable
 internal fun Onda(animada: Boolean, color: Color) {
-    val t = rememberInfiniteTransition(label = "onda")
     val reposo = listOf(0.5f, 0.9f, 0.6f)
-    val alturas = List(3) { i ->
-        val v by t.animateFloat(
-            initialValue = 0.35f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(tween(420 + i * 130), RepeatMode.Reverse),
-            label = "barra$i",
-        )
-        if (animada) v else reposo[i]
+    // Quieta (sin pedir cuadros) si no suena o en modo ligero: una lista larga puede traer varias.
+    val alturas = if (!animada || ModoLigero.activo) reposo else {
+        val t = rememberInfiniteTransition(label = "onda")
+        List(3) { i ->
+            val v by t.animateFloat(
+                initialValue = 0.35f,
+                targetValue = 1f,
+                animationSpec = infiniteRepeatable(tween(420 + i * 130), RepeatMode.Reverse),
+                label = "barra$i",
+            )
+            v
+        }
     }
     Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
         alturas.forEach { h ->

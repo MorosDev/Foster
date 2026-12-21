@@ -176,6 +176,7 @@ internal fun InicioOnix(
     /** La página del artista (la de internet o, sin conexión, la tuya), como desde la Biblioteca. */
     onAbrirArtista: (String) -> Unit = {},
 ) {
+    MedirCuadros("Inicio")
     val o = Onix.current
     val e = Onix.inicio
     val context = LocalContext.current

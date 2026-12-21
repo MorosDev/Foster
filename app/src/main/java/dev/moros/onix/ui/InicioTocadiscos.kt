@@ -287,8 +287,7 @@ private fun DiscoEnElPlato(
     val e = Onix.inicio
     val pantalla = LocalConfiguration.current.screenWidthDp
     val lado = (pantalla * 0.46f).coerceIn(144f, 200f).dp
-    val giro = rememberInfiniteTransition(label = "disco")
-    val vuelta by giro.animateFloat(0f, 360f, infiniteRepeatable(tween(8000, easing = LinearEasing), RepeatMode.Restart), label = "vuelta")
+    val vuelta by cicloInfinito(0f, 360f, infiniteRepeatable(tween(8000, easing = LinearEasing), RepeatMode.Restart), "vuelta")
     fun desfase() = (estado.currentPage - pagina) + estado.currentPageOffsetFraction
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp).toqueSinOnda(onTocar, onMantener),

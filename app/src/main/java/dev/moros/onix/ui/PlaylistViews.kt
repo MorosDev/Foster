@@ -605,6 +605,7 @@ fun PlaylistScreen(
     onSaltarEnCola: ((Int) -> Unit)? = null,
     redisenada: Boolean = !soloLectura && onPlayDesdeRuleta != null,
 ) {
+    MedirCuadros("Playlist")
     val o = Onix.current
     val p = o.palette
     // Seleccionar varias: null = no se está seleccionando.
