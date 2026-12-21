@@ -24,7 +24,8 @@ JUnit (EPL-1.0) solo se usa en las pruebas y no va dentro de la app.
 
 ## Tipografías
 
-Todas bajo la **SIL Open Font License 1.1**.
+Todas bajo la **SIL Open Font License 1.1**. Las que se eligen en Ajustes → Apariencia → Letra van recortadas al
+alfabeto latino (solo se quitaron letras de otros idiomas; el dibujo no cambia).
 
 | Tipografía | Autores | Nombre reservado |
 |---|---|---|
@@ -36,6 +37,21 @@ Todas bajo la **SIL Open Font License 1.1**.
 | Marcellus | Brian J. Bonislawsky (Astigmatic) | Marcellus |
 | UnifrakturMaguntia | j. 'mach' wust, Peter Wiegel | UnifrakturMaguntia |
 | Unbounded | The Unbounded Project Authors | — |
+| Bricolage Grotesque | The Bricolage Grotesque Project Authors | — |
+| Figtree | The Figtree Project Authors | — |
+| Geist | The Geist Project Authors | — |
+| Onest | The Onest Project Authors | — |
+| Rethink Sans | The Rethink Sans Project Authors | — |
+| Schibsted Grotesk | The Schibsted-Grotesk Project Authors | — |
+| Familjen Grotesk | The Familjen Grotesk Project Authors | — |
+| Plus Jakarta Sans | The Plus Jakarta Sans Project Authors | — |
+| DM Sans | The DM Sans Project Authors | — |
+| Hanken Grotesk | The Hanken Grotesk Project Authors | — |
+| Space Grotesk | The Space Grotesk Project Authors | — |
+| Outfit | The Outfit Project Authors | — |
+| Syne | The Syne Project Authors | — |
+| Fraunces | The Fraunces Project Authors | — |
+| Instrument Serif | The Instrument Serif Project Authors | — |
 
 ## Datos y servicios
 

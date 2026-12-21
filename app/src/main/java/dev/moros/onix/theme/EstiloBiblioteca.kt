@@ -115,11 +115,11 @@ val ResolvedTheme.biblioteca: EstiloBiblioteca
 fun ConEstiloDeBiblioteca(content: @Composable () -> Unit) {
     val actual = Onix.current
     val p = actual.palette
-    val (tema, estilo) = remember(actual) {
+    val letras = LetraFoster.elegidas
+    val (tema, estilo) = remember(actual, letras) {
         if (p.background.luminance() < 0.2f) {
             val e = oscuro()
-            actual.copy(
-                headingFont = Inter, titleFont = Inter, bodyFont = Inter,
+            conLetras(actual, letras).copy(
                 palette = p.copy(
                     // Los colores de Explorar: carbón que deja que manden las portadas.
                     background = Color(0xFF151417),
@@ -134,7 +134,7 @@ fun ConEstiloDeBiblioteca(content: @Composable () -> Unit) {
             ) to e
         } else {
             val e = claro(p)
-            actual.copy(headingFont = Inter, titleFont = Inter, bodyFont = Inter, palette = p.copy(accent = e.principal, onAccent = e.sobrePrincipal)) to e
+            conLetras(actual, letras).copy(palette = p.copy(accent = e.principal, onAccent = e.sobrePrincipal)) to e
         }
     }
     ConTema(tema) { CompositionLocalProvider(LocalEstiloBiblioteca provides estilo) { content() } }

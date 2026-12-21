@@ -154,7 +154,7 @@ fun OnixSheet(
 }
 
 /**
- * Las hojas toman los colores y la letra de las pantallas nuevas (carbón de Explorar e Inter): casi todas salen de
+ * Las hojas toman los colores y la letra de las pantallas nuevas (carbón de Explorar y la letra elegida): casi todas salen de
  * aquí, así que se ven parejas con lo rediseñado sin rehacer cada una. Las del Grimorio conservan sus colores.
  */
 @Composable
@@ -167,13 +167,13 @@ internal val Onix.hoja: dev.moros.onix.theme.ResolvedTheme
 @Composable
 private fun temaNuevo(actual: dev.moros.onix.theme.ResolvedTheme): dev.moros.onix.theme.ResolvedTheme {
     val ini = Onix.inicio
-    return remember(actual, ini) {
+    val letras = dev.moros.onix.theme.LetraFoster.elegidas
+    return remember(actual, ini, letras) {
         val p = actual.palette
         when {
             // El Grimorio pinta sus hojas con fondo transparente y tinta vino: no se toca.
             p.background == androidx.compose.ui.graphics.Color.Transparent -> actual
-            ini.oscuro -> actual.copy(
-                headingFont = dev.moros.onix.theme.Inter, titleFont = dev.moros.onix.theme.Inter, bodyFont = dev.moros.onix.theme.Inter,
+            ini.oscuro -> dev.moros.onix.theme.conLetras(actual, letras).copy(
                 palette = p.copy(
                     background = ini.fondo,
                     surface = ini.tarjeta,
@@ -183,7 +183,7 @@ private fun temaNuevo(actual: dev.moros.onix.theme.ResolvedTheme): dev.moros.oni
                     textSecondary = ini.tenue,
                 ),
             )
-            else -> actual.copy(headingFont = dev.moros.onix.theme.Inter, titleFont = dev.moros.onix.theme.Inter, bodyFont = dev.moros.onix.theme.Inter)
+            else -> dev.moros.onix.theme.conLetras(actual, letras)
         }
     }
 }

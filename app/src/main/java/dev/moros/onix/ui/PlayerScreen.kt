@@ -867,17 +867,23 @@ fun OnixText(
     sombra: androidx.compose.ui.graphics.Shadow? = null,
 ) {
     val o = Onix.current
+    val peso = weight ?: if (title) FontWeight.Medium else FontWeight.Normal
+    // Lo grande y grueso es un título aunque no lo diga: así la letra de títulos que eligió la persona llega a los
+    // encabezados de todas las pantallas sin marcar uno por uno.
+    val deTitulo = fontOverride == null && (title || (size.isSp && size.value >= TITULO_DESDE_SP && peso >= FontWeight.SemiBold))
+    val familia = fontOverride ?: if (deTitulo) o.titleFont else o.bodyFont
+    val tam = if (deTitulo && size.isSp) (size.value * dev.moros.onix.theme.LetraFoster.escalaDe(familia)).sp else size
     Text(
         text = text,
         modifier = modifier,
         maxLines = maxLines,
         overflow = TextOverflow.Ellipsis,
         style = TextStyle(
-            fontFamily = fontOverride ?: if (title) o.titleFont else o.bodyFont,
-            fontWeight = weight ?: if (title) FontWeight.Medium else FontWeight.Normal,
+            fontFamily = familia,
+            fontWeight = peso,
             // Números de ancho fijo: los tiempos no "bailan" al avanzar.
             fontFeatureSettings = if (numerosFijos) "tnum" else null,
-            fontSize = size,
+            fontSize = tam,
             color = color,
             letterSpacing = letterSpacing,
             textAlign = align,
@@ -890,6 +896,9 @@ fun OnixText(
         ),
     )
 }
+
+/** Desde este tamaño (con SemiBold o más) un texto se dibuja con la letra de títulos. */
+private const val TITULO_DESDE_SP = 20f
 
 /** [OnixText] con partes en negritas u otro color (p. ej. las guías de los avisos de fallos). */
 @Composable

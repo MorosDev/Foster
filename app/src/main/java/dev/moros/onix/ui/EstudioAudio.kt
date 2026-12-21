@@ -38,7 +38,6 @@ import dev.moros.onix.data.AjustesEq
 import dev.moros.onix.data.Ecualizador
 import dev.moros.onix.playback.*
 import dev.moros.onix.theme.Onix
-import dev.moros.onix.theme.Inter
 import dev.moros.onix.theme.inicio
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -54,8 +53,9 @@ internal fun EstudioAudio(a: AjustesEq, cerrar: () -> Unit) {
     val context = LocalContext.current
     val base = Onix.current
     val inicio = Onix.inicio
-    val tema = remember(base, inicio) {
-        base.copy(headingFont = Inter, titleFont = Inter, bodyFont = Inter,
+    val letras = dev.moros.onix.theme.LetraFoster.elegidas
+    val tema = remember(base, inicio, letras) {
+        dev.moros.onix.theme.conLetras(base, letras).copy(
             palette = base.palette.copy(background = inicio.fondo, surface = inicio.tarjeta,
                 border = inicio.linea, borderStrong = inicio.tenue, textPrimary = inicio.texto,
                 textSecondary = inicio.tenue))

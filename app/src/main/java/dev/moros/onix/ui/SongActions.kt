@@ -66,7 +66,7 @@ import dev.moros.onix.theme.Onix
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.draw.clip
-import dev.moros.onix.theme.ConLetraInter
+import dev.moros.onix.theme.ConLetraElegida
 import dev.moros.onix.theme.inicio
 
 /** Toque y toque largo, sin la onda gris de Material. */
@@ -150,7 +150,7 @@ fun SongMenuSheet(
             Box(Modifier.padding(vertical = 8.dp).size(width = 40.dp, height = 4.dp).background(e.linea, RoundedCornerShape(2.dp)))
         },
     ) {
-      ConLetraInter {
+      ConLetraElegida {
         val o = Onix.current
         Column(
             Modifier

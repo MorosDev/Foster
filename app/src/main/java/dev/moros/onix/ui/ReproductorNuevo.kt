@@ -121,7 +121,7 @@ import dev.moros.onix.playback.DOBLE_MANTENIDO
 import dev.moros.onix.playback.DOBLE_NO
 import dev.moros.onix.playback.PlayerState
 import dev.moros.onix.theme.ConEstiloDeReproductor
-import dev.moros.onix.theme.ConLetraInter
+import dev.moros.onix.theme.ConLetraElegida
 import dev.moros.onix.theme.Onix
 import dev.moros.onix.theme.REPRODUCTOR
 import dev.moros.onix.theme.tonoDe
@@ -752,7 +752,7 @@ private fun Contenido(
     onAvisoGuia: () -> Unit = {},
     onAvisoCerrar: () -> Unit = {},
     onAvisoReintentar: (() -> Unit)? = null,
-) = ConLetraInter {
+) = ConLetraElegida(reproductor = true) {
     // La cola y los bloques de Rolo conservan la tipografía del tema.
     val e = REPRODUCTOR
     val song = state.song
@@ -1739,7 +1739,7 @@ private fun LineaBajoPortada(lineas: List<Letras.Linea>, onTocar: () -> Unit) {
                         OnixText(
                             lineas.getOrNull(i)?.texto?.ifBlank { "♪" } ?: "♪",
                             size = o.text(18), color = e.tinta, weight = FontWeight.Bold, align = TextAlign.Start,
-                            maxLines = Int.MAX_VALUE, fontOverride = e.fuenteLetra, numerosFijos = false,
+                            maxLines = Int.MAX_VALUE, fontOverride = dev.moros.onix.theme.letraDeCanciones, numerosFijos = false,
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
@@ -1750,7 +1750,7 @@ private fun LineaBajoPortada(lineas: List<Letras.Linea>, onTocar: () -> Unit) {
                     subcompose("siguiente") {
                         OnixText(
                             siguiente, size = o.text(15), color = e.tenue.copy(alpha = 0.7f), align = TextAlign.Start,
-                            maxLines = Int.MAX_VALUE, fontOverride = e.fuenteLetra, numerosFijos = false,
+                            maxLines = Int.MAX_VALUE, fontOverride = dev.moros.onix.theme.letraDeCanciones, numerosFijos = false,
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }.single().measure(limite.copy(minHeight = 0, maxHeight = Constraints.Infinity))
@@ -1952,7 +1952,7 @@ private fun LetraLista(
         ) {
             OnixText(
                 letra.texto, size = (tamano * 0.8f).sp, color = e.tinta, align = TextAlign.Start,
-                maxLines = Int.MAX_VALUE, fontOverride = e.fuenteLetra, numerosFijos = false, modifier = Modifier.fillMaxWidth(),
+                maxLines = Int.MAX_VALUE, fontOverride = dev.moros.onix.theme.letraDeCanciones, numerosFijos = false, modifier = Modifier.fillMaxWidth(),
             )
             Spacer(Modifier.height(16.dp))
             OnixText("Letra sin sincronizar", size = o.text(12), color = e.tenue, align = TextAlign.Start, numerosFijos = false)
@@ -2036,14 +2036,14 @@ private fun VersosSincronizados(
                         l.marcada(if (esta && siguiendo) posicion - desfase else null, e.tinta, l.texto.substringBefore('\n')), size = tamano.sp, color = e.tinta,
                         weight = if (esta) FontWeight.ExtraBold else FontWeight.Bold,
                         align = TextAlign.Start, maxLines = Int.MAX_VALUE,
-                        fontOverride = e.fuenteLetra,
+                        fontOverride = dev.moros.onix.theme.letraDeCanciones,
                     )
                     val debajo = l.texto.substringAfter('\n', "")
                     if (debajo.isNotBlank()) {
                         OnixText(
                             debajo, size = (tamano * 0.8f).sp, color = e.tinta.copy(alpha = 0.85f),
                             align = TextAlign.Start, maxLines = Int.MAX_VALUE,
-                            fontOverride = e.fuenteLetra, numerosFijos = false,
+                            fontOverride = dev.moros.onix.theme.letraDeCanciones, numerosFijos = false,
                         )
                     }
                 }

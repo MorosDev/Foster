@@ -3,6 +3,15 @@
 Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>` se publica sola como descripción de su
 Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
 
+## 4.20.0 — 21 dic 2026
+- Nueva letra para toda la app: Bricolage en los títulos y Figtree en lo demás.
+- Ahora eliges la letra en Ajustes → Apariencia → Letra. Hay combinaciones listas o puedes elegir por partes:
+  títulos, texto, el nombre de la canción en el reproductor y la letra de las canciones. Hay 19 letras.
+  La vista previa se queda arriba mientras bajas y todo cambia al momento; si no te gusta, «Deshacer».
+- El Grimorio y Rolo conservan su propia letra.
+- Playlist «Portada sola»: el resplandor de atrás ya no se ve como un disco gris con orilla.
+- Playlist «A sangre»: se quitó la línea que salía en la orilla izquierda; el color se derrama a todo lo ancho.
+
 ## 4.19.1 — 21 dic 2026
 - Las tarjetas de Rolo en Inicio y Explorar usan la misma letra que su reproductor. Las frases animadas conservan Sora.
 - «A continuación» y la cola vuelven a usar la letra del tema. El reproductor normal conserva Inter.

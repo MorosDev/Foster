@@ -63,6 +63,8 @@ class MainActivity : ComponentActivity() {
         dev.moros.onix.data.Rendimiento.iniciar(applicationContext)
         // Después de Rendimiento: el modo ligero usa su "celular modesto".
         dev.moros.onix.data.ModoLigero.iniciar(applicationContext)
+        // Antes de dibujar nada: si no, la primera pantalla sale un instante con la letra predeterminada.
+        dev.moros.onix.theme.LetraFoster.iniciar(applicationContext)
         // Solo en Lab: cuenta los cuadros trabados por pantalla (Ayuda → Diagnóstico).
         if (BuildConfig.LAB) dev.moros.onix.data.Cuadros.escuchar(this)
         dev.moros.onix.data.ImagenRemota.iniciar(applicationContext)

@@ -29,7 +29,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import dev.moros.onix.theme.BuiltInThemes
-import dev.moros.onix.theme.ConLetraInter
+import dev.moros.onix.theme.ConLetraElegida
 import dev.moros.onix.theme.Onix
 import dev.moros.onix.theme.inicio
 import androidx.compose.ui.draw.clip
@@ -73,7 +73,7 @@ fun MenuSheet(
             Box(Modifier.padding(vertical = 8.dp).size(width = 36.dp, height = 4.dp).background(e.linea, RoundedCornerShape(2.dp)))
         },
     ) {
-        ConLetraInter {
+        ConLetraElegida {
             Column(
                 Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars).verticalScroll(rememberScrollState())
                     .padding(bottom = 16.dp),

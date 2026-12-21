@@ -78,7 +78,7 @@ private fun inter(weight: FontWeight) = Font(
     variationSettings = FontVariation.Settings(FontVariation.weight(weight.weight)),
 )
 
-/** Inter: letra limpia y ordenada para lo nuevo (la Biblioteca). */
+/** Inter: la de las portadas hechas por Foster (y una de las que se pueden elegir). */
 val Inter = FontFamily(
     inter(FontWeight.Normal),
     inter(FontWeight.Medium),
@@ -209,14 +209,6 @@ fun ConColoresDelGrimorio(content: @Composable () -> Unit) {
 }
 
 /** Dibuja [content] con otro tema ya resuelto (p. ej. la Biblioteca con sus colores). */
-/** Todo en Inter (las pantallas del rediseño: Inicio y Biblioteca). Lo que pide otra letra a propósito la sigue usando. */
-@Composable
-fun ConLetraInter(content: @Composable () -> Unit) {
-    val actual = Onix.current
-    val tema = remember(actual) { actual.copy(headingFont = Inter, titleFont = Inter, bodyFont = Inter) }
-    ConTema(tema, content)
-}
-
 @Composable
 fun ConTema(tema: ResolvedTheme, content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalOnix provides tema) { content() }

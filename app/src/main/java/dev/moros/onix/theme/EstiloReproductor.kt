@@ -65,8 +65,6 @@ data class EstiloReproductor(
     /** Barra de tiempo: grosor normal y mientras la arrastras. */
     val barra: Int = 6,
     val barraArrastre: Int = 10,
-    /** Letra de los versos: Sora. */
-    val fuenteLetra: FontFamily = SoraLetra,
     // ── Letra (sp) ──
     val titulo: Int = 26,
     val artista: Int = 16,
