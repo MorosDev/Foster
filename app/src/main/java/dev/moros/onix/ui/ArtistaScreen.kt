@@ -86,7 +86,6 @@ fun ArtistaScreen(
     avancePorClave: Map<String, Avance>,
     onAbrirLista: (ListaYt) -> Unit,
     onAbrirArtista: (InnerTube.ArtistaYt) -> Unit,
-    onVerTodas: (Mix) -> Unit,
     /** Tus canciones de este artista (para "En tu biblioteca"). */
     suyas: List<Song> = emptyList(),
     onAbrirTuyas: (() -> Unit)? = null,
@@ -140,6 +139,7 @@ fun ArtistaScreen(
     remember { dev.moros.onix.data.ArtistasSeguidos.cargar(context) }
     val sigue = dev.moros.onix.data.ArtistasSeguidos.sigue(nombre)
     val radio = pagina?.radio
+    var verTodas by androidx.compose.runtime.saveable.rememberSaveable(clave) { androidx.compose.runtime.mutableStateOf(false) }
 
     Box(Modifier.fillMaxSize().background(p.background).clickableSinOnda {}) {
         LazyColumn(state = listaEstado, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp + LocalEspacioMini.current)) {
@@ -202,7 +202,7 @@ fun ArtistaScreen(
                 if (canciones.size > 5 || cargandoTodas) item(key = "ver-todas") {
                     BotonAncho(
                         if (cargandoTodas) "Ver todas sus canciones · ${canciones.size}…" else "Ver todas sus canciones · ${canciones.size}",
-                    ) { onVerTodas(Mix("rec:$nombre", nombre, "Todas sus canciones", songs)) }
+                    ) { verTodas = true }
                 }
             }
 
@@ -226,6 +226,12 @@ fun ArtistaScreen(
             }
         }
         BarraArtista(nombre, listaEstado, onBack)
+        // Encima de la página del artista: al regresar, la página sigue donde estaba.
+        if (verTodas) TodasSusCanciones(
+            nombre = nombre, canciones = canciones, songs = songs, cargando = cargandoTodas, player = player,
+            sonando = sonando, avancePorClave = avancePorClave, onBack = { verTodas = false },
+            onPlay = onPlay, onMenu = onMenu, onDescargar = onDescargar, onDetenerDescarga = onDetenerDescarga,
+        )
     }
 }
 

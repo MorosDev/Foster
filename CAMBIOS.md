@@ -8,8 +8,9 @@ Release en GitHub (el workflow la recorta por el número de versión), así que 
   botón lo dice.
 - El buscador ya no se mezcla con Explorar: al escribir otra búsqueda no aparecen secciones de Explorar debajo, y al
   salir del buscador Explorar sigue donde lo dejaste (antes quedaba hasta abajo).
-- "Ver todas sus canciones" de un artista y las demás listas que arma Foster se abren con la pantalla nueva de
-  playlist.
+- "Ver todas sus canciones" de un artista abre su propia pantalla: solo la lista completa, ordenada por
+  populares o de la A a la Z, con aleatorio y play.
+- Las demás listas que arma Foster (como las olvidadas) se abren con la pantalla nueva de playlist.
 - Volumen parejo: todas las canciones suenan al mismo volumen, sean tuyas o de internet. Se activa o se quita en
   Ecualizador y funciona aunque Foster Audio esté apagado.
 - Foster Audio puede tener un perfil para cada salida (bocina, audífonos de cable o cada aparato Bluetooth). Se
