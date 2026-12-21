@@ -36,12 +36,13 @@ internal data class OpcionesBusqueda(
     val animar: Boolean = true,
     val sugerir: Boolean = true,
     val historial: Boolean = true,
+    val internet: Boolean = false,
 ) {
     fun guardar(p: SharedPreferences) {
         p.edit().putString("orden", orden.joinToString(",") { it.name })
             .putStringSet("ocultas", ocultas.map { it.name }.toSet()).putInt("tam", tam)
             .putBoolean("destacar", destacar).putBoolean("animar", animar)
-            .putBoolean("sugerir", sugerir).putBoolean("historial", historial).apply()
+            .putBoolean("sugerir", sugerir).putBoolean("historial", historial).putBoolean("internet", internet).apply()
     }
 
     companion object {
@@ -52,7 +53,7 @@ internal data class OpcionesBusqueda(
             return OpcionesBusqueda(
                 (orden + todas).distinct(), todas.filter { it.name in ocultas }.toSet().takeIf { it.size < todas.size }.orEmpty(),
                 p.getInt("tam", 48), p.getBoolean("destacar", true), p.getBoolean("animar", true),
-                p.getBoolean("sugerir", true), p.getBoolean("historial", true),
+                p.getBoolean("sugerir", true), p.getBoolean("historial", true), p.getBoolean("internet", false),
             )
         }
     }
@@ -134,6 +135,8 @@ internal fun AjustarBusqueda(op: OpcionesBusqueda, cambiar: (OpcionesBusqueda) -
                 Marca("Mejor coincidencia", op.destacar) { cambiar(op.copy(destacar = it)) }
                 Marca("Animar filtros", op.animar) { cambiar(op.copy(animar = it)) }
                 Marca("Sugerencias locales", op.sugerir) { cambiar(op.copy(sugerir = it)) }
+                Marca("Sugerencias de internet", op.internet) { cambiar(op.copy(internet = it)) }
+                OnixText("Envía lo escrito a YouTube tras una pausa, a partir de 3 caracteres.", size = o.text(12), color = p.textSecondary, maxLines = 4)
                 Marca("Guardar búsquedas", op.historial) { cambiar(op.copy(historial = it)) }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
