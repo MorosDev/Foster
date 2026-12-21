@@ -9,7 +9,7 @@ import kotlinx.serialization.json.Json
 import kotlin.math.ln
 
 /**
- * El ecualizador de Foster (lo aplica el servicio con el ecualizador de Android; ver playback/Efectos.kt).
+ * El servicio aplica estos ajustes en Android o en el motor propio de Foster.
  * Los presets se definen como una curva en 5 frecuencias de referencia y se adaptan a las bandas que tenga
  * el celular (casi siempre 5, a veces más). Lo que mueves a mano queda como "Tuyo".
  */
@@ -29,6 +29,10 @@ data class AjustesEq(
     val balance: Float = 0f,
     /** Presets que guardaste. */
     val propios: List<PresetEq> = emptyList(),
+    val foster: Boolean = false,
+    val tuyoFoster: List<Float> = emptyList(),
+    val previoDb: Float = 0f,
+    val amplitud: Float = 1f,
 )
 
 /** Las bandas del ecualizador del celular (las publica el servicio al crearlo). */
@@ -41,7 +45,8 @@ data class BandasEq(val frecuenciasHz: List<Int>, val minDb: Float, val maxDb: F
 
 object Ecualizador {
     const val TUYO = "Tuyo"
-    val REFERENCIA = listOf(60, 230, 910, 3600, 14000)
+    val REFERENCIA = dev.moros.onix.playback.CurvaFoster.frecuencias
+    val FOSTER = BandasEq(REFERENCIA, -12f, 12f)
     val PRESETS = listOf(
         PresetEq("Normal", listOf(0f, 0f, 0f, 0f, 0f)),
         PresetEq("Graves", listOf(6f, 4f, 0f, 0f, 0f)),
@@ -92,9 +97,22 @@ object Ecualizador {
         return curva[i] + (curva[i + 1] - curva[i]) * t
     }
 
-    /** Los dB que deben sonar ahora en cada banda del celular. */
-    fun nivelesActuales(a: AjustesEq = _ajustes.value, b: BandasEq = _bandas.value): List<Float> {
-        if (a.preset == TUYO && a.tuyo.size == b.frecuenciasHz.size) return a.tuyo.map { it.coerceIn(b.minDb, b.maxDb) }
+    /** Al cambiar de motor conserva la curva manual del otro, aunque tenga distintas bandas. */
+    fun elegirMotor(a: AjustesEq, foster: Boolean, celular: BandasEq): AjustesEq {
+        val nuevo = a.copy(foster = foster)
+        if (a.preset != TUYO || a.foster == foster) return nuevo
+        return when {
+            foster && a.tuyoFoster.isEmpty() -> nuevo.copy(tuyoFoster = comoPreset(TUYO, a.tuyo, celular).curva)
+            !foster && a.tuyo.isEmpty() && a.tuyoFoster.size == REFERENCIA.size ->
+                nuevo.copy(tuyo = curvaEn(PresetEq(TUYO, a.tuyoFoster), celular))
+            else -> nuevo
+        }
+    }
+
+    /** Los dB de cada banda del motor seleccionado. */
+    fun nivelesActuales(a: AjustesEq = _ajustes.value, b: BandasEq = if (a.foster) FOSTER else _bandas.value): List<Float> {
+        val manual = if (a.foster) a.tuyoFoster else a.tuyo
+        if (a.preset == TUYO && manual.size == b.frecuenciasHz.size) return manual.map { it.coerceIn(b.minDb, b.maxDb) }
         val p = (PRESETS + a.propios).firstOrNull { it.nombre == a.preset } ?: PRESETS.first()
         return curvaEn(p, b).map { it.coerceIn(b.minDb, b.maxDb) }
     }
