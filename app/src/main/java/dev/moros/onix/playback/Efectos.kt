@@ -63,7 +63,7 @@ internal class Efectos(context: Context, private val player: ExoPlayer, private 
             runCatching { eq?.enabled = false }
             runCatching { graves?.enabled = false }
             balance.curva = if (a.activo) CurvaFoster(
-                Ecualizador.nivelesActuales(a), a.previoDb, a.graves, a.amplitud,
+                Ecualizador.nivelesActuales(a), a.previoDb, a.graves, a.amplitud, a.avanzada, a.compensar,
             ) else CurvaFoster.neutra
             return
         }
@@ -106,6 +106,7 @@ internal class Balance : BaseAudioProcessor() {
     @Volatile var valor = 0f
     @Volatile var recorte = 0f
     @Volatile var curva = CurvaFoster.neutra
+    private val origen = Any()
     private var motor: MotorFoster? = null
     private var filtro: GravesAutomix? = null
 
@@ -141,6 +142,7 @@ internal class Balance : BaseAudioProcessor() {
         if (graves == null && b == 0f && dsp == null) {
             salida.put(inputBuffer)
             salida.flip()
+            EspectroFoster.captura?.recibir(origen, salida, inputAudioFormat.sampleRate)
             return
         }
         while (inputBuffer.remaining() >= 4) {
@@ -161,5 +163,6 @@ internal class Balance : BaseAudioProcessor() {
         // Un byte suelto (no debería pasar): se pasa tal cual.
         while (inputBuffer.hasRemaining()) salida.put(inputBuffer.get())
         salida.flip()
+        EspectroFoster.captura?.recibir(origen, salida, inputAudioFormat.sampleRate)
     }
 }
