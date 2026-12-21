@@ -3,6 +3,10 @@
 Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>` se publica sola como descripción de su
 Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
 
+## 4.19.1 — 21 dic 2026
+- Las tarjetas de Rolo en Inicio y Explorar usan la misma letra que su reproductor. Las frases animadas conservan Sora.
+- «A continuación» y la cola vuelven a usar la letra del tema. El reproductor normal conserva Inter.
+
 ## 4.19.0 — 21 dic 2026
 - El reproductor muestra dónde suena tu música. Al cambiar de salida aparece el nombre durante tres segundos.
   En el menú ⋮ puedes elegir si después queda el nombre, solo el icono o si se adapta a la letra y el espacio.

@@ -105,10 +105,12 @@ import dev.moros.onix.data.Song
 import dev.moros.onix.data.TemaRolo
 import dev.moros.onix.data.rememberArtwork
 import dev.moros.onix.playback.Dj
+import dev.moros.onix.theme.ConTema
 import dev.moros.onix.theme.DJ
 import dev.moros.onix.theme.Onix
 import dev.moros.onix.theme.SoraLetra
 import dev.moros.onix.theme.colorDe
+import dev.moros.onix.theme.family
 import kotlinx.coroutines.delay
 
 /*
@@ -375,12 +377,23 @@ private val MUESTRA_EXPLORAR = Dj.Habla(
     "Vamos con esas que tienes guardadas y casi nunca pones.", null, TemaRolo.NUEVAS, cuando = 0L,
 )
 
+/** Las tarjetas usan las fuentes del DJ aunque Inicio y Explorar sustituyan las del tema por Inter. */
+@Composable
+private fun ConLetraDeRolo(content: @Composable () -> Unit) {
+    val actual = Onix.current
+    val tema = remember(actual) {
+        val tipo = actual.source.type
+        actual.copy(titleFont = tipo.titleFont.family(), bodyFont = tipo.bodyFont.family())
+    }
+    ConTema(tema, content)
+}
+
 /**
  * Carta de Explorar, con la cara de Rolo (no la foto del momento): su luz roja de "Fuera de tu radar", sus barras y una
  * frase que se llena como cuando habla.
  */
 @Composable
-internal fun CartaRoloExplorar(modifier: Modifier = Modifier) {
+internal fun CartaRoloExplorar(modifier: Modifier = Modifier) = ConLetraDeRolo {
     val prender = rememberPrender(Dj.Fuente.EXPLORAR)
     val c = DJ.colorDe(TemaRolo.NUEVAS)
     val respira by cicloInfinito(0.75f, 1f, infiniteRepeatable(tween(1200), RepeatMode.Reverse), "respira", quieto = 1f)
@@ -770,8 +783,7 @@ private fun BurbujaRolo(texto: String) {
  * tus artistas encimadas y un play blanco. Prendido, la frase dice lo que suena y el botón es para pedirle algo.
  */
 @Composable
-internal fun CartaRoloNueva(artistas: List<Pair<String, Song?>>, modifier: Modifier = Modifier) {
-    val o = Onix.current
+internal fun CartaRoloNueva(artistas: List<Pair<String, Song?>>, modifier: Modifier = Modifier) = ConLetraDeRolo {
     val prender = rememberPrender(Dj.Fuente.INICIO)
     val prendido = Dj.activo
     val forma = RoundedCornerShape(20.dp)
