@@ -229,6 +229,14 @@ private val FILTRO_COLORES = ColorFilter.colorMatrix(
         timesAssign(ColorMatrix().apply { setToScale(.75f, .75f, .75f, 1f) })
     },
 )
+
+/** Máscara del resplandor de "Portada sola": firme al centro y sin orilla, para que se lea como luz y no como forma. */
+private val BORDE_RESPLANDOR = Brush.radialGradient(
+    0f to Color.Black,
+    .45f to Color.Black.copy(alpha = .7f),
+    .75f to Color.Black.copy(alpha = .22f),
+    1f to Color.Transparent,
+)
 private val FILTRO_NIEBLA = ColorFilter.colorMatrix(
     ColorMatrix().apply {
         setToSaturation(.7f)
@@ -448,7 +456,12 @@ internal fun ArribaPortadaSola(imagen: ImagenArriba, sonando: Boolean, playlist:
                     scaleX = 1.35f + .1f * r
                     scaleY = scaleX
                     alpha = .55f + .25f * r
-                }.clip(CircleShape),
+                    compositingStrategy = CompositingStrategy.Offscreen
+                }.drawWithContent {
+                    // Se apaga hacia la orilla: recortado en círculo, una portada gris se veía como un disco sólido.
+                    drawContent()
+                    drawRect(BORDE_RESPLANDOR, blendMode = BlendMode.DstIn)
+                },
             )
         }
         Relevo(imagen, 820) { img, avance, nueva, _ ->
