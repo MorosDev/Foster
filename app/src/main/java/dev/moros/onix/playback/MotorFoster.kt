@@ -37,12 +37,7 @@ internal class CurvaFoster(
         val eq = RespuestaEq(avanzada ?: CurvaPro(5, frecuencias.mapIndexed { i, hz ->
             BandaPro(hz, nivelesDb.getOrElse(i) { 0f }, 0.85f)
         }))
-        // El realce de volumen bajito se suma al del EQ, así que la reserva se calcula con los dos juntos.
-        if (realce == 0f) eq.margen()
-        else (0..240).maxOf { i ->
-            val hz = 20.0 * 10.0.pow(i / 80.0)
-            eq.db(hz) + realce * Bajito.db(hz)
-        }.coerceAtLeast(0f)
+        eq.margen(realce)
     } else 0f
     val previo = ganancia(seguro(previoDb, 0f, -12f, 0f) - margen)
     val bajo = seguro(graves, 0f, 0f, 1f)

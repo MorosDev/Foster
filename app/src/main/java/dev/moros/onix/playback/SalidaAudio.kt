@@ -18,7 +18,9 @@ internal data class SalidaAudio(val clave: String, val nombre: String, val audif
             val producto = d.productName?.toString()?.trim().orEmpty()
             return when (d.type) {
                 AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, AudioDeviceInfo.TYPE_BLUETOOTH_SCO,
-                AudioDeviceInfo.TYPE_BLE_HEADSET, AudioDeviceInfo.TYPE_BLE_BROADCAST, AudioDeviceInfo.TYPE_HEARING_AID ->
+                AudioDeviceInfo.TYPE_BLE_BROADCAST ->
+                    SalidaAudio("bt:" + producto.ifBlank { "bluetooth" }, producto.ifBlank { "Bluetooth" }, false)
+                AudioDeviceInfo.TYPE_BLE_HEADSET, AudioDeviceInfo.TYPE_HEARING_AID ->
                     SalidaAudio("bt:" + producto.ifBlank { "bluetooth" }, producto.ifBlank { "Bluetooth" }, true)
                 AudioDeviceInfo.TYPE_BLE_SPEAKER ->
                     SalidaAudio("bt:" + producto.ifBlank { "bocina" }, producto.ifBlank { "Bocina Bluetooth" }, false)
@@ -65,41 +67,50 @@ internal object PerfilPorSalida {
     private fun prefs(context: Context) =
         context.applicationContext.getSharedPreferences("ecualizador", Context.MODE_PRIVATE)
 
-    private fun perfilDe(a: AjustesEq, clave: String?) =
-        clave?.let { a.porSalida[it] }?.let { n -> a.perfiles.firstOrNull { it.nombre == n } }
-
-    fun alCambiar(context: Context, anterior: SalidaAudio?, nueva: SalidaAudio) {
-        // Si Foster se cerró con los audífonos puestos y abre con la bocina, la última salida sigue
-        // guardada: así se sabe que hay que regresar a lo de antes.
-        val antes = anterior?.clave ?: prefs(context).getString("ultima_salida", null)
-        prefs(context).edit().putString("ultima_salida", nueva.clave).apply()
-        if (antes == nueva.clave) return
-        Ecualizador.cargar(context)
-        val a = Ecualizador.ajustes.value
-        val habiaPerfil = perfilDe(a, antes) != null
-        val perfil = perfilDe(a, nueva.clave)
-        when {
-            perfil != null -> Ecualizador.cambiar(context) {
-                val respaldo = if (habiaPerfil) it.respaldoSalida ?: it.respaldo() else it.respaldo()
-                it.aplicar(perfil).copy(respaldoSalida = respaldo)
-            }
-            habiaPerfil && a.respaldoSalida != null -> Ecualizador.cambiar(context) {
-                val r = it.respaldoSalida ?: return@cambiar it
-                it.restaurar(r).copy(respaldoSalida = null)
-            }
+    fun cambiarSalida(a: AjustesEq, clave: String, misma: Boolean = false): AjustesEq {
+        val nombre = a.porSalida[clave]
+        val perfil = a.perfiles.firstOrNull { it.nombre.equals(nombre, true) }
+        val respaldo = a.respaldoSalida
+        if (perfil == null) {
+            val limpio = if (nombre == null) a else a.copy(porSalida = a.porSalida - clave)
+            return respaldo?.let { limpio.restaurar(it) } ?: limpio
         }
+        if (misma && respaldo != null) return a
+        // Un perfil antiguo hereda los valores originales, nunca los de la salida intermedia.
+        val base = respaldo?.let { a.restaurar(it) } ?: a
+        return base.aplicar(perfil).copy(respaldoSalida = respaldo ?: a.respaldo())
     }
 
-    /** Desde el estudio: esta salida usa [nombre] (o ninguno). Se aplica en ese momento. */
-    fun asignar(context: Context, salida: SalidaAudio, nombre: String?) = Ecualizador.cambiar(context) { a ->
-        val tenia = perfilDe(a, salida.clave) != null
-        val mapa = if (nombre == null) a.porSalida - salida.clave else a.porSalida + (salida.clave to nombre)
-        val perfil = nombre?.let { n -> a.perfiles.firstOrNull { it.nombre == n } }
-        when {
-            perfil != null -> a.aplicar(perfil).copy(porSalida = mapa,
-                respaldoSalida = if (tenia) a.respaldoSalida ?: a.respaldo() else a.respaldo())
-            tenia && a.respaldoSalida != null -> a.restaurar(a.respaldoSalida).copy(porSalida = mapa, respaldoSalida = null)
-            else -> a.copy(porSalida = mapa)
-        }
+    fun alCambiar(context: Context, anterior: SalidaAudio?, nueva: SalidaAudio) {
+        val antes = anterior?.clave ?: prefs(context).getString("ultima_salida", null)
+        Ecualizador.cargar(context)
+        Ecualizador.cambiar(context) { cambiarSalida(it, nueva.clave, antes == nueva.clave) }
+        prefs(context).edit().putString("ultima_salida", nueva.clave).apply()
+    }
+
+    fun asignar(a: AjustesEq, clave: String, nombre: String?): AjustesEq {
+        val perfil = a.perfiles.firstOrNull { it.nombre.equals(nombre, true) }
+        val mapa = if (perfil == null) a.porSalida - clave else a.porSalida + (clave to perfil.nombre)
+        return cambiarSalida(a.copy(porSalida = mapa), clave)
+    }
+
+    fun asignar(context: Context, salida: SalidaAudio, nombre: String?) = Ecualizador.cambiar(context) {
+        asignar(it, salida.clave, nombre)
+    }
+
+    fun guardar(a: AjustesEq, nombre: String) = a.copy(
+        perfiles = listOf(a.perfil(nombre)) + a.perfiles.filterNot { it.nombre.equals(nombre, true) },
+        porSalida = a.porSalida.mapValues { (_, n) -> if (n.equals(nombre, true)) nombre else n },
+    )
+
+    fun ultimaClave(context: Context) =
+        EstadoSalida.actual.value?.clave ?: prefs(context).getString("ultima_salida", null)
+
+    fun eliminar(a: AjustesEq, nombre: String, clave: String?): AjustesEq {
+        val limpio = a.copy(
+            perfiles = a.perfiles.filterNot { it.nombre.equals(nombre, true) },
+            porSalida = a.porSalida.filterValues { !it.equals(nombre, true) },
+        )
+        return if (clave != null && a.porSalida[clave].equals(nombre, true)) cambiarSalida(limpio, clave) else limpio
     }
 }

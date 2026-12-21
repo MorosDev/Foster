@@ -323,7 +323,14 @@ object Descargador {
             if (titulo == null) titulo = leerTitulo(archivo)
             val entrada = entradasPorId[archivo.nameWithoutExtension.substringAfter('-')]
             if (lista && entrada != null) confirmadas.edit().putString(entrada, uri.toString()).apply()
-            ContentUris.parseId(uri).also { DescargasOnix.anotar(context, it) }
+            ContentUris.parseId(uri).also { id ->
+                DescargasOnix.anotar(context, id)
+                // El nombre viene de %(id)s de yt-dlp. La URL de respaldo puede ser otra grabación.
+                val yt = d.ytId
+                if (!lista && yt != null && archivo.nameWithoutExtension.substringAfter('-') == yt) {
+                    dev.moros.onix.playback.VolumenParejo.vincular(context, id, yt)
+                }
+            }
         }
         dir.deleteRecursively()
         val yaListas = omitidasConfirmadas + ids.size

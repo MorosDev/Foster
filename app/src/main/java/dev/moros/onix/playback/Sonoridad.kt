@@ -61,7 +61,7 @@ internal class PonderacionK(fs: Int) {
  *
  * Se alimenta desde un solo hilo; [lufs] puede leerse desde otro.
  */
-internal class MedidorSonoridad(private val fs: Int) {
+internal class MedidorSonoridad(val fs: Int) {
     private val izq = PonderacionK(fs)
     private val der = PonderacionK(fs)
     private val tramo = (fs / 10).coerceAtLeast(1)

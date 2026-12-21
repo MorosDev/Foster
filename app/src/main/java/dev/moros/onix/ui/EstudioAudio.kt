@@ -81,7 +81,9 @@ internal fun EstudioAudio(a: AjustesEq, cerrar: () -> Unit) {
     var deslizadores by rememberSaveable { mutableStateOf(false) }
     var espectro by rememberSaveable { mutableStateOf(true) }
     val respuesta = remember(curva) { RespuestaEq(curva) }
-    val margen = remember(respuesta) { respuesta.margen() }
+    val nivel by EstadoSalida.bajito.collectAsState()
+    val realce = if (a.bajito) nivel else 0f
+    val margen = remember(respuesta, realce) { respuesta.margen(realce) }
     fun ajustar(guardar: Boolean = true, f: (AjustesEq) -> AjustesEq) =
         Ecualizador.cambiar(context, guardar, f)
     fun guardar() = ajustar { it }
@@ -205,7 +207,7 @@ internal fun EstudioAudio(a: AjustesEq, cerrar: () -> Unit) {
                     }
                     TituloSeccion("SALIDA")
                     Opciones(listOf(false to "Manual", true to "Compensación"), a.compensar) { v -> ajustar { it.copy(compensar = v) } }
-                    NotaEstudio(if (a.compensar) "Margen automático de ${dbTexto(-margen)} por los realces del EQ a 48 kHz. Se suma al ajuste manual."
+                    NotaEstudio(if (a.compensar) "Margen automático de ${dbTexto(-margen)} por EQ y Volumen bajito. Previo manual de ${dbTexto(a.previoDb)}."
                         else "El limitador de picos sigue activo. La compensación reduce la entrada según la curva.")
                     ControlEstudio("Preamplificación", dbTexto(a.previoDb), a.previoDb, -12f..0f,
                         { v -> ajustar(false) { it.copy(previoDb = (v * 10).roundToInt() / 10f) } }, ::guardar)
@@ -235,7 +237,7 @@ private fun EscuchaExtra(a: AjustesEq, actualizar: ((AjustesEq) -> AjustesEq) ->
     val salida by EstadoSalida.actual.collectAsState()
     TituloSeccion("AL ESCUCHAR")
     InterruptorEstudio("Volumen parejo", a.volumenParejo) { v -> actualizar { it.copy(volumenParejo = v) } }
-    NotaEstudio("Todas las canciones suenan al mismo volumen, vengan de tus archivos o de internet. " +
+    NotaEstudio("Reduce las diferencias entre canciones cuando hay una medición disponible. " +
         "Funciona aunque Foster Audio esté apagado.")
     InterruptorEstudio("Volumen bajito", a.bajito) { v -> actualizar { it.copy(bajito = v) } }
     NotaEstudio(when {
@@ -249,7 +251,7 @@ private fun EscuchaExtra(a: AjustesEq, actualizar: ((AjustesEq) -> AjustesEq) ->
         !a.cruce -> "Con audífonos, acerca al centro los graves que suenan de un solo lado, como al oír bocinas. Cansa menos en canciones con el estéreo muy abierto."
         !a.activo -> "Se activa con Foster Audio encendido (B)."
         salida?.audifonos == true -> "Activa en ${salida?.nombre}."
-        else -> "Solo funciona con audífonos (cable, USB o Bluetooth)."
+        else -> "Inactiva. La salida debe identificarse como audífonos."
     })
 }
 
@@ -270,7 +272,7 @@ private fun PerfilPorSalidaEstudio(a: AjustesEq) {
         NotaEstudio("Guarda un perfil arriba para que se ponga solo cada vez que conectes esta salida.")
         return
     }
-    val elegido = a.porSalida[s.clave]?.takeIf { n -> a.perfiles.any { it.nombre == n } }
+    val elegido = a.perfiles.firstOrNull { it.nombre.equals(a.porSalida[s.clave], true) }?.nombre
     NotaEstudio(if (elegido == null) "Elige un perfil y se pondrá solo cada vez que suene por aquí."
         else "Al cambiar a otra salida sin perfil, regresa lo que tenías antes.")
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -279,7 +281,7 @@ private fun PerfilPorSalidaEstudio(a: AjustesEq) {
             BotonEstudio(p.nombre, p.nombre == elegido, { if (p.nombre != elegido) PerfilPorSalida.asignar(context, s, p.nombre) })
         }
     }
-    val otras = a.porSalida.filterKeys { it != s.clave }.filterValues { n -> a.perfiles.any { it.nombre == n } }
+    val otras = a.porSalida.filterKeys { it != s.clave }.filterValues { n -> a.perfiles.any { it.nombre.equals(n, true) } }
     if (otras.isNotEmpty()) NotaEstudio("Otras salidas: " + otras.entries.joinToString(" · ") { (clave, n) ->
         "${nombreDeClave(clave)} → $n"
     })
@@ -350,6 +352,7 @@ private fun ControlEstudio(
 private fun PerfilesEstudio(a: AjustesEq, actualizar: ((AjustesEq) -> AjustesEq) -> Unit, escuchar: () -> Unit) {
     val o = Onix.current
     val p = o.palette
+    val contexto = LocalContext.current
     var nombre by rememberSaveable { mutableStateOf("") }
     var borrar by rememberSaveable { mutableStateOf<String?>(null) }
     TituloSeccion("MIS PERFILES")
@@ -360,7 +363,7 @@ private fun PerfilesEstudio(a: AjustesEq, actualizar: ((AjustesEq) -> AjustesEq)
         val existe = a.perfiles.any { it.nombre.equals(n, true) }
         BotonEstudio(if (existe) "Reemplazar perfil" else "Guardar perfil", true, {
             actualizar { datos ->
-                datos.copy(perfiles = listOf(datos.perfil(n)) + datos.perfiles.filterNot { it.nombre.equals(n, true) })
+                PerfilPorSalida.guardar(datos, n)
             }
             nombre = ""
         })
@@ -370,12 +373,12 @@ private fun PerfilesEstudio(a: AjustesEq, actualizar: ((AjustesEq) -> AjustesEq)
             Column(Modifier.weight(1f).clickableSinOnda { actualizar { it.aplicar(perfil) }; escuchar(); borrar = null }.padding(vertical = 8.dp)) {
                 OnixText(perfil.nombre, size = o.text(15), color = p.textPrimary, weight = FontWeight.SemiBold, maxLines = 2)
                 val tipo = if (perfil.curva.modo == 0) "Paramétrico" else "${perfil.curva.modo} bandas"
-                NotaEstudio(if (a.activo && perfil == a.perfil(perfil.nombre)) "$tipo · En uso" else "$tipo · Aplicar")
+                NotaEstudio(if (a.activo && perfil.copy(bajito = perfil.bajito ?: a.bajito, cruce = perfil.cruce ?: a.cruce) == a.perfil(perfil.nombre)) "$tipo · En uso" else "$tipo · Aplicar")
             }
             if (borrar == perfil.nombre) {
                 BotonEstudio("Cancelar", false, { borrar = null })
                 BotonEstudio("Eliminar", false, {
-                    actualizar { it.copy(perfiles = it.perfiles - perfil) }
+                    actualizar { PerfilPorSalida.eliminar(it, perfil.nombre, PerfilPorSalida.ultimaClave(contexto)) }
                     borrar = null
                 })
             } else BotonEstudio("Borrar", false, { borrar = perfil.nombre })
