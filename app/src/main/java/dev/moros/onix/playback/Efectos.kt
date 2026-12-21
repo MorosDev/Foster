@@ -110,6 +110,13 @@ internal class Balance(private val canal: Int = 0, private val reloj: RelojEspec
     @Volatile var recorte = 0f
     @Volatile var curva = CurvaFoster.neutra
     @Volatile var foster = false
+    /** Cero mantiene el camino tradicional. Con protección, el realce se aplica antes del techo. */
+    @Volatile var realcePcm = 0f
+    private var limitador: LimitadorPicoReal? = null
+    @Volatile var lectura: MedidorSalida? = null
+        private set
+
+    fun reiniciarLectura() { lectura = null }
     private var origen = Any()
     private var escritos = 0L
     private var comparador: ComparadorFoster? = null
@@ -131,6 +138,8 @@ internal class Balance(private val canal: Int = 0, private val reloj: RelojEspec
 
     override fun onFlush() {
         // Saltar o cambiar de pista nunca arrastra las muestras de la pista anterior.
+        limitador = null
+        lectura = null
         origen = Any()
         escritos = 0L
         comparador = if (inputAudioFormat.sampleRate > 0) ComparadorFoster(inputAudioFormat.sampleRate) else null
@@ -139,6 +148,8 @@ internal class Balance(private val canal: Int = 0, private val reloj: RelojEspec
     }
 
     override fun onReset() {
+        limitador = null
+        lectura = null
         comparador = null
         filtro = null
         motor = null
@@ -172,14 +183,27 @@ internal class Balance(private val canal: Int = 0, private val reloj: RelojEspec
         val izq = if (b > 0f) 1f - b else 1f
         val der = if (b < 0f) 1f + b else 1f
         val mono = inputAudioFormat.channelCount == 1
-        val salida = replaceOutputBuffer(inputBuffer.remaining() * if (mono) 2 else 1)
+        val positivo = realcePcm
+        val fs = inputAudioFormat.sampleRate
+        val anterior = limitador
+        val extra = if (positivo == 0f) (anterior?.pendientes ?: 0) * 4 else 0
+        val salida = replaceOutputBuffer(inputBuffer.remaining() * (if (mono) 2 else 1) + extra)
+        if (anterior != null && positivo == 0f) vaciar(anterior, salida)
+        val tp = if (positivo > 0f) anterior ?: LimitadorPicoReal(fs) else null
+        limitador = tp
+        val sesion = LecturaEstudio.sesion
+        val medida = if (sesion != null && LecturaEstudio.principal === this) {
+            lectura?.takeIf { it.sesion === sesion && it.protegida == (tp != null) }
+                ?: MedidorSalida(fs, sesion, tp != null)
+        } else null
+        lectura = medida
         val objetivo = recorte
         val graves = filtro?.takeIf { objetivo > 0f || it.activo }
         val ajuste = curva
         val dsp = motor?.also { it.ajustar(ajuste) }?.takeIf { it.activo }
         val modo = if (foster) EscuchaEstudio.actual else EscuchaEstudio.NORMAL
         val ab = comparador?.takeIf { it.configurar(modo, ajuste.previo, ajuste) }
-        if (!mono && graves == null && b == 0f && dsp == null && ab == null) {
+        if (tp == null && !mono && graves == null && b == 0f && dsp == null && ab == null) {
             salida.put(inputBuffer)
         } else {
             val bytes = if (mono) 2 else 4
@@ -189,21 +213,57 @@ internal class Balance(private val canal: Int = 0, private val reloj: RelojEspec
                 val r = if (mono) l else inputBuffer.short
                 val li = (graves?.procesar(l, 0) ?: l).toFloat()
                 val rd = (graves?.procesar(r, 1) ?: r).toFloat()
-                if (dsp == null && ab == null) {
+                if (tp == null && dsp == null && ab == null) {
                     salida.putShort((li * izq).toInt().toShort())
                     salida.putShort((rd * der).toInt().toShort())
                 } else {
-                    dsp?.procesar(li, rd)
+                    dsp?.procesar(li, rd, tp != null)
                     val fi = (dsp?.izquierda ?: li) * izq
                     val fd = (dsp?.derecha ?: rd) * der
                     ab?.procesar(li, rd, fi, fd)
-                    salida.putShort((ab?.izquierda ?: fi).roundToInt().coerceIn(-32768, 32767).toShort())
-                    salida.putShort((ab?.derecha ?: fd).roundToInt().coerceIn(-32768, 32767).toShort())
+                    val i = ab?.izquierda ?: fi
+                    val d = ab?.derecha ?: fd
+                    if (tp == null) {
+                        salida.escribir(i, d)
+                    } else if (tp.procesar(i * positivo, d * positivo)) {
+                        salida.escribir(tp.izquierda, tp.derecha)
+                        medida?.registrarGanancia(tp.ganancia)
+                    }
                 }
             }
             while (inputBuffer.hasRemaining()) salida.put(inputBuffer.get())
         }
+        entregar(salida, medida)
+    }
+
+    private fun ByteBuffer.escribir(i: Float, d: Float) {
+        putShort(i.roundToInt().coerceIn(-32768, 32767).toShort())
+        putShort(d.roundToInt().coerceIn(-32768, 32767).toShort())
+    }
+
+    private fun vaciar(tp: LimitadorPicoReal, salida: ByteBuffer) {
+        while (tp.pendientes > 0) {
+            if (tp.procesar(0f, 0f, fin = true)) {
+                salida.escribir(tp.izquierda, tp.derecha)
+                lectura?.registrarGanancia(tp.ganancia)
+            }
+        }
+        limitador = null
+    }
+
+    override fun onQueueEndOfStream() {
+        val tp = limitador
+        if (tp != null && tp.pendientes > 0) {
+            val salida = replaceOutputBuffer(tp.pendientes * 4)
+            vaciar(tp, salida)
+            entregar(salida, lectura)
+        }
+        lectura?.terminar()
+    }
+
+    private fun entregar(salida: ByteBuffer, medida: MedidorSalida?) {
         salida.flip()
+        medida?.recibir(salida)
         escritos += salida.remaining() / 4
         EspectroFoster.captura?.recibir(origen, salida, inputAudioFormat.sampleRate, canal, reloj, escritos)
     }

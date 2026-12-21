@@ -221,6 +221,7 @@ internal fun EstudioAudio(a: AjustesEq, cerrar: () -> Unit) {
                         a.balance < 0f -> "Izq. ${(-a.balance * 100).roundToInt()} %"
                         else -> "Der. ${(a.balance * 100).roundToInt()} %"
                     }, a.balance, -1f..1f, { v -> ajustar(false) { it.copy(balance = if (abs(v) < 0.03f) 0f else v) } }, ::guardar)
+                    MedidoresEstudio(a) { cambio -> ajustar(true, cambio) }
                     EscuchaExtra(a) { cambio -> ajustar(true, cambio) }
                     PerfilesEstudio(a, { cambio -> ajustar(true, cambio) }, { original = false })
                     PerfilPorSalidaEstudio(a)
@@ -232,6 +233,39 @@ internal fun EstudioAudio(a: AjustesEq, cerrar: () -> Unit) {
 }
 
 @Composable
+private fun MedidoresEstudio(a: AjustesEq, actualizar: ((AjustesEq) -> AjustesEq) -> Unit) {
+    val sesion = remember { Any() }
+    DisposableEffect(sesion) {
+        LecturaEstudio.sesion = sesion
+        onDispose { if (LecturaEstudio.sesion === sesion) LecturaEstudio.sesion = null }
+    }
+    var niveles by remember { mutableStateOf("") }
+    var picos by remember { mutableStateOf("") }
+    LaunchedEffect(sesion) {
+        fun cifra(v: Double?) = if (v == null || !v.isFinite()) "—" else ((v * 10).roundToInt() / 10.0).toString()
+        while (true) {
+            val m = LecturaEstudio.principal?.lectura?.takeIf { it.sesion === sesion }
+            niveles = "Integrada ${cifra(m?.sonoridad?.lufs())} LUFS · 3 s ${cifra(m?.sonoridad?.corto)} LUFS"
+            val pico = m?.let { 20 * log10(it.pico.toDouble()) }
+            val reduccion = m?.takeIf { it.protegida }?.let { -20 * log10(it.minima.toDouble()) }
+            picos = "Pico máx. ${cifra(pico)} dBTP · Reducción máx. ${cifra(reduccion)} dB"
+            delay(200)
+        }
+    }
+    TituloSeccion("PICOS Y SONORIDAD")
+    InterruptorEstudio("True Peak · 4×", a.picoReal) { v -> actualizar { it.copy(picoReal = v) } }
+    NotaEstudio(when {
+        !a.picoReal -> "Protege de picos entre muestras. Al activarlo añade unos 2 ms de retardo."
+        !a.activo || !a.foster -> "En espera. Enciende Foster Audio para activar la protección."
+        else -> "Objetivo de −1 dBTP con margen de seguridad. Protege A y B por igual."
+    })
+    NotaEstudio(niveles)
+    NotaEstudio(picos)
+    NotaEstudio("Pista principal desde que abriste el estudio o cambiaste de pista, antes del volumen de salida. Cada pista de Automix se limita por separado.")
+    BotonEstudio("Reiniciar medición", false, { LecturaEstudio.principal?.reiniciarLectura() })
+}
+
+@Composable
 private fun EscuchaExtra(a: AjustesEq, actualizar: ((AjustesEq) -> AjustesEq) -> Unit) {
     val bajito by EstadoSalida.bajito.collectAsState()
     val salida by EstadoSalida.actual.collectAsState()
@@ -239,6 +273,13 @@ private fun EscuchaExtra(a: AjustesEq, actualizar: ((AjustesEq) -> AjustesEq) ->
     InterruptorEstudio("Volumen parejo", a.volumenParejo) { v -> actualizar { it.copy(volumenParejo = v) } }
     NotaEstudio("Reduce las diferencias entre canciones cuando hay una medición disponible. " +
         "Funciona aunque Foster Audio esté apagado.")
+    if (a.volumenParejo) {
+        val objetivo = a.objetivoLufs.coerceIn(-20, -12)
+        Opciones(listOf(-20 to "−20", -18 to "−18", -16 to "−16", -14 to "−14", -12 to "−12"), objetivo) { v ->
+            actualizar { it.copy(objetivoLufs = v) }
+        }
+        NotaEstudio("Objetivo de $objetivo LUFS (predeterminado −14). Cada pista puede bajar hasta 12 dB o subir hasta 3 dB.")
+    }
     InterruptorEstudio("Volumen bajito", a.bajito) { v -> actualizar { it.copy(bajito = v) } }
     NotaEstudio(when {
         !a.bajito -> "Con el volumen del celular bajo, realza los graves y agudos que el oído deja de percibir."

@@ -52,6 +52,7 @@ internal class TransicionGanancia(
 internal class GananciaMotor(
     private val motor: ExoPlayer,
     scope: CoroutineScope,
+    private val balance: Balance,
     private val aplicar: (Float) -> Unit,
 ) {
     private var realce: LoudnessEnhancer? = null
@@ -62,9 +63,27 @@ internal class GananciaMotor(
     fun iniciar(db: Float) = transicion.iniciar(db)
     fun ajustar(db: Float) = transicion.ajustar(db)
 
+    private var proteger = false
+    private var decibelios = 0f
+
+    fun protegerPicos(activo: Boolean) {
+        if (proteger == activo) return
+        proteger = activo
+        fijar(decibelios)
+    }
+
     private fun fijar(db: Float) {
+        decibelios = db
         volumen = if (db < 0) 10.0.pow(db / 20.0).toFloat() else 1f
-        runCatching {
+        // Ningún realce de sesión debe volver a elevar el PCM ya protegido.
+        if (proteger) {
+            runCatching { realce?.release() }
+            realce = null
+            balance.realcePcm = if (db > 0f) 10.0.pow(db / 20.0).toFloat() else 1f
+        } else {
+            balance.realcePcm = 0f
+        }
+        if (!proteger) runCatching {
             if (db > 0 && realce == null && motor.audioSessionId != C.AUDIO_SESSION_ID_UNSET) {
                 realce = LoudnessEnhancer(motor.audioSessionId)
             }

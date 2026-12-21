@@ -294,7 +294,7 @@ internal class MotorFoster(frecuencia: Int) {
         }
     }
 
-    fun procesar(l: Float, r: Float) {
+    fun procesar(l: Float, r: Float, picoReal: Boolean = false) {
         if (faltan > 0) avanzar()
         if (!activo) {
             izquierda = l
@@ -353,6 +353,14 @@ internal class MotorFoster(frecuencia: Int) {
             val diferencia = 0.3f * cruce * (cruceD - cruceI)
             i += diferencia
             d -= diferencia
+        }
+
+        // Con anticipación se conserva la señal flotante hasta el limitador final de Balance.
+        if (picoReal) {
+            ganancia = 1f
+            izquierda = i
+            derecha = d
+            return
         }
 
         // Limitador de picos de muestra, enlazado para no mover el centro estéreo.

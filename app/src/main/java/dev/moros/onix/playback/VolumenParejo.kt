@@ -28,9 +28,7 @@ import java.util.concurrent.ConcurrentHashMap
 import kotlin.coroutines.coroutineContext
 
 /**
- * Volumen parejo: cada canción se acerca a [OBJETIVO] LUFS para que no haya brincos de volumen entre
- * una y otra. Es la misma referencia que usa YouTube, así que una canción de internet suena igual
- * que su copia descargada.
+ * Volumen parejo: cada canción se acerca al objetivo elegido sin cambiar la medida guardada.
  *
  * De dónde sale la medida de cada canción:
  * - Tus archivos: se decodifican completos en segundo plano (la que suena y las 2 siguientes).
@@ -39,7 +37,7 @@ import kotlin.coroutines.coroutineContext
  * Solo una descarga verificada puede reutilizar la medida de otra pista.
  */
 internal object VolumenParejo {
-    const val OBJETIVO = -14f
+    private const val REFERENCIA_YOUTUBE = -14f
     /** Subir más de esto en canciones muy bajitas pasaría el limitador de Android y se oiría apretado. */
     private const val MAX_SUBIR = 3f
     private const val MAX_BAJAR = 12f
@@ -101,8 +99,11 @@ internal object VolumenParejo {
     fun gananciaDb(mediaId: String): Float {
         if (!activo) return 0f
         val l = lufs(mediaId) ?: return 0f
-        return (OBJETIVO - l).coerceIn(-MAX_BAJAR, MAX_SUBIR)
+        return correccion(l, Ecualizador.ajustes.value.objetivoLufs)
     }
+
+    fun correccion(lufs: Float, objetivo: Int) =
+        (objetivo.coerceIn(-20, -12) - lufs).coerceIn(-MAX_BAJAR, MAX_SUBIR)
 
     fun anotar(mediaId: String, lufs: Double) {
         if (!lufs.isFinite() || lufs < -60 || lufs > 6) return
@@ -119,7 +120,7 @@ internal object VolumenParejo {
     fun anotarYoutube(ytId: String, perceptual: Double?, relativa: Double?) {
         val id = "yt:$ytId"
         if (medidas.containsKey(id)) return
-        val l = perceptual ?: relativa?.let { it + OBJETIVO } ?: return
+        val l = perceptual ?: relativa?.let { it + REFERENCIA_YOUTUBE } ?: return
         anotar(id, l)
     }
 

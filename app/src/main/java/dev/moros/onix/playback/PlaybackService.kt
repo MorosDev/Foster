@@ -210,13 +210,18 @@ class PlaybackService : MediaSessionService() {
                 efectos[motor] = efecto
                 salidas[motor] = salida
                 balances[motor] = balance
-                val ganancia = GananciaMotor(motor, scope) { volumen ->
+                val ganancia = GananciaMotor(motor, scope, balance) { volumen ->
                     // El cruce y el temporizador aplican su propia envolvente sobre este mismo volumen.
                     if (motor === player && !bajandoVolumen && !automix.mezclando) {
                         motor.volume = volumen * factorFundido * VozRolo.agache
                     }
                 }
                 ganancias[motor] = ganancia
+                if (principal) LecturaEstudio.principal = balance
+                scope.launch {
+                    dev.moros.onix.data.Ecualizador.ajustes.map { it.activo && it.foster && it.picoReal }
+                        .distinctUntilChanged().collect { ganancia.protegerPicos(it) }
+                }
                 motor.addListener(object : Player.Listener {
                     override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                         if (motor !== player) aplicarGanancia(motor)
@@ -241,6 +246,7 @@ class PlaybackService : MediaSessionService() {
         motorPrincipal[saliente]?.set(false)
         motorPrincipal[entrante]?.set(true)
         player = entrante
+        LecturaEstudio.principal = balances[entrante]
         reserva = saliente
         ganancias[saliente]?.iniciar(0f)
 
@@ -461,6 +467,7 @@ class PlaybackService : MediaSessionService() {
                     (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO || reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT)
                 factorFundido = if (entroSola && fundidoMs > 0) 0f else 1f
                 // En la entrega ya está sonando el segundo motor, incluida cualquier transición en curso.
+                balances[player]?.reiniciarLectura()
                 if (escuchadoDuranteCruceMs == null) aplicarGanancia(player)
                 else if (!bajandoVolumen) player.volume = volumenCancion * VozRolo.agache
                 // Temporizador "al terminar esta canción": la siguiente ya no suena.
@@ -491,6 +498,10 @@ class PlaybackService : MediaSessionService() {
             override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) = medirSiguientes()
             override fun onRepeatModeChanged(repeatMode: Int) = medirSiguientes()
         })
+        scope.launch {
+            dev.moros.onix.data.Ecualizador.ajustes.map { it.objetivoLufs }.distinctUntilChanged()
+                .collect { ajustarGananciaSuave(manual = true) }
+        }
         scope.launch { VolumenParejo.version.collect { ajustarGananciaSuave(manual = false) } }
         scope.launch {
             dev.moros.onix.data.Ecualizador.ajustes.map { it.volumenParejo }.distinctUntilChanged().collect {
@@ -1000,6 +1011,7 @@ class PlaybackService : MediaSessionService() {
         scope.cancel()
         session?.release()
         observadores.forEach { player.removeListener(it) }
+        LecturaEstudio.principal = null
         ganancias.values.forEach { it.liberar() }
         VolumenParejo.medirArchivos(applicationContext, emptyList())
         efectos.values.forEach { it.liberar() }
