@@ -1724,7 +1724,6 @@ fun OnixApp(
                                 avancePorClave = avancePorClave,
                                 onAbrirLista = { abrirListaYt(it) },
                                 onAbrirArtista = { otro -> abrirArtistaYt(otro) },
-                                onVerTodas = { mixAbierto = it },
                                 suyas = remember(songs, art.nombre) { cancionesDelArtista(songs.orEmpty(), art.nombre) },
                                 onAbrirTuyas = { abrirArtistaYt(dev.moros.onix.data.InnerTube.ArtistaYt(art.nombre, ARTISTA_LOCAL, null)) },
                             )

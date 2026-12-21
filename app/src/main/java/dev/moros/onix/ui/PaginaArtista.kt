@@ -118,7 +118,7 @@ internal fun AccionesArtista(
 }
 
 @Composable
-private fun BotonGrisArtista(icono: ImageVector, descripcion: String, onClick: (() -> Unit)?) {
+internal fun BotonGrisArtista(icono: ImageVector, descripcion: String, onClick: (() -> Unit)?) {
     val o = Onix.current
     Box(
         Modifier.size(48.dp).clip(CircleShape).background(o.biblioteca.lineaSuave)
