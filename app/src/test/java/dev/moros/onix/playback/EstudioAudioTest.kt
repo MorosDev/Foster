@@ -165,23 +165,47 @@ class EstudioAudioTest {
         for (ganancia in listOf(0.25f, 2f)) {
             val ab = ComparadorFoster(48000)
             val menor = 1000f * min(1f, ganancia)
+            var n = 0
             for (modo in listOf(EscuchaEstudio.B_NIVELADA, EscuchaEstudio.A_NIVELADA,
                 EscuchaEstudio.B_NIVELADA, EscuchaEstudio.ORIGINAL, EscuchaEstudio.NORMAL)) {
                 ab.configurar(modo)
-                repeat(4800) {
-                    ab.procesar(1000f, -1000f, 1000f * ganancia, -1000f * ganancia)
-                    assertTrue(ab.izquierda <= 1000f * max(1f, ganancia) + 0.01f)
+                var pico = 0f
+                repeat(48000) { i ->
+                    val x = (1000 * sin(2 * PI * 1000 * n++ / 48000)).toFloat()
+                    ab.procesar(x, -x, x * ganancia, -x * ganancia)
+                    assertTrue(abs(ab.izquierda) <= 1000f * max(1f, ganancia) + 0.01f)
+                    if (i >= 47040) pico = max(pico, abs(ab.izquierda))
                 }
                 val meta = when (modo) {
                     EscuchaEstudio.NORMAL -> 1000f * ganancia
                     EscuchaEstudio.ORIGINAL -> 1000f
                     else -> menor
                 }
-                assertEquals(meta, ab.izquierda, 0.1f)
-                assertEquals(-meta, ab.derecha, 0.1f)
+                assertEquals(meta, pico, meta * 0.01f)
             }
             assertFalse(ab.configurar(EscuchaEstudio.NORMAL))
         }
+    }
+
+    @Test fun laComparacionSeFijaYNoSigueALaMusica() {
+        val ab = ComparadorFoster(48000)
+        ab.configurar(EscuchaEstudio.B_NIVELADA)
+        fun sonar(segundos: Int, b: Float): Float {
+            var pico = 0f
+            repeat(48000 * segundos) { i ->
+                val x = (1000 * sin(2 * PI * 440 * i / 48000)).toFloat()
+                ab.procesar(x, x, x * b, x * b)
+                if (i >= 48000 * segundos - 960) pico = max(pico, abs(ab.izquierda))
+            }
+            return pico
+        }
+        assertEquals(1000f, sonar(7, 2f), 10f)
+        assertTrue(ab.fija)
+        // La música cambia (B ahora 4 veces más fuerte que A): la ganancia ya no se mueve.
+        assertEquals(2000f, sonar(2, 4f), 20f)
+        // Otra curva: se vuelve a medir.
+        ab.configurar(EscuchaEstudio.B_NIVELADA, 1f, Any())
+        assertEquals(1000f, sonar(7, 4f), 10f)
     }
 
     @Test fun moverUnaBandaEstrechaDeGravesNoCortaElBancoSaliente() {

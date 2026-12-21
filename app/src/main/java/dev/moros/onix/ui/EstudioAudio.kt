@@ -118,7 +118,7 @@ internal fun EstudioAudio(a: AjustesEq, cerrar: () -> Unit) {
                     NotaEstudio(when {
                         !a.activo -> "Foster Audio está apagado. Pulsa B para activarlo."
                         original -> "Escuchas A temporalmente. Al salir volverás a Foster Audio."
-                        igualar -> "Durante la comparación se atenúa la opción más fuerte según el nivel medio de la música."
+                        igualar -> "Mide unos segundos de música y deja fijo el volumen de A y B, para que solo cambie el sonido."
                         else -> "Escuchas cada opción con su volumen real."
                     })
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -219,11 +219,87 @@ internal fun EstudioAudio(a: AjustesEq, cerrar: () -> Unit) {
                         a.balance < 0f -> "Izq. ${(-a.balance * 100).roundToInt()} %"
                         else -> "Der. ${(a.balance * 100).roundToInt()} %"
                     }, a.balance, -1f..1f, { v -> ajustar(false) { it.copy(balance = if (abs(v) < 0.03f) 0f else v) } }, ::guardar)
+                    EscuchaExtra(a) { cambio -> ajustar(true, cambio) }
                     PerfilesEstudio(a, { cambio -> ajustar(true, cambio) }, { original = false })
+                    PerfilPorSalidaEstudio(a)
                     Spacer(Modifier.height(32.dp))
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun EscuchaExtra(a: AjustesEq, actualizar: ((AjustesEq) -> AjustesEq) -> Unit) {
+    val bajito by EstadoSalida.bajito.collectAsState()
+    val salida by EstadoSalida.actual.collectAsState()
+    TituloSeccion("AL ESCUCHAR")
+    InterruptorEstudio("Volumen parejo", a.volumenParejo) { v -> actualizar { it.copy(volumenParejo = v) } }
+    NotaEstudio("Todas las canciones suenan al mismo volumen, vengan de tus archivos o de internet. " +
+        "Funciona aunque Foster Audio esté apagado.")
+    InterruptorEstudio("Volumen bajito", a.bajito) { v -> actualizar { it.copy(bajito = v) } }
+    NotaEstudio(when {
+        !a.bajito -> "Con el volumen del celular bajo, realza los graves y agudos que el oído deja de percibir."
+        !a.activo -> "Se activa con Foster Audio encendido (B)."
+        bajito > 0f -> "Ahora realza ${(bajito * 100).roundToInt()} %. Entre más bajes el volumen, más realza."
+        else -> "Con tu volumen de ahora no hace falta. Empieza a realzar debajo de la mitad."
+    })
+    InterruptorEstudio("Mezcla para audífonos", a.cruce) { v -> actualizar { it.copy(cruce = v) } }
+    NotaEstudio(when {
+        !a.cruce -> "Con audífonos, acerca al centro los graves que suenan de un solo lado, como al oír bocinas. Cansa menos en canciones con el estéreo muy abierto."
+        !a.activo -> "Se activa con Foster Audio encendido (B)."
+        salida?.audifonos == true -> "Activa en ${salida?.nombre}."
+        else -> "Solo funciona con audífonos (cable, USB o Bluetooth)."
+    })
+}
+
+@Composable
+private fun PerfilPorSalidaEstudio(a: AjustesEq) {
+    val context = LocalContext.current
+    val o = Onix.current
+    val salida by EstadoSalida.actual.collectAsState()
+    TituloSeccion("PERFIL POR SALIDA")
+    val s = salida
+    if (s == null) {
+        NotaEstudio("Pon una canción para saber por dónde suena.")
+        return
+    }
+    OnixText("Ahora suena por: ${s.nombre}", size = o.text(14), color = o.palette.textPrimary, weight = FontWeight.SemiBold,
+        align = TextAlign.Start, modifier = Modifier.fillMaxWidth())
+    if (a.perfiles.isEmpty()) {
+        NotaEstudio("Guarda un perfil arriba para que se ponga solo cada vez que conectes esta salida.")
+        return
+    }
+    val elegido = a.porSalida[s.clave]?.takeIf { n -> a.perfiles.any { it.nombre == n } }
+    NotaEstudio(if (elegido == null) "Elige un perfil y se pondrá solo cada vez que suene por aquí."
+        else "Al cambiar a otra salida sin perfil, regresa lo que tenías antes.")
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        BotonEstudio("Ninguno", elegido == null, { if (elegido != null) PerfilPorSalida.asignar(context, s, null) })
+        for (p in a.perfiles) {
+            BotonEstudio(p.nombre, p.nombre == elegido, { if (p.nombre != elegido) PerfilPorSalida.asignar(context, s, p.nombre) })
+        }
+    }
+    val otras = a.porSalida.filterKeys { it != s.clave }.filterValues { n -> a.perfiles.any { it.nombre == n } }
+    if (otras.isNotEmpty()) NotaEstudio("Otras salidas: " + otras.entries.joinToString(" · ") { (clave, n) ->
+        "${nombreDeClave(clave)} → $n"
+    })
+}
+
+private fun nombreDeClave(clave: String) = when {
+    clave == "altavoz" -> "Bocina del celular"
+    clave == "cable" -> "Audífonos de cable"
+    clave == "auricular" -> "Auricular"
+    ':' in clave -> clave.substringAfter(':')
+    else -> clave
+}
+
+@Composable
+private fun InterruptorEstudio(nombre: String, valor: Boolean, cambiar: (Boolean) -> Unit) {
+    val o = Onix.current
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OnixText(nombre, size = o.text(14), color = o.palette.textPrimary, align = TextAlign.Start, modifier = Modifier.weight(1f))
+        BotonEstudio(if (valor) "Activado" else "Desactivado", valor, { cambiar(!valor) })
     }
 }
 

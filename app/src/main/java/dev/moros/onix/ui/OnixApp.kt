@@ -1766,7 +1766,9 @@ fun OnixApp(
                                 canciones = m.canciones.filter { enLinea || !it.esRemota },
                                 player = state,
                                 perfil = perfil,
-                                guardada = false,
+                                // Una lista de internet que ya sigues sale como "Guardada" (con palomita en el botón).
+                                guardada = esListaYt && m.id.startsWith("ytpl:") &&
+                                    todasLasPlaylists.any { it.ytLista == m.id.removePrefix("ytpl:") },
                                 onBack = { mixAbierto = null },
                                 onPlay = { lista, i, aleatorio -> reproducir(lista, i, aleatorio, origen = "mix:${m.id}", nombreDesde = m.nombre) },
                                 sonandoAqui = origenCola == "mix:${m.id}" && state.song != null,

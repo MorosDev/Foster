@@ -87,6 +87,16 @@ fun EcualizadorSheet(onDismiss: () -> Unit) {
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
+            // No depende del motor ni del ecualizador: por eso está aquí afuera.
+            TituloSeccion("VOLUMEN PAREJO")
+            Column(Modifier.padding(horizontal = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Opciones(listOf(true to "Activado", false to "Desactivado"), a.volumenParejo) { v ->
+                    Ecualizador.cambiar(context) { it.copy(volumenParejo = v) }
+                }
+                OnixText("Todas las canciones suenan al mismo volumen, vengan de tus archivos o de internet.",
+                    size = o.text(13), color = p.textSecondary, maxLines = 3, align = TextAlign.Start,
+                    modifier = Modifier.fillMaxWidth())
+            }
             if (a.foster) {
                 Accion("Abrir estudio de Foster Audio") { estudio = true }
                 if (a.avanzada != null) {

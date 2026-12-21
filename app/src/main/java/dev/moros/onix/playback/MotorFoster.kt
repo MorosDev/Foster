@@ -19,6 +19,10 @@ internal class CurvaFoster(
     amplitud: Float,
     avanzada: CurvaPro? = null,
     compensar: Boolean = true,
+    /** 0–1: cuánto realzar graves y agudos porque el volumen del celular está bajo. */
+    bajito: Float = 0f,
+    /** 0–1: mezcla de graves entre lados, solo con audífonos. */
+    cruce: Float = 0f,
 ) {
     private fun seguro(v: Float, normal: Float, min: Float, max: Float) =
         if (v.isFinite()) v.coerceIn(min, max) else normal
@@ -27,9 +31,19 @@ internal class CurvaFoster(
 
     val pro = avanzada?.let { c -> c.copy(puntos = c.puntos.take(31).map { it.acotada() }) }
         ?.takeIf { it.puntos.any { b -> b.activa && b.db != 0f } }
-    private val margen = if (compensar) RespuestaEq(avanzada ?: CurvaPro(5, frecuencias.mapIndexed { i, hz ->
-        BandaPro(hz, nivelesDb.getOrElse(i) { 0f }, 0.85f)
-    })).margen() else 0f
+    val realce = seguro(bajito, 0f, 0f, 1f)
+    val cruce = seguro(cruce, 0f, 0f, 1f)
+    private val margen = if (compensar) {
+        val eq = RespuestaEq(avanzada ?: CurvaPro(5, frecuencias.mapIndexed { i, hz ->
+            BandaPro(hz, nivelesDb.getOrElse(i) { 0f }, 0.85f)
+        }))
+        // El realce de volumen bajito se suma al del EQ, así que la reserva se calcula con los dos juntos.
+        if (realce == 0f) eq.margen()
+        else (0..240).maxOf { i ->
+            val hz = 20.0 * 10.0.pow(i / 80.0)
+            eq.db(hz) + realce * Bajito.db(hz)
+        }.coerceAtLeast(0f)
+    } else 0f
     val previo = ganancia(seguro(previoDb, 0f, -12f, 0f) - margen)
     val bajo = seguro(graves, 0f, 0f, 1f)
     val ancho = seguro(amplitud, 1f, 0f, 2f)
@@ -37,11 +51,29 @@ internal class CurvaFoster(
         if (avanzada != null) 0f else ganancia(seguro(nivelesDb.getOrElse(i) { 0f }, 0f, -12f, 12f)) - 1f
     }
     val clasicas = bandas.any { it != 0f }
-    val plana = pro == null && previo == 1f && bajo == 0f && ancho == 1f && !clasicas
+    val plana = pro == null && previo == 1f && bajo == 0f && ancho == 1f && !clasicas && realce == 0f && cruce == 0f
 
     companion object {
         val frecuencias = listOf(60, 230, 910, 3600, 14000)
         val neutra = CurvaFoster(emptyList(), 0f, 0f, 1f)
+    }
+}
+
+/**
+ * Con el volumen bajo el oído pierde graves mucho antes que medios (curvas de igual sonoridad, ISO 226),
+ * y algo de agudos. A plena intensidad: estantería de +5 dB en 100 Hz y +2 dB en 10 kHz.
+ */
+internal object Bajito {
+    const val GRAVES_HZ = 100.0
+    const val GRAVES_DB = 5.0
+    const val AGUDOS_HZ = 10_000.0
+    const val AGUDOS_DB = 2.0
+
+    /** Respuesta aproximada (estantería de primer orden) para calcular la reserva sin armar filtros. */
+    fun db(hz: Double): Float {
+        val g = GRAVES_DB / (1 + (hz / GRAVES_HZ).pow(2))
+        val a = AGUDOS_DB / (1 + (AGUDOS_HZ / hz).pow(2))
+        return (g + a).toFloat()
     }
 }
 
@@ -114,15 +146,27 @@ internal class MotorFoster(frecuencia: Int) {
 
         companion object {
             // Estantería de graves RBJ, +6 dB a plena intensidad, pendiente S = 1.
-            fun graves(fs: Int): Filtro {
-                val w = 2 * PI * 95 / fs
-                val a = 10.0.pow(6.0 / 40)
+            fun graves(fs: Int, hz: Double = 95.0, db: Double = 6.0): Filtro {
+                val w = 2 * PI * hz / fs
+                val a = 10.0.pow(db / 40)
                 val p = a + 1
                 val m = a - 1
                 val c = cos(w)
                 val b = sqrt(2 * a) * sin(w)
                 return Filtro(a * (p - m * c + b), 2 * a * (m - p * c), a * (p - m * c - b),
                     p + m * c + b, -2 * (m + p * c), p + m * c - b)
+            }
+
+            // Estantería de agudos RBJ, pendiente S = 1.
+            fun agudos(fs: Int, hz: Double, db: Double): Filtro {
+                val w = 2 * PI * min(hz, fs * 0.45) / fs
+                val a = 10.0.pow(db / 40)
+                val p = a + 1
+                val m = a - 1
+                val c = cos(w)
+                val b = sqrt(2 * a) * sin(w)
+                return Filtro(a * (p + m * c + b), -2 * a * (m + p * c), a * (p + m * c - b),
+                    p - m * c + b, 2 * (m - p * c), p - m * c - b)
             }
 
             // En la máxima apertura, 2 × paso alto vale aproximadamente 1 a 150 Hz.
@@ -141,6 +185,14 @@ internal class MotorFoster(frecuencia: Int) {
     private val estanteI = Filtro.graves(frecuencia)
     private val estanteD = Filtro.graves(frecuencia)
     private val lateral = Filtro.lateral(frecuencia)
+    private val bajitoGI = Filtro.graves(frecuencia, Bajito.GRAVES_HZ, Bajito.GRAVES_DB)
+    private val bajitoGD = Filtro.graves(frecuencia, Bajito.GRAVES_HZ, Bajito.GRAVES_DB)
+    private val bajitoAI = Filtro.agudos(frecuencia, Bajito.AGUDOS_HZ, Bajito.AGUDOS_DB)
+    private val bajitoAD = Filtro.agudos(frecuencia, Bajito.AGUDOS_HZ, Bajito.AGUDOS_DB)
+    // Cruce para audífonos: un paso bajo de un polo a 700 Hz; arriba de eso cada oído ya se oye por separado.
+    private val poloCruce = (1.0 - exp(-2.0 * PI * 700.0 / frecuencia)).toFloat()
+    private var cruceI = 0f
+    private var cruceD = 0f
     private val retencion = (frecuencia * 0.035).roundToInt()
     private val suavizado = (1.0 - exp(-1.0 / (0.008 * frecuencia))).toFloat()
     private val pasoBajo = (1.0 - exp(-2.0 * PI * 110.0 / frecuencia)).toFloat()
@@ -152,6 +204,10 @@ internal class MotorFoster(frecuencia: Int) {
     private var previo = 1f
     private var bajo = 0f
     private var ancho = 1f
+    private var realce = 0f
+    private var cruce = 0f
+    private var pasoRealce = 0f
+    private var pasoDeCruce = 0f
     private var pasoPrevio = 0f
     private var pasoGraves = 0f
     private var pasoAncho = 0f
@@ -190,6 +246,8 @@ internal class MotorFoster(frecuencia: Int) {
         pasoPrevio = (curva.previo - previo) / rampa
         pasoGraves = (curva.bajo - bajo) / rampa
         pasoAncho = (curva.ancho - ancho) / rampa
+        pasoRealce = (curva.realce - realce) / rampa
+        pasoDeCruce = (curva.cruce - cruce) / rampa
         for (i in bandas.indices) bandas[i].paso = (curva.bandas[i] - bandas[i].nivel) / rampa
     }
 
@@ -197,6 +255,8 @@ internal class MotorFoster(frecuencia: Int) {
         previo = destino.previo
         bajo = destino.bajo
         ancho = destino.ancho
+        realce = destino.realce
+        cruce = destino.cruce
         clasicas = destino.clasicas
         for (i in bandas.indices) {
             bandas[i].nivel = destino.bandas[i]
@@ -212,6 +272,13 @@ internal class MotorFoster(frecuencia: Int) {
             estanteD.limpiar()
         }
         if (ancho <= 1f) lateral.limpiar()
+        if (realce == 0f) {
+            bajitoGI.limpiar(); bajitoGD.limpiar(); bajitoAI.limpiar(); bajitoAD.limpiar()
+        }
+        if (cruce == 0f) {
+            cruceI = 0f
+            cruceD = 0f
+        }
         if (destino.plana) {
             filtros.limpiar()
             ganancia = 1f
@@ -226,6 +293,8 @@ internal class MotorFoster(frecuencia: Int) {
             previo += pasoPrevio
             bajo += pasoGraves
             ancho += pasoAncho
+            realce += pasoRealce
+            cruce += pasoDeCruce
             if (clasicas) for (banda in bandas) banda.nivel += banda.paso
         }
     }
@@ -266,12 +335,27 @@ internal class MotorFoster(frecuencia: Int) {
             d += refuerzo * (estanteD.aplicar(d) - d)
         }
 
+        if (realce > 0f) {
+            i += realce * (bajitoAI.aplicar(bajitoGI.aplicar(i)) - i)
+            d += realce * (bajitoAD.aplicar(bajitoGD.aplicar(d)) - d)
+        }
+
         // Solo se filtra el lateral al abrir. El centro no cambia, y 100 % sigue
         // siendo el estéreo original. Por debajo de 100 % se puede llegar a mono.
         if (ancho != 1f) {
             val lado = (i - d) * 0.5f
             val diferencia = if (ancho > 1f) (ancho - 1f) * (2f * lateral.aplicar(lado) - lado)
                 else (ancho - 1f) * lado
+            i += diferencia
+            d -= diferencia
+        }
+
+        // Cruce: a cada lado le llega 30 % de la diferencia de graves del otro. Lo que ya está al centro
+        // (igual en los dos) no cambia, solo se acercan los graves tocados de un solo lado.
+        if (cruce > 0f) {
+            cruceI += poloCruce * (i - cruceI)
+            cruceD += poloCruce * (d - cruceD)
+            val diferencia = 0.3f * cruce * (cruceD - cruceI)
             i += diferencia
             d -= diferencia
         }
