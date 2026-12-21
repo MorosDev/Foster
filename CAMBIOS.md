@@ -3,6 +3,12 @@
 Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>` se publica sola como descripción de su
 Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
 
+## 4.13.0 — 21 dic 2026
+- En el ecualizador puedes elegir Foster Audio. Ajusta la amplitud estéreo, desde mono hasta un sonido más amplio.
+- En Avanzado tienes cinco bandas, graves que se adaptan a la canción y preamplificación. El limitador controla los
+  picos de la señal procesada. Esta primera versión funciona con audio estéreo PCM de 16 bits.
+- Android sigue seleccionado al actualizar. Puedes alternar entre los dos motores y conservar la curva manual de cada uno.
+
 ## 4.12.0 — 20 dic 2026
 - Cada estilo de arriba de la playlist se mueve a su manera al cambiar de canción: en A sangre la foto nueva aparece
   acercándose; la Portada sola se inclina y la nueva sube con un rebotito y un resplandor de sus colores que respira;

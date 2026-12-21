@@ -14,10 +14,11 @@ import dev.moros.onix.data.Ecualizador
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import java.nio.ByteBuffer
+import kotlin.math.roundToInt
 
 /**
- * Aplica el ecualizador (bandas + refuerzo de graves, con los efectos de Android sobre la sesión de audio del
- * reproductor) y el balance izquierda/derecha (dentro de ExoPlayer, con [Balance]). Vive en el servicio.
+ * Cada reproductor aplica el motor elegido. [Balance] comparte el paso PCM de Foster y Automix.
+ * El ecualizador y el refuerzo de sesión de Android se desactivan al elegir el motor propio.
  */
 @UnstableApi
 internal class Efectos(context: Context, private val player: ExoPlayer, private val balance: Balance, scope: CoroutineScope) {
@@ -58,11 +59,15 @@ internal class Efectos(context: Context, private val player: ExoPlayer, private 
 
     private fun aplicar(a: AjustesEq) {
         balance.valor = if (a.activo) a.balance.coerceIn(-1f, 1f) else 0f
-        if (!a.activo) {
+        if (!a.activo || a.foster) {
             runCatching { eq?.enabled = false }
             runCatching { graves?.enabled = false }
+            balance.curva = if (a.activo) CurvaFoster(
+                Ecualizador.nivelesActuales(a), a.previoDb, a.graves, a.amplitud,
+            ) else CurvaFoster.neutra
             return
         }
+        balance.curva = CurvaFoster.neutra
         crear()
         eq?.let { e ->
             runCatching {
@@ -100,13 +105,20 @@ internal class Balance : BaseAudioProcessor() {
     /** -1 = todo a la izquierda, 0 = centro, 1 = todo a la derecha. */
     @Volatile var valor = 0f
     @Volatile var recorte = 0f
+    @Volatile var curva = CurvaFoster.neutra
+    private var motor: MotorFoster? = null
     private var filtro: GravesAutomix? = null
 
     override fun onFlush() {
+        // Saltar o cambiar de pista nunca arrastra las muestras de la pista anterior.
+        motor = if (inputAudioFormat.sampleRate > 0) MotorFoster(inputAudioFormat.sampleRate) else null
         filtro = if (inputAudioFormat.sampleRate > 0) GravesAutomix(inputAudioFormat.sampleRate) else null
     }
 
-    override fun onReset() { filtro = null }
+    override fun onReset() {
+        filtro = null
+        motor = null
+    }
 
     override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
         if (inputAudioFormat.encoding != C.ENCODING_PCM_16BIT || inputAudioFormat.channelCount != 2) {
@@ -125,7 +137,8 @@ internal class Balance : BaseAudioProcessor() {
         val salida = replaceOutputBuffer(inputBuffer.remaining())
         val objetivo = recorte
         val graves = filtro?.takeIf { objetivo > 0f || it.activo }
-        if (graves == null && b == 0f) {
+        val dsp = motor?.also { it.ajustar(curva) }?.takeIf { it.activo }
+        if (graves == null && b == 0f && dsp == null) {
             salida.put(inputBuffer)
             salida.flip()
             return
@@ -134,8 +147,16 @@ internal class Balance : BaseAudioProcessor() {
             graves?.avanzar(objetivo)
             val l = inputBuffer.short
             val r = inputBuffer.short
-            salida.putShort(((graves?.procesar(l, 0) ?: l) * izq).toInt().toShort())
-            salida.putShort(((graves?.procesar(r, 1) ?: r) * der).toInt().toShort())
+            val li = graves?.procesar(l, 0) ?: l
+            val rd = graves?.procesar(r, 1) ?: r
+            if (dsp == null) {
+                salida.putShort((li * izq).toInt().toShort())
+                salida.putShort((rd * der).toInt().toShort())
+            } else {
+                dsp.procesar(li.toFloat(), rd.toFloat())
+                salida.putShort((dsp.izquierda * izq).roundToInt().coerceIn(-32768, 32767).toShort())
+                salida.putShort((dsp.derecha * der).roundToInt().coerceIn(-32768, 32767).toShort())
+            }
         }
         // Un byte suelto (no debería pasar): se pasa tal cual.
         while (inputBuffer.hasRemaining()) salida.put(inputBuffer.get())
