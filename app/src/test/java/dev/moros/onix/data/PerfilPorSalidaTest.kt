@@ -3,6 +3,8 @@ package dev.moros.onix.data
 import dev.moros.onix.playback.BandaPro
 import dev.moros.onix.playback.CurvaPro
 import dev.moros.onix.playback.PerfilPorSalida as Salidas
+import dev.moros.onix.playback.SalidaAudio
+import dev.moros.onix.playback.TipoSalida
 import kotlinx.serialization.json.Json
 import org.junit.Assert.*
 import org.junit.Test
@@ -71,5 +73,47 @@ class PerfilPorSalidaTest {
     @Test fun recuperaRespaldoAunqueSeHayaPerdidoLaAsociacion() {
         val a = Salidas.asignar(original, "A", "Cascos").copy(perfiles = emptyList())
         assertEquals(original.copy(perfiles = emptyList()), Salidas.cambiarSalida(a, "A", misma = true))
+    }
+
+    @Test fun bluetoothGenericoNoActivaLaMezclaHastaIdentificarAudifonos() {
+        val bt = SalidaAudio("bt:A", "A")
+        val base = original.copy(cruce = true)
+        assertNull(bt.tipo(base))
+        val a = bt.elegir(base, TipoSalida.AUDIFONOS)
+        assertEquals(TipoSalida.AUDIFONOS, bt.tipo(a))
+        assertNull(SalidaAudio("bt:B", "B").tipo(a))
+        assertEquals(base, bt.elegir(a, null))
+    }
+
+    @Test fun corregirYVolverAAutomaticoConservaElTipoDetectado() {
+        val cable = SalidaAudio("cable", "Cable", TipoSalida.AUDIFONOS)
+        val coche = cable.elegir(original, TipoSalida.AUTOMOVIL)
+        val leido = Json.decodeFromString(AjustesEq.serializer(), Json.encodeToString(AjustesEq.serializer(), coche))
+        assertEquals(TipoSalida.AUTOMOVIL, cable.tipo(leido))
+        assertEquals(TipoSalida.AUDIFONOS, cable.tipo(cable.elegir(leido, null)))
+        assertEquals(TipoSalida.AUDIFONOS, cable.tipo(original.copy(tipoPorSalida = mapOf("cable" to "desconocido"))))
+        val celular = SalidaAudio("altavoz", "Celular", TipoSalida.BOCINA)
+        assertEquals(original, celular.elegir(original, TipoSalida.AUDIFONOS))
+    }
+
+    @Test fun olvidarUnaSalidaRestauraElSonidoYRespetaLasDemas() {
+        val bt = SalidaAudio("bt:A", "A")
+        val base = original.copy(porSalida = mapOf("cable" to "Cable"), tipoPorSalida = mapOf("bt:B" to "BOCINA"))
+        val elegido = bt.elegir(Salidas.asignar(base, bt.clave, "Cascos"), TipoSalida.AUDIFONOS)
+        val temporal = elegido.copy(salidaTemporal = bt.clave)
+        assertEquals(-8f, temporal.previoDb)
+        assertEquals(temporal, Salidas.cambiarSalida(temporal, bt.clave, misma = true))
+        assertEquals(base, temporal.sinSalidaTemporal())
+        assertEquals(base, Salidas.cambiarSalida(temporal, "altavoz"))
+        assertEquals(Salidas.cambiarSalida(base, "cable"), Salidas.cambiarSalida(temporal, "cable"))
+        assertEquals(elegido, temporal.copy(salidaTemporal = null).sinSalidaTemporal())
+    }
+
+    @Test fun unPerfilElegidoDespuesDeDesactivarRecordarTampocoSeGuarda() {
+        val temporal = original.copy(salidaTemporal = "bt:A")
+        val elegido = Salidas.asignar(temporal, "bt:A", "Cascos")
+        val guardado = Json.encodeToString(AjustesEq.serializer(), elegido.sinSalidaTemporal())
+        assertEquals(original, Json.decodeFromString(AjustesEq.serializer(), guardado))
+        assertEquals(temporal, Salidas.asignar(elegido, "bt:A", null))
     }
 }
