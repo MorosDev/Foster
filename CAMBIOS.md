@@ -3,6 +3,13 @@
 Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>` se publica sola como descripción de su
 Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
 
+## 4.18.0 — 21 dic 2026
+- En el estudio de Foster Audio puedes activar True Peak para reducir los picos entre muestras. Viene apagado
+  para que puedas comparar. Añade unos 2 ms de retardo y protege cada pista por separado.
+- El estudio muestra el pico real estimado, la reducción máxima, la sonoridad integrada y la de los últimos
+  tres segundos de la pista principal. Puedes reiniciar la medición.
+- Volumen parejo permite elegir un objetivo entre −20 y −12 LUFS. Si no lo cambias, se mantiene en −14.
+
 ## 4.17.0 — 21 dic 2026
 - Nuevo Modo ligero en Ajustes → Apariencia: deja quietas las animaciones que nunca paran (el disco del Inicio, las
   barritas de lo que suena, Rolo, el anillo del Grimorio, los mixes) y aligera las más pesadas (menos cartas en el

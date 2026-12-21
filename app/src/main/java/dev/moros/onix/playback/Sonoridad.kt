@@ -66,9 +66,13 @@ internal class MedidorSonoridad(val fs: Int) {
     private val der = PonderacionK(fs)
     private val tramo = (fs / 10).coerceAtLeast(1)
     private val tramos = DoubleArray(4)
+    private val ultimos = DoubleArray(30)
+    @Volatile var corto = Double.NaN
+        private set
     private var suma = 0.0
     private var enTramo = 0
     private var llenos = 0
+    @Volatile private var version = 0L
     private val cuentas = IntArray(CAJAS)
     private val energias = DoubleArray(CAJAS)
     @Volatile var muestras = 0L
@@ -83,6 +87,11 @@ internal class MedidorSonoridad(val fs: Int) {
         suma += a * a + b * b
         muestras++
         if (++enTramo < tramo) return
+        ultimos[llenos % 30] = suma
+        if (llenos >= 29) {
+            val promedio = ultimos.sum() / (30 * tramo)
+            corto = if (promedio > 0.0) -0.691 + 10 * log10(promedio) else Double.NaN
+        }
         tramos[llenos % 4] = suma
         llenos++
         suma = 0.0
@@ -93,13 +102,24 @@ internal class MedidorSonoridad(val fs: Int) {
         val db = -0.691 + 10 * log10(z)
         if (db <= -70.0) return
         val caja = ((db + 70.0) * 10).roundToInt().coerceIn(0, CAJAS - 1)
-        synchronized(cuentas) {
-            cuentas[caja]++
-            energias[caja] += z
-        }
+        version++
+        cuentas[caja]++
+        energias[caja] += z
+        version++
     }
 
-    fun lufs(): Double? = synchronized(cuentas) {
+    // El único escritor nunca espera al estudio. Un cambio cada 100 ms como máximo.
+    fun lufs(): Double? {
+        for (intento in 1..3) {
+            val antes = version
+            if (antes % 2L != 0L) continue
+            val valor = integrada()
+            if (antes == version) return valor
+        }
+        return null
+    }
+
+    private fun integrada(): Double? {
         var n = 0
         var e = 0.0
         for (i in 0 until CAJAS) { n += cuentas[i]; e += energias[i] }
@@ -109,7 +129,7 @@ internal class MedidorSonoridad(val fs: Int) {
         n = 0
         e = 0.0
         for (i in desde until CAJAS) { n += cuentas[i]; e += energias[i] }
-        if (n == 0) null else -0.691 + 10 * log10(e / n)
+        return if (n == 0) null else -0.691 + 10 * log10(e / n)
     }
 
     private companion object {

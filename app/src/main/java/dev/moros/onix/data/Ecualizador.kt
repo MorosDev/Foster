@@ -53,6 +53,8 @@ data class AjustesEq(
     val perfiles: List<PerfilFoster> = emptyList(),
     /** Acerca cada canción al mismo volumen. Funciona con cualquier motor, incluso con el ecualizador apagado. */
     val volumenParejo: Boolean = true,
+    val objetivoLufs: Int = -14,
+    val picoReal: Boolean = false,
     /** Con el volumen del celular bajo, realza graves y agudos que el oído deja de percibir. */
     val bajito: Boolean = true,
     /** Con audífonos, pasa un poco de los graves de cada lado al otro, como al oír bocinas. */
