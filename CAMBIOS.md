@@ -3,6 +3,23 @@
 Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>` se publica sola como descripción de su
 Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
 
+## 4.14.0 — 21 dic 2026
+- Búsqueda nueva, todo hacia abajo: arriba el mejor resultado en una tarjeta (el artista si lo escribiste casi completo,
+  si no la canción), luego tus descargadas que coinciden, canciones, artistas, álbumes y playlists en cuadrícula, y
+  videos.
+- Las categorías van en píldoras con cuántas hay y se quedan arriba al bajar. Dentro de una categoría se cargan más
+  solas al llegar al final, hasta "Son todas".
+- Mientras escribes, en gris sale lo que te falta de algo que ya buscaste. Solo se usa si lo tocas o deslizas la
+  barra a la derecha: Buscar busca exactamente lo que escribiste.
+- Las versiones de una canción (remix, en vivo, cover…) se juntan en un "+N" que se abre. Las descargadas llevan una
+  flechita verde.
+- Personalizar la búsqueda: vista compacta, normal o amplia, orden y categorías visibles, tus canciones primero,
+  sugerencias, historial y animaciones.
+- Búsquedas recientes que se quitan una por una y "Abriste hace poco".
+- Si no sale nada: "¿Quisiste decir…?" y buscar solo en tus canciones.
+- Las playlists de internet ya no salen con la portada negra.
+- Arreglado: atrás dentro de un mix del Inicio sacaba de la app.
+
 ## 4.13.0 — 21 dic 2026
 - En el ecualizador puedes elegir Foster Audio. Ajusta la amplitud estéreo, desde mono hasta un sonido más amplio.
 - En Avanzado tienes cinco bandas, graves que se adaptan a la canción y preamplificación. El limitador controla los

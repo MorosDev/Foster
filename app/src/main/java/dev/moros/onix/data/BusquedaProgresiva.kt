@@ -251,3 +251,94 @@ internal class SugerenciasRed(private val reloj: () -> Long) {
         }
     }
 }
+
+/** Lo que va en la tarjeta grande de arriba de "Todo". */
+internal sealed interface MejorResultado {
+    data class Artista(val artista: InnerTube.ArtistaYt) : MejorResultado
+    data class Cancion(val cancion: Recomendacion) : MejorResultado
+}
+
+/**
+ * El artista solo si lo escribiste casi completo (al menos 3 letras y la mitad de su nombre, o la búsqueda
+ * entera es él): escribir "pe" no debe tapar las canciones con Peso Pluma. Si no, la canción que más se parece.
+ */
+internal fun ResultadosBusqueda.mejorResultado(texto: String): MejorResultado? {
+    val q = palabras(texto)
+    if (q.isEmpty()) return null
+    artistas.firstOrNull { a ->
+        val n = palabras(a.nombre)
+        n == q || (n.startsWith(q) && q.length >= 3 && q.length * 2 >= n.length)
+    }?.let { return MejorResultado.Artista(it) }
+    val pistas = canciones.ifEmpty { videos }.ifEmpty { otros }
+    val mejor = pistas.take(6).maxByOrNull { puntuacionBusqueda(texto, it.titulo, it.artista) } ?: return null
+    return MejorResultado.Cancion(mejor)
+}
+
+/** Una canción con sus otras versiones (remix, en vivo, de otro que la canta…), en el orden de la búsqueda. */
+internal data class ConVersiones(val principal: Recomendacion, val versiones: List<Recomendacion>)
+
+private val entreParentesis = Regex("""\([^)]*\)|\[[^]]*]""")
+
+/** El título sin lo que dice qué versión es: "Ella Baila Sola (En Vivo)" y "Ella Baila Sola - Remix" quedan igual. */
+internal fun tituloBase(titulo: String): String =
+    palabras(titulo.replace(entreParentesis, " ").substringBefore(" - ").substringBefore(" – ")).ifEmpty { palabras(titulo) }
+
+/**
+ * Junta las versiones de una misma canción. Dos títulos iguales de artistas distintos solo se juntan si una
+ * de las dos dice qué versión es: "Rosa" de dos artistas que no tienen nada que ver siguen siendo dos.
+ */
+internal fun agruparVersiones(lista: List<Recomendacion>): List<ConVersiones> {
+    val grupos = mutableListOf<Pair<Recomendacion, MutableList<Recomendacion>>>()
+    for (c in lista) {
+        val base = tituloBase(c.titulo)
+        val artista = palabras(artistaPrincipal(c.artista))
+        val etiqueta = versionBusqueda(c.titulo) != null
+        val grupo = grupos.firstOrNull { (p, _) ->
+            tituloBase(p.titulo) == base &&
+                (palabras(artistaPrincipal(p.artista)) == artista || etiqueta || versionBusqueda(p.titulo) != null)
+        }
+        if (grupo == null) grupos += c to mutableListOf() else grupo.second += c
+    }
+    return grupos.map { (p, v) -> ConVersiones(p, v) }
+}
+
+/**
+ * El "texto fantasma" de la barra: lo que falta de tu búsqueda reciente más nueva que empieza igual que lo
+ * escrito. Solo sale de TU historial (nada viaja a internet) y nunca se usa al darle Buscar: solo si lo tocas.
+ */
+internal fun restoFantasma(escrito: String, recientes: List<String>): String? {
+    if (escrito.isBlank()) return null
+    val r = recientes.firstOrNull { it.length > escrito.length && it.startsWith(escrito, ignoreCase = true) } ?: return null
+    return r.substring(escrito.length)
+}
+
+/** ¿El texto lleva todas las palabras de la búsqueda (sin acentos ni mayúsculas)? */
+internal fun coincideBusqueda(texto: String, busqueda: String): Boolean {
+    val t = palabras(texto)
+    return palabras(busqueda).split(' ').filter { it.isNotEmpty() }.let { ps -> ps.isNotEmpty() && ps.all { it in t } }
+}
+
+/** Distancia de edición (para "¿Quisiste decir…?"), con tope para no gastar en textos largos. */
+private fun distancia(a: String, b: String): Int {
+    if (kotlin.math.abs(a.length - b.length) > 2) return 3
+    var previa = IntArray(b.length + 1) { it }
+    for (i in 1..a.length) {
+        val fila = IntArray(b.length + 1)
+        fila[0] = i
+        for (j in 1..b.length) {
+            fila[j] = minOf(previa[j] + 1, fila[j - 1] + 1, previa[j - 1] + if (a[i - 1] == b[j - 1]) 0 else 1)
+        }
+        previa = fila
+    }
+    return previa[b.length]
+}
+
+/** Un nombre de los tuyos que se escribe casi igual (hasta 2 letras de diferencia), para "¿Quisiste decir…?". */
+internal fun quisisteDecir(busqueda: String, nombres: Sequence<String>): String? {
+    val q = palabras(busqueda)
+    if (q.length < 4) return null
+    return nombres.map { it.trim() }.filter { it.isNotEmpty() }
+        .map { it to distancia(q, palabras(it)) }
+        .filter { it.second in 1..2 }
+        .minByOrNull { it.second }?.first
+}

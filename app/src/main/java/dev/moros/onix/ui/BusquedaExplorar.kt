@@ -43,7 +43,12 @@ internal data class BusquedaExplorar(
     val cargando: GrupoBusqueda?,
     val aviso: Pair<GrupoBusqueda, String>?,
     val ampliar: (GrupoBusqueda) -> Unit,
-)
+    /** Cuántas hay ya traídas de cada categoría (aunque aún no se vean) y si YouTube tiene más páginas. */
+    val totales: Map<GrupoBusqueda, Int> = emptyMap(),
+    val masPaginas: Set<GrupoBusqueda> = emptySet(),
+) {
+    fun total(g: GrupoBusqueda): String = "${totales[g] ?: 0}" + if (g in masPaginas) "+" else ""
+}
 
 @Composable
 internal fun recordarBusqueda(texto: String?, intento: Int): BusquedaExplorar {
@@ -72,7 +77,9 @@ internal fun recordarBusqueda(texto: String?, intento: Int): BusquedaExplorar {
         }
         val visibles = remember(paginas) { paginas.datos.visibles(paginas.limites) }
         val conMas = if (terminada) GrupoBusqueda.entries.filter { paginas.hayMas(it) }.toSet() else emptySet()
-        BusquedaExplorar(visibles, terminada, conMas, cargando, aviso) { grupo ->
+        val totales = remember(paginas) { GrupoBusqueda.entries.associateWith { paginas.datos.cantidad(it) } }
+        val masPaginas = if (terminada) paginas.datos.paginas.keys else emptySet()
+        BusquedaExplorar(visibles, terminada, conMas, cargando, aviso, totales = totales, masPaginas = masPaginas, ampliar = { grupo ->
             if (cargando == null && grupo in conMas && activo) {
                 cargando = grupo
                 aviso = null
@@ -100,7 +107,7 @@ internal fun recordarBusqueda(texto: String?, intento: Int): BusquedaExplorar {
                     }
                 }
             }
-        }
+        })
     }
 }
 
@@ -143,25 +150,3 @@ internal enum class RadioExplorar { EN_VIVO, DE_ARTISTAS }
 
 internal fun LazyListScope.seccionRadio(tipo: RadioExplorar, contenido: @Composable () -> Unit) =
     itemSuave(key = tipo.name, contenido = contenido)
-
-@Composable
-internal fun MasDeBusqueda(busqueda: BusquedaExplorar, grupo: GrupoBusqueda) {
-    val o = Onix.current
-    val p = o.palette
-    val aviso = busqueda.aviso?.takeIf { it.first == grupo }?.second
-    Column(Modifier.fillMaxWidth()) {
-        if (aviso != null) OnixText(aviso, size = o.text(13), color = p.textSecondary, maxLines = 3,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp))
-        if (grupo in busqueda.conMas) {
-            val accion = if (busqueda.cargando == null) Modifier.clickableSinOnda { busqueda.ampliar(grupo) } else Modifier
-            val texto = when {
-                busqueda.cargando == grupo -> "Cargando…"
-                busqueda.resultados.cantidad(grupo) == 0 -> "Buscar en ${grupo.titulo}"
-                grupo == GrupoBusqueda.OTROS -> "Ver más resultados"
-                else -> "Ver más ${grupo.titulo.lowercase()}"
-            }
-            OnixText(texto, size = o.text(14), color = if (busqueda.cargando == null) p.textPrimary else p.textSecondary,
-                modifier = Modifier.fillMaxWidth().then(accion).padding(16.dp))
-        }
-    }
-}

@@ -1,32 +1,35 @@
 package dev.moros.onix.ui
 
 import android.content.SharedPreferences
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Checkbox
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import dev.moros.onix.data.GrupoBusqueda
-import dev.moros.onix.data.ResultadosBusqueda
-import dev.moros.onix.data.cantidad
 import dev.moros.onix.theme.Onix
+import dev.moros.onix.theme.inicio
+
+/** Qué tan apretados van los resultados: alto de cada renglón, lado de la portada y columnas de la cuadrícula. */
+internal enum class VistaBusqueda(val nombre: String, val tam: Int, val alto: Int, val columnas: Int) {
+    COMPACTA("Compacta", 40, 48, 3), NORMAL("Normal", 48, 64, 2), AMPLIA("Amplia", 64, 80, 2);
+
+    companion object {
+        fun de(tam: Int) = entries.firstOrNull { it.tam == tam } ?: NORMAL
+    }
+}
 
 internal data class OpcionesBusqueda(
     val orden: List<GrupoBusqueda> = GrupoBusqueda.entries.toList(),
@@ -37,12 +40,17 @@ internal data class OpcionesBusqueda(
     val sugerir: Boolean = true,
     val historial: Boolean = true,
     val internet: Boolean = false,
+    /** Las que ya tienes descargadas salen arriba, en "En tu biblioteca". */
+    val tuyasPrimero: Boolean = true,
 ) {
+    val vista: VistaBusqueda get() = VistaBusqueda.de(tam)
+
     fun guardar(p: SharedPreferences) {
         p.edit().putString("orden", orden.joinToString(",") { it.name })
             .putStringSet("ocultas", ocultas.map { it.name }.toSet()).putInt("tam", tam)
             .putBoolean("destacar", destacar).putBoolean("animar", animar)
-            .putBoolean("sugerir", sugerir).putBoolean("historial", historial).putBoolean("internet", internet).apply()
+            .putBoolean("sugerir", sugerir).putBoolean("historial", historial).putBoolean("internet", internet)
+            .putBoolean("tuyas_primero", tuyasPrimero).apply()
     }
 
     companion object {
@@ -52,107 +60,82 @@ internal data class OpcionesBusqueda(
             val ocultas = p.getStringSet("ocultas", emptySet()).orEmpty()
             return OpcionesBusqueda(
                 (orden + todas).distinct(), todas.filter { it.name in ocultas }.toSet().takeIf { it.size < todas.size }.orEmpty(),
-                p.getInt("tam", 48), p.getBoolean("destacar", true), p.getBoolean("animar", true),
+                VistaBusqueda.de(p.getInt("tam", 48)).tam, p.getBoolean("destacar", true), p.getBoolean("animar", true),
                 p.getBoolean("sugerir", true), p.getBoolean("historial", true), p.getBoolean("internet", false),
+                p.getBoolean("tuyas_primero", true),
             )
         }
     }
 }
 
+/** Personalizar la búsqueda: cómo se ve, qué categorías y en qué orden, y qué hace mientras escribes. */
 @Composable
-private fun OpcionFiltro(texto: String, activa: Boolean, animar: Boolean, elegir: () -> Unit) {
+internal fun HojaPersonalizarBusqueda(op: OpcionesBusqueda, cambiar: (OpcionesBusqueda) -> Unit, cerrar: () -> Unit) {
     val o = Onix.current
-    val p = o.palette
-    val fondo by animateColorAsState(if (activa) p.textPrimary else p.surface, tween(if (animar) 160 else 0), label = "filtro")
-    val tinta by animateColorAsState(if (activa) p.background else p.textPrimary, tween(if (animar) 160 else 0), label = "textoFiltro")
-    Box(Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(16.dp)).background(fondo)
-        .semantics { selected = activa }.clickable(onClick = elegir).padding(horizontal = 16.dp, vertical = 8.dp),
-        contentAlignment = Alignment.Center) {
-        OnixText(texto, size = o.text(13), color = tinta, weight = FontWeight.Medium)
-    }
-}
-
-@Composable
-internal fun FiltrosBusqueda(
-    r: ResultadosBusqueda, opciones: OpcionesBusqueda, filtro: GrupoBusqueda?,
-    elegir: (GrupoBusqueda?) -> Unit, ajustar: () -> Unit,
-) {
-    val o = Onix.current
-    Column {
-        LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            item { OpcionFiltro("Todo", filtro == null, opciones.animar) { elegir(null) } }
-            items(opciones.orden, key = { it.name }) { g ->
-                val n = r.cantidad(g)
-                OpcionFiltro(if (n > 0) "${g.titulo} · $n" else g.titulo, filtro == g, opciones.animar) { elegir(g) }
+    val e = Onix.inicio
+    OnixSheet(onDismiss = cerrar) {
+        Column(Modifier.fillMaxWidth().heightIn(max = 640.dp).verticalScroll(rememberScrollState())) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                OnixText("Personalizar búsqueda", size = o.text(20), color = e.texto, weight = FontWeight.Bold,
+                    align = TextAlign.Start, numerosFijos = false, modifier = Modifier.weight(1f))
+                OnixText("Restablecer", size = o.text(13), color = e.tenue, weight = FontWeight.SemiBold,
+                    modifier = Modifier.clickableSinOnda { cambiar(OpcionesBusqueda()) }.padding(8.dp))
             }
-        }
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            OnixText("En esta búsqueda", size = o.text(12), color = o.palette.textSecondary)
-            Spacer(Modifier.weight(1f))
-            OnixText("Personalizar", size = o.text(13), color = o.palette.textPrimary, weight = FontWeight.SemiBold,
-                modifier = Modifier.clickable(onClick = ajustar).padding(vertical = 12.dp))
-        }
-    }
-}
-
-@Composable
-internal fun AjustarBusqueda(op: OpcionesBusqueda, cambiar: (OpcionesBusqueda) -> Unit, cerrar: () -> Unit) {
-    val o = Onix.current
-    val p = o.palette
-    Dialog(onDismissRequest = cerrar) {
-        Column(Modifier.fillMaxWidth().heightIn(max = 640.dp).background(p.background, RoundedCornerShape(24.dp)).padding(16.dp)) {
-            OnixText("Personalizar búsqueda", size = o.text(19), color = p.textPrimary, weight = FontWeight.SemiBold)
-            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
-                OnixText("Secciones de Todo", size = o.text(14), color = p.textSecondary, modifier = Modifier.padding(top = 16.dp))
-                op.orden.forEachIndexed { i, g ->
-                    val visible = g !in op.ocultas
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(visible, { mostrar ->
-                            cambiar(op.copy(ocultas = if (mostrar) op.ocultas - g else op.ocultas + g))
-                        }, enabled = !visible || op.ocultas.size < op.orden.size - 1,
-                            modifier = Modifier.semantics { contentDescription = g.titulo })
-                        OnixText(g.titulo, size = o.text(14), color = p.textPrimary, modifier = Modifier.weight(1f))
-                        for (paso in listOf(-1, 1)) {
-                            val destino = i + paso
-                            val descripcion = (if (paso < 0) "Subir " else "Bajar ") + g.titulo
-                            Box(Modifier.size(48.dp).semantics { contentDescription = descripcion }
-                                .clickable(enabled = destino in op.orden.indices) {
+            TituloSeccion("Vista")
+            Box(Modifier.padding(horizontal = 8.dp)) {
+                Seg(VistaBusqueda.entries.map { it to it.nombre }, op.vista) { cambiar(op.copy(tam = it.tam)) }
+            }
+            TituloSeccion("Categorías de Todo")
+            op.orden.forEachIndexed { i, g ->
+                val visible = g !in op.ocultas
+                // Al menos una tiene que quedar a la vista.
+                val puedeOcultar = !visible || op.ocultas.size < op.orden.size - 1
+                Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    OnixText(g.titulo, size = o.text(15), color = if (visible) e.texto else e.tenue, weight = FontWeight.SemiBold,
+                        align = TextAlign.Start, numerosFijos = false, modifier = Modifier.weight(1f))
+                    for ((paso, icono) in listOf(-1 to Icons.Filled.KeyboardArrowUp, 1 to Icons.Filled.KeyboardArrowDown)) {
+                        val destino = i + paso
+                        val puede = destino in op.orden.indices
+                        Box(Modifier.size(40.dp).clip(CircleShape).alpha(if (puede) 1f else 0.25f)
+                            .clickableSinOnda {
+                                if (puede) {
                                     val lista = op.orden.toMutableList()
                                     lista.add(destino, lista.removeAt(i))
                                     cambiar(op.copy(orden = lista))
-                                }, contentAlignment = Alignment.Center) {
-                                if (destino in op.orden.indices) OnixText(if (paso < 0) "↑" else "↓", size = o.text(20), color = p.textPrimary)
-                            }
+                                }
+                            }, contentAlignment = Alignment.Center) {
+                            Icon(icono, if (paso < 0) "Subir ${g.titulo}" else "Bajar ${g.titulo}", tint = e.texto, modifier = Modifier.size(24.dp))
+                        }
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Box(Modifier.alpha(if (puedeOcultar) 1f else 0.4f)) {
+                        Palanca(visible) { mostrar ->
+                            if (puedeOcultar) cambiar(op.copy(ocultas = if (mostrar) op.ocultas - g else op.ocultas + g))
                         }
                     }
                 }
-                OnixText("Vista y portadas", size = o.text(14), color = p.textSecondary)
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(vertical = 8.dp)) {
-                    items(listOf(40 to "Compacta", 48 to "Normal", 64 to "Amplia")) { (tam, nombre) ->
-                        OpcionFiltro(nombre, op.tam == tam, op.animar) { cambiar(op.copy(tam = tam)) }
-                    }
-                }
-                Marca("Mejor coincidencia", op.destacar) { cambiar(op.copy(destacar = it)) }
-                Marca("Animar filtros", op.animar) { cambiar(op.copy(animar = it)) }
-                Marca("Sugerencias locales", op.sugerir) { cambiar(op.copy(sugerir = it)) }
-                Marca("Sugerencias de internet", op.internet) { cambiar(op.copy(internet = it)) }
-                OnixText("Envía lo escrito a YouTube tras una pausa, a partir de 3 caracteres.", size = o.text(12), color = p.textSecondary, maxLines = 4)
-                Marca("Guardar búsquedas", op.historial) { cambiar(op.copy(historial = it)) }
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                OnixText("Restablecer", size = o.text(14), color = p.textSecondary, modifier = Modifier.clickable { cambiar(OpcionesBusqueda()) }.padding(8.dp))
-                OnixText("Listo", size = o.text(15), color = p.textPrimary, modifier = Modifier.clickable(onClick = cerrar).padding(8.dp))
+            TituloSeccion("Mientras buscas")
+            Column(Modifier.padding(horizontal = 8.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Interruptor("Tus canciones primero", "Las que ya descargaste salen arriba", op.tuyasPrimero) { cambiar(op.copy(tuyasPrimero = it)) }
+                Interruptor("Sugerencias mientras escribes", "De tu historial y tus canciones", op.sugerir) { cambiar(op.copy(sugerir = it)) }
+                Interruptor("Guardar lo que buscas", "Para el historial y el texto gris que completa", op.historial) { cambiar(op.copy(historial = it)) }
+                Interruptor("Sugerencias de internet", "Manda lo que escribes a YouTube (a partir de 3 letras, tras una pausa)", op.internet) { cambiar(op.copy(internet = it)) }
+                Interruptor("Animaciones", null, op.animar) { cambiar(op.copy(animar = it)) }
             }
+            Spacer(Modifier.height(16.dp))
         }
     }
 }
 
+/** El interruptor de [Interruptor] sin texto (para los renglones de categorías). */
 @Composable
-private fun Marca(texto: String, activa: Boolean, cambiar: (Boolean) -> Unit) {
-    val o = Onix.current
-    Row(Modifier.fillMaxWidth().clickable { cambiar(!activa) }.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-        Checkbox(activa, null)
-        Spacer(Modifier.width(16.dp))
-        OnixText(texto, size = o.text(14), color = o.palette.textPrimary)
+private fun Palanca(prendido: Boolean, onCambiar: (Boolean) -> Unit) {
+    val e = Onix.inicio
+    val fondo = if (prendido) VERDE else androidx.compose.ui.graphics.Color(0xFF3A3940)
+    val x = androidx.compose.animation.core.animateDpAsState(if (prendido) 20.dp else 0.dp, label = "palanca").value
+    Box(Modifier.size(width = 48.dp, height = 28.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp))
+        .background(fondo).clickableSinOnda { onCambiar(!prendido) }.padding(3.dp)) {
+        Box(Modifier.offset(x = x).size(22.dp).clip(CircleShape).background(e.texto))
     }
 }
