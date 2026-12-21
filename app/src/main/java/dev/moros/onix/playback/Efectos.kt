@@ -158,7 +158,8 @@ internal class Balance(private val canal: Int = 0, private val reloj: RelojEspec
         // replaceOutputBuffer(0) puede devolver el propio EMPTY_BUFFER de entrada.
         if (!inputBuffer.hasRemaining()) return
         if (medir) {
-            val m = medidor ?: MedidorSonoridad(inputAudioFormat.sampleRate).also { medidor = it }
+            val m = medidor?.takeIf { it.fs == inputAudioFormat.sampleRate }
+                ?: MedidorSonoridad(inputAudioFormat.sampleRate).also { medidor = it }
             val paso = if (inputAudioFormat.channelCount == 1) 2 else 4
             var k = inputBuffer.position()
             while (k + paso <= inputBuffer.limit()) {

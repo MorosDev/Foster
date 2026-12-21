@@ -3,6 +3,13 @@
 Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>` se publica sola como descripción de su
 Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
 
+## 4.16.1 — 21 dic 2026
+- Al desconectar los audífonos o borrar el perfil en uso vuelven los ajustes anteriores, incluida tu curva manual.
+- Los perfiles nuevos también guardan Volumen bajito y Mezcla para audífonos. El estudio muestra el margen
+  conjunto del ecualizador y Volumen bajito. La mezcla se queda apagada en salidas Bluetooth sin identificar.
+- Puedes cambiar Volumen parejo en cualquier momento de la canción. Cada grabación conserva su propia medición
+  aunque coincidan el título y el artista. El análisis en segundo plano sigue la cola actual.
+
 ## 4.16.0 — 21 dic 2026
 - Las playlists de internet se guardan desde el botón de su cabecera, sin descargarlas. Si ya la sigues, el
   botón lo dice.

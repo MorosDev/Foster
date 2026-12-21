@@ -27,6 +27,8 @@ data class PerfilFoster(
     val graves: Float,
     val balance: Float,
     val compensar: Boolean,
+    val bajito: Boolean? = null,
+    val cruce: Boolean? = null,
 )
 
 @Serializable
@@ -69,21 +71,35 @@ data class AjustesEq(
         copy(avanzada = null, preset = Ecualizador.TUYO, tuyoFoster = c.puntos.map { it.db })
     else copy(avanzada = c)
 
-    fun perfil(nombre: String) = PerfilFoster(nombre, curvaFoster(), previoDb, amplitud, graves, balance, compensar)
+    fun perfil(nombre: String) = PerfilFoster(nombre, curvaFoster(), previoDb, amplitud, graves, balance, compensar, bajito, cruce)
 
     fun aplicar(p: PerfilFoster): AjustesEq = conCurva(p.curva).copy(
         foster = true, activo = true, previoDb = p.previoDb, amplitud = p.amplitud,
         graves = p.graves, balance = p.balance, compensar = p.compensar,
+        bajito = p.bajito ?: bajito, cruce = p.cruce ?: cruce,
     )
 
-    fun respaldo() = RespaldoSalida(perfil("respaldo"), activo, foster, preset)
+    fun respaldo() = RespaldoSalida(perfil("respaldo"), activo, foster, preset, tuyo, tuyoFoster, avanzada)
 
-    fun restaurar(r: RespaldoSalida): AjustesEq =
-        aplicar(r.perfil).copy(activo = r.activo, foster = r.foster, preset = r.preset)
+    fun restaurar(r: RespaldoSalida): AjustesEq {
+        val base = aplicar(r.perfil)
+        return base.copy(
+            activo = r.activo, foster = r.foster, preset = r.preset,
+            tuyo = r.tuyo ?: tuyo,
+            // Los respaldos antiguos solo guardaban la curva audible.
+            tuyoFoster = r.tuyoFoster ?: if (r.preset == Ecualizador.TUYO) base.tuyoFoster else tuyoFoster,
+            avanzada = if (r.tuyoFoster == null) base.avanzada else r.avanzada,
+            respaldoSalida = null,
+        )
+    }
 }
 
 @Serializable
-data class RespaldoSalida(val perfil: PerfilFoster, val activo: Boolean, val foster: Boolean, val preset: String)
+data class RespaldoSalida(
+    val perfil: PerfilFoster, val activo: Boolean, val foster: Boolean, val preset: String,
+    val tuyo: List<Float>? = null, val tuyoFoster: List<Float>? = null, val avanzada: CurvaPro? = null,
+)
+
 
 /** Las bandas del ecualizador del celular (las publica el servicio al crearlo). */
 data class BandasEq(val frecuenciasHz: List<Int>, val minDb: Float, val maxDb: Float) {

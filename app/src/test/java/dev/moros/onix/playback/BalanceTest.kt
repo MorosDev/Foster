@@ -147,4 +147,18 @@ class BalanceTest {
         assertEquals(base.tuyo, restaurado.tuyo)
         assertEquals(5, restaurado.conCurva(CurvaPro.crear(5)).curvaFoster().puntos.size)
     }
+
+    @Test fun alCambiarFrecuenciaSeIniciaOtraMedicion() {
+        val balance = Balance()
+        balance.tomarMedida(true)
+        for (fs in listOf(44100, 48000, 96000)) {
+            balance.configure(AudioProcessor.AudioFormat(fs, 2, C.ENCODING_PCM_16BIT))
+            balance.flush()
+            balance.queueInput(ByteBuffer.allocateDirect(40).order(ByteOrder.nativeOrder()))
+            balance.output
+        }
+        val medida = balance.tomarMedida(false)!!
+        assertEquals(96000, medida.fs)
+        assertEquals(10L, medida.muestras)
+    }
 }

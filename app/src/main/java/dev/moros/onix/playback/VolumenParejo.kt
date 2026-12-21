@@ -8,8 +8,6 @@ import android.media.MediaFormat
 import android.net.Uri
 import android.os.SystemClock
 import dev.moros.onix.data.Ecualizador
-import dev.moros.onix.data.artistaPrincipal
-import dev.moros.onix.data.normalTexto
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -38,7 +36,7 @@ import kotlin.coroutines.coroutineContext
  * - Tus archivos: se decodifican completos en segundo plano (la que suena y las 2 siguientes).
  * - Internet: YouTube manda la sonoridad junto con el link; si la fuente no la trae, se mide mientras
  *   suena y se aplica la próxima vez.
- * Se guarda por id y por título + artista principal, para que la copia bajada use la medida de la de internet.
+ * Solo una descarga verificada puede reutilizar la medida de otra pista.
  */
 internal object VolumenParejo {
     const val OBJETIVO = -14f
@@ -48,7 +46,7 @@ internal object VolumenParejo {
 
     private val json = Json { ignoreUnknownKeys = true }
     private val medidas = ConcurrentHashMap<String, Float>()
-    private val claveDeId = ConcurrentHashMap<String, String>()
+    private val origenes = ConcurrentHashMap<String, String>()
     private val _version = MutableStateFlow(0)
     /** Sube cada vez que llega una medida nueva. */
     val version: StateFlow<Int> = _version
@@ -62,43 +60,47 @@ internal object VolumenParejo {
     }.asCoroutineDispatcher()
     private var archivo: File? = null
     private var guardado: Job? = null
-    private val pendientes = ArrayDeque<Pair<String, Uri>>()
-    private val midiendo = mutableSetOf<String>()
-    private var trabajo: Job? = null
+    private var lectura: Job? = null
+    private val trabajos = mutableMapOf<String, Job>()
 
     val activo: Boolean get() = Ecualizador.ajustes.value.volumenParejo
 
+    @Synchronized
     fun iniciar(context: Context) {
         if (archivo != null) return
         val f = File(context.applicationContext.filesDir, "sonoridad.json")
         archivo = f
-        scope.launch {
+        lectura = scope.launch {
             runCatching {
-                if (f.exists()) medidas.putAll(json.decodeFromString(MapSerializer(String.serializer(), Float.serializer()), f.readText()))
+                if (f.exists()) {
+                    val previas = json.decodeFromString(MapSerializer(String.serializer(), Float.serializer()), f.readText())
+                    previas.forEach { (id, valor) -> medidas.putIfAbsent(id, valor) }
+                }
+                val vinculos = File(f.parentFile, "origenesSonoridad.json")
+                if (vinculos.exists()) {
+                    json.decodeFromString(MapSerializer(String.serializer(), String.serializer()), vinculos.readText())
+                        .forEach { (id, origen) -> origenes.putIfAbsent(id, origen) }
+                }
             }
             _version.value++
         }
     }
 
-    fun clave(titulo: String?, artista: String?): String? {
-        if (titulo.isNullOrBlank()) return null
-        return "t:" + normalTexto(titulo) + "|" + normalTexto(artistaPrincipal(artista.orEmpty()))
+    fun vincular(context: Context, local: Long, yt: String) {
+        iniciar(context)
+        origenes[local.toString()] = "yt:$yt"
+        _version.value++
+        guardarLuego()
     }
 
-    /** El servicio avisa qué título tiene cada id para poder buscar por los dos lados. */
-    fun recordar(mediaId: String, clave: String?) {
-        if (clave != null) claveDeId[mediaId] = clave
-    }
-
-    fun lufs(mediaId: String, clave: String? = claveDeId[mediaId]): Float? =
-        medidas[mediaId] ?: clave?.let { medidas[it] }
+    // Las claves antiguas "t:" se conservan en disco, pero no identifican una grabación.
+    fun lufs(mediaId: String): Float? = buscarMedida(mediaId, medidas, origenes)
 
     fun conocida(mediaId: String) = lufs(mediaId) != null
 
-    /** dB a sumar a la canción; 0 si está apagado o aún no se sabe. */
-    fun gananciaDb(mediaId: String, clave: String? = claveDeId[mediaId]): Float {
+    fun gananciaDb(mediaId: String): Float {
         if (!activo) return 0f
-        val l = lufs(mediaId, clave) ?: return 0f
+        val l = lufs(mediaId) ?: return 0f
         return (OBJETIVO - l).coerceIn(-MAX_BAJAR, MAX_SUBIR)
     }
 
@@ -106,7 +108,6 @@ internal object VolumenParejo {
         if (!lufs.isFinite() || lufs < -60 || lufs > 6) return
         val v = (lufs * 10).toInt() / 10f
         medidas[mediaId] = v
-        claveDeId[mediaId]?.let { medidas[it] = v }
         _version.value++
         guardarLuego()
     }
@@ -122,43 +123,49 @@ internal object VolumenParejo {
         anotar(id, l)
     }
 
+    @Synchronized
     private fun guardarLuego() {
         guardado?.cancel()
         guardado = scope.launch {
             delay(3_000)
+            lectura?.join()
             val f = archivo ?: return@launch
             runCatching {
                 val tmp = File(f.parentFile, f.name + ".tmp")
                 tmp.writeText(json.encodeToString(MapSerializer(String.serializer(), Float.serializer()), HashMap(medidas)))
                 tmp.renameTo(f)
+                val vinculos = File(f.parentFile, "origenesSonoridad.json")
+                val copia = File(f.parentFile, vinculos.name + ".tmp")
+                copia.writeText(json.encodeToString(MapSerializer(String.serializer(), String.serializer()), HashMap(origenes)))
+                copia.renameTo(vinculos)
             }
         }
     }
 
-    /** Pide medir tus archivos que aún no tienen medida. Uno a la vez y sin prisa. */
+    /** Solo se conserva el trabajo que aún corresponde a la cola actual. */
     fun medirArchivos(context: Context, lista: List<Pair<String, Uri>>) {
-        if (!activo) return
         val app = context.applicationContext
-        synchronized(pendientes) {
-            for ((id, uri) in lista) {
-                if (conocida(id) || id in midiendo || pendientes.any { it.first == id }) continue
-                pendientes.addLast(id to uri)
-            }
-            if (trabajo?.isActive == true || pendientes.isEmpty()) return
-            trabajo = scope.launch(hilo) {
-                while (true) {
-                    val (id, uri) = synchronized(pendientes) {
-                        pendientes.removeFirstOrNull()?.also { midiendo += it.first }
-                    } ?: break
+        val actuales = if (activo) lista.filterNot { conocida(it.first) }.toMap() else emptyMap()
+        synchronized(trabajos) {
+            for (id in trabajos.keys - actuales.keys) trabajos.remove(id)?.cancel()
+            for ((id, uri) in actuales) {
+                if (id in trabajos) continue
+                val tarea = scope.launch(hilo, start = kotlinx.coroutines.CoroutineStart.LAZY) {
                     try {
-                        if (!conocida(id)) medirArchivo(app, uri)?.let { anotar(id, it) }
+                        lectura?.join()
+                        if (!conocida(id)) medirArchivo(app, uri)?.let {
+                            coroutineContext.ensureActive()
+                            if (activo) anotar(id, it)
+                        }
                     } catch (e: CancellationException) {
                         throw e
-                    } catch (_: Throwable) {
-                    } finally {
-                        synchronized(pendientes) { midiendo -= id }
+                    } catch (_: Exception) {
+                        // Un archivo inaccesible no debe bloquear los siguientes.
                     }
                 }
+                trabajos[id] = tarea
+                tarea.invokeOnCompletion { synchronized(trabajos) { trabajos.remove(id, tarea) } }
+                tarea.start()
             }
         }
     }
@@ -182,6 +189,7 @@ internal object VolumenParejo {
             val info = MediaCodec.BufferInfo()
             var salidaPcm: MediaFormat? = null
             var medidor: MedidorSonoridad? = null
+            var frecuencia = 0
             var entradaLista = false
             while (SystemClock.elapsedRealtime() < vence) {
                 coroutineContext.ensureActive()
@@ -216,6 +224,9 @@ internal object VolumenParejo {
                         else -> return null
                     }
                     if (fs <= 0 || canales <= 0) return null
+                    // No guardar una lectura parcial con ponderación de otra frecuencia.
+                    if (frecuencia != 0 && frecuencia != fs) return null
+                    frecuencia = fs
                     val m = medidor ?: MedidorSonoridad(fs).also { medidor = it }
                     val pcm = c.getOutputBuffer(o) ?: return null
                     pcm.position(info.offset)
@@ -241,3 +252,6 @@ internal object VolumenParejo {
         }
     }
 }
+
+internal fun buscarMedida(id: String, medidas: Map<String, Float>, origenes: Map<String, String>): Float? =
+    medidas[id] ?: origenes[id]?.let { medidas[it] }

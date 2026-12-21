@@ -73,10 +73,11 @@ internal class RespuestaEq(curva: CurvaPro, private val fs: Int = 48000) {
     }
 
     // Reserva para el máximo estimado del EQ, independiente del nivel de la canción.
-    fun margen(): Float {
+    fun margen(realce: Float = 0f): Float {
+        fun combinado(hz: Double) = db(hz) + realce * Bajito.db(hz)
         var pico = 0f
-        for (p in picos) pico = max(pico, db(p.centro.toDouble()))
-        if (picos.isNotEmpty()) for (i in 0..240) pico = max(pico, db(20.0 * 10.0.pow(i / 80.0)))
+        for (p in picos) pico = max(pico, combinado(p.centro.toDouble()))
+        if (realce > 0f || picos.isNotEmpty()) for (i in 0..240) pico = max(pico, combinado(20.0 * 10.0.pow(i / 80.0)))
         return pico
     }
 }
