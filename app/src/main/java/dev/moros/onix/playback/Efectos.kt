@@ -69,7 +69,7 @@ internal class Efectos(context: Context, private val player: ExoPlayer, private 
             balance.curva = if (a.activo) CurvaFoster(
                 Ecualizador.nivelesActuales(a), a.previoDb, a.graves, a.amplitud, a.avanzada, a.compensar,
                 bajito = if (a.bajito) EstadoSalida.bajito.value else 0f,
-                cruce = if (a.cruce && EstadoSalida.actual.value?.audifonos == true) 1f else 0f,
+                cruce = if (a.cruce && EstadoSalida.actual.value?.tipo(a) == TipoSalida.AUDIFONOS) 1f else 0f,
             ) else CurvaFoster.neutra
             return
         }

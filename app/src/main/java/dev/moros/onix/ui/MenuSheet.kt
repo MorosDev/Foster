@@ -89,6 +89,8 @@ fun MenuSheet(
                     Caja {
                         EtiquetaMenu("Herramientas", primera = true)
                         Seg(listOf(true to "Abajo", false to "Lateral"), HerramientasReproductor.abajo.value) { HerramientasReproductor.poner(context, it) }
+                        EtiquetaMenu("Salida de audio")
+                        Seg(VistaSalida.entries.map { it to it.titulo }, VistaSalida.actual.value) { VistaSalida.poner(context, it) }
                         EtiquetaMenu("Letra")
                         Seg(EstiloLetraRepro.entries.map { it to it.nombre }, LetraReproductor.estilo.value) { LetraReproductor.ponerEstilo(context, it) }
                         EtiquetaMenu("Tamaño de la letra")

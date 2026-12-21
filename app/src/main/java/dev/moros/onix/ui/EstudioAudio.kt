@@ -291,7 +291,7 @@ private fun EscuchaExtra(a: AjustesEq, actualizar: ((AjustesEq) -> AjustesEq) ->
     NotaEstudio(when {
         !a.cruce -> "Con audífonos, acerca al centro los graves que suenan de un solo lado, como al oír bocinas. Cansa menos en canciones con el estéreo muy abierto."
         !a.activo -> "Se activa con Foster Audio encendido (B)."
-        salida?.audifonos == true -> "Activa en ${salida?.nombre}."
+        salida?.tipo(a) == TipoSalida.AUDIFONOS -> "Activa en ${salida?.nombre}."
         else -> "Inactiva. La salida debe identificarse como audífonos."
     })
 }
@@ -310,12 +310,15 @@ private fun PerfilPorSalidaEstudio(a: AjustesEq) {
     OnixText("Ahora suena por: ${s.nombre}", size = o.text(14), color = o.palette.textPrimary, weight = FontWeight.SemiBold,
         align = TextAlign.Start, modifier = Modifier.fillMaxWidth())
     if (a.perfiles.isEmpty()) {
-        NotaEstudio("Guarda un perfil arriba para que se ponga solo cada vez que conectes esta salida.")
+        NotaEstudio("Guarda un perfil arriba para elegirlo en esta salida.")
         return
     }
     val elegido = a.perfiles.firstOrNull { it.nombre.equals(a.porSalida[s.clave], true) }?.nombre
-    NotaEstudio(if (elegido == null) "Elige un perfil y se pondrá solo cada vez que suene por aquí."
-        else "Al cambiar a otra salida sin perfil, regresa lo que tenías antes.")
+    NotaEstudio(when {
+        a.salidaTemporal == s.clave -> "El perfil se usará solo esta vez. Puedes activar Recordar en el menú de salida del reproductor."
+        elegido == null -> "Elige un perfil y se pondrá solo cada vez que suene por aquí."
+        else -> "Al cambiar a otra salida sin perfil, regresa lo que tenías antes."
+    })
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         BotonEstudio("Ninguno", elegido == null, { if (elegido != null) PerfilPorSalida.asignar(context, s, null) })
         for (p in a.perfiles) {
