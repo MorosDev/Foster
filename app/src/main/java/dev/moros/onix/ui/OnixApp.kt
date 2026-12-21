@@ -1786,16 +1786,18 @@ fun OnixApp(
                                 },
                                 onTogglePlay = player::togglePlay,
                                 soloLectura = true,
-                                redisenada = esListaYt,
-                                onPlayDesdeRuleta = if (esListaYt) { lista, i, mezcla ->
+                                // Todas las listas que se abren aquí (internet, "todas sus canciones" de un artista,
+                                // olvidadas…) con la pantalla nueva de playlist; la vieja ya no se usa para ellas.
+                                redisenada = true,
+                                onPlayDesdeRuleta = { lista, i, mezcla ->
                                     reproducir(lista, i, true, origen = "mix:${m.id}", nombreDesde = m.nombre, ordenRuleta = mezcla)
-                                } else null,
-                                onCambiarRuleta = if (esListaYt) { mezcla ->
+                                },
+                                onCambiarRuleta = { mezcla ->
                                     if (origenCola == "mix:${m.id}" && player.state.value.song != null) {
                                         player.ordenarRuletaPlaylist(mezcla)
                                     }
-                                } else null,
-                                onSaltarEnCola = if (esListaYt) { i -> player.jumpTo(i) } else null,
+                                },
+                                onSaltarEnCola = { i -> player.jumpTo(i) },
                                 avanceFaltantes = dev.moros.onix.data.avanceDe(descargas) { it.grupo == "mix:${m.id}" },
                                 avancePorCancion = avancesPorCancion(),
                                 onDescargar = { lista ->
