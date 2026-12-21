@@ -108,4 +108,19 @@ class BalanceTest {
         val guardado = json.encodeToString(dev.moros.onix.data.AjustesEq.serializer(), modificado)
         assertEquals(modificado, json.decodeFromString(dev.moros.onix.data.AjustesEq.serializer(), guardado))
     }
+
+    @Test fun recuperaPerfilCompletoSinModificarLaCurvaDeAndroid() {
+        val base = dev.moros.onix.data.AjustesEq(foster = true, activo = true, tuyo = listOf(1f, 2f))
+        val c = CurvaPro(0, listOf(BandaPro(512, -2.5f, 4.25f), BandaPro(8000, 5f, activa = false)))
+        val a = base.conCurva(c).copy(compensar = true, amplitud = 1.33f, balance = -0.1f, previoDb = -1f, graves = 0.35f)
+        val perfil = a.perfil("Audífonos")
+        val json = kotlinx.serialization.json.Json
+        val formato = dev.moros.onix.data.AjustesEq.serializer()
+        val guardado = json.encodeToString(formato, base.copy(perfiles = listOf(perfil)))
+        val cargado = json.decodeFromString(formato, guardado)
+        val restaurado = cargado.aplicar(cargado.perfiles.single())
+        assertEquals(perfil, restaurado.perfil("Audífonos"))
+        assertEquals(base.tuyo, restaurado.tuyo)
+        assertEquals(5, restaurado.conCurva(CurvaPro.crear(5)).curvaFoster().puntos.size)
+    }
 }
