@@ -8,30 +8,46 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
+internal enum class TipoSalida(val titulo: String) {
+    AUDIFONOS("Audífonos"), BOCINA("Bocina"), AUTOMOVIL("Automóvil"),
+}
+
 /**
  * Por dónde suena la música. La clave no usa el id de Android (cambia en cada conexión) sino el tipo
  * y, en Bluetooth y USB, el nombre del aparato: así tus audífonos se reconocen cada vez que los conectas.
  */
-internal data class SalidaAudio(val clave: String, val nombre: String, val audifonos: Boolean) {
+internal data class SalidaAudio(val clave: String, val nombre: String, val detectado: TipoSalida? = null) {
+    val externa get() = clave != "altavoz" && clave != "auricular"
+
+    fun manual(a: AjustesEq): TipoSalida? =
+        if (externa) TipoSalida.entries.find { it.name == a.tipoPorSalida[clave] } else null
+
+    fun tipo(a: AjustesEq) = manual(a) ?: detectado
+
+    fun elegir(a: AjustesEq, tipo: TipoSalida?): AjustesEq {
+        val mapa = if (tipo == null || !externa) a.tipoPorSalida - clave else a.tipoPorSalida + (clave to tipo.name)
+        return a.copy(tipoPorSalida = mapa)
+    }
+
     companion object {
         fun de(d: AudioDeviceInfo): SalidaAudio {
             val producto = d.productName?.toString()?.trim().orEmpty()
             return when (d.type) {
                 AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, AudioDeviceInfo.TYPE_BLUETOOTH_SCO,
                 AudioDeviceInfo.TYPE_BLE_BROADCAST ->
-                    SalidaAudio("bt:" + producto.ifBlank { "bluetooth" }, producto.ifBlank { "Bluetooth" }, false)
+                    SalidaAudio("bt:" + producto.ifBlank { "bluetooth" }, producto.ifBlank { "Bluetooth" })
                 AudioDeviceInfo.TYPE_BLE_HEADSET, AudioDeviceInfo.TYPE_HEARING_AID ->
-                    SalidaAudio("bt:" + producto.ifBlank { "bluetooth" }, producto.ifBlank { "Bluetooth" }, true)
+                    SalidaAudio("bt:" + producto.ifBlank { "bluetooth" }, producto.ifBlank { "Bluetooth" }, TipoSalida.AUDIFONOS)
                 AudioDeviceInfo.TYPE_BLE_SPEAKER ->
-                    SalidaAudio("bt:" + producto.ifBlank { "bocina" }, producto.ifBlank { "Bocina Bluetooth" }, false)
+                    SalidaAudio("bt:" + producto.ifBlank { "bocina" }, producto.ifBlank { "Bocina Bluetooth" }, TipoSalida.BOCINA)
                 AudioDeviceInfo.TYPE_BUILTIN_SPEAKER, AudioDeviceInfo.TYPE_BUILTIN_SPEAKER_SAFE ->
-                    SalidaAudio("altavoz", "Bocina del celular", false)
-                AudioDeviceInfo.TYPE_BUILTIN_EARPIECE -> SalidaAudio("auricular", "Auricular del celular", false)
+                    SalidaAudio("altavoz", "Bocina del celular", TipoSalida.BOCINA)
+                AudioDeviceInfo.TYPE_BUILTIN_EARPIECE -> SalidaAudio("auricular", "Auricular del celular")
                 AudioDeviceInfo.TYPE_WIRED_HEADPHONES, AudioDeviceInfo.TYPE_WIRED_HEADSET ->
-                    SalidaAudio("cable", "Audífonos de cable", true)
+                    SalidaAudio("cable", "Audífonos de cable", TipoSalida.AUDIFONOS)
                 AudioDeviceInfo.TYPE_USB_DEVICE, AudioDeviceInfo.TYPE_USB_HEADSET, AudioDeviceInfo.TYPE_USB_ACCESSORY ->
-                    SalidaAudio("usb:" + producto.ifBlank { "usb" }, producto.ifBlank { "USB" }, true)
-                else -> SalidaAudio("otro:${d.type}", producto.ifBlank { "Otra salida" }, false)
+                    SalidaAudio("usb:" + producto.ifBlank { "usb" }, producto.ifBlank { "USB" }, TipoSalida.AUDIFONOS)
+                else -> SalidaAudio("otro:${d.type}", producto.ifBlank { "Otra salida" })
             }
         }
     }
@@ -41,6 +57,8 @@ internal data class SalidaAudio(val clave: String, val nombre: String, val audif
 internal object EstadoSalida {
     private val _actual = MutableStateFlow<SalidaAudio?>(null)
     val actual: StateFlow<SalidaAudio?> = _actual.asStateFlow()
+    var cambioMs = 0L
+        private set
     private val _bajito = MutableStateFlow(0f)
     /** 0 = volumen normal o alto; 1 = el celular casi al mínimo. */
     val bajito: StateFlow<Float> = _bajito.asStateFlow()
@@ -54,9 +72,15 @@ internal object EstadoSalida {
         _bajito.value = (k * 20).toInt() / 20f
     }
 
+    fun limpiar(context: Context) {
+        _actual.value = null
+        if (Ecualizador.ajustes.value.salidaTemporal != null) Ecualizador.cambiar(context) { it.sinSalidaTemporal() }
+    }
+
     fun publicarSalida(context: Context, salida: SalidaAudio) {
         val anterior = _actual.value
         if (anterior == salida) return
+        if (anterior?.clave != salida.clave) cambioMs = android.os.SystemClock.elapsedRealtime()
         _actual.value = salida
         PerfilPorSalida.alCambiar(context, anterior, salida)
     }
@@ -67,7 +91,8 @@ internal object PerfilPorSalida {
     private fun prefs(context: Context) =
         context.applicationContext.getSharedPreferences("ecualizador", Context.MODE_PRIVATE)
 
-    fun cambiarSalida(a: AjustesEq, clave: String, misma: Boolean = false): AjustesEq {
+    fun cambiarSalida(actual: AjustesEq, clave: String, misma: Boolean = false): AjustesEq {
+        val a = if (actual.salidaTemporal == clave) actual else actual.sinSalidaTemporal()
         val nombre = a.porSalida[clave]
         val perfil = a.perfiles.firstOrNull { it.nombre.equals(nombre, true) }
         val respaldo = a.respaldoSalida

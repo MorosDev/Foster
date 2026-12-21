@@ -121,6 +121,7 @@ import dev.moros.onix.playback.DOBLE_MANTENIDO
 import dev.moros.onix.playback.DOBLE_NO
 import dev.moros.onix.playback.PlayerState
 import dev.moros.onix.theme.ConEstiloDeReproductor
+import dev.moros.onix.theme.ConLetraInter
 import dev.moros.onix.theme.Onix
 import dev.moros.onix.theme.REPRODUCTOR
 import dev.moros.onix.theme.tonoDe
@@ -283,7 +284,7 @@ fun ReproductorOnix(
     onAvisoGuia: () -> Unit = {},
     onAvisoCerrar: () -> Unit = {},
     onAvisoReintentar: (() -> Unit)? = null,
-) = ConEstiloDeReproductor { ConTonoDeLaPortada(state.song, desfaseLetra(state, enVideo)) {
+) = ConEstiloDeReproductor { ConLetraInter { ConTonoDeLaPortada(state.song, desfaseLetra(state, enVideo)) {
     MedirCuadros("Reproductor")
     val e = REPRODUCTOR
     val song = state.song
@@ -291,7 +292,14 @@ fun ReproductorOnix(
     val alcance = rememberCoroutineScope()
     val densidad = LocalDensity.current
 
-    remember { HerramientasReproductor.cargar(context); LetraReproductor.cargar(context) }
+    remember {
+        HerramientasReproductor.cargar(context)
+        LetraReproductor.cargar(context)
+        VistaSalida.cargar(context)
+    }
+    var cabeSalida by remember { mutableStateOf(true) }
+    var mostrarSalida by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    if (mostrarSalida) HojaSalida(state.isPlaying) { mostrarSalida = false }
     val abajo by HerramientasReproductor.abajo
     val estiloLetra by LetraReproductor.estilo
     val escalaLetra = LetraReproductor.escala()
@@ -431,6 +439,7 @@ fun ReproductorOnix(
                     altoParaPortadaYLetra = (maxHeight - fijoLateral).coerceAtLeast(0.dp),
                     disposicion = { disposicion.value },
                     showLyrics = showLyrics, onLyrics = { showLyrics = it },
+                    onCabeSalida = { cabeSalida = it }, onAbrirSalida = { mostrarSalida = true },
                     onJalarPortada = { valor -> jalandoPortada = true; alcance.launch { disposicion.snapTo(valor.coerceIn(0f, 1f)) } },
                     onSoltarPortada = { velocidadPxMs, tramo ->
                         val proyectado = disposicion.value + (velocidadPxMs * 70f / tramo).coerceIn(-0.38f, 0.38f)
@@ -498,19 +507,26 @@ fun ReproductorOnix(
                 .background(LocalTonoRepro.current.cola)
                 .border(1.dp, e.colaBorde, RoundedCornerShape(topStart = e.radioCola.dp, topEnd = e.radioCola.dp)),
         ) {
-            AsaCola(
-                state = state,
-                alTerminar = alTerminar,
-                sonandoDesde = sonandoDesde,
-                giro = { colaP },
-                onJalar = { dyPx, desde -> ponerCola(desde - dyPx / recorridoPx) },
-                onSoltar = { distanciaPx, velocidadPxMs, base ->
-                    // Un toque: cerrada → completa; abierta (mitad o completa) → cerrada.
-                    if (kotlin.math.abs(distanciaPx) < 7f) soltarCola(0f, if (base < 0.25f) 1f else 0f)
-                    else soltarCola(velocidadPxMs * 1000f)
-                },
-                desde = { colaP },
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                // Con poco alto, el botón queda fuera del gesto que abre la cola.
+                if (!cabeSalida) {
+                    Spacer(Modifier.width(e.margen.dp))
+                    CapsulaSalida(LocalTonoRepro.current, soloIcono = true) { mostrarSalida = true }
+                }
+                AsaCola(
+                    state = state,
+                    alTerminar = alTerminar,
+                    sonandoDesde = sonandoDesde,
+                    giro = { colaP },
+                    onJalar = { dyPx, desde -> ponerCola(desde - dyPx / recorridoPx) },
+                    onSoltar = { distanciaPx, velocidadPxMs, base ->
+                        // Un toque: cerrada → completa; abierta (mitad o completa) → cerrada.
+                        if (kotlin.math.abs(distanciaPx) < 7f) soltarCola(0f, if (base < 0.25f) 1f else 0f)
+                        else soltarCola(velocidadPxMs * 1000f)
+                    },
+                    desde = { colaP },
+                )
+            }
             Column(
                 Modifier
                     .fillMaxWidth()
@@ -560,7 +576,7 @@ fun ReproductorOnix(
             }
         }
     }
-} }
+} } }
 
 /** El tono de la portada para las píldoras y la cola (cambia suave con la canción). */
 private val LocalTonoRepro = androidx.compose.runtime.compositionLocalOf { REPRODUCTOR.tonoDe(null) }
@@ -716,6 +732,8 @@ private fun Contenido(
     disposicion: () -> Float,
     showLyrics: Boolean,
     onLyrics: (Boolean) -> Unit,
+    onCabeSalida: (Boolean) -> Unit,
+    onAbrirSalida: () -> Unit,
     onJalarPortada: (Float) -> Unit,
     onSoltarPortada: (velocidadPxMs: Float, tramoPx: Float) -> Unit,
     desdeDisposicion: () -> Float,
@@ -901,10 +919,19 @@ private fun Contenido(
         }
         Spacer(Modifier.height(8.dp))
         Controles(state, actions, alTerminar, onAlTerminar)
-        // Lo que sobra (pantallas altas) queda aquí, arriba de "A continuación".
-        Spacer(
-            Modifier.weight(1f).onSizeChanged { if (a == 0f && ap == 0f) sobra = with(densidad) { it.height.toDp() } },
-        )
+        // La salida usa solo lo que sobra. Al ampliar la letra se le devuelve todo el espacio.
+        BoxWithConstraints(
+            Modifier.fillMaxWidth().weight(1f).onSizeChanged {
+                val alto = with(densidad) { it.height.toDp() }
+                if (a == 0f && ap == 0f) sobra = alto
+                onCabeSalida(alto >= 48.dp)
+            }.padding(horizontal = e.margen.dp),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            if (maxHeight >= 48.dp) {
+                CapsulaSalida(LocalTonoRepro.current, conLetra = showLyrics || (lineas != null && d < 0.5f), abrir = onAbrirSalida)
+            }
+        }
         Spacer(Modifier.height(e.colaAlto.dp))
     }
 }
@@ -975,7 +1002,8 @@ private fun TituloYCorazon(
         Column(Modifier.weight(1f)) {
             val tocarTitulo = onMenuCancion?.takeIf { entrante == null && song != null && !enVivo }
             OnixText(
-                entrante?.titulo ?: song?.title ?: "Nada sonando", size = o.text(e.titulo), color = e.tinta, weight = FontWeight.ExtraBold, maxLines = 2,
+                entrante?.titulo ?: song?.title ?: "Nada sonando", size = o.text(e.titulo), color = e.tinta, weight = FontWeight.Bold,
+                letterSpacing = (-0.5).sp, maxLines = 2,
                 align = TextAlign.Start, numerosFijos = false,
                 modifier = Modifier.fillMaxWidth().then(
                     if (tocarTitulo != null) {
