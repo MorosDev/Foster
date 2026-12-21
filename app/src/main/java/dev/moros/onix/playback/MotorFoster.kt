@@ -16,19 +16,26 @@ internal class CurvaFoster(
     previoDb: Float,
     graves: Float,
     amplitud: Float,
+    avanzada: CurvaPro? = null,
+    compensar: Boolean = false,
 ) {
     private fun seguro(v: Float, normal: Float, min: Float, max: Float) =
         if (v.isFinite()) v.coerceIn(min, max) else normal
 
     private fun ganancia(db: Float) = 10.0.pow(db / 20.0).toFloat()
 
-    val previo = ganancia(seguro(previoDb, 0f, -12f, 0f))
+    val pro = avanzada?.let { c -> c.copy(puntos = c.puntos.take(31).map { it.acotada() }) }
+        ?.takeIf { it.puntos.any { b -> b.activa && b.db != 0f } }
+    private val margen = if (compensar) RespuestaEq(avanzada ?: CurvaPro(5, frecuencias.mapIndexed { i, hz ->
+        BandaPro(hz, nivelesDb.getOrElse(i) { 0f }, 0.85f)
+    })).margen() else 0f
+    val previo = ganancia(seguro(previoDb, 0f, -12f, 0f) - margen)
     val bajo = seguro(graves, 0f, 0f, 1f)
     val ancho = seguro(amplitud, 1f, 0f, 2f)
     val bandas = FloatArray(frecuencias.size) { i ->
-        ganancia(seguro(nivelesDb.getOrElse(i) { 0f }, 0f, -12f, 12f)) - 1f
+        if (avanzada != null) 0f else ganancia(seguro(nivelesDb.getOrElse(i) { 0f }, 0f, -12f, 12f)) - 1f
     }
-    val plana = previo == 1f && bajo == 0f && ancho == 1f && bandas.all { it == 0f }
+    val plana = pro == null && previo == 1f && bajo == 0f && ancho == 1f && bandas.all { it == 0f }
 
     companion object {
         val frecuencias = listOf(60, 230, 910, 3600, 14000)
@@ -80,6 +87,7 @@ internal class MotorFoster(frecuencia: Int) {
     }
 
     private val bandas = Array(CurvaFoster.frecuencias.size) { Banda(CurvaFoster.frecuencias[it], frecuencia) }
+    private val filtros = FiltrosFoster(frecuencia)
     private val rampa = (frecuencia * 0.020).roundToInt().coerceAtLeast(1)
     private val pasoBajo = (1.0 - exp(-2.0 * PI * 110.0 / frecuencia)).toFloat()
     private val soltar = (1.0 - exp(-1.0 / (0.100 * frecuencia))).toFloat()
@@ -105,6 +113,7 @@ internal class MotorFoster(frecuencia: Int) {
 
     /** Una vez por bloque. Con la curva plana y sin transición se omite todo el cálculo. */
     fun ajustar(curva: CurvaFoster) {
+        filtros.ajustar(curva.pro)
         if (destino === curva) return
         val estabaActivo = activo
         destino = curva
@@ -124,6 +133,7 @@ internal class MotorFoster(frecuencia: Int) {
             ancho = destino.ancho
             for (i in bandas.indices) bandas[i].nivel = destino.bandas[i]
             if (destino.plana) {
+                filtros.limpiar()
                 for (banda in bandas) banda.limpiar()
                 graveI = 0f
                 graveD = 0f
@@ -152,6 +162,11 @@ internal class MotorFoster(frecuencia: Int) {
             d = banda.derecha(d)
         }
 
+        if (filtros.activo) {
+            filtros.procesar(i, d)
+            i = filtros.izq
+            d = filtros.der
+        }
         // El refuerzo disminuye cuando la pista ya trae graves intensos.
         graveI += pasoBajo * (i - graveI)
         graveD += pasoBajo * (d - graveD)
