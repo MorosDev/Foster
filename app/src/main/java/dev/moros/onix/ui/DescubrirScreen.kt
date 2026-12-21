@@ -44,7 +44,6 @@ import dev.moros.onix.data.tieneResultados
 import dev.moros.onix.data.GrupoBusqueda
 import dev.moros.onix.data.cantidad
 import dev.moros.onix.data.destacado
-import dev.moros.onix.data.sugerenciasLocales
 import dev.moros.onix.data.versionBusqueda
 import dev.moros.onix.data.YouTubeMusica
 import dev.moros.onix.data.Categorias
@@ -337,22 +336,14 @@ fun DescubrirScreen(
         }
     }
     var intentoBusqueda by remember { mutableIntStateOf(0) }
-    // Teclear y elegir una sección no inician consultas a YouTube.
-    val sugerencias by produceState(emptyList<String>(), consulta, buscada, recientes, biblioteca, opciones.sugerir) {
-        value = emptyList()
-        val t = consulta.trim()
-        if (!opciones.sugerir || t.length < 2 || t == buscada) return@produceState
-        kotlinx.coroutines.delay(150)
-        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-            sugerenciasLocales(t, recientes.asSequence() + biblioteca.asSequence().flatMap { sequenceOf(it.title, it.artist) })
-        }
-    }
+    var escribiendo by remember { mutableStateOf(false) }
+    val sugerencias = recordarSugerencias(consulta, buscada, recientes, biblioteca, opciones, escribiendo)
     val busqueda = recordarBusqueda(buscada, intentoBusqueda)
     val grupos = filtro?.let { listOf(it) } ?: opciones.orden.filterNot { it in opciones.ocultas }
-    val mejor = remember(busqueda, grupos, buscada, opciones.destacar) {
+    val mejor = remember(busqueda.resultados, busqueda.terminada, grupos, buscada, opciones.destacar) {
         if (opciones.destacar && busqueda.terminada) busqueda.resultados.destacado(buscada.orEmpty(), grupos) else null
     }
-    BackHandler(enabled = buscada != null) { buscada = null }
+    BackHandler(enabled = buscada != null) { escribiendo = false; buscada = null }
 
     // Dictado (el reconocimiento de voz del celular) y "¿qué canción suena?" (huella tipo Shazam).
     val dictar = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) { r ->
@@ -680,7 +671,7 @@ fun DescubrirScreen(
                             Box(Modifier.weight(1f)) {
                                 CampoBuscar(
                                     consulta = consulta,
-                                    onChange = { consulta = it },
+                                    onChange = { consulta = it; escribiendo = it.isNotBlank() },
                                     onBuscar = { buscar(consulta) },
                                     onLimpiar = { consulta = ""; buscada = null },
                                     activa = buscada != null,
@@ -717,7 +708,7 @@ fun DescubrirScreen(
                     itemSuave(key = "buscar") {
                     CampoBuscar(
                         consulta = consulta,
-                        onChange = { consulta = it },
+                        onChange = { consulta = it; escribiendo = it.isNotBlank() },
                         onBuscar = { buscar(consulta) },
                         onLimpiar = { consulta = ""; buscada = null },
                         activa = buscada != null,
@@ -748,12 +739,12 @@ fun DescubrirScreen(
                             val fallaron = r.fallo
                             Column(Modifier.fillMaxWidth().padding(vertical = o.space(4)), horizontalAlignment = Alignment.CenterHorizontally) {
                                 OnixText(
-                                    when { !dev.moros.onix.data.Servicio.YOUTUBE.activo -> "YouTube está apagado"; !conRed -> "Sin internet"; fallaron -> "YouTube no respondió"; else -> "No encontré nada" },
+                                    when { !dev.moros.onix.data.Servicio.YOUTUBE.activo -> "YouTube está apagado"; !conRed -> "Sin internet"; dev.moros.onix.data.ContadorYt.pausaBusqueda() -> "YouTube ha limitado las consultas"; fallaron -> "YouTube no respondió"; else -> "No encontré nada" },
                                     size = o.text(15), color = p.textPrimary, weight = FontWeight.Medium,
                                 )
                                 Spacer(Modifier.height(6.dp))
                                 OnixText(
-                                    when { !dev.moros.onix.data.Servicio.YOUTUBE.activo -> "Para buscar en internet, enciéndelo en Ajustes → Servicios de internet"; !conRed -> "Buscar en internet necesita conexión"; fallaron -> "La búsqueda falló, no es que no exista"; else -> "Prueba con otras palabras" },
+                                    when { !dev.moros.onix.data.Servicio.YOUTUBE.activo -> "Para buscar en internet, enciéndelo en Ajustes → Servicios de internet"; !conRed -> "Buscar en internet necesita conexión"; dev.moros.onix.data.ContadorYt.pausaBusqueda() -> "Vuelve a intentarlo más tarde"; fallaron -> "La búsqueda falló, no es que no exista"; else -> "Prueba con otras palabras" },
                                     size = o.text(13), color = p.textSecondary,
                                 )
                                 if (dev.moros.onix.data.Servicio.YOUTUBE.activo) {
@@ -781,7 +772,10 @@ fun DescubrirScreen(
                             // Se destaca una sola vez, con los mismos controles que el resto.
                             val ordenGrupos = mejor?.let { listOf(it.grupo) + (grupos - it.grupo) } ?: grupos
                             for (grupo in ordenGrupos) {
-                                if (r.cantidad(grupo) == 0) continue
+                                if (r.cantidad(grupo) == 0) {
+                                    if (filtro == grupo) item(key = "mas-$grupo") { MasDeBusqueda(busqueda, grupo) }
+                                    continue
+                                }
                                 val primero = mejor?.takeIf { it.grupo == grupo }?.indice
                                 item(key = "titulo-$grupo") {
                                     Seccion(grupo.titulo, if (primero != null) "Mejor coincidencia primero" else null)
@@ -824,10 +818,13 @@ fun DescubrirScreen(
                                                 FilaDeBusqueda(c, sonando == c.clave, player.isPlaying, preparando == c.clave,
                                                     { escuchar(c, onResultadoBusqueda) }, { onAgregarAPlaylist(c) }, { onDescargar(c) },
                                                     avancePorClave[c.clave], { onDetenerDescarga(c) },
-                                                    opciones.tam + if (destacada) 8 else 0, versionBusqueda(c.titulo))
+                                                    opciones.tam + if (destacada) 8 else 0, remember(c.titulo) { versionBusqueda(c.titulo) })
                                             }
                                         }
                                     }
+                                }
+                                if (grupo in busqueda.conMas || busqueda.aviso?.first == grupo) {
+                                    item(key = "mas-$grupo") { MasDeBusqueda(busqueda, grupo) }
                                 }
                             }
                             if (busqueda.terminada && r.fallo) itemSuave(key = "fallo-parcial") {
