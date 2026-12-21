@@ -7,6 +7,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlin.math.ln
+import dev.moros.onix.playback.CurvaPro
+import dev.moros.onix.playback.BandaPro
 
 /**
  * El servicio aplica estos ajustes en Android o en el motor propio de Foster.
@@ -15,6 +17,17 @@ import kotlin.math.ln
  */
 @Serializable
 data class PresetEq(val nombre: String, /** dB en [Ecualizador.REFERENCIA]. */ val curva: List<Float>)
+
+@Serializable
+data class PerfilFoster(
+    val nombre: String,
+    val curva: CurvaPro,
+    val previoDb: Float,
+    val amplitud: Float,
+    val graves: Float,
+    val balance: Float,
+    val compensar: Boolean,
+)
 
 @Serializable
 data class AjustesEq(
@@ -33,7 +46,26 @@ data class AjustesEq(
     val tuyoFoster: List<Float> = emptyList(),
     val previoDb: Float = 0f,
     val amplitud: Float = 1f,
-)
+    val avanzada: CurvaPro? = null,
+    val compensar: Boolean = false,
+    val perfiles: List<PerfilFoster> = emptyList(),
+) {
+    fun curvaFoster(): CurvaPro = avanzada ?: CurvaPro(5,
+        Ecualizador.nivelesActuales(copy(foster = true), Ecualizador.FOSTER).mapIndexed { i, db ->
+            BandaPro(Ecualizador.REFERENCIA[i], db, 0.85f)
+        })
+
+    fun conCurva(c: CurvaPro): AjustesEq = if (c.modo == 5)
+        copy(avanzada = null, preset = Ecualizador.TUYO, tuyoFoster = c.puntos.map { it.db })
+    else copy(avanzada = c)
+
+    fun perfil(nombre: String) = PerfilFoster(nombre, curvaFoster(), previoDb, amplitud, graves, balance, compensar)
+
+    fun aplicar(p: PerfilFoster): AjustesEq = conCurva(p.curva).copy(
+        foster = true, activo = true, previoDb = p.previoDb, amplitud = p.amplitud,
+        graves = p.graves, balance = p.balance, compensar = p.compensar,
+    )
+}
 
 /** Las bandas del ecualizador del celular (las publica el servicio al crearlo). */
 data class BandasEq(val frecuenciasHz: List<Int>, val minDb: Float, val maxDb: Float) {
