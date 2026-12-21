@@ -74,7 +74,7 @@ import dev.moros.onix.data.Letras
 import dev.moros.onix.data.Perfil
 import dev.moros.onix.playback.Fuentes
 import dev.moros.onix.theme.BuiltInThemes
-import dev.moros.onix.theme.ConLetraInter
+import dev.moros.onix.theme.ConLetraElegida
 import dev.moros.onix.theme.Onix
 import dev.moros.onix.theme.OnixTheme
 import dev.moros.onix.theme.inicio
@@ -155,6 +155,8 @@ fun AjustesScreen(
         listOf(
             Buscable("Tema", Categoria.APARIENCIA),
             Buscable("Modo ligero", Categoria.APARIENCIA),
+            Buscable("Letra de la app", accion = { ir(PAGINA_LETRA) }),
+            Buscable("Tipografía", accion = { ir(PAGINA_LETRA) }),
             Buscable("Fundido entre canciones", Categoria.REPRODUCCION),
             Buscable("Automix", Categoria.REPRODUCCION),
             Buscable("Al terminar la cola", Categoria.REPRODUCCION),
@@ -189,7 +191,7 @@ fun AjustesScreen(
         )
     }
 
-    ConLetraInter {
+    ConLetraElegida {
         Box(Modifier.fillMaxSize().background(e.fondo).clickableSinOnda {}) {
             AnimatedContent(
                 targetState = pila,
@@ -237,7 +239,7 @@ fun AjustesScreen(
                         when (cat) {
                             Categoria.REPRODUCCION -> Reproduccion(entre, onEntre, fundido, onFundido, alTerminar, onAlTerminar,
                                 detenerAlCerrar, acciones.onDetenerAlCerrar, incluirWhatsApp, acciones.onIncluirWhatsApp)
-                            Categoria.APARIENCIA -> Apariencia(current) { acciones.onSelectTheme(it) }
+                            Categoria.APARIENCIA -> Apariencia(current, onLetra = { ir(PAGINA_LETRA) }) { acciones.onSelectTheme(it) }
                             Categoria.LETRAS -> LetrasAjuste { onIr(DestinoAjuste.LETRA) }
                             Categoria.ESPACIO -> Espacio(idsMusica, respaldoAuto, onPerfilYRespaldo, onDuplicados)
                             Categoria.PRIVACIDAD -> Privacidad()
@@ -248,6 +250,7 @@ fun AjustesScreen(
                             )
                         }
                     }
+                    arriba == PAGINA_LETRA -> PaginaLetra(perfil.nombre, idsMusica, onAtras = ::atras)
                     arriba == PAGINA_PROBLEMAS -> ProblemasComunes(onBack = ::atras, alReleer = onReleerMusica, alActualizar = onBuscarActualizacion)
                     arriba == PAGINA_DIAGNOSTICO -> PaginaAjuste("Diagnóstico", onAtras = ::atras) { Diagnostico() }
                     arriba == PAGINA_LICENCIAS -> Licencias(onBack = ::atras, onAbrir = { ir(PAGINA_LICENCIA + it) })
@@ -260,6 +263,7 @@ fun AjustesScreen(
 }
 
 private const val PAGINA_PROBLEMAS = "problemas"
+private const val PAGINA_LETRA = "letra_app"
 private const val PAGINA_DIAGNOSTICO = "diagnostico"
 private const val PAGINA_LICENCIAS = "licencias"
 private const val PAGINA_LICENCIA = "licencia:"
@@ -267,7 +271,7 @@ private const val PAGINA_LICENCIA = "licencia:"
 /** Arranca rápido y se asienta suave: la página "llega" en vez de deslizarse pareja. */
 private val SALIDA = androidx.compose.animation.core.CubicBezierEasing(0.2f, 0f, 0f, 1f)
 
-const val VERSION_ONIX = "v4.19.1 · Foster"
+const val VERSION_ONIX = "v4.20.0 · Foster"
 
 private fun nombreEntre(m: EntreCanciones) = when (m) {
     EntreCanciones.CORTE -> "Corte"
@@ -628,7 +632,7 @@ private fun Reproduccion(
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun Apariencia(current: OnixTheme, onTema: (String) -> Unit) {
+private fun Apariencia(current: OnixTheme, onLetra: () -> Unit, onTema: (String) -> Unit) {
     val e = Onix.inicio
     val o = Onix.current
     Sec("Tema")
@@ -654,7 +658,7 @@ private fun Apariencia(current: OnixTheme, onTema: (String) -> Unit) {
         Spacer(Modifier.height(16.dp))
         // Lo que llega con los temas (punteado = todavía no).
         androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("Temas completos", "Letra de la app", "Reproductor").forEach { n ->
+            listOf("Temas completos", "Reproductor").forEach { n ->
                 Box(
                     Modifier.drawBehindPunteado(e.tenue).padding(horizontal = 12.dp, vertical = 6.dp),
                 ) { OnixText(n, size = o.text(12), color = e.tenue, weight = FontWeight.Medium) }
@@ -662,6 +666,8 @@ private fun Apariencia(current: OnixTheme, onTema: (String) -> Unit) {
         }
         NotaA("Lo punteado llega con los temas.")
     }
+    Sec("Letra")
+    Grupo { Renglon(icono = null, nombre = "Letra de la app", sub = nombreDeLetras(), onClick = onLetra) }
     Sec("Mixes por dentro")
     Caja {
         val elegido = dev.moros.onix.data.AparienciaMix.estilo

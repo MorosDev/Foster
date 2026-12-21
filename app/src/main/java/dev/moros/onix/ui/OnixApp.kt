@@ -1431,7 +1431,7 @@ fun OnixApp(
                         CompositionLocalProvider(LocalAlTope provides (alTope[pestanaVista] ?: 0), LocalTapado provides pestanaTapada) {
                         estadoPestanas.SaveableStateProvider(pestanaVista.name) {
                         when (pestanaVista) {
-                            Pestana.INICIO -> dev.moros.onix.theme.ConLetraInter { InicioOnix(
+                            Pestana.INICIO -> dev.moros.onix.theme.ConLetraElegida { InicioOnix(
                                 biblioteca = songs.orEmpty(),
                                 porId = porId,
                                 favoritos = favoritosQuietos,
@@ -1461,7 +1461,7 @@ fun OnixApp(
                                     abrirArtistaYt(dev.moros.onix.data.InnerTube.ArtistaYt(n, if (enLinea) canal else ARTISTA_LOCAL, null))
                                 },
                             ) }
-                            Pestana.EXPLORAR -> dev.moros.onix.theme.ConLetraInter { DescubrirScreen(
+                            Pestana.EXPLORAR -> dev.moros.onix.theme.ConLetraElegida { DescubrirScreen(
                                 biblioteca = songs.orEmpty(),
                                 porId = porId,
                                 capsulas = capsulas,

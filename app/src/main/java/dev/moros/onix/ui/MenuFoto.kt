@@ -52,7 +52,7 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import dev.moros.onix.data.Perfil
-import dev.moros.onix.theme.ConLetraInter
+import dev.moros.onix.theme.ConLetraElegida
 import dev.moros.onix.theme.Onix
 import dev.moros.onix.theme.inicio
 import kotlinx.coroutines.launch
@@ -130,7 +130,7 @@ private fun MenuDeFoto(perfil: Perfil, lado: Dp, foto: Rect, onCerrar: () -> Uni
     }
 
     Popup(popupPositionProvider = PantallaCompleta, onDismissRequest = { cerrar() }, properties = PopupProperties(focusable = true, clippingEnabled = false)) {
-        ConLetraInter {
+        ConLetraElegida {
             val pantalla = LocalConfiguration.current
             Box(
                 Modifier.fillMaxSize()

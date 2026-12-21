@@ -65,7 +65,6 @@ import dev.moros.onix.data.rememberImagenRemota
 import dev.moros.onix.data.rememberPortadaDePlaylist
 import dev.moros.onix.grimorio.rememberFotoDelArtista
 import dev.moros.onix.theme.BIENVENIDA
-import dev.moros.onix.theme.Inter
 import dev.moros.onix.theme.Unbounded
 import kotlin.math.PI
 import kotlin.math.abs
@@ -330,7 +329,7 @@ internal fun GalaxiaListo(perfil: Perfil, artistas: List<String>, onEntrar: () -
             Spacer(Modifier.height(8.dp))
             OnixText(
                 "Este es tu universo. Lo vamos agrandando contigo.", 13.sp, Color(0xFFA3A2A7),
-                modifier = Modifier.padding(horizontal = 8.dp), maxLines = 2, fontOverride = Inter,
+                modifier = Modifier.padding(horizontal = 8.dp), maxLines = 2, fontOverride = dev.moros.onix.theme.LetraFoster.paraTexto(dev.moros.onix.theme.LetraFoster.elegidas.texto),
             )
             Spacer(Modifier.height(24.dp))
             Box(
@@ -338,7 +337,7 @@ internal fun GalaxiaListo(perfil: Perfil, artistas: List<String>, onEntrar: () -
                     .tocableHundido({ if (reloj.value > 2f) onEntrar() }, 0.97f),
                 contentAlignment = Alignment.Center,
             ) {
-                OnixText("Entrar a Foster", 15.sp, Color(0xFF151417), weight = FontWeight.Bold, fontOverride = Inter)
+                OnixText("Entrar a Foster", 15.sp, Color(0xFF151417), weight = FontWeight.Bold, fontOverride = dev.moros.onix.theme.LetraFoster.paraTexto(dev.moros.onix.theme.LetraFoster.elegidas.texto))
             }
         }
     }
@@ -378,5 +377,5 @@ private fun DrawScope.planeta(c: Offset, r: Float, color: Color, foto: ImageBitm
 
 @Composable
 private fun OnixTextoGalaxia(texto: String, tam: Int, peso: FontWeight, color: Color, espaciado: Float = 0f) {
-    OnixText(texto, tam.sp, color, weight = peso, letterSpacing = espaciado.sp, fontOverride = Inter)
+    OnixText(texto, tam.sp, color, weight = peso, letterSpacing = espaciado.sp, fontOverride = dev.moros.onix.theme.LetraFoster.paraTexto(dev.moros.onix.theme.LetraFoster.elegidas.texto))
 }

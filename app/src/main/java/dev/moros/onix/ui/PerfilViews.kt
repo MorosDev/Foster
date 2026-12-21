@@ -11,7 +11,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.sp
-import dev.moros.onix.theme.ConLetraInter
+import dev.moros.onix.theme.ConLetraElegida
 import dev.moros.onix.theme.inicio
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -120,7 +120,7 @@ fun PerfilPantalla(
     val entrada = remember { androidx.compose.animation.core.Animatable(0f) }
     LaunchedEffect(Unit) { entrada.animateTo(1f, androidx.compose.animation.core.tween(250, easing = androidx.compose.animation.core.CubicBezierEasing(0.2f, 0f, 0f, 1f))) }
     BackHandler(onBack = onBack)
-    ConLetraInter {
+    ConLetraElegida {
         Box(
             Modifier.fillMaxSize().graphicsLayer {
                 alpha = entrada.value

@@ -49,7 +49,7 @@ import dev.moros.onix.data.conInternet
 import dev.moros.onix.data.esRemota
 import dev.moros.onix.data.normalTexto
 import dev.moros.onix.data.rememberImagenRemota
-import dev.moros.onix.theme.ConLetraInter
+import dev.moros.onix.theme.ConLetraElegida
 import dev.moros.onix.theme.Onix
 import dev.moros.onix.theme.inicio
 import kotlinx.coroutines.Dispatchers
@@ -87,7 +87,7 @@ internal fun EstadisticasNuevas(
     val entrada = remember { Animatable(0f) }
     LaunchedEffect(Unit) { entrada.animateTo(1f, tween(250, easing = CubicBezierEasing(0.2f, 0f, 0f, 1f))) }
     BackHandler(onBack = onBack)
-    ConLetraInter {
+    ConLetraElegida {
         Box(
             Modifier.fillMaxSize().graphicsLayer {
                 alpha = entrada.value

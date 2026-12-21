@@ -50,6 +50,8 @@ private val BIBLIOTECAS = listOf(
 
 private val TIPOGRAFIAS = listOf(
     "Inter", "Manrope", "Sora", "Cormorant Garamond", "Unbounded", "IM FELL English", "Marcellus", "UnifrakturMaguntia",
+    "Bricolage Grotesque", "Figtree", "Geist", "Onest", "Rethink Sans", "Schibsted Grotesk", "Familjen Grotesk",
+    "Plus Jakarta Sans", "DM Sans", "Hanken Grotesk", "Space Grotesk", "Outfit", "Syne", "Fraunces", "Instrument Serif",
 ).map { PiezaLicencia(it, "OFL-1.1", "OFL-1.1.txt") }
 
 private val FOSTER = PiezaLicencia("Foster", "GPL-3.0", "GPL-3.0.txt")
