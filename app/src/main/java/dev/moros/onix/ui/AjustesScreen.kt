@@ -177,7 +177,7 @@ fun AjustesScreen(
             Buscable("Licencias", accion = { ir(PAGINA_LICENCIAS) }),
             Buscable("Buscar canciones duplicadas", Categoria.ESPACIO),
             Buscable("Reportar un problema", Categoria.AYUDA),
-            Buscable("Ecualizador", destino = DestinoAjuste.ECUALIZADOR),
+            Buscable("Ecualizador · Foster Audio", destino = DestinoAjuste.ECUALIZADOR),
             Buscable("Velocidad", destino = DestinoAjuste.VELOCIDAD),
             Buscable("Temporizador para dormir", destino = DestinoAjuste.TEMPORIZADOR),
             Buscable("Estilo de la letra", destino = DestinoAjuste.LETRA),
@@ -265,7 +265,7 @@ private const val PAGINA_LICENCIA = "licencia:"
 /** Arranca rápido y se asienta suave: la página "llega" en vez de deslizarse pareja. */
 private val SALIDA = androidx.compose.animation.core.CubicBezierEasing(0.2f, 0f, 0f, 1f)
 
-const val VERSION_ONIX = "v4.12.0 · Foster"
+const val VERSION_ONIX = "v4.13.0 · Foster"
 
 private fun nombreEntre(m: EntreCanciones) = when (m) {
     EntreCanciones.CORTE -> "Corte"

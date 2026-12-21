@@ -56,4 +56,56 @@ class BalanceTest {
         assertEquals(1000, salida.short.toInt())
         assertEquals(-1000, salida.short.toInt())
     }
+
+    @Test fun fosterProcesaAmbosCanalesYRespetaBalanceAutomixYReinicio() {
+        val balance = Balance()
+        balance.configure(AudioProcessor.AudioFormat(48000, 2, C.ENCODING_PCM_16BIT))
+        balance.flush()
+        balance.curva = CurvaFoster(emptyList(), 0f, 0f, 0f)
+        balance.valor = -0.5f
+        fun bloque(l: Short, r: Short): Pair<Int, Int> {
+            val entrada = ByteBuffer.allocateDirect(4096).order(ByteOrder.nativeOrder())
+            repeat(1024) { entrada.putShort(l).putShort(r) }
+            entrada.flip()
+            balance.queueInput(entrada)
+            val salida = balance.output
+            assertEquals(4096, salida.remaining())
+            salida.position(4092)
+            return salida.short.toInt() to salida.short.toInt()
+        }
+        assertEquals(2000 to 1000, bloque(6000, -2000))
+        balance.recorte = 0.8f
+        val conRecorte = bloque(6000, -2000)
+        assertTrue(conRecorte.first in 1..1999)
+        assertEquals(conRecorte.first / 2.0, conRecorte.second.toDouble(), 1.0)
+        balance.curva = CurvaFoster(List(5) { 6f }, 0f, 1f, 1.2f)
+        bloque(30000, 10000)
+        balance.flush()
+        assertEquals(0 to 0, bloque(0, 0))
+        balance.reset()
+    }
+
+    @Test fun rechazaMonoMulticanalYFlotanteSinForzarConversion() {
+        val b = Balance()
+        for ((n, tipo) in listOf(1 to C.ENCODING_PCM_16BIT, 6 to C.ENCODING_PCM_16BIT, 2 to C.ENCODING_PCM_FLOAT)) {
+            assertEquals(AudioProcessor.AudioFormat.NOT_SET, b.configure(AudioProcessor.AudioFormat(48000, n, tipo)))
+        }
+    }
+
+    @Test fun preferenciasAntiguasSiguenEnAndroidYLasCurvasManualesNoSePisan() {
+        val json = kotlinx.serialization.json.Json
+        val eq = dev.moros.onix.data.Ecualizador
+        val anterior = json.decodeFromString(dev.moros.onix.data.AjustesEq.serializer(),
+            """{"activo":true,"preset":"Tuyo","tuyo":[1.0,2.0,3.0],"graves":0.3}""")
+        assertFalse(anterior.foster)
+        val b = dev.moros.onix.data.BandasEq(listOf(100, 900, 14000), -15f, 15f)
+        val propio = eq.elegirMotor(anterior, true, b)
+        assertEquals(5, eq.nivelesActuales(propio).size)
+        val modificado = propio.copy(tuyoFoster = List(5) { -3f }, previoDb = -2f, amplitud = 1.25f)
+        val android = eq.elegirMotor(modificado, false, b)
+        assertEquals(anterior.tuyo, eq.nivelesActuales(android, b))
+        assertEquals(modificado, eq.elegirMotor(android, true, b))
+        val guardado = json.encodeToString(dev.moros.onix.data.AjustesEq.serializer(), modificado)
+        assertEquals(modificado, json.decodeFromString(dev.moros.onix.data.AjustesEq.serializer(), guardado))
+    }
 }
