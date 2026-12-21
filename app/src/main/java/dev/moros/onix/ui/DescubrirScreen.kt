@@ -665,9 +665,16 @@ fun DescubrirScreen(
                 },
                 modifier = Modifier.weight(1f).fillMaxWidth(),
             ) {
+            // Explorar y el buscador llevan listas aparte: cada uno conserva su posición y, al cambiar de uno a
+            // otro, lo que sale no se desvanece encima de lo que entra.
             val listaExplorar = androidx.compose.foundation.lazy.rememberLazyListState()
+            val listaBuscar = androidx.compose.foundation.lazy.rememberLazyListState()
+            val enBusqueda = enPestanas && categoria == null && (buscando || buscada != null)
             LaunchedEffect(buscada, filtro, soloTuyas) {
-                if (buscada != null) listaExplorar.scrollToItem(0)
+                if (buscada != null) listaBuscar.scrollToItem(0)
+            }
+            LaunchedEffect(enBusqueda) {
+                if (!enBusqueda) listaBuscar.scrollToItem(0)
             }
             // Tocar otra vez "Explorar": se cierra la búsqueda y regresa arriba.
             SubirAlTocarPestana {
@@ -678,7 +685,8 @@ fun DescubrirScreen(
                 consulta = ""
                 listaExplorar.animateScrollToItem(0)
             }
-            LazyColumn(Modifier.fillMaxSize(), state = listaExplorar, contentPadding = PaddingValues(bottom = o.space(2) + LocalEspacioMini.current)) {
+            androidx.compose.runtime.key(enBusqueda) {
+            LazyColumn(Modifier.fillMaxSize(), state = if (enBusqueda) listaBuscar else listaExplorar, contentPadding = PaddingValues(bottom = o.space(2) + LocalEspacioMini.current)) {
                 if (modoCielo) {
                     itemSuave(key = "baraja") {
                         CabeceraBaraja(perfil, momentos, momento, cartas, posicion,
@@ -713,7 +721,7 @@ fun DescubrirScreen(
                                 val categorias = ordenVisible.filter { (busqueda.totales[it] ?: 0) > 0 || it == filtro }
                                 ChipsBusqueda(categorias, filtro, busqueda::total, opciones.animar) { filtro = it }
                             }
-                            val pegada by remember { derivedStateOf { listaExplorar.firstVisibleItemIndex > 0 || listaExplorar.firstVisibleItemScrollOffset > 0 } }
+                            val pegada by remember { derivedStateOf { listaBuscar.firstVisibleItemIndex > 0 || listaBuscar.firstVisibleItemScrollOffset > 0 } }
                             Box(Modifier.fillMaxWidth().height(1.dp).background(if (pegada) ei.linea else Color.Transparent))
                         }
                     }
@@ -895,7 +903,8 @@ fun DescubrirScreen(
                             }
                         }
                     }
-                } else {
+                } else if (!enBusqueda) {
+                // Con el buscador abierto (escribiendo o con resultados) Explorar no se dibuja debajo.
                 if (!enPestanas) itemSuave(key = "tarjetas") {
                     TarjetasExplorar(
                         descargando = descargando,
@@ -1062,6 +1071,7 @@ fun DescubrirScreen(
                     )
                 }
                 }
+            }
             }
             }
             if (!enPestanas && player.song != null) MiniPlayer(player, onOpen = onOpenPlayer, onTogglePlay = onTogglePlay)
