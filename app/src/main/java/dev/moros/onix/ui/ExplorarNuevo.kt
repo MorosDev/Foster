@@ -433,6 +433,11 @@ internal object RecientesExplorar {
         context.getSharedPreferences("busquedas", android.content.Context.MODE_PRIVATE).edit().putString("recientes", nuevas.joinToString("\n")).apply()
     }
 
+    fun quitar(context: android.content.Context, texto: String) {
+        val nuevas = leer(context).filterNot { it.equals(texto, ignoreCase = true) }
+        context.getSharedPreferences("busquedas", android.content.Context.MODE_PRIVATE).edit().putString("recientes", nuevas.joinToString("\n")).apply()
+    }
+
     fun borrar(context: android.content.Context) {
         context.getSharedPreferences("busquedas", android.content.Context.MODE_PRIVATE).edit().remove("recientes").apply()
     }
