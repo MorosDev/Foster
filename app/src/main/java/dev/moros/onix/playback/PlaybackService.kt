@@ -1015,6 +1015,7 @@ class PlaybackService : MediaSessionService() {
         ganancias.values.forEach { it.liberar() }
         VolumenParejo.medirArchivos(applicationContext, emptyList())
         efectos.values.forEach { it.liberar() }
+        EstadoSalida.limpiar(applicationContext)
         reserva?.release()
         player.release()
         Fuentes.liberar()

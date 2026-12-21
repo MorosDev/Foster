@@ -61,9 +61,19 @@ data class AjustesEq(
     val cruce: Boolean = false,
     /** Salida (clave de [dev.moros.onix.playback.SalidaAudio]) → nombre del perfil que se pone solo. */
     val porSalida: Map<String, String> = emptyMap(),
+    /** Solo se guardan las correcciones manuales. Sin entrada se usa la detección de Android. */
+    val tipoPorSalida: Map<String, String> = emptyMap(),
+    @kotlinx.serialization.Transient val salidaTemporal: String? = null,
     /** Lo que tenías antes de que una salida pusiera su perfil; regresa al volver a una salida sin perfil. */
     val respaldoSalida: RespaldoSalida? = null,
 ) {
+    /** Al guardar o desconectar se descartan tanto la asignación temporal como el sonido que aplicó. */
+    fun sinSalidaTemporal(): AjustesEq {
+        val clave = salidaTemporal ?: return this
+        val base = respaldoSalida?.let { restaurar(it) } ?: this
+        return base.copy(porSalida = porSalida - clave, tipoPorSalida = tipoPorSalida - clave, salidaTemporal = null)
+    }
+
     fun curvaFoster(): CurvaPro = avanzada ?: CurvaPro(5,
         Ecualizador.nivelesActuales(copy(foster = true), Ecualizador.FOSTER).mapIndexed { i, db ->
             BandaPro(Ecualizador.REFERENCIA[i], db, 0.85f)
@@ -147,7 +157,7 @@ object Ecualizador {
         cargar(context)
         val nuevo = cambio(_ajustes.value)
         _ajustes.value = nuevo
-        if (guardar) prefs(context).edit().putString("ajustes", json.encodeToString(AjustesEq.serializer(), nuevo)).apply()
+        if (guardar) prefs(context).edit().putString("ajustes", json.encodeToString(AjustesEq.serializer(), nuevo.sinSalidaTemporal())).apply()
     }
 
     fun publicarBandas(b: BandasEq) { _bandas.value = b }
