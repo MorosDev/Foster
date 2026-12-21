@@ -123,6 +123,16 @@ object ContadorYt {
         anotar(tipo, que)
     }
 
+    @Volatile private var pausaHasta = 0L
+
+    internal fun pausarBusqueda(segundos: Long?) {
+        val espera = (segundos ?: 300L).coerceIn(300L, 86_400L)
+        pausaHasta = maxOf(pausaHasta, android.os.SystemClock.elapsedRealtime() + espera * 1000L)
+    }
+
+    internal fun pausaBusqueda() = android.os.SystemClock.elapsedRealtime() < pausaHasta
+    internal fun admiteSugerencias() = !pausaBusqueda() && enElUltimoMinuto() < FONDO_POR_MINUTO
+
     private fun enElUltimoMinuto(): Int {
         val corte = System.currentTimeMillis() - MINUTO
         return marcas.count { it.t >= corte && it.tipo != Tipo.DESCARGA }

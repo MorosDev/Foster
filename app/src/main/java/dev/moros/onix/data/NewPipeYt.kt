@@ -293,7 +293,10 @@ object NewPipeYt {
             }
             try {
                 val codigo = c.responseCode
-                if (codigo == 429) throw ReCaptchaException("YouTube pidió verificación", request.url())
+                if (codigo == 429) {
+                    ContadorYt.pausarBusqueda(c.getHeaderField("Retry-After")?.toLongOrNull())
+                    throw ReCaptchaException("YouTube pidió verificación", request.url())
+                }
                 val cuerpo = (if (codigo >= 400) c.errorStream else c.inputStream)?.use { it.readBytes().toString(Charsets.UTF_8) }
                 val cabeceras: Map<String, List<String>> = c.headerFields.entries.mapNotNull { (k, v) -> k?.let { it to v } }.toMap()
                 return Response(codigo, c.responseMessage, cabeceras, cuerpo, c.url.toString())
