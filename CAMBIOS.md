@@ -3,6 +3,13 @@
 Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>` se publica sola como descripción de su
 Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
 
+## 4.15.0 — 21 dic 2026
+- En Ecualizador, elige Foster Audio y abre el estudio. Hay curvas gráficas de 5, 10, 15 y 31 bandas y un
+  modo paramétrico de hasta 10 filtros. Toca o arrastra la curva para ajustar una banda.
+- Compara el original y el procesado con A y B. El espectro muestra la señal estéreo que pasa por el motor,
+  sin usar el micrófono. La compensación permite reservar margen para los realces del ecualizador.
+- Guarda y recupera perfiles completos con bandas, preamplificación, balance, graves y amplitud.
+
 ## 4.14.0 — 21 dic 2026
 - Búsqueda nueva, todo hacia abajo: arriba el mejor resultado en una tarjeta (el artista si lo escribiste casi completo,
   si no la canción), luego tus descargadas que coinciden, canciones, artistas, álbumes y playlists en cuadrícula, y
