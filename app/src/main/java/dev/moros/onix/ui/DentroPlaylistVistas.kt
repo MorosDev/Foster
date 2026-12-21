@@ -233,8 +233,8 @@ private val FILTRO_COLORES = ColorFilter.colorMatrix(
 /** Máscara del resplandor de "Portada sola": firme al centro y sin orilla, para que se lea como luz y no como forma. */
 private val BORDE_RESPLANDOR = Brush.radialGradient(
     0f to Color.Black,
-    .45f to Color.Black.copy(alpha = .7f),
-    .75f to Color.Black.copy(alpha = .22f),
+    .55f to Color.Black.copy(alpha = .75f),
+    .8f to Color.Black.copy(alpha = .25f),
     1f to Color.Transparent,
 )
 private val FILTRO_NIEBLA = ColorFilter.colorMatrix(
@@ -441,7 +441,7 @@ private fun CapaSangre(
 @Composable
 internal fun ArribaPortadaSola(imagen: ImagenArriba, sonando: Boolean, playlist: Playlist, orden: List<Song>, onTocar: () -> Unit) {
     val forma = RoundedCornerShape(12.dp)
-    val respira = rememberVaiven(sonando, 2400)
+    val respira = rememberVaiven(sonando, 3200)
     val sale = FastOutSlowInEasing
     val sube = CubicBezierEasing(.34f, 1.56f, .64f, 1f)
     Box(Modifier.fillMaxWidth().padding(top = 16.dp).height(232.dp), contentAlignment = Alignment.Center) {
@@ -453,12 +453,13 @@ internal fun ArribaPortadaSola(imagen: ImagenArriba, sonando: Boolean, playlist:
                 colorFilter = FILTRO_COLORES,
                 modifier = Modifier.size(232.dp).graphicsLayer {
                     val r = respira.value
-                    scaleX = 1.35f + .1f * r
+                    // Más grande que la portada solo lo que ocupa el desvanecido: lo que asoma es luz, no una forma.
+                    scaleX = 1.5f + .06f * r
                     scaleY = scaleX
-                    alpha = .55f + .25f * r
+                    alpha = .5f + .12f * r
                     compositingStrategy = CompositingStrategy.Offscreen
                 }.drawWithContent {
-                    // Se apaga hacia la orilla: recortado en círculo, una portada gris se veía como un disco sólido.
+                    // Recortado con orilla firme, una portada gris se veía como un disco sólido detrás.
                     drawContent()
                     drawRect(BORDE_RESPLANDOR, blendMode = BlendMode.DstIn)
                 },
