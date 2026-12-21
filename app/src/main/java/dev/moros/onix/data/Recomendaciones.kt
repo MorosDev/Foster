@@ -245,10 +245,11 @@ object YouTubeMusica {
         }
 
     /**
-     * Buscar en internet. Tres búsquedas a la vez:
+     * Buscar en internet. Cuatro consultas en paralelo:
      * - [ResultadosBusqueda.canciones]: sección "Canciones" de YouTube Music (las versiones oficiales).
      * - [ResultadosBusqueda.videos]: sección "Videos" de YouTube Music (canciones que solo existen como video).
-     *   Estas dos llegan solo con título y portada; el artista y la duración se piden después con [detalles].
+     *   Se aprovechan los datos de cada respuesta para no consultar de nuevo al mostrar la fila.
+     * - Una consulta conjunta de artistas, álbumes y playlists.
      * - [ResultadosBusqueda.otros]: YouTube normal, que ya trae canal y duración; puede traer resubidos, por eso va
      *   abajo. Se quitan las repetidas y lo que dura más de 30 min (mixes, compilaciones).
      * Si una búsqueda falla se reintenta una vez; si vuelve a fallar se marca [ResultadosBusqueda.fallo]
@@ -275,7 +276,9 @@ object YouTubeMusica {
                 val id = e.texto("id") ?: return@mapNotNull null
                 val titulo = e.texto("title") ?: return@mapNotNull null
                 val d = detallesListos[id]
-                Recomendacion("yt:$id", titulo, d?.first.orEmpty(), d?.second ?: 0, "https://i.ytimg.com/vi/$id/maxresdefault.jpg", null, id)
+                val artista = d?.first ?: limpiarArtista(e.texto("channel") ?: e.texto("uploader") ?: "")
+                val duracion = d?.second ?: (e["duration"] as? JsonPrimitive)?.doubleOrNull?.toInt() ?: 0
+                Recomendacion("yt:$id", titulo, artista, duracion, "https://i.ytimg.com/vi/$id/maxresdefault.jpg", null, id)
             }
         }
 

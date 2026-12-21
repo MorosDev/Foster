@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.BasicTextField
@@ -40,6 +41,11 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import dev.moros.onix.data.tieneResultados
+import dev.moros.onix.data.GrupoBusqueda
+import dev.moros.onix.data.cantidad
+import dev.moros.onix.data.destacado
+import dev.moros.onix.data.sugerenciasLocales
+import dev.moros.onix.data.versionBusqueda
 import dev.moros.onix.data.YouTubeMusica
 import dev.moros.onix.data.Categorias
 import dev.moros.onix.data.ListasYt
@@ -212,13 +218,19 @@ fun DescubrirScreen(
     // El buscador abierto (Explorar nuevo): arriba el campo; sin nada escrito, las formas de buscar y las recientes.
     var buscando by rememberSaveable { mutableStateOf(false) }
     var recientes by remember { mutableStateOf(RecientesExplorar.leer(context)) }
+    val prefsBusqueda = remember { context.getSharedPreferences("vista_busqueda", 0) }
+    var opciones by remember { mutableStateOf(OpcionesBusqueda.leer(prefsBusqueda)) }
+    var filtro by rememberSaveable { mutableStateOf<GrupoBusqueda?>(null) }
+    var ajustando by rememberSaveable { mutableStateOf(false) }
+    if (ajustando) AjustarBusqueda(opciones, { opciones = it; it.guardar(prefsBusqueda) }, { ajustando = false })
     fun buscar(texto: String) {
         val t = texto.trim()
         if (t.isEmpty()) return
+        filtro = null
         consulta = t
         buscada = t
         buscando = true
-        RecientesExplorar.anotar(context, t)
+        if (opciones.historial) RecientesExplorar.anotar(context, t)
         recientes = RecientesExplorar.leer(context)
     }
     BackHandler(enabled = buscando && buscada == null) { buscando = false; consulta = "" }
@@ -325,18 +337,21 @@ fun DescubrirScreen(
         }
     }
     var intentoBusqueda by remember { mutableIntStateOf(0) }
-    // Sugerencias mientras escribes (de YouTube Music, una consulta ligerita). Se piden cuando dejas de teclear un
-    // momento; si fallan, simplemente no salen.
-    var sugerencias by remember { mutableStateOf<List<String>>(emptyList()) }
-    LaunchedEffect(consulta, buscada) {
+    // Teclear y elegir una sección no inician consultas a YouTube.
+    val sugerencias by produceState(emptyList<String>(), consulta, buscada, recientes, biblioteca, opciones.sugerir) {
+        value = emptyList()
         val t = consulta.trim()
-        if (t.length < 2 || t == buscada) { sugerencias = emptyList(); return@LaunchedEffect }
-        kotlinx.coroutines.delay(250)
-        if (!hayInternet(context)) return@LaunchedEffect
-        sugerencias = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { dev.moros.onix.data.InnerTube.sugerencias(t) }.orEmpty()
+        if (!opciones.sugerir || t.length < 2 || t == buscada) return@produceState
+        kotlinx.coroutines.delay(150)
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            sugerenciasLocales(t, recientes.asSequence() + biblioteca.asSequence().flatMap { sequenceOf(it.title, it.artist) })
+        }
     }
     val busqueda = recordarBusqueda(buscada, intentoBusqueda)
-    val turnosDetalles = remember { kotlinx.coroutines.sync.Semaphore(2) }
+    val grupos = filtro?.let { listOf(it) } ?: opciones.orden.filterNot { it in opciones.ocultas }
+    val mejor = remember(busqueda, grupos, buscada, opciones.destacar) {
+        if (opciones.destacar && busqueda.terminada) busqueda.resultados.destacado(buscada.orEmpty(), grupos) else null
+    }
     BackHandler(enabled = buscada != null) { buscada = null }
 
     // Dictado (el reconocimiento de voz del celular) y "¿qué canción suena?" (huella tipo Shazam).
@@ -628,6 +643,9 @@ fun DescubrirScreen(
                 modifier = Modifier.weight(1f).fillMaxWidth(),
             ) {
             val listaExplorar = androidx.compose.foundation.lazy.rememberLazyListState()
+            LaunchedEffect(buscada) {
+                if (buscada != null) listaExplorar.scrollToItem(0)
+            }
             // Tocar otra vez "Explorar": se cierra la búsqueda y regresa arriba.
             SubirAlTocarPestana {
                 categoria = null
@@ -721,8 +739,9 @@ fun DescubrirScreen(
                         }
                     }
                 }
-                if (buscada != null) {
+                if (buscada != null && consulta.trim() == buscada) {
                     val r = busqueda.resultados
+                    item(key = "filtros") { FiltrosBusqueda(r, opciones, filtro, { filtro = it }, { ajustando = true }) }
                     when {
                         busqueda.terminada && !r.tieneResultados -> itemSuave(key = "sin-resultados") {
                             val conRed = hayInternet(context)
@@ -737,7 +756,7 @@ fun DescubrirScreen(
                                     when { !dev.moros.onix.data.Servicio.YOUTUBE.activo -> "Para buscar en internet, enciéndelo en Ajustes → Servicios de internet"; !conRed -> "Buscar en internet necesita conexión"; fallaron -> "La búsqueda falló, no es que no exista"; else -> "Prueba con otras palabras" },
                                     size = o.text(13), color = p.textSecondary,
                                 )
-                                if (conRed) {
+                                if (dev.moros.onix.data.Servicio.YOUTUBE.activo) {
                                     Spacer(Modifier.height(o.space(2)))
                                     OnixText("Reintentar", size = o.text(14), color = p.textPrimary, weight = FontWeight.SemiBold, modifier = Modifier.clickableSinOnda { intentoBusqueda++ }.padding(8.dp))
                                 }
@@ -750,54 +769,65 @@ fun DescubrirScreen(
                             }
                         }
                         else -> {
-                            if (r.artistas.isNotEmpty()) itemSuave(key = "t-artistas") {
-                                Column {
-                                    Seccion("Artistas", null)
-                                    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                                        items(r.artistas, key = { it.canal }) { a ->
-                                            CirculoArtista(dev.moros.onix.data.ArtistaRecomendado(a.nombre, a.canal, emptyList())) { onAbrirArtistaYt(a) }
+                            if (grupos.none { r.cantidad(it) > 0 }) item(key = "sin-grupo") {
+                                if (!busqueda.terminada) SiluetaResultado()
+                                else Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                                    OnixText(if (filtro == null) "Los resultados están en secciones ocultas" else "Sin resultados en esta sección",
+                                        size = o.text(15), color = p.textPrimary)
+                                    OnixText(if (filtro == null) "Editar secciones" else "Volver a Todo", size = o.text(14), color = p.textSecondary,
+                                        modifier = Modifier.clickableSinOnda { if (filtro == null) ajustando = true else filtro = null }.padding(vertical = 16.dp))
+                                }
+                            }
+                            // Se destaca una sola vez, con los mismos controles que el resto.
+                            val ordenGrupos = mejor?.let { listOf(it.grupo) + (grupos - it.grupo) } ?: grupos
+                            for (grupo in ordenGrupos) {
+                                if (r.cantidad(grupo) == 0) continue
+                                val primero = mejor?.takeIf { it.grupo == grupo }?.indice
+                                item(key = "titulo-$grupo") {
+                                    Seccion(grupo.titulo, if (primero != null) "Mejor coincidencia primero" else null)
+                                }
+                                when (grupo) {
+                                    GrupoBusqueda.ARTISTAS -> item(key = "artistas-busqueda") {
+                                        LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                                            items(r.artistas.priorizar(primero), key = { it.canal }) { a ->
+                                                val foto = rememberImagenRemota(a.foto)
+                                                val tam = (opciones.tam * 2).dp
+                                                Column(Modifier.width(tam).clickableSinOnda { onAbrirArtistaYt(a) }, horizontalAlignment = Alignment.CenterHorizontally) {
+                                                    Box(Modifier.size(tam).clip(CircleShape).background(p.surface), contentAlignment = Alignment.Center) {
+                                                        if (foto == null) OnixText(dev.moros.onix.data.inicial(a.nombre), size = o.text(24), color = p.textSecondary)
+                                                        ImagenSuave(foto, Modifier.fillMaxSize(), a.nombre)
+                                                    }
+                                                    Spacer(Modifier.height(8.dp))
+                                                    OnixText(a.nombre, size = o.text(14), color = p.textPrimary, maxLines = 2)
+                                                }
+                                            }
                                         }
                                     }
-                                }
-                            }
-                            if (r.canciones.isNotEmpty()) {
-                                itemSuave(key = "t-canciones") { Seccion("Canciones", "Las versiones oficiales") }
-                                items(r.canciones, key = { "c-" + it.clave }) { pista ->
-                                    val c = completarFilaVisible(pista, turnosDetalles)
-                                    FilaResultado(c, sonando == c.clave, player.isPlaying, preparando == c.clave, { escuchar(c, onResultadoBusqueda) }, { onAgregarAPlaylist(c) }, { onDescargar(c) }, avancePorClave[c.clave]) { onDetenerDescarga(c) }
-                                }
-                            }
-                            if (r.albumes.isNotEmpty()) itemSuave(key = "t-albumes") {
-                                Column {
-                                    Seccion("Álbumes", null)
-                                    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                                        items(r.albumes, key = { "al-" + (it.album ?: it.id) }) { l ->
-                                            TarjetaLista(l.copy(autor = listOfNotNull(l.anio).joinToString()), Modifier.width(152.dp)) { onOpenLista(l) }
+                                    GrupoBusqueda.ALBUMES, GrupoBusqueda.LISTAS -> item(key = "listas-$grupo") {
+                                        val listas = if (grupo == GrupoBusqueda.ALBUMES) r.albumes else r.listas
+                                        LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                                            items(listas.priorizar(primero), key = { it.album ?: it.id }) { l ->
+                                                val info = listOfNotNull(l.autor, l.anio).filter { it.isNotBlank() }.joinToString(" · ")
+                                                TarjetaLista(l.copy(autor = info), Modifier.width((opciones.tam * 3).dp)) { onOpenLista(l) }
+                                            }
                                         }
                                     }
-                                }
-                            }
-                            if (r.videos.isNotEmpty()) {
-                                itemSuave(key = "t-videos") { Seccion("Videos", "Canciones que a veces solo existen como video") }
-                                items(r.videos, key = { "v-" + it.clave }) { pista ->
-                                    val c = completarFilaVisible(pista, turnosDetalles)
-                                    FilaResultado(c, sonando == c.clave, player.isPlaying, preparando == c.clave, { escuchar(c, onResultadoBusqueda) }, { onAgregarAPlaylist(c) }, { onDescargar(c) }, avancePorClave[c.clave]) { onDetenerDescarga(c) }
-                                }
-                            }
-                            if (r.listas.isNotEmpty()) itemSuave(key = "t-listas") {
-                                Column {
-                                    Seccion("Playlists", null)
-                                    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                                        items(r.listas, key = { "pl-" + it.id }) { l ->
-                                            TarjetaLista(l, Modifier.width(152.dp)) { onOpenLista(l) }
+                                    else -> {
+                                        val pistas = when (grupo) {
+                                            GrupoBusqueda.CANCIONES -> r.canciones
+                                            GrupoBusqueda.VIDEOS -> r.videos
+                                            else -> r.otros
+                                        }
+                                        itemsIndexed(pistas.priorizar(primero), key = { _, c -> "$grupo-${c.clave}" }) { i, c ->
+                                            val destacada = i == 0 && primero != null
+                                            Box(if (destacada) Modifier.padding(horizontal = 8.dp).background(p.surface, RoundedCornerShape(o.cardRadius)) else Modifier) {
+                                                FilaDeBusqueda(c, sonando == c.clave, player.isPlaying, preparando == c.clave,
+                                                    { escuchar(c, onResultadoBusqueda) }, { onAgregarAPlaylist(c) }, { onDescargar(c) },
+                                                    avancePorClave[c.clave], { onDetenerDescarga(c) },
+                                                    opciones.tam + if (destacada) 8 else 0, versionBusqueda(c.titulo))
+                                            }
                                         }
                                     }
-                                }
-                            }
-                            if (r.otros.isNotEmpty()) {
-                                itemSuave(key = "t-otros") { Seccion("Más resultados", "Pueden ser videos, en vivo o versiones de otros") }
-                                items(r.otros, key = { "o-" + it.clave }) { c ->
-                                    FilaResultado(c, sonando == c.clave, player.isPlaying, preparando == c.clave, { escuchar(c, onResultadoBusqueda) }, { onAgregarAPlaylist(c) }, { onDescargar(c) }, avancePorClave[c.clave]) { onDetenerDescarga(c) }
                                 }
                             }
                             if (busqueda.terminada && r.fallo) itemSuave(key = "fallo-parcial") {
@@ -809,7 +839,7 @@ fun DescubrirScreen(
                                     OnixText("Reintentar", size = o.text(14), color = p.textPrimary, weight = FontWeight.SemiBold, modifier = Modifier.clickableSinOnda { intentoBusqueda++ }.padding(8.dp))
                                 }
                             }
-                            itemSuave(key = "nota-busqueda") {
+                            if (grupos.any { it in listOf(GrupoBusqueda.CANCIONES, GrupoBusqueda.VIDEOS, GrupoBusqueda.OTROS) && r.cantidad(it) > 0 }) item(key = "nota-busqueda") {
                                 OnixText(
                                     "Toca para escucharla sin descargar · mantenla presionada para más opciones · ⬇ para bajarla",
                                     size = o.text(12),
@@ -819,6 +849,11 @@ fun DescubrirScreen(
                                 )
                             }
                         }
+                    }
+                } else if (consulta.isNotBlank() && (buscando || categoria == null)) {
+                    if (sugerencias.isEmpty()) item(key = "confirmar-busqueda") {
+                        OnixText("Pulsa Buscar en el teclado para consultar internet", size = o.text(13), color = p.textSecondary,
+                            modifier = Modifier.fillMaxWidth().padding(16.dp))
                     }
                 } else if (categoria != null) {
                     // ── Una categoría abierta: Rankings, Lanzamientos o Ánimo y géneros ──
@@ -1414,7 +1449,8 @@ private fun CampoBuscar(
         Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 8.dp)
-            .height(48.dp)
+            .heightIn(min = 56.dp)
+            .background(p.surface, forma)
             .border(1.dp, if (activa) p.borderStrong else p.border, forma)
             .padding(start = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -1423,7 +1459,7 @@ private fun CampoBuscar(
         Spacer(Modifier.width(12.dp))
         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
             if (consulta.isEmpty()) {
-                OnixText("Buscar canciones en internet", size = o.text(15), color = p.textSecondary, align = TextAlign.Start, modifier = Modifier.fillMaxWidth())
+                OnixText("Canciones, artistas, álbumes…", size = o.text(15), color = p.textSecondary, align = TextAlign.Start, modifier = Modifier.fillMaxWidth())
             }
             BasicTextField(
                 value = consulta,
@@ -1457,6 +1493,21 @@ internal fun FilaResultado(
     onDescargar: () -> Unit,
     avance: dev.moros.onix.data.Avance? = null,
     onDetener: () -> Unit = {},
+) = FilaDeBusqueda(c, esta, tocando, cargando, onEscuchar, onMantener, onDescargar, avance, onDetener)
+
+@Composable
+private fun FilaDeBusqueda(
+    c: Recomendacion,
+    esta: Boolean,
+    tocando: Boolean,
+    cargando: Boolean,
+    onEscuchar: () -> Unit,
+    onMantener: () -> Unit,
+    onDescargar: () -> Unit,
+    avance: dev.moros.onix.data.Avance? = null,
+    onDetener: () -> Unit = {},
+    tamPortada: Int = 48,
+    version: String? = null,
 ) {
     val o = Onix.current
     val p = o.palette
@@ -1468,7 +1519,7 @@ internal fun FilaResultado(
             .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(48.dp).clip(RoundedCornerShape(o.coverRadius)).background(p.surface), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(tamPortada.dp).clip(RoundedCornerShape(o.coverRadius)).background(p.surface), contentAlignment = Alignment.Center) {
             ImagenSuave(portada, Modifier.fillMaxSize())
             if (cargando) {
                 Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.5f)), contentAlignment = Alignment.Center) {
@@ -1484,10 +1535,9 @@ internal fun FilaResultado(
         Column(Modifier.weight(1f)) {
             OnixText(c.titulo, size = o.text(15), color = p.textPrimary, weight = FontWeight.Medium, align = TextAlign.Start, modifier = Modifier.fillMaxWidth())
             Spacer(Modifier.height(2.dp))
-            val linea = listOf(c.artista, if (c.duracion > 0) tiempo(c.duracion * 1000L) else "").filter { it.isNotBlank() }.joinToString(" · ")
+            val linea = listOf(version.orEmpty(), c.artista, if (c.duracion > 0) tiempo(c.duracion * 1000L) else "").filter { it.isNotBlank() }.joinToString(" · ")
             if (linea.isBlank()) {
-                // Artista y duración todavía en camino: barrita que late en vez de "…".
-                Silueta(Modifier.padding(top = 4.dp).size(120.dp, 12.dp))
+                OnixText("Sin datos del artista", size = o.text(13), color = p.textSecondary)
             } else {
                 OnixText(linea, size = o.text(13), color = p.textSecondary, align = TextAlign.Start, modifier = Modifier.fillMaxWidth())
             }
@@ -1737,3 +1787,6 @@ private fun CuadriculaAnimos(titulo: String, nombres: List<String>, onElegir: (S
         }
     }
 }
+
+private fun <T> List<T>.priorizar(indice: Int?): List<T> =
+    if (indice == null || indice == 0) this else toMutableList().apply { add(0, removeAt(indice)) }
