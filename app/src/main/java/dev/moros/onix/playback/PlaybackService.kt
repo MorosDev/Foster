@@ -74,7 +74,7 @@ class PlaybackService : MediaSessionService() {
     /** La canción cuyo volumen se está midiendo mientras suena, y en qué motor. */
     private var medida: Pair<String, Balance>? = null
     private var duracionMedidaMs = 0L
-    private var suavizado: kotlinx.coroutines.Job? = null
+    private val ganancias = mutableMapOf<ExoPlayer, GananciaMotor>()
     private lateinit var automix: Automix
     private var escuchadoDuranteCruceMs: Long? = null
     /** Desde cuándo está en pausa (0 = sonando) y el aviso que suelta la notificación pasado el rato. */
@@ -101,10 +101,7 @@ class PlaybackService : MediaSessionService() {
     private var acumuladoMs = 0L
     private var duracionMs = 0L
 
-    /** Sube el volumen de las canciones con ganancia positiva (el volumen normal no pasa de 1). */
-    private var realce: android.media.audiofx.LoudnessEnhancer? = null
-    /** Volumen de la canción actual (por su ganancia negativa); el temporizador lo baja encima de esto. */
-    private var volumenCancion = 1f
+    private val volumenCancion get() = volumenBaseAutomix(player)
     private var bajandoVolumen = false
     /** Fundido entre canciones: cuánto (ms) y en qué punto va (0 = callada, 1 = normal). */
     private var fundidoMs = 0L
@@ -114,40 +111,18 @@ class PlaybackService : MediaSessionService() {
     /** ¿La canción actual empezó sola (al terminar la anterior)? Solo entonces sube con fundido. */
     private var entroSola = false
 
-    private fun gananciaDe(motor: ExoPlayer): Float =
-        motor.currentMediaItem?.let { gananciaPista(it.mediaId, it) } ?: 0f
-
-    /** El volumen que le pusiste a mano más el del volumen parejo. */
-    private fun gananciaPista(id: String, item: MediaItem? = null): Float {
-        item?.let { VolumenParejo.recordar(id, VolumenParejo.clave(it.mediaMetadata.title?.toString(), it.mediaMetadata.artist?.toString())) }
+    private fun gananciaPista(id: String): Float {
         val parejo = if (Radios.esRadio(id)) 0f else VolumenParejo.gananciaDb(id)
         return dev.moros.onix.data.Metadatos.gananciaDe(applicationContext, id) + parejo
     }
 
-    /**
-     * La medida de una canción puede llegar cuando ya empezó (la de YouTube llega con el link). Al principio se
-     * acomoda en medio segundo; ya avanzada se deja igual hasta la próxima vez, para que no cambie a media canción.
-     */
-    private fun ajustarGananciaSuave() {
-        val antes = volumenCancion
-        val db = gananciaDe(player)
-        val despues = atenuacion(db)
-        suavizado?.cancel()
-        if (player.currentPosition > 8_000 || kotlin.math.abs(antes - despues) < 0.01f) {
-            if (player.currentPosition <= 8_000) aplicarGanancia(player)
-            return
-        }
-        suavizado = scope.launch {
-            for (n in 1..12) {
-                volumenCancion = antes + (despues - antes) * n / 12f
-                if (!bajandoVolumen && !automix.mezclando) player.volume = volumenCancion * factorFundido * VozRolo.agache
-                delay(40)
-            }
-            aplicarGanancia(player)
+    private fun ajustarGananciaSuave(manual: Boolean) {
+        ganancias.forEach { (motor, estado) ->
+            val id = motor.currentMediaItem?.mediaId ?: return@forEach
+            if (admitirGanancia(manual, motor.currentPosition)) estado.ajustar(gananciaPista(id))
         }
     }
 
-    /** Guarda lo medido de la canción que terminó y empieza a medir la nueva si aún no se conoce. */
     private fun cambiarMedida() {
         medida?.let { (id, balance) ->
             val m = balance.tomarMedida(false)
@@ -160,7 +135,7 @@ class PlaybackService : MediaSessionService() {
         val item = player.currentMediaItem
         val id = item?.mediaId
         val balance = balances[player] ?: return
-        gananciaPista(id ?: return, item)
+        if (id == null) return
         val medir = VolumenParejo.activo && !Radios.esRadio(id) && !VolumenParejo.conocida(id)
         balance.tomarMedida(medir)
         if (medir) medida = id to balance
@@ -168,40 +143,30 @@ class PlaybackService : MediaSessionService() {
 
     /** Tus archivos que van a sonar (la actual y las 2 siguientes) se miden antes de que lleguen. */
     private fun medirSiguientes() {
-        if (!VolumenParejo.activo) return
         val linea = player.currentTimeline
-        if (linea.isEmpty) return
+        if (!VolumenParejo.activo || linea.isEmpty) {
+            VolumenParejo.medirArchivos(applicationContext, emptyList())
+            return
+        }
         var i = player.currentMediaItemIndex
         val lista = mutableListOf<Pair<String, android.net.Uri>>()
         repeat(3) {
             if (i == C.INDEX_UNSET || i >= player.mediaItemCount) return@repeat
             val item = player.getMediaItemAt(i)
             item.mediaId.toLongOrNull()?.takeIf { it > 0 }?.let {
-                gananciaPista(item.mediaId, item)
                 lista += item.mediaId to songUri(it)
             }
-            i = linea.getNextWindowIndex(i, Player.REPEAT_MODE_ALL, player.shuffleModeEnabled)
+            i = linea.getNextWindowIndex(i, player.repeatMode, player.shuffleModeEnabled)
         }
         VolumenParejo.medirArchivos(applicationContext, lista)
     }
 
     private fun atenuacion(db: Float) = if (db < 0) Math.pow(10.0, db / 20.0).toFloat() else 1f
 
-    private fun volumenBaseAutomix(motor: ExoPlayer) =
-        if (motor === player) volumenCancion else atenuacion(gananciaDe(motor))
+    private fun volumenBaseAutomix(motor: ExoPlayer) = ganancias[motor]?.volumen ?: 1f
 
-    /** Aplica el volumen propio (dB) de la canción que suena. */
-    private fun aplicarGanancia(player: ExoPlayer) {
-        val db = gananciaDe(player)
-        volumenCancion = atenuacion(db)
-        if (!bajandoVolumen && !automix.mezclando) player.volume = volumenCancion * factorFundido * VozRolo.agache
-        runCatching {
-            if (realce == null && player.audioSessionId != C.AUDIO_SESSION_ID_UNSET) {
-                realce = android.media.audiofx.LoudnessEnhancer(player.audioSessionId)
-            }
-            realce?.setTargetGain(if (db > 0) (db * 100).toInt() else 0)
-            realce?.enabled = db > 0
-        }
+    private fun aplicarGanancia(motor: ExoPlayer) {
+        ganancias[motor]?.iniciar(motor.currentMediaItem?.let { gananciaPista(it.mediaId) } ?: 0f)
     }
 
     private val atributosAudio = AudioAttributes.Builder()
@@ -245,9 +210,22 @@ class PlaybackService : MediaSessionService() {
                 efectos[motor] = efecto
                 salidas[motor] = salida
                 balances[motor] = balance
+                val ganancia = GananciaMotor(motor, scope) { volumen ->
+                    // El cruce y el temporizador aplican su propia envolvente sobre este mismo volumen.
+                    if (motor === player && !bajandoVolumen && !automix.mezclando) {
+                        motor.volume = volumen * factorFundido * VozRolo.agache
+                    }
+                }
+                ganancias[motor] = ganancia
                 motor.addListener(object : Player.Listener {
+                    override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                        if (motor !== player) aplicarGanancia(motor)
+                    }
                     override fun onVolumeChanged(volume: Float) { salida.volumen = volume }
-                    override fun onAudioSessionIdChanged(audioSessionId: Int) = efecto.nuevaSesion()
+                    override fun onAudioSessionIdChanged(audioSessionId: Int) {
+                        efecto.nuevaSesion()
+                        ganancia.nuevaSesion()
+                    }
                 })
             }
     }
@@ -264,8 +242,7 @@ class PlaybackService : MediaSessionService() {
         motorPrincipal[entrante]?.set(true)
         player = entrante
         reserva = saliente
-        runCatching { realce?.release() }
-        realce = null
+        ganancias[saliente]?.iniciar(0f)
 
         escuchadoDuranteCruceMs = escuchadoMs
         try {
@@ -483,19 +460,15 @@ class PlaybackService : MediaSessionService() {
                 entroSola = escuchadoDuranteCruceMs == null &&
                     (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO || reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT)
                 factorFundido = if (entroSola && fundidoMs > 0) 0f else 1f
-                aplicarGanancia(player)
+                // En la entrega ya está sonando el segundo motor, incluida cualquier transición en curso.
+                if (escuchadoDuranteCruceMs == null) aplicarGanancia(player)
+                else if (!bajandoVolumen) player.volume = volumenCancion * VozRolo.agache
                 // Temporizador "al terminar esta canción": la siguiente ya no suena.
                 if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO && Temporizador.alTerminarCancion.value) {
                     Pausas.siguiente = "Temporizador (al terminar la canción)"
                     player.pause()
                     Temporizador.quitar()
                 }
-            }
-
-            override fun onAudioSessionIdChanged(audioSessionId: Int) {
-                runCatching { realce?.release() }
-                realce = null
-                aplicarGanancia(player)
             }
 
             override fun onPlaybackStateChanged(playbackState: Int) {
@@ -505,7 +478,7 @@ class PlaybackService : MediaSessionService() {
                 if (playbackState == Player.STATE_ENDED) { revisarGrimorio(llegoAlFinal = true); ModoGrimorio.terminar() }
             }
         })
-        scope.launch { dev.moros.onix.data.Metadatos.version.collect { aplicarGanancia(player) } }
+        scope.launch { dev.moros.onix.data.Metadatos.version.collect { ajustarGananciaSuave(manual = true) } }
 
         // Volumen parejo: medir lo que suena y lo que viene; aplicar las medidas que van llegando.
         observar(object : Player.Listener {
@@ -515,11 +488,13 @@ class PlaybackService : MediaSessionService() {
             }
 
             override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) = medirSiguientes()
+            override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) = medirSiguientes()
+            override fun onRepeatModeChanged(repeatMode: Int) = medirSiguientes()
         })
-        scope.launch { VolumenParejo.version.collect { ajustarGananciaSuave() } }
+        scope.launch { VolumenParejo.version.collect { ajustarGananciaSuave(manual = false) } }
         scope.launch {
             dev.moros.onix.data.Ecualizador.ajustes.map { it.volumenParejo }.distinctUntilChanged().collect {
-                ajustarGananciaSuave()
+                ajustarGananciaSuave(manual = true)
                 cambiarMedida()
                 medirSiguientes()
             }
@@ -1025,7 +1000,8 @@ class PlaybackService : MediaSessionService() {
         scope.cancel()
         session?.release()
         observadores.forEach { player.removeListener(it) }
-        runCatching { realce?.release() }
+        ganancias.values.forEach { it.liberar() }
+        VolumenParejo.medirArchivos(applicationContext, emptyList())
         efectos.values.forEach { it.liberar() }
         reserva?.release()
         player.release()
