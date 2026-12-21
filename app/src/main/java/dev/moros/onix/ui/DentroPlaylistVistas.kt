@@ -70,7 +70,6 @@ import androidx.compose.ui.zIndex
 import dev.moros.onix.data.ArribaPlaylist
 import dev.moros.onix.data.DentroPlaylist
 import dev.moros.onix.data.FondoPlaylist
-import dev.moros.onix.data.ModoLigero
 import dev.moros.onix.data.ListaPlaylist
 import dev.moros.onix.data.Playlist
 import dev.moros.onix.data.PortadaElegida
@@ -198,7 +197,7 @@ internal fun direccionEnCola(viejo: ImagenArriba, nuevo: ImagenArriba, cola: Lis
 private fun rememberVaiven(activo: Boolean, mitadMs: Int): Animatable<Float, AnimationVector1D> {
     val v = remember { Animatable(0f) }
     val subiendo = remember { booleanArrayOf(true) }
-    val mueve = activo && !ModoLigero.activo
+    val mueve = activo && !quieto()
     LaunchedEffect(mueve) {
         if (!mueve) return@LaunchedEffect
         while (true) {
