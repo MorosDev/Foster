@@ -26,39 +26,36 @@ internal fun reunirSecciones(vararg consultas: suspend () -> ResultadosBusqueda)
             send(parte)
         }
     }.collect { parte ->
-        crudo = ResultadosBusqueda(
-            canciones = crudo.canciones + parte.canciones,
-            videos = crudo.videos + parte.videos,
-            otros = crudo.otros + parte.otros,
-            artistas = crudo.artistas + parte.artistas,
-            albumes = crudo.albumes + parte.albumes,
-            listas = crudo.listas + parte.listas,
-            fallo = crudo.fallo || parte.fallo,
-        )
-        val canciones = crudo.canciones.distinctBy { it.clave }
-        val ids = canciones.mapTo(mutableSetOf()) { it.clave }
-        val videos = crudo.videos.filter { ids.add(it.clave) }
-        // Dos intérpretes pueden compartir título. Conserva también los calificadores entre paréntesis.
-        val versiones = mutableSetOf<Pair<String, String>>()
-        fun nueva(pista: Recomendacion): Boolean {
-            if (pista.artista.isBlank()) return true
-            return versiones.add(pista.titulo.trim().lowercase() to pista.artista.trim().lowercase())
-        }
-        (canciones + videos).forEach { nueva(it) }
-        emit(crudo.copy(
-            canciones = canciones,
-            videos = videos,
-            otros = crudo.otros.filter { ids.add(it.clave) && nueva(it) },
-            artistas = crudo.artistas.distinctBy { it.canal },
-            albumes = crudo.albumes.distinctBy { it.album ?: it.id },
-            listas = crudo.listas.distinctBy { it.id },
-        ))
+        crudo = crudo.unir(parte)
+        emit(crudo)
     }
 }
 
-internal enum class GrupoBusqueda(val titulo: String) {
-    CANCIONES("Canciones"), ARTISTAS("Artistas"), ALBUMES("Álbumes"),
-    VIDEOS("Videos"), LISTAS("Playlists"), OTROS("Más resultados")
+internal fun ResultadosBusqueda.unir(parte: ResultadosBusqueda): ResultadosBusqueda {
+    val pistas = (canciones + parte.canciones).distinctBy { it.clave }
+    val ids = pistas.mapTo(mutableSetOf()) { it.clave }
+    val clips = (videos + parte.videos).filter { ids.add(it.clave) }
+    // El mismo título con otro intérprete o versión sigue siendo un resultado diferente.
+    val versiones = mutableSetOf<Pair<String, String>>()
+    fun nueva(pista: Recomendacion): Boolean {
+        if (pista.artista.isBlank()) return true
+        return versiones.add(pista.titulo.trim().lowercase() to pista.artista.trim().lowercase())
+    }
+    (pistas + clips).forEach { nueva(it) }
+    return ResultadosBusqueda(
+        canciones = pistas, videos = clips,
+        otros = (otros + parte.otros).filter { ids.add(it.clave) && nueva(it) },
+        artistas = (artistas + parte.artistas).distinctBy { it.canal },
+        albumes = (albumes + parte.albumes).distinctBy { it.album ?: it.id },
+        listas = (listas + parte.listas).distinctBy { it.id },
+        fallo = fallo || parte.fallo,
+        paginas = paginas + parte.paginas,
+    )
+}
+
+enum class GrupoBusqueda(val titulo: String, val porPagina: Int) {
+    CANCIONES("Canciones", 10), ARTISTAS("Artistas", 6), ALBUMES("Álbumes", 8),
+    VIDEOS("Videos", 6), LISTAS("Playlists", 8), OTROS("Más resultados", 15)
 }
 
 internal fun ResultadosBusqueda.cantidad(grupo: GrupoBusqueda): Int = when (grupo) {
@@ -80,12 +77,7 @@ internal fun ResultadosBusqueda.destacado(texto: String, grupos: List<GrupoBusqu
     var maximo = 0
     for (grupo in grupos) {
         fun evaluar(i: Int, titulo: String, autor: String = "") {
-            val valor = when {
-                titulo.equals(q, true) -> 3
-                autor.isNotBlank() && (q.equals("$titulo $autor", true) || q.equals("$autor $titulo", true)) -> 4
-                titulo.startsWith("$q ", true) -> 1
-                else -> 0
-            }
+            val valor = puntuacionBusqueda(q, titulo, autor)
             if (valor > maximo) {
                 maximo = valor
                 mejor = DestacadoBusqueda(grupo, i)
@@ -103,12 +95,67 @@ internal fun ResultadosBusqueda.destacado(texto: String, grupos: List<GrupoBusqu
     return mejor
 }
 
-private val versionesBusqueda = listOf(
-    Regex("""\b(remix|remezcla)\b""", RegexOption.IGNORE_CASE) to "Remix",
-    Regex("""\b(en vivo|live at|live from|en directo)\b|(?:\(live\)|\[live\])""", RegexOption.IGNORE_CASE) to "En vivo",
-    Regex("""\bcover\b""", RegexOption.IGNORE_CASE) to "Cover",
+private val acentosBusqueda = Regex("""\p{M}+""")
+private val separadoresBusqueda = Regex("""[^\p{L}\p{N}]+""")
+private fun palabras(t: String): String = java.text.Normalizer.normalize(t, java.text.Normalizer.Form.NFD)
+    .replace(acentosBusqueda, "").lowercase().replace(separadoresBusqueda, " ").trim()
+
+// Solo influye en el orden. Los perfiles se siguen identificando por canal.
+internal fun puntuacionBusqueda(texto: String, titulo: String, autor: String): Int {
+    if (texto.equals(titulo.trim(), true)) return 100
+    val q = palabras(texto)
+    val t = palabras(titulo)
+    if (q.isBlank() || t.isBlank()) return 0
+    val a = palabras(autor)
+    if (q == t) return 96
+    if (q == "$t $a" || q == "$a $t") return 105
+    val consulta = q.split(' ').distinct()
+    val principal = t.split(' ')
+    val todas = principal + a.split(' ')
+    if (consulta.any { it in principal } && consulta.all { it in todas }) return when {
+        t.startsWith("$q ") -> 86
+        todas.distinct().size == consulta.size -> 91
+        else -> 78
+    }
+    // Una letra omitida o añadida, solo en palabras largas y con el resto del título presente.
+    if (consulta.size == principal.size && consulta.indices.all { i ->
+        val x = consulta[i]
+        val y = principal[i]
+        x == y || (minOf(x.length, y.length) >= 5 && kotlin.math.abs(x.length - y.length) == 1 &&
+            (if (x.length > y.length) x else y).let { larga ->
+                val corta = if (x.length > y.length) y else x
+                val pos = corta.indices.firstOrNull { corta[it] != larga[it] } ?: corta.length
+                larga.removeRange(pos, pos + 1) == corta
+            })
+    }) return 63
+    return 0
+}
+
+internal fun ResultadosBusqueda.ordenar(texto: String): ResultadosBusqueda = copy(
+    canciones = canciones.sortedByDescending { puntuacionBusqueda(texto, it.titulo, it.artista) },
+    videos = videos.sortedByDescending { puntuacionBusqueda(texto, it.titulo, it.artista) },
+    otros = otros.sortedByDescending { puntuacionBusqueda(texto, it.titulo, it.artista) },
+    artistas = artistas.sortedByDescending { puntuacionBusqueda(texto, it.nombre, "") },
+    albumes = albumes.sortedByDescending { puntuacionBusqueda(texto, it.titulo, it.autor) },
+    listas = listas.sortedByDescending { puntuacionBusqueda(texto, it.titulo, it.autor) },
 )
-internal fun versionBusqueda(titulo: String): String? = versionesBusqueda.firstOrNull { it.first.containsMatchIn(titulo) }?.second
+
+private val versionesBusqueda = listOf(
+    Regex("""\b(remix|remezcla|rework)\b""") to "Remix",
+    Regex("""\b(en vivo|live at|live from|live in|en directo|live session)\b|(?:\(live\)|\[live\])|[-–] live$""") to "En vivo",
+    Regex("""\bcover\b""") to "Cover",
+    Regex("""\b(acustic[oa]|acoustic|unplugged)\b""") to "Acústico",
+    Regex("""\b(instrumental|karaoke)\b""") to "Instrumental",
+    Regex("""\bremaster(ed|izad[oa])?\b""") to "Remaster",
+    Regex("""\bslowed\b""") to "Slowed",
+    Regex("""\bsped[ -]?up\b""") to "Sped up",
+)
+internal fun versionBusqueda(titulo: String): String? {
+    val limpio = java.text.Normalizer.normalize(titulo, java.text.Normalizer.Form.NFD)
+        .replace(acentosBusqueda, "").lowercase().trim()
+    return versionesBusqueda.filter { it.first.containsMatchIn(limpio) }
+        .joinToString(" · ") { it.second }.ifEmpty { null }
+}
 
 internal fun sugerenciasLocales(texto: String, opciones: Sequence<String>): List<String> {
     val q = texto.trim()
@@ -132,5 +179,75 @@ internal class MemoriaBusqueda(private val reloj: () -> Long) {
         entradas.remove(clave)
         if (entradas.size >= 6) entradas.remove(entradas.keys.first())
         entradas[clave] = reloj() to resultados
+    }
+}
+
+// Un token nulo pide la primera página específica de una sección de la búsqueda mixta.
+data class PasoBusqueda(val token: String? = null, val enUrl: Boolean = false)
+
+internal fun ResultadosBusqueda.visibles(limites: Map<GrupoBusqueda, Int>): ResultadosBusqueda {
+    fun limite(g: GrupoBusqueda) = limites[g] ?: g.porPagina
+    return copy(
+        canciones = canciones.take(limite(GrupoBusqueda.CANCIONES)),
+        artistas = artistas.take(limite(GrupoBusqueda.ARTISTAS)),
+        albumes = albumes.take(limite(GrupoBusqueda.ALBUMES)),
+        videos = videos.take(limite(GrupoBusqueda.VIDEOS)),
+        listas = listas.take(limite(GrupoBusqueda.LISTAS)),
+        otros = otros.take(limite(GrupoBusqueda.OTROS)),
+    )
+}
+
+internal data class PaginasBusqueda(
+    val datos: ResultadosBusqueda = ResultadosBusqueda(),
+    val limites: Map<GrupoBusqueda, Int> = emptyMap(),
+    private val usados: Set<Pair<GrupoBusqueda, PasoBusqueda>> = emptySet(),
+) {
+    private fun limite(g: GrupoBusqueda) = limites[g] ?: g.porPagina
+    fun hayMas(g: GrupoBusqueda) = datos.cantidad(g) > limite(g) || g in datos.paginas
+
+    // Primero revela lo ya descargado. Nunca encadena pedidos aunque una página solo traiga repetidos.
+    suspend fun ampliar(g: GrupoBusqueda, pedir: suspend (PasoBusqueda) -> ResultadosBusqueda?): PaginasBusqueda? {
+        val cantidad = datos.cantidad(g)
+        if (cantidad > limite(g)) return copy(limites = limites + (g to minOf(cantidad, limite(g) + g.porPagina)))
+        val paso = datos.paginas[g] ?: return this
+        val pagina = pedir(paso) ?: return null
+        val vistos = usados + (g to paso)
+        val siguiente = pagina.paginas[g]?.takeUnless { (g to it) in vistos }
+        val unido = datos.copy(paginas = datos.paginas - g).unir(pagina.copy(
+            paginas = if (siguiente == null) emptyMap() else mapOf(g to siguiente),
+        ))
+        return PaginasBusqueda(unido, limites + (g to minOf(unido.cantidad(g), cantidad + g.porPagina)), vistos)
+    }
+}
+
+// Como máximo una consulta en curso y cuatro por minuto, incluso si se teclea muy despacio.
+internal class SugerenciasRed(private val reloj: () -> Long) {
+    private val cache = linkedMapOf<String, Pair<Long, List<String>>>()
+    private val pedidos = mutableListOf<Long>()
+    private val turno = kotlinx.coroutines.sync.Mutex()
+    private var reanudar = 0L
+
+    suspend fun obtener(texto: String, pedir: suspend (String) -> List<String>?): List<String> {
+        val q = texto.trim().lowercase()
+        if (q.length < 3 || !turno.tryLock()) return emptyList()
+        try {
+            val ahora = reloj()
+            cache[q]?.let { if (ahora - it.first < 300_000) return it.second }
+            pedidos.removeAll { ahora - it >= 60_000 }
+            if (ahora < reanudar || pedidos.size >= 4) return emptyList()
+            pedidos += ahora
+            reanudar = ahora + 4_000
+            val lista = pedir(q)
+            if (lista == null) {
+                reanudar = reloj() + 60_000
+                return emptyList()
+            }
+            cache.remove(q)
+            if (cache.size >= 24) cache.remove(cache.keys.first())
+            cache[q] = ahora to lista
+            return lista
+        } finally {
+            turno.unlock()
+        }
     }
 }
