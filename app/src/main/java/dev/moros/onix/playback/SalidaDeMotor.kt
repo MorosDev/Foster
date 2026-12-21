@@ -10,7 +10,15 @@ import java.lang.ref.WeakReference
 
 /** Media3 crea y libera la pista en su hilo. Consultamos la ruta efectiva, no los dispositivos conectados. */
 @UnstableApi
-internal class SalidaDeMotor : DefaultAudioSink.AudioTrackProvider {
+internal class SalidaDeMotor : DefaultAudioSink.AudioTrackProvider, RelojEspectro {
+    @Volatile override var volumen = 1f
+
+    override fun posicion(): Long? = runCatching {
+        val audio = pista?.get() ?: return null
+        if (audio.playState != AudioTrack.PLAYSTATE_PLAYING) -1L
+        else audio.playbackHeadPosition.toLong() and 0xffffffffL
+    }.getOrNull()
+
     @Volatile private var pista: WeakReference<AudioTrack>? = null
 
     override fun getAudioTrack(

@@ -18,7 +18,7 @@ android {
         minSdk = 26
         targetSdk = 35
         versionCode = (System.getenv("FOSTER_VERSION_CODE") ?: System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
-        versionName = "4.15.0"
+        versionName = "4.15.1"
         // Lo que es solo para probar (copiar para Claude, volver a ver la bienvenida…) se apaga aquí y el
         // compilador lo quita del Foster normal: no depende de revisar el nombre del paquete en cada pantalla.
         buildConfigField("boolean", "LAB", "false")
