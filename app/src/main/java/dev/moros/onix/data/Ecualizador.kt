@@ -49,6 +49,16 @@ data class AjustesEq(
     val avanzada: CurvaPro? = null,
     val compensar: Boolean = true,
     val perfiles: List<PerfilFoster> = emptyList(),
+    /** Acerca cada canción al mismo volumen. Funciona con cualquier motor, incluso con el ecualizador apagado. */
+    val volumenParejo: Boolean = true,
+    /** Con el volumen del celular bajo, realza graves y agudos que el oído deja de percibir. */
+    val bajito: Boolean = true,
+    /** Con audífonos, pasa un poco de los graves de cada lado al otro, como al oír bocinas. */
+    val cruce: Boolean = false,
+    /** Salida (clave de [dev.moros.onix.playback.SalidaAudio]) → nombre del perfil que se pone solo. */
+    val porSalida: Map<String, String> = emptyMap(),
+    /** Lo que tenías antes de que una salida pusiera su perfil; regresa al volver a una salida sin perfil. */
+    val respaldoSalida: RespaldoSalida? = null,
 ) {
     fun curvaFoster(): CurvaPro = avanzada ?: CurvaPro(5,
         Ecualizador.nivelesActuales(copy(foster = true), Ecualizador.FOSTER).mapIndexed { i, db ->
@@ -65,7 +75,15 @@ data class AjustesEq(
         foster = true, activo = true, previoDb = p.previoDb, amplitud = p.amplitud,
         graves = p.graves, balance = p.balance, compensar = p.compensar,
     )
+
+    fun respaldo() = RespaldoSalida(perfil("respaldo"), activo, foster, preset)
+
+    fun restaurar(r: RespaldoSalida): AjustesEq =
+        aplicar(r.perfil).copy(activo = r.activo, foster = r.foster, preset = r.preset)
 }
+
+@Serializable
+data class RespaldoSalida(val perfil: PerfilFoster, val activo: Boolean, val foster: Boolean, val preset: String)
 
 /** Las bandas del ecualizador del celular (las publica el servicio al crearlo). */
 data class BandasEq(val frecuenciasHz: List<Int>, val minDb: Float, val maxDb: Float) {

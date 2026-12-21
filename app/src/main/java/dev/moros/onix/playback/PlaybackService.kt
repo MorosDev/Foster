@@ -36,6 +36,8 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.runBlocking
 
 /**
@@ -68,6 +70,11 @@ class PlaybackService : MediaSessionService() {
     private val motorPrincipal = mutableMapOf<ExoPlayer, java.util.concurrent.atomic.AtomicBoolean>()
     private val efectos = mutableMapOf<ExoPlayer, Efectos>()
     private val salidas = mutableMapOf<ExoPlayer, SalidaDeMotor>()
+    private val balances = mutableMapOf<ExoPlayer, Balance>()
+    /** La canción cuyo volumen se está midiendo mientras suena, y en qué motor. */
+    private var medida: Pair<String, Balance>? = null
+    private var duracionMedidaMs = 0L
+    private var suavizado: kotlinx.coroutines.Job? = null
     private lateinit var automix: Automix
     private var escuchadoDuranteCruceMs: Long? = null
     /** Desde cuándo está en pausa (0 = sonando) y el aviso que suelta la notificación pasado el rato. */
@@ -108,7 +115,75 @@ class PlaybackService : MediaSessionService() {
     private var entroSola = false
 
     private fun gananciaDe(motor: ExoPlayer): Float =
-        motor.currentMediaItem?.mediaId?.let { dev.moros.onix.data.Metadatos.gananciaDe(applicationContext, it) } ?: 0f
+        motor.currentMediaItem?.let { gananciaPista(it.mediaId, it) } ?: 0f
+
+    /** El volumen que le pusiste a mano más el del volumen parejo. */
+    private fun gananciaPista(id: String, item: MediaItem? = null): Float {
+        item?.let { VolumenParejo.recordar(id, VolumenParejo.clave(it.mediaMetadata.title?.toString(), it.mediaMetadata.artist?.toString())) }
+        val parejo = if (Radios.esRadio(id)) 0f else VolumenParejo.gananciaDb(id)
+        return dev.moros.onix.data.Metadatos.gananciaDe(applicationContext, id) + parejo
+    }
+
+    /**
+     * La medida de una canción puede llegar cuando ya empezó (la de YouTube llega con el link). Al principio se
+     * acomoda en medio segundo; ya avanzada se deja igual hasta la próxima vez, para que no cambie a media canción.
+     */
+    private fun ajustarGananciaSuave() {
+        val antes = volumenCancion
+        val db = gananciaDe(player)
+        val despues = atenuacion(db)
+        suavizado?.cancel()
+        if (player.currentPosition > 8_000 || kotlin.math.abs(antes - despues) < 0.01f) {
+            if (player.currentPosition <= 8_000) aplicarGanancia(player)
+            return
+        }
+        suavizado = scope.launch {
+            for (n in 1..12) {
+                volumenCancion = antes + (despues - antes) * n / 12f
+                if (!bajandoVolumen && !automix.mezclando) player.volume = volumenCancion * factorFundido * VozRolo.agache
+                delay(40)
+            }
+            aplicarGanancia(player)
+        }
+    }
+
+    /** Guarda lo medido de la canción que terminó y empieza a medir la nueva si aún no se conoce. */
+    private fun cambiarMedida() {
+        medida?.let { (id, balance) ->
+            val m = balance.tomarMedida(false)
+            val minimo = maxOf(40.0, duracionMedidaMs * 0.0006)
+            // Si mientras sonaba ya se midió el archivo completo (o llegó la de YouTube), esa se queda.
+            if (m != null && m.segundos >= minimo && !VolumenParejo.conocida(id)) m.lufs()?.let { VolumenParejo.anotar(id, it) }
+        }
+        medida = null
+        duracionMedidaMs = 0L
+        val item = player.currentMediaItem
+        val id = item?.mediaId
+        val balance = balances[player] ?: return
+        gananciaPista(id ?: return, item)
+        val medir = VolumenParejo.activo && !Radios.esRadio(id) && !VolumenParejo.conocida(id)
+        balance.tomarMedida(medir)
+        if (medir) medida = id to balance
+    }
+
+    /** Tus archivos que van a sonar (la actual y las 2 siguientes) se miden antes de que lleguen. */
+    private fun medirSiguientes() {
+        if (!VolumenParejo.activo) return
+        val linea = player.currentTimeline
+        if (linea.isEmpty) return
+        var i = player.currentMediaItemIndex
+        val lista = mutableListOf<Pair<String, android.net.Uri>>()
+        repeat(3) {
+            if (i == C.INDEX_UNSET || i >= player.mediaItemCount) return@repeat
+            val item = player.getMediaItemAt(i)
+            item.mediaId.toLongOrNull()?.takeIf { it > 0 }?.let {
+                gananciaPista(item.mediaId, item)
+                lista += item.mediaId to songUri(it)
+            }
+            i = linea.getNextWindowIndex(i, Player.REPEAT_MODE_ALL, player.shuffleModeEnabled)
+        }
+        VolumenParejo.medirArchivos(applicationContext, lista)
+    }
 
     private fun atenuacion(db: Float) = if (db < 0) Math.pow(10.0, db / 20.0).toFloat() else 1f
 
@@ -169,6 +244,7 @@ class PlaybackService : MediaSessionService() {
                 motorPrincipal[motor] = enPrimerPlano
                 efectos[motor] = efecto
                 salidas[motor] = salida
+                balances[motor] = balance
                 motor.addListener(object : Player.Listener {
                     override fun onVolumeChanged(volume: Float) { salida.volumen = volume }
                     override fun onAudioSessionIdChanged(audioSessionId: Int) = efecto.nuevaSesion()
@@ -227,6 +303,7 @@ class PlaybackService : MediaSessionService() {
                 revisarGrimorio(llegoAlFinal = false)
             }
         }
+        VolumenParejo.iniciar(applicationContext)
         player = crearMotor(principal = true)
         automix = Automix(
             scope = scope,
@@ -241,7 +318,7 @@ class PlaybackService : MediaSessionService() {
             etiquetas = { artista -> dev.moros.onix.data.EtiquetasMb.de(artista) },
             recortarGraves = { motor, cantidad -> efectos[motor]?.recortarGraves(cantidad) },
             volumenBase = ::volumenBaseAutomix,
-            atenuacionPista = { id -> atenuacion(dev.moros.onix.data.Metadatos.gananciaDe(applicationContext, id)) },
+            atenuacionPista = { id -> atenuacion(gananciaPista(id)) },
             aplicarVolumen = { motor, factor ->
                 motor.volume = volumenBaseAutomix(motor) * factor * VozRolo.agache
             },
@@ -429,6 +506,38 @@ class PlaybackService : MediaSessionService() {
             }
         })
         scope.launch { dev.moros.onix.data.Metadatos.version.collect { aplicarGanancia(player) } }
+
+        // Volumen parejo: medir lo que suena y lo que viene; aplicar las medidas que van llegando.
+        observar(object : Player.Listener {
+            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                cambiarMedida()
+                medirSiguientes()
+            }
+
+            override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) = medirSiguientes()
+        })
+        scope.launch { VolumenParejo.version.collect { ajustarGananciaSuave() } }
+        scope.launch {
+            dev.moros.onix.data.Ecualizador.ajustes.map { it.volumenParejo }.distinctUntilChanged().collect {
+                ajustarGananciaSuave()
+                cambiarMedida()
+                medirSiguientes()
+            }
+        }
+        // Por dónde suena y a qué volumen: cada salida puede tener su perfil y el volumen bajo realza graves.
+        scope.launch {
+            val audio = getSystemService(android.media.AudioManager::class.java)
+            while (isActive) {
+                salidas[player]?.salida()?.let { EstadoSalida.publicarSalida(applicationContext, it) }
+                runCatching {
+                    val maximo = audio.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC)
+                    if (maximo > 0) EstadoSalida.publicarVolumen(
+                        audio.getStreamVolume(android.media.AudioManager.STREAM_MUSIC).toFloat() / maximo)
+                }
+                if (medida?.first == player.currentMediaItem?.mediaId && player.duration > 0) duracionMedidaMs = player.duration
+                delay(if (player.isPlaying) 1_000 else 4_000)
+            }
+        }
 
         // Por qué se pausó (Ajustes avanzados → ÚLTIMAS PAUSAS) y la notificación que se queda un rato al pausar.
         if (Pausas.estabaSonando(this)) Pausas.anotar(this, "Android cerró Foster mientras sonaba (poca memoria o ahorro de batería)")

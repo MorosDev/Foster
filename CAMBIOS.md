@@ -3,6 +3,18 @@
 Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>` se publica sola como descripción de su
 Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
 
+## 4.16.0 — 21 dic 2026
+- Las playlists de internet se guardan desde el botón de su cabecera, sin descargarlas. Si ya la sigues, el
+  botón lo dice.
+- Volumen parejo: todas las canciones suenan al mismo volumen, sean tuyas o de internet. Se activa o se quita en
+  Ecualizador y funciona aunque Foster Audio esté apagado.
+- Foster Audio puede tener un perfil para cada salida (bocina, audífonos de cable o cada aparato Bluetooth). Se
+  pone solo al conectarlos y, al volver a una salida sin perfil, regresa lo que tenías.
+- Volumen bajito: con el volumen del celular bajo, realza los graves y agudos que el oído deja de percibir.
+- Mezcla para audífonos: acerca al centro los graves que suenan de un solo lado. Viene apagada.
+- Al igualar el volumen de A y B en el estudio, la medida se queda fija tras unos segundos y ya no sube y baja con
+  la canción.
+
 ## 4.15.1 — 21 dic 2026
 - Foster Audio aplica tu curva desde el primer instante al adelantar o cambiar de canción. También procesa
   pistas mono de 16 bits. La compensación viene encendida por defecto y se puede desactivar en el estudio.

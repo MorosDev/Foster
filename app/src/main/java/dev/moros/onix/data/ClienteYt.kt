@@ -177,12 +177,24 @@ object ClienteYt {
             culpaDelVideo = estado == "ERROR" || estado == "UNPLAYABLE"
             null
         } else {
+            anotarSonoridad(id, r)
             leer(r, c).also { if (it == null && ultimoMotivo.isBlank()) ultimoMotivo = "Sin links directos" }
         }
     } catch (e: Throwable) {
         ultimoMotivo = e.javaClass.simpleName + ": " + e.message.orEmpty().take(80)
         android.util.Log.w("Foster", "ClienteYt ${c.nombre}: $id falló", e)
         null
+    }
+
+    /** Para el volumen parejo: YouTube dice qué tan fuerte suena la canción y así no hay que medirla. */
+    private fun anotarSonoridad(id: String, r: JsonObject) = runCatching {
+        fun JsonObject.dbl(k: String) = (this[k] as? JsonPrimitive)?.contentOrNull?.toDoubleOrNull()
+        val audio = (r["playerConfig"] as? JsonObject)?.get("audioConfig") as? JsonObject
+        val formato = ((r["streamingData"] as? JsonObject)?.get("adaptiveFormats") as? JsonArray).orEmpty()
+            .mapNotNull { it as? JsonObject }
+            .firstOrNull { it.str("mimeType")?.startsWith("audio/") == true && it.dbl("loudnessDb") != null }
+        dev.moros.onix.playback.VolumenParejo.anotarYoutube(id,
+            audio?.dbl("perceptualLoudnessDb"), audio?.dbl("loudnessDb") ?: formato?.dbl("loudnessDb"))
     }
 
     private fun leer(r: JsonObject, c: Cliente): FuentesYt? {

@@ -12,6 +12,7 @@ import dev.moros.onix.data.AjustesEq
 import dev.moros.onix.data.BandasEq
 import dev.moros.onix.data.Ecualizador
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import java.nio.ByteBuffer
 import kotlin.math.roundToInt
@@ -28,7 +29,9 @@ internal class Efectos(context: Context, private val player: ExoPlayer, private 
 
     init {
         Ecualizador.cargar(app)
-        scope.launch { Ecualizador.ajustes.collect { aplicar(it) } }
+        scope.launch {
+            combine(Ecualizador.ajustes, EstadoSalida.actual, EstadoSalida.bajito) { a, _, _ -> a }.collect { aplicar(it) }
+        }
     }
 
     /** La sesión de audio cambió: los efectos se vuelven a crear sobre la nueva. */
@@ -65,6 +68,8 @@ internal class Efectos(context: Context, private val player: ExoPlayer, private 
             runCatching { graves?.enabled = false }
             balance.curva = if (a.activo) CurvaFoster(
                 Ecualizador.nivelesActuales(a), a.previoDb, a.graves, a.amplitud, a.avanzada, a.compensar,
+                bajito = if (a.bajito) EstadoSalida.bajito.value else 0f,
+                cruce = if (a.cruce && EstadoSalida.actual.value?.audifonos == true) 1f else 0f,
             ) else CurvaFoster.neutra
             return
         }
@@ -110,6 +115,19 @@ internal class Balance(private val canal: Int = 0, private val reloj: RelojEspec
     private var comparador: ComparadorFoster? = null
     private var motor: MotorFoster? = null
     private var filtro: GravesAutomix? = null
+    // Medida de volumen de la canción que suena, para el volumen parejo. Se toma la entrada tal cual,
+    // antes del ecualizador y del balance: así no depende de tus ajustes.
+    @Volatile private var medir = false
+    @Volatile private var medidor: MedidorSonoridad? = null
+
+    /** Entrega lo medido hasta ahora y empieza de cero ([seguir] = medir lo que viene). */
+    fun tomarMedida(seguir: Boolean): MedidorSonoridad? {
+        medir = false
+        val m = medidor
+        medidor = null
+        medir = seguir
+        return m
+    }
 
     override fun onFlush() {
         // Saltar o cambiar de pista nunca arrastra las muestras de la pista anterior.
@@ -139,6 +157,16 @@ internal class Balance(private val canal: Int = 0, private val reloj: RelojEspec
         // Media3 consulta la salida antes de entregar el primer bloque. Si no hay muestras,
         // replaceOutputBuffer(0) puede devolver el propio EMPTY_BUFFER de entrada.
         if (!inputBuffer.hasRemaining()) return
+        if (medir) {
+            val m = medidor ?: MedidorSonoridad(inputAudioFormat.sampleRate).also { medidor = it }
+            val paso = if (inputAudioFormat.channelCount == 1) 2 else 4
+            var k = inputBuffer.position()
+            while (k + paso <= inputBuffer.limit()) {
+                val l = inputBuffer.getShort(k) / 32768f
+                m.agregar(l, if (paso == 2) l else inputBuffer.getShort(k + 2) / 32768f)
+                k += paso
+            }
+        }
         val b = valor
         val izq = if (b > 0f) 1f - b else 1f
         val der = if (b < 0f) 1f + b else 1f
@@ -149,7 +177,7 @@ internal class Balance(private val canal: Int = 0, private val reloj: RelojEspec
         val ajuste = curva
         val dsp = motor?.also { it.ajustar(ajuste) }?.takeIf { it.activo }
         val modo = if (foster) EscuchaEstudio.actual else EscuchaEstudio.NORMAL
-        val ab = comparador?.takeIf { it.configurar(modo, ajuste.previo) }
+        val ab = comparador?.takeIf { it.configurar(modo, ajuste.previo, ajuste) }
         if (!mono && graves == null && b == 0f && dsp == null && ab == null) {
             salida.put(inputBuffer)
         } else {

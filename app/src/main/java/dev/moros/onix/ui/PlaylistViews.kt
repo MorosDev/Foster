@@ -1343,7 +1343,8 @@ private fun Cabecera(
     val p = o.palette
     if (abanico != null) {
         CabeceraSimetrica(playlist, canciones, perfil, guardada, faltan, avanceFaltantes, onDescargarFaltantes, onDetenerFaltantes,
-            onElegir, onEdit, onAddToQueue, onPlay, reproduciendo, onCompartir, abanico, ruleta, ibasEn, onIbasEn)
+            onElegir, onEdit, onAddToQueue, onPlay, reproduciendo, onCompartir, abanico, ruleta, ibasEn, onIbasEn,
+            onGuardar = onGuardar.takeIf { soloLectura })
         return
     }
     Column(Modifier.fillMaxWidth()) {
@@ -1495,6 +1496,8 @@ private fun CabeceraSimetrica(
     ruleta: (@Composable () -> Unit)?,
     ibasEn: Pair<Int, Song>?,
     onIbasEn: () -> Unit,
+    /** Listas de internet (solo lectura): en lugar de Editar va Guardar, que abre la hoja de copia o "al día". */
+    onGuardar: (() -> Unit)? = null,
 ) {
     val o = Onix.current
     val e = Onix.inicio
@@ -1583,6 +1586,11 @@ private fun CabeceraSimetrica(
                 else -> Spacer(Modifier.size(48.dp))
             }
         }
+        val editarOGuardar: @Composable () -> Unit = {
+            if (onGuardar != null) BotonSimple(if (guardada) Icons.Filled.Check else Icons.Outlined.LibraryAdd,
+                if (guardada) "Ya está en tu biblioteca" else "Guardar en tu biblioteca", onGuardar)
+            else BotonSimple(Icons.Outlined.Edit, "Editar", onEdit)
+        }
         if (aLaIzquierda) {
             // Todo hacia la orilla, como el nombre: play y ruleta a la izquierda, lo demás a la derecha.
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically,
@@ -1592,7 +1600,7 @@ private fun CabeceraSimetrica(
                 Spacer(Modifier.weight(1f))
                 izquierda()
                 if (onCompartir != null) compartir()
-                BotonSimple(Icons.Outlined.Edit, "Editar", onEdit)
+                editarOGuardar()
             }
         } else {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -1600,7 +1608,7 @@ private fun CabeceraSimetrica(
                 Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) { ruleta?.invoke() }
                 play()
                 compartir()
-                BotonSimple(Icons.Outlined.Edit, "Editar", onEdit)
+                editarOGuardar()
             }
         }
         if (ibasEn != null) {

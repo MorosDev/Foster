@@ -28,6 +28,8 @@ internal class SalidaDeMotor : DefaultAudioSink.AudioTrackProvider, RelojEspectr
     ): AudioTrack = DefaultAudioSink.AudioTrackProvider.DEFAULT.getAudioTrack(config, attributes, sessionId)
         .also { pista = WeakReference(it) }
 
+    fun salida(): SalidaAudio? = runCatching { pista?.get()?.routedDevice }.getOrNull()?.let { SalidaAudio.de(it) }
+
     fun actual(): SalidaAutomix? {
         val dispositivo = runCatching { pista?.get()?.routedDevice }.getOrNull() ?: return null
         val nombre = when (dispositivo.type) {
