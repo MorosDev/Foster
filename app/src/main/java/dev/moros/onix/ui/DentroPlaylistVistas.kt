@@ -380,7 +380,8 @@ private fun CapaSangre(
             modifier = Modifier
                 .layout { m, c ->
                     val h = total.roundToPx()
-                    val p = m.measure(c.copy(minHeight = h, maxHeight = h))
+                    // A todo lo ancho: sin el mínimo, la imagen se medía a su tamaño (64 px) y quedaba una tira en la orilla.
+                    val p = m.measure(c.copy(minWidth = c.maxWidth, minHeight = h, maxHeight = h))
                     layout(c.maxWidth, c.maxHeight) { p.place(0, 0) }
                 }
                 .graphicsLayer {
