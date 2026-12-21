@@ -90,4 +90,112 @@ class EstudioAudioTest {
         assertEquals(50f, m.izquierda, 0f)
         assertEquals(20f, m.derecha, 0f)
     }
+    @Test fun elRuidoLlenaLas72BarrasYElSilencioNoInventaEnergia() {
+        for (fs in listOf(44100, 48000, 96000)) {
+            val c = CapturaAudio()
+            val buffer = ByteBuffer.allocate(4 * N_FFT)
+            c.recibir(this, buffer, fs)
+            assertTrue(AnalizadorFoster().leer(c).all { it == 0f })
+            kotlin.random.Random(42).nextBytes(buffer.array())
+            c.recibir(this, buffer, fs)
+            val niveles = AnalizadorFoster().leer(c)
+            assertEquals(72, niveles.size)
+            assertTrue("Hay huecos a $fs Hz", niveles.all { it > 0f })
+        }
+    }
+
+    private class Reloj(var fotogramas: Long, override var volumen: Float = 1f) : RelojEspectro {
+        override fun posicion() = fotogramas
+    }
+
+    private fun tono(hz: Int, fs: Int, n: Int = N_FFT): ByteBuffer {
+        val buffer = ByteBuffer.allocate(4 * n)
+        repeat(n) { i ->
+            val x = (16000 * sin(2 * PI * hz * i / fs)).toInt().toShort()
+            buffer.putShort(x).putShort(x)
+        }
+        buffer.flip()
+        return buffer
+    }
+
+    private fun barra(hz: Int) = (log10(hz / 20.0) * 72 / 3).toInt()
+
+    @Test fun elEspectroSigueElCabezalYDescartaDatosAnterioresAlSalto() {
+        val c = CapturaAudio()
+        val reloj = Reloj(N_FFT.toLong())
+        c.recibir(this, tono(500, 48000), 48000, 0, reloj)
+        c.recibir(this, tono(4000, 48000, 24000), 48000, 0, reloj)
+        var niveles = AnalizadorFoster().leer(c)
+        assertTrue(niveles[barra(500)] > 0.8f)
+        assertTrue(niveles[barra(4000)] < 0.1f)
+        reloj.fotogramas += 24000
+        niveles = AnalizadorFoster().leer(c)
+        assertTrue(niveles[barra(4000)] > 0.8f)
+        reloj.fotogramas = 256
+        c.recibir(Any(), tono(500, 48000, 256), 48000, 0, reloj)
+        assertTrue(AnalizadorFoster().leer(c).all { it == 0f })
+    }
+
+    @Test fun automixConservaAmbosEspectrosConBloquesAlternosYDistintoMuestreo() {
+        val c = CapturaAudio()
+        val a = Reloj(N_FFT.toLong(), 0.8f)
+        val b = Reloj(N_FFT.toLong(), 0.6f)
+        repeat(8) {
+            c.recibir(a, tono(750, 48000, 512), 48000, 0, a)
+            c.recibir(b, tono(2756, 44100, 512), 44100, 1, b)
+        }
+        val niveles = AnalizadorFoster().leer(c)
+        assertTrue(niveles[barra(750)] > 0.7f)
+        assertTrue(niveles[barra(2756)] > 0.7f)
+        b.volumen = 0f
+        assertTrue(AnalizadorFoster().leer(c)[barra(2756)] < 0.1f)
+        a.fotogramas = -1
+        assertTrue(AnalizadorFoster().leer(c).all { it == 0f })
+    }
+
+    @Test fun originalTrasUnSaltoRespetaElMargenDesdeLaPrimeraMuestra() {
+        val ab = ComparadorFoster(48000)
+        ab.configurar(EscuchaEstudio.A_NIVELADA, 0.25f)
+        ab.procesar(10000f, -10000f, 9000f, 9000f)
+        assertEquals(2500f, ab.izquierda, 0.01f)
+        assertEquals(-2500f, ab.derecha, 0.01f)
+    }
+
+    @Test fun comparaLaMismaMusicaAtenuandoSoloLaVersionMasFuerte() {
+        for (ganancia in listOf(0.25f, 2f)) {
+            val ab = ComparadorFoster(48000)
+            val menor = 1000f * min(1f, ganancia)
+            for (modo in listOf(EscuchaEstudio.B_NIVELADA, EscuchaEstudio.A_NIVELADA,
+                EscuchaEstudio.B_NIVELADA, EscuchaEstudio.ORIGINAL, EscuchaEstudio.NORMAL)) {
+                ab.configurar(modo)
+                repeat(4800) {
+                    ab.procesar(1000f, -1000f, 1000f * ganancia, -1000f * ganancia)
+                    assertTrue(ab.izquierda <= 1000f * max(1f, ganancia) + 0.01f)
+                }
+                val meta = when (modo) {
+                    EscuchaEstudio.NORMAL -> 1000f * ganancia
+                    EscuchaEstudio.ORIGINAL -> 1000f
+                    else -> menor
+                }
+                assertEquals(meta, ab.izquierda, 0.1f)
+                assertEquals(-meta, ab.derecha, 0.1f)
+            }
+            assertFalse(ab.configurar(EscuchaEstudio.NORMAL))
+        }
+    }
+
+    @Test fun moverUnaBandaEstrechaDeGravesNoCortaElBancoSaliente() {
+        val m = MotorFoster(48000)
+        var anterior = 0f
+        repeat(48000) { n ->
+            if (n % 256 == 0) {
+                val pro = CurvaPro(0, listOf(BandaPro(50 + (n / 256) % 21, 12f, 12f)))
+                m.ajustar(CurvaFoster(emptyList(), 0f, 0f, 1f, pro, true))
+            }
+            val x = (8000 * sin(2 * PI * n * 60 / 48000)).toFloat()
+            m.procesar(x, x)
+            assertTrue(abs(m.izquierda - anterior) < 100f)
+            anterior = m.izquierda
+        }
+    }
 }

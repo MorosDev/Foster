@@ -81,7 +81,7 @@ fun EcualizadorSheet(onDismiss: () -> Unit) {
                     Ecualizador.cambiar(context) { Ecualizador.elegirMotor(it, v, celular) }
                 }
                 OnixText(
-                    if (a.foster) "Foster Audio · Ecualizador y limitador de picos para estéreo PCM de 16 bits. En otros formatos se conserva el audio original."
+                    if (a.foster) "Foster Audio · Ecualizador y limitador de picos para mono y estéreo PCM de 16 bits. En otros formatos se conserva el audio original."
                     else "Android · Las bandas y los graves dependen de tu dispositivo.",
                     size = o.text(13), color = p.textSecondary, maxLines = 5, align = TextAlign.Start,
                     modifier = Modifier.fillMaxWidth(),
@@ -237,7 +237,7 @@ fun EcualizadorSheet(onDismiss: () -> Unit) {
                         }
                     }
                     Accion("Restablecer todo") {
-                        Ecualizador.cambiar(context) { it.copy(preset = "Normal", tuyo = emptyList(), tuyoFoster = emptyList(), graves = 0f, balance = 0f, previoDb = 0f, amplitud = 1f, compensar = false) }
+                        Ecualizador.cambiar(context) { it.copy(preset = "Normal", tuyo = emptyList(), tuyoFoster = emptyList(), graves = 0f, balance = 0f, previoDb = 0f, amplitud = 1f, compensar = true) }
                     }
                 }
             }

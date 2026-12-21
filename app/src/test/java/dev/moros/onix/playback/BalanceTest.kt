@@ -85,9 +85,29 @@ class BalanceTest {
         balance.reset()
     }
 
-    @Test fun rechazaMonoMulticanalYFlotanteSinForzarConversion() {
+    @Test fun monoSaleDuplicadoYConLaCurvaDesdeElPrimerFotogramaTrasCadaSalto() {
         val b = Balance()
-        for ((n, tipo) in listOf(1 to C.ENCODING_PCM_16BIT, 6 to C.ENCODING_PCM_16BIT, 2 to C.ENCODING_PCM_FLOAT)) {
+        val cadena = AudioProcessingPipeline(ImmutableList.of<AudioProcessor>(b))
+        val salida = cadena.configure(AudioProcessor.AudioFormat(48000, 1, C.ENCODING_PCM_16BIT))
+        assertEquals(2, salida.channelCount)
+        for (db in listOf(0f, -12f, -12f)) {
+            cadena.flush()
+            b.curva = CurvaFoster(emptyList(), db, 0f, 1f)
+            val entrada = ByteBuffer.allocateDirect(4).order(ByteOrder.nativeOrder())
+            entrada.putShort(10000).putShort(-10000)
+            entrada.flip()
+            cadena.queueInput(entrada)
+            assertFalse(entrada.hasRemaining())
+            val datos = cadena.output
+            assertEquals(8, datos.remaining())
+            val valor = if (db == 0f) 10000 else 2512
+            for (esperado in listOf(valor, valor, -valor, -valor)) assertEquals(esperado, datos.short.toInt())
+        }
+    }
+
+    @Test fun rechazaMulticanalYFlotanteSinForzarConversion() {
+        val b = Balance()
+        for ((n, tipo) in listOf(1 to C.ENCODING_PCM_FLOAT, 6 to C.ENCODING_PCM_16BIT, 2 to C.ENCODING_PCM_FLOAT)) {
             assertEquals(AudioProcessor.AudioFormat.NOT_SET, b.configure(AudioProcessor.AudioFormat(48000, n, tipo)))
         }
     }
@@ -98,6 +118,10 @@ class BalanceTest {
         val anterior = json.decodeFromString(dev.moros.onix.data.AjustesEq.serializer(),
             """{"activo":true,"preset":"Tuyo","tuyo":[1.0,2.0,3.0],"graves":0.3}""")
         assertFalse(anterior.foster)
+        assertTrue(anterior.compensar)
+        val formato = dev.moros.onix.data.AjustesEq.serializer()
+        val manual = json.encodeToString(formato, anterior.copy(compensar = false))
+        assertFalse(json.decodeFromString(formato, manual).compensar)
         val b = dev.moros.onix.data.BandasEq(listOf(100, 900, 14000), -15f, 15f)
         val propio = eq.elegirMotor(anterior, true, b)
         assertEquals(5, eq.nivelesActuales(propio).size)

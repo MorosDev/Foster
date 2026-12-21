@@ -3,6 +3,15 @@
 Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>` se publica sola como descripción de su
 Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
 
+## 4.15.1 — 21 dic 2026
+- Foster Audio aplica tu curva desde el primer instante al adelantar o cambiar de canción. También procesa
+  pistas mono de 16 bits. La compensación viene encendida por defecto y se puede desactivar en el estudio.
+- Los graves adaptativos se concentran en las frecuencias bajas. Al ampliar el estéreo, los graves se acercan
+  al centro. Los cambios de bandas estrechas son más suaves.
+- El espectro rellena los huecos entre mediciones, sigue la reproducción y muestra las dos pistas de Automix.
+- El estudio usa el estilo de Inicio. A permite escuchar el original temporalmente. Puedes igualar el volumen
+  de A y B durante la comparación. Al salir, Foster Audio vuelve a su nivel habitual.
+
 ## 4.15.0 — 21 dic 2026
 - En Ecualizador, elige Foster Audio y abre el estudio. Hay curvas gráficas de 5, 10, 15 y 31 bandas y un
   modo paramétrico de hasta 10 filtros. Toca o arrastra la curva para ajustar una banda.

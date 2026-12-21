@@ -147,7 +147,7 @@ internal class FiltrosFoster(private val fs: Int) {
     private var otro = Banco()
     private var objetivo: CurvaPro? = null
     private var restante = 0
-    private val pasos = max(1, fs / 50)
+    private var pasos = 1
     var izq = 0f
         private set
     var der = 0f
@@ -161,8 +161,19 @@ internal class FiltrosFoster(private val fs: Int) {
         objetivo = null
     }
 
+    fun iniciar(curva: CurvaPro?) {
+        objetivo = curva
+        actual.configurar(curva, fs)
+    }
+
+    private fun resonante(curva: CurvaPro?) =
+        curva?.puntos?.any { it.activa && it.db != 0f && it.q >= 4f && it.hz <= 150 } == true
+
     fun ajustar(curva: CurvaPro?) {
         if (objetivo == curva || restante > 0) return
+        // Los graves estrechos tardan más en asentarse. Durante el cruce se conserva
+        // el banco saliente y se toma el ajuste más reciente al siguiente bloque libre.
+        pasos = max(1, fs / if (resonante(curva) || resonante(objetivo)) 20 else 50)
         objetivo = curva
         otro.configurar(curva, fs)
         restante = pasos
@@ -174,7 +185,8 @@ internal class FiltrosFoster(private val fs: Int) {
         der = actual.der
         if (restante > 0) {
             otro.procesar(l, r)
-            val t = 1f - (--restante).toFloat() / pasos
+            val u = 1f - (--restante).toFloat() / pasos
+            val t = u * u * (3f - 2f * u)
             izq += (otro.izq - izq) * t
             der += (otro.der - der) * t
             if (restante == 0) {

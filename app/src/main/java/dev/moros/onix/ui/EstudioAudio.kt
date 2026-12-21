@@ -38,6 +38,8 @@ import dev.moros.onix.data.AjustesEq
 import dev.moros.onix.data.Ecualizador
 import dev.moros.onix.playback.*
 import dev.moros.onix.theme.Onix
+import dev.moros.onix.theme.Inter
+import dev.moros.onix.theme.inicio
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -50,7 +52,27 @@ private fun dbTexto(db: Float) = (if (db > 0f) "+" else "") + ((db * 10).roundTo
 @Composable
 internal fun EstudioAudio(a: AjustesEq, cerrar: () -> Unit) {
     val context = LocalContext.current
-    val tema = Onix.hoja
+    val base = Onix.current
+    val inicio = Onix.inicio
+    val tema = remember(base, inicio) {
+        base.copy(headingFont = Inter, titleFont = Inter, bodyFont = Inter,
+            palette = base.palette.copy(background = inicio.fondo, surface = inicio.tarjeta,
+                border = inicio.linea, borderStrong = inicio.tenue, textPrimary = inicio.texto,
+                textSecondary = inicio.tenue))
+    }
+    var original by rememberSaveable { mutableStateOf(false) }
+    var igualar by rememberSaveable { mutableStateOf(true) }
+    val escucha = when {
+        !a.activo -> EscuchaEstudio.NORMAL
+        original && igualar -> EscuchaEstudio.A_NIVELADA
+        original -> EscuchaEstudio.ORIGINAL
+        igualar -> EscuchaEstudio.B_NIVELADA
+        else -> EscuchaEstudio.NORMAL
+    }
+    SideEffect { EscuchaEstudio.actual = escucha }
+    DisposableEffect(Unit) {
+        onDispose { EscuchaEstudio.actual = EscuchaEstudio.NORMAL }
+    }
     val curva = remember(a) { a.curvaFoster() }
     val param = curva.modo == CurvaPro.PARAMETRICO
     var seleccion by rememberSaveable(curva.modo) { mutableIntStateOf(0) }
@@ -81,10 +103,24 @@ internal fun EstudioAudio(a: AjustesEq, cerrar: () -> Unit) {
                         align = TextAlign.Start, modifier = Modifier.weight(1f))
                     BotonEstudio("Listo", false, cerrar)
                 }
-                Opciones(listOf(false to "A · Original", true to "B · Foster"), a.activo) { v -> ajustar { it.copy(activo = v) } }
+                Opciones(listOf(false to "A · Original", true to "B · Foster"), a.activo && !original) { foster ->
+                    original = !foster
+                    if (foster && !a.activo) ajustar { it.copy(activo = true) }
+                }
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Spacer(Modifier.height(8.dp))
-                    if (!a.activo) NotaEstudio("Escuchas el original. Pulsa B para oír tus ajustes.")
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OnixText("Igualar volumen A/B", size = o.text(14), color = p.textPrimary,
+                            align = TextAlign.Start, modifier = Modifier.weight(1f))
+                        BotonEstudio(if (igualar) "Activado" else "Desactivado", igualar, { igualar = !igualar })
+                    }
+                    NotaEstudio(when {
+                        !a.activo -> "Foster Audio está apagado. Pulsa B para activarlo."
+                        original -> "Escuchas A temporalmente. Al salir volverás a Foster Audio."
+                        igualar -> "Durante la comparación se atenúa la opción más fuerte según el nivel medio de la música."
+                        else -> "Escuchas cada opción con su volumen real."
+                    })
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         OnixText(if (param) "Paramétrico" else "Gráfico · ${curva.modo} bandas",
                             size = o.text(16), color = p.textPrimary, weight = FontWeight.SemiBold,
@@ -101,7 +137,7 @@ internal fun EstudioAudio(a: AjustesEq, cerrar: () -> Unit) {
                         CurvaPro.modos.forEach { modo ->
                             BotonEstudio(if (modo == 0) "Paramétrico" else "$modo", modo == curva.modo, {
                                 if (modo != curva.modo) ajustar {
-                                    it.conCurva(CurvaPro.crear(modo, curva)).copy(compensar = if (curva.modo == 5 && modo != 5) true else it.compensar)
+                                    it.conCurva(CurvaPro.crear(modo, curva))
                                 }
                             })
                         }
@@ -177,12 +213,13 @@ internal fun EstudioAudio(a: AjustesEq, cerrar: () -> Unit) {
                         { v -> ajustar(false) { it.copy(graves = v) } }, ::guardar)
                     ControlEstudio("Amplitud estéreo", "${(a.amplitud * 100).roundToInt()} %", a.amplitud, 0f..2f,
                         { v -> ajustar(false) { it.copy(amplitud = if (abs(v - 1f) < 0.03f) 1f else v) } }, ::guardar)
+                    NotaEstudio("Al ampliar el estéreo, los graves por debajo de 150 Hz se acercan al centro.")
                     ControlEstudio("Balance", when {
                         a.balance == 0f -> "Centro"
                         a.balance < 0f -> "Izq. ${(-a.balance * 100).roundToInt()} %"
                         else -> "Der. ${(a.balance * 100).roundToInt()} %"
                     }, a.balance, -1f..1f, { v -> ajustar(false) { it.copy(balance = if (abs(v) < 0.03f) 0f else v) } }, ::guardar)
-                    PerfilesEstudio(a, { cambio -> ajustar(true, cambio) })
+                    PerfilesEstudio(a, { cambio -> ajustar(true, cambio) }, { original = false })
                     Spacer(Modifier.height(32.dp))
                 }
             }
@@ -234,7 +271,7 @@ private fun ControlEstudio(
 }
 
 @Composable
-private fun PerfilesEstudio(a: AjustesEq, actualizar: ((AjustesEq) -> AjustesEq) -> Unit) {
+private fun PerfilesEstudio(a: AjustesEq, actualizar: ((AjustesEq) -> AjustesEq) -> Unit, escuchar: () -> Unit) {
     val o = Onix.current
     val p = o.palette
     var nombre by rememberSaveable { mutableStateOf("") }
@@ -254,7 +291,7 @@ private fun PerfilesEstudio(a: AjustesEq, actualizar: ((AjustesEq) -> AjustesEq)
     }
     for (perfil in a.perfiles) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f).clickableSinOnda { actualizar { it.aplicar(perfil) }; borrar = null }.padding(vertical = 8.dp)) {
+            Column(Modifier.weight(1f).clickableSinOnda { actualizar { it.aplicar(perfil) }; escuchar(); borrar = null }.padding(vertical = 8.dp)) {
                 OnixText(perfil.nombre, size = o.text(15), color = p.textPrimary, weight = FontWeight.SemiBold, maxLines = 2)
                 val tipo = if (perfil.curva.modo == 0) "Paramétrico" else "${perfil.curva.modo} bandas"
                 NotaEstudio(if (a.activo && perfil == a.perfil(perfil.nombre)) "$tipo · En uso" else "$tipo · Aplicar")

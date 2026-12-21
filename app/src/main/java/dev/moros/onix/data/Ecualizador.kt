@@ -47,7 +47,7 @@ data class AjustesEq(
     val previoDb: Float = 0f,
     val amplitud: Float = 1f,
     val avanzada: CurvaPro? = null,
-    val compensar: Boolean = false,
+    val compensar: Boolean = true,
     val perfiles: List<PerfilFoster> = emptyList(),
 ) {
     fun curvaFoster(): CurvaPro = avanzada ?: CurvaPro(5,
