@@ -271,7 +271,7 @@ private const val PAGINA_LICENCIA = "licencia:"
 /** Arranca rápido y se asienta suave: la página "llega" en vez de deslizarse pareja. */
 private val SALIDA = androidx.compose.animation.core.CubicBezierEasing(0.2f, 0f, 0f, 1f)
 
-const val VERSION_ONIX = "v4.21.1 · Foster"
+const val VERSION_ONIX = "v4.21.2 · Foster"
 
 private fun nombreEntre(m: EntreCanciones) = when (m) {
     EntreCanciones.CORTE -> "Corte"

@@ -8,14 +8,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -39,8 +36,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import dev.moros.onix.data.Recomendacion
 import dev.moros.onix.data.Song
 import dev.moros.onix.data.SugerenciasDePlaylist
@@ -170,10 +165,7 @@ private fun MatchesDePlaylist(
     var guardadas by remember { mutableIntStateOf(0) }
     var regresar by remember { mutableStateOf(false) }
     val c = ronda.getOrNull(indice)
-    // Barras medidas en la ventana de la app: dentro del diálogo algunos teléfonos las dan en cero.
-    val barrasApp = WindowInsets.systemBars.asPaddingValues()
-    val barras = WindowInsets(top = barrasApp.calculateTopPadding(), bottom = barrasApp.calculateBottomPadding())
-    Dialog(onDismissRequest = cerrar, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+    DialogoMatches(cerrar) { barras ->
         val muestra = rememberMuestraMatch()
         DisposableEffect(c?.clave) { onDispose { muestra.detener() } }
         PantallaMatches(

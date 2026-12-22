@@ -109,13 +109,13 @@ object Fuentes {
     }
 
     /** El analizador solo puede leer los bytes ya guardados por el reproductor o el colchón. */
-    internal fun inicioParaAutomix(context: Context, uri: Uri): MediaDataSource? {
+    internal fun cacheParaAutomix(context: Context, uri: Uri, completo: Boolean): MediaDataSource? {
         val id = uri.host ?: return null
         val c = cache(context.applicationContext)
         val key = clave(id)
         val largo = androidx.media3.datasource.cache.ContentMetadata.getContentLength(c.getContentMetadata(key))
         val disponibles = c.getCachedLength(key, 0L, Long.MAX_VALUE)
-        if (!inicioEnCacheSuficiente(disponibles, largo)) return null
+        if (!cacheSuficienteAutomix(disponibles, largo, completo)) return null
         val fuente = CacheDataSource.Factory()
             .setCache(c)
             .setCacheWriteDataSinkFactory(null)
@@ -200,6 +200,10 @@ object Fuentes {
         }
     }
 }
+
+// Para buscar el final necesitamos conocer la longitud y tener el archivo sin huecos.
+internal fun cacheSuficienteAutomix(disponibles: Long, largo: Long, completo: Boolean) =
+    if (completo) largo > 0 && disponibles >= largo else inicioEnCacheSuficiente(disponibles, largo)
 
 // Un prefijo de 512 KiB cubre diez segundos incluso a 320 kbps. Se verifica también el PCM real.
 internal fun inicioEnCacheSuficiente(disponibles: Long, largo: Long): Boolean =

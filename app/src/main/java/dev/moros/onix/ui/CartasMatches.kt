@@ -1,5 +1,7 @@
 package dev.moros.onix.ui
 
+import android.os.Build
+import android.view.WindowManager.LayoutParams
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -29,6 +31,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.view.WindowCompat
 import dev.moros.onix.data.Recomendacion
 import dev.moros.onix.theme.CormorantGaramond
 import dev.moros.onix.theme.Onix
@@ -189,6 +196,38 @@ private fun CartaMatch(
                 Modifier.align(Alignment.Center).background(if (x > 0) rosaMatch else Color.White, CircleShape).padding(22.dp, 10.dp),
                 weight = FontWeight.Bold)
         }
+    }
+}
+
+@Composable
+internal fun DialogoMatches(cerrar: () -> Unit, contenido: @Composable (WindowInsets) -> Unit) {
+    // Algunos teléfonos reportan barras de tamaño cero dentro del diálogo.
+    val barras = WindowInsets.systemBars.union(WindowInsets.displayCutout)
+    Dialog(onDismissRequest = cerrar, properties = DialogProperties(
+        usePlatformDefaultWidth = false, decorFitsSystemWindows = false,
+    )) {
+        val vista = LocalView.current
+        val ventana = (vista.parent as? DialogWindowProvider)?.window
+        LaunchedEffect(ventana) {
+            if (ventana == null) return@LaunchedEffect
+            // El fondo cubre también la cámara y las barras. Solo el contenido reserva esos márgenes.
+            ventana.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(0xff121215.toInt()))
+            ventana.attributes = ventana.attributes.apply {
+                width = LayoutParams.MATCH_PARENT
+                height = LayoutParams.MATCH_PARENT
+                if (Build.VERSION.SDK_INT >= 30) {
+                    setFitInsetsTypes(0)
+                    layoutInDisplayCutoutMode = LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                } else if (Build.VERSION.SDK_INT >= 28) {
+                    layoutInDisplayCutoutMode = LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                }
+            }
+            WindowCompat.getInsetsController(ventana, vista).apply {
+                isAppearanceLightStatusBars = false
+                isAppearanceLightNavigationBars = false
+            }
+        }
+        contenido(barras)
     }
 }
 
