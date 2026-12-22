@@ -4,9 +4,9 @@ Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>
 Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
 
 ## 4.22.1 — 22 dic 2026
-- **Automix recuerda cómo lo dejaste** aunque cierres la app.
-- En lugar de una lista de interruptores eliges **Suave** o **DJ**, en la cola o en Ajustes → Reproducción. Lo demás quedó
-  guardado en «Ajustes finos», solo en Foster Lab.
+- **Automix es un solo interruptor.** Al prenderlo, Foster mezcla como DJ con todo lo que sabe hacer: ritmo, graves,
+  tonalidad y frases. No hay nada más que configurar.
+- En Foster Lab se puede elegir Suave o DJ y abrir «Ajustes finos» para probar, y ahora recuerda cómo lo dejaste.
 
 ## 4.22.0 — 22 dic 2026
 - **Modo nocturno**, en Ecualizador: Suave, Medio o Fuerte. Dentro de cada canción sube lo que casi no se oye y contiene

@@ -161,7 +161,7 @@ fun AjustesScreen(
             Buscable("Tipografía", accion = { ir(PAGINA_LETRA) }),
             Buscable("Fundido entre canciones", Categoria.REPRODUCCION),
             Buscable("Automix", Categoria.REPRODUCCION),
-            Buscable("Estilo de mezcla", Categoria.REPRODUCCION),
+            *(if (EstadoAutomix.ajustable) arrayOf(Buscable("Estilo de mezcla", Categoria.REPRODUCCION)) else emptyArray()),
             Buscable("Al terminar la cola", Categoria.REPRODUCCION),
             Buscable("Repetir", Categoria.REPRODUCCION),
             Buscable("Al quitar de recientes", Categoria.REPRODUCCION),
@@ -600,8 +600,7 @@ private fun Reproduccion(
             when (entre) {
                 EntreCanciones.CORTE -> "Una termina y la siguiente empieza tal cual."
                 EntreCanciones.FUNDIDO -> "La que termina baja suave mientras entra la siguiente. Si cambias tú de canción, suena de inmediato."
-                EntreCanciones.AUTOMIX -> if (EstadoAutomix.conDj) "Foster mezcla una canción con la otra y empata el volumen."
-                    else EstiloAutomix.SUAVE.explica
+                EntreCanciones.AUTOMIX -> "Foster mezcla las dos como DJ: busca dónde cruzarlas, empalma el ritmo si se puede y empata el volumen."
             },
             extra = if (entre == EntreCanciones.AUTOMIX) ({
                 Box(Modifier.padding(start = 4.dp).clip(RoundedCornerShape(4.dp)).border(1.dp, e.tenue, RoundedCornerShape(4.dp)).padding(horizontal = 4.dp, vertical = 1.dp)) {
@@ -609,7 +608,7 @@ private fun Reproduccion(
                 }
             }) else null,
         )
-        if (entre == EntreCanciones.AUTOMIX && EstadoAutomix.conDj) {
+        if (entre == EntreCanciones.AUTOMIX && EstadoAutomix.ajustable) {
             val dj by EstadoAutomix.mezclaDj.collectAsState()
             val estilo = EstiloAutomix.de(dj)
             Spacer(Modifier.height(16.dp))

@@ -41,7 +41,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import dev.moros.onix.data.Song
@@ -62,15 +61,15 @@ internal fun AutomixCola(state: PlayerState) {
     if (Dj.activo || (state.song == null && !activo)) return
     Column {
         OpcionAutomix("Automix", "Entre canciones locales y de YouTube, si hay audio preparado", activo, cambiar)
-        if (activo && EstadoAutomix.conDj) {
+        if (activo && EstadoAutomix.ajustable) {
             val dj by EstadoAutomix.mezclaDj.collectAsState()
             ElegirEstiloAutomix(Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
-            if (LocalContext.current.packageName.endsWith(".lab")) AjustesFinosAutomix(dj)
+            AjustesFinosAutomix(dj)
         }
     }
 }
 
-/** Suave o DJ, y qué hace el elegido. */
+/** Suave o DJ, y qué hace el elegido (solo Lab). */
 @Composable
 private fun ElegirEstiloAutomix(modifier: Modifier = Modifier) {
     val o = Onix.current

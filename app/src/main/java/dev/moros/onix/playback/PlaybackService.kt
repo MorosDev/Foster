@@ -330,8 +330,6 @@ class PlaybackService : MediaSessionService() {
             },
             entregar = ::entregarAutomix,
             salidaActual = { salidas[it]?.actual() },
-            diagnosticoLab = packageName.endsWith(".lab"),
-            conDj = EstadoAutomix.conDj,
         )
 
         val abrirApp = PendingIntent.getActivity(
