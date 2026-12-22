@@ -44,6 +44,8 @@ internal data class InformeAutomix(
     val motivoDuracion: String? = null,
     val fuentes: String? = null,
     val bloqueoFuente: String? = null,
+    /** Cuánto se corrió la nueva respecto al compás, según las posiciones de los dos reproductores. */
+    val desfaseMs: Int? = null,
 )
 
 /** Última escucha de cada variante y pareja. Vive en memoria durante la prueba. */

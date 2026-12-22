@@ -16,8 +16,8 @@ import kotlin.coroutines.coroutineContext
 import kotlin.math.abs
 import kotlin.math.sqrt
 
-internal data class FinalAutomix(val finAudibleMs: Long?, val ritmo: LecturaPulso?, val fallo: String? = null, val energia: EnergiaAutomix? = null, val lectura: String? = null, val tono: TonalidadAutomix? = null)
-internal data class InicioAutomix(val posicionMs: Long, val ritmo: LecturaPulso?, val fallo: String? = null, val energia: EnergiaAutomix? = null, val lectura: String? = null, val tono: TonalidadAutomix? = null)
+internal data class FinalAutomix(val finAudibleMs: Long?, val ritmo: LecturaPulso?, val fallo: String? = null, val energia: EnergiaAutomix? = null, val lectura: String? = null, val tono: TonalidadAutomix? = null, val rejilla: RejillaAutomix.Resultado? = null)
+internal data class InicioAutomix(val posicionMs: Long, val ritmo: LecturaPulso?, val fallo: String? = null, val energia: EnergiaAutomix? = null, val lectura: String? = null, val tono: TonalidadAutomix? = null, val rejilla: RejillaAutomix.Resultado? = null)
 
 /** Cobertura del PCM en orden de reproducción, limitada a la ventana musical solicitada. */
 internal class CoberturaPcm(private val desdeUs: Long, private val hastaUs: Long) {
@@ -37,6 +37,18 @@ internal class CoberturaPcm(private val desdeUs: Long, private val hastaUs: Long
 
 /** Decodifica muestras locales sin tocar la cola ni ocupar los motores de reproducción. */
 internal object AnalisisColaAutomix {
+    /** Lo que dice [medirFinal] cuando la canción de internet todavía se está bajando: vale la pena volver a intentar. */
+    const val SIN_GUARDAR = "Final aún sin guardar"
+
+    /** La mejor rejilla entre el borde y un poco más adentro: hay finales y principios sin batería. */
+    private fun rejilla(detector: DetectorPulsoAutomix, vararg tramos: LongRange): RejillaAutomix.Resultado? {
+        val cerca = detector.rejilla(tramos[0])
+        if (cerca != null && cerca.pulso.confianza >= 0.80) return cerca
+        // Lejos del borde hay que adivinar más: solo gana si es claramente mejor.
+        val lejos = tramos.drop(1).mapNotNull { detector.rejilla(it) }.maxByOrNull { it.pulso.confianza } ?: return cerca
+        return if (cerca == null || lejos.pulso.confianza > cerca.pulso.confianza + 0.10) lejos else cerca
+    }
+
     private const val FINAL_MS = 24_000L
     private const val INICIO_LOCAL_MS = 16_000L
     private const val INICIO_CACHE_MS = 10_000L
@@ -57,7 +69,7 @@ internal object AnalisisColaAutomix {
             decodificar(context, uri, muestra, hastaUs = null)
         } else try {
             val fuente = Fuentes.cacheParaAutomix(context, uri, completo = true)
-                ?: return FinalAutomix(null, null, "Final aún sin guardar", lectura = "Internet · caché incompleta")
+                ?: return FinalAutomix(null, null, SIN_GUARDAR, lectura = "Internet · caché incompleta")
             fuente.use { decodificar(context, uri, muestra, hastaUs = null, fuente = it) }
         } catch (e: CancellationException) {
             throw e
@@ -69,8 +81,10 @@ internal object AnalisisColaAutomix {
         val fin = finAudible ?: duracionMs
         val ritmo = pulso.detectar((fin - 8_000L)..fin, final = true)
         val tono = muestra.tonal?.estimar(fin, entrada = false)
+        val fuerte = fin - (muestra.energia.tramoSuaveMs(fin, entrada = false) ?: 0L)
         return FinalAutomix(finAudible, muestra.apoyo?.recuperar(ritmo, fin, final = true) ?: ritmo,
-            energia = muestra.energia, lectura = muestra.resumenMusical(), tono = tono)
+            energia = muestra.energia, lectura = muestra.resumenMusical(), tono = tono,
+            rejilla = muestra.apoyo?.let { rejilla(it, (fuerte - 16_000)..fuerte, (fuerte - 24_000)..(fuerte - 8_000)) })
     }
 
     /** Amplía solo la saliente local, para buscar acentos anteriores a la ventana de pulso. */
@@ -91,7 +105,7 @@ internal object AnalisisColaAutomix {
         return try {
             val fuente = Fuentes.cacheParaAutomix(context, uri, completo = false) ?: return null
             fuente.use {
-                val resultado = analizarInicio(context, uri, it, false, armonia)
+                val resultado = analizarInicio(context, uri, it, ampliar, armonia)
                 resultado.copy(lectura = "Internet · caché · " + resultado.lectura.orEmpty())
             }
         } catch (e: CancellationException) {
@@ -105,7 +119,8 @@ internal object AnalisisColaAutomix {
         context: Context, uri: Uri, fuente: MediaDataSource?, ampliar: Boolean, armonia: Boolean,
     ): InicioAutomix {
         val ventanaPulso = if (fuente == null) INICIO_LOCAL_MS else INICIO_CACHE_MS
-        val ventana = if (ampliar && fuente == null) 28_000L else ventanaPulso
+        // De internet se lee lo que ya esté guardado; con 10 s basta para seguir.
+        val ventana = if (ampliar) 28_000L else ventanaPulso
         val pulso = DetectorPulsoAutomix(0L, ventanaPulso)
         val silencio = DetectorInicioSilencioso()
         val muestra = Muestra(0L, ventana * 1_000L, pulso, EnergiaAutomix(0, ventana), silencioInicial = silencio,
@@ -119,8 +134,12 @@ internal object AnalisisColaAutomix {
         val entrada = silencio.posicionEntradaMs()
         val ritmo = pulso.detectar(entrada..(entrada + 6_000L), buscarTrasIntro = fuente == null)
         val tono = muestra.tonal?.estimar(entrada, entrada = true)
+        val hasta = minOf(ventana, muestra.cobertura.leidosUs / 1000)
         return InicioAutomix(entrada, muestra.apoyo?.recuperar(ritmo, entrada, final = false) ?: ritmo,
-            energia = muestra.energia, lectura = muestra.resumenMusical(), tono = tono)
+            energia = muestra.energia, lectura = muestra.resumenMusical(), tono = tono,
+            rejilla = muestra.apoyo?.let {
+                rejilla(it, entrada..minOf(entrada + 16_000, hasta), minOf(entrada + 8_000, hasta)..minOf(entrada + 26_000, hasta))
+            })
     }
 
     private class Muestra(

@@ -3,6 +3,15 @@
 Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>` se publica sola como descripción de su
 Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
 
+## 4.23.0 — 22 dic 2026
+- **Automix mezcla de verdad.** Reconoce el ritmo de muchas más canciones (también reguetón, cumbia, salsa y corridos) y
+  las pone a tocar juntas, golpe con golpe, hasta 32 tiempos. Si hace falta mueve un poco la velocidad de la que entra y
+  luego la regresa sin que se note.
+- El bajo pasa de una canción a la otra justo en el golpe: ya no suenan dos bajos peleando.
+- Cuando los ritmos no se llevan, la que sale se queda en eco o se adelgaza y la nueva entra completa, en vez de
+  encimarse.
+- Con canciones de internet también empata el ritmo, y espera a que terminen de bajar para analizar el final.
+
 ## 4.22.1 — 22 dic 2026
 - **Automix es un solo interruptor.** Al prenderlo, Foster mezcla como DJ con todo lo que sabe hacer: ritmo, graves,
   tonalidad y frases. No hay nada más que configurar.

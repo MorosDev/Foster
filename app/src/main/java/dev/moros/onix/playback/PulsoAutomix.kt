@@ -103,6 +103,13 @@ internal class DetectorPulsoAutomix(private val desdeMs: Long, hastaMs: Long) {
         return LecturaPulso(null, motivo, acentos, detalle)
     }
 
+    /** Tempo, fase y compás de un tramo, con la envolvente completa. Ver [RejillaAutomix]. */
+    fun rejilla(tramoMs: LongRange): RejillaAutomix.Resultado? {
+        val desde = ((tramoMs.first - desdeMs) / PASO_MS).toInt().coerceIn(0, energia.size)
+        val hasta = ((tramoMs.last - desdeMs) / PASO_MS).toInt().coerceIn(0, energia.size)
+        return RejillaAutomix.buscar(energia, graves, brillo, desdeMs, desde, hasta)
+    }
+
     /** Segunda pasada sobre los datos ya leídos. Un ataque aislado de voz o un bajo
      * sincopado tienen menos peso que una serie de golpes presentes en ambas bandas. */
     fun recuperar(lectura: LecturaPulso, bordeMs: Long, final: Boolean): LecturaPulso {

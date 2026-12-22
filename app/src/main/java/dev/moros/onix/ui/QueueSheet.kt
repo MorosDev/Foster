@@ -248,6 +248,7 @@ private fun DetalleEscuchaAutomix(i: InformeAutomix) {
                 else "Compensación desactivada")
         }
         i.calibracion?.let { add(it) }
+        i.desfaseMs?.let { add("Desfase medido entre las dos · $it ms") }
         i.lecturaFinal?.let { add("Final · $it") }
         i.lecturaEntrada?.let { add("Entrada · $it") }
         val plan = i.planMs

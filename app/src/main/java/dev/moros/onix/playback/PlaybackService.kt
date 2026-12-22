@@ -206,12 +206,12 @@ class PlaybackService : MediaSessionService() {
                 enableFloatOutput: Boolean,
                 enableAudioTrackPlaybackParams: Boolean,
             ): androidx.media3.exoplayer.audio.AudioSink =
-                androidx.media3.exoplayer.audio.DefaultAudioSink.Builder(context)
+                SalidaConReloj(androidx.media3.exoplayer.audio.DefaultAudioSink.Builder(context)
                     .setAudioTrackProvider(salida)
                     .setEnableFloatOutput(enableFloatOutput)
                     .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
                     .setAudioProcessors(arrayOf(balance))
-                    .build()
+                    .build(), balance)
         }
         return ExoPlayer.Builder(this, renderers)
             .setMediaSourceFactory(ConVideo(DefaultMediaSourceFactory(fuentes), fuentes))
@@ -323,6 +323,7 @@ class PlaybackService : MediaSessionService() {
             auxiliar = { reserva ?: crearMotor(principal = false).also { reserva = it } },
             etiquetas = { artista -> dev.moros.onix.data.EtiquetasMb.de(artista) },
             recortarGraves = { motor, cantidad -> efectos[motor]?.recortarGraves(cantidad) },
+            seguirGuion = { motor, guion -> efectos[motor]?.seguirGuion(guion) },
             volumenBase = ::volumenBaseAutomix,
             atenuacionPista = { id -> atenuacion(gananciaPista(id)) },
             aplicarVolumen = { motor, factor ->

@@ -100,6 +100,8 @@ internal class Efectos(context: Context, private val player: ExoPlayer, private 
 
     fun recortarGraves(cantidad: Float) { balance.recorte = cantidad }
 
+    fun seguirGuion(guion: GuionDj?) { balance.guion = guion }
+
     fun liberar() {
         runCatching { eq?.release() }
         runCatching { graves?.release() }
@@ -115,6 +117,20 @@ internal class Balance(private val canal: Int = 0, private val reloj: RelojEspec
     @Volatile var valor = 0f
     @Volatile var recorte = 0f
     @Volatile var curva = CurvaFoster.neutra
+    /** Lo que hace el DJ con esta pista durante el cruce. null = nada. */
+    @Volatile var guion: GuionDj? = null
+    private var mezclador: MezcladorDj? = null
+    // En qué instante del archivo va el audio que está pasando. Lo dice la salida ([SalidaConReloj]); en medio se cuenta.
+    private var marcaMs = Double.NaN
+    private var posicionMs = Double.NaN
+    private var salto = true
+    private var reiniciar = true
+
+    /** El siguiente bloque es de este instante del archivo. */
+    fun marcar(ms: Double) { marcaMs = ms }
+
+    /** Se vació la salida: lo que venga puede ser de cualquier otro lugar. */
+    fun saltar() { salto = true }
     @Volatile var foster = false
     /** Sonoridad medida de la canción que suena (LUFS), o NaN si aún no se conoce. */
     @Volatile var referencia = Float.NaN
@@ -149,11 +165,17 @@ internal class Balance(private val canal: Int = 0, private val reloj: RelojEspec
     }
 
     override fun onFlush() {
-        // Saltar o cambiar de pista nunca arrastra las muestras de la pista anterior.
-        limitador = null
+        reiniciar = true
         lectura = null
         origen = Any()
         escritos = 0L
+    }
+
+    /** Saltar o cambiar de pista nunca arrastra las muestras de la pista anterior. */
+    private fun empezarDeCero() {
+        limitador = null
+        mezclador = null
+        posicionMs = marcaMs
         comparador = if (inputAudioFormat.sampleRate > 0) ComparadorFoster(inputAudioFormat.sampleRate) else null
         motor = if (inputAudioFormat.sampleRate > 0) MotorFoster(inputAudioFormat.sampleRate) else null
         filtro = if (inputAudioFormat.sampleRate > 0) GravesAutomix(inputAudioFormat.sampleRate) else null
@@ -161,6 +183,8 @@ internal class Balance(private val canal: Int = 0, private val reloj: RelojEspec
 
     override fun onReset() {
         limitador = null
+        mezclador = null
+        salto = true
         lectura = null
         comparador = null
         filtro = null
@@ -180,6 +204,12 @@ internal class Balance(private val canal: Int = 0, private val reloj: RelojEspec
         // Media3 consulta la salida antes de entregar el primer bloque. Si no hay muestras,
         // replaceOutputBuffer(0) puede devolver el propio EMPTY_BUFFER de entrada.
         if (!inputBuffer.hasRemaining()) return
+        // Media3 también vacía los procesadores al mover la velocidad. Si el audio sigue de corrido, los filtros se quedan
+        // como iban: empezar de cero a media canción truena. Y si se corrió la cuenta, manda lo que dice la salida.
+        val lejos = !(kotlin.math.abs(marcaMs - posicionMs) < 150)
+        if (reiniciar && (salto || lejos)) empezarDeCero() else if (lejos) posicionMs = marcaMs
+        reiniciar = false
+        salto = false
         val muestra = ActividadAudio.actual?.takeIf { (++bloques and 31) == 0 }
         val inicioCpu = if (muestra != null) android.os.Debug.threadCpuTimeNanos() else 0L
         val bytesEntrada = inputBuffer.remaining()
@@ -216,11 +246,17 @@ internal class Balance(private val canal: Int = 0, private val reloj: RelojEspec
         }
         val objetivo = recorte
         val graves = filtro?.takeIf { objetivo > 0f || it.activo }
+        val g = guion
+        val manos = if (g == null) null
+            else (mezclador ?: MezcladorDj(fs).also { mezclador = it }).takeIf { !posicionMs.isNaN() }?.also { it.usar(g) }
+        if (g == null) mezclador = null
+        val pasoMs = 1000.0 / fs
         val ajuste = curva
         val dsp = motor?.also { it.ajustar(ajuste, referencia) }?.takeIf { it.activo }
         val modo = if (foster) EscuchaEstudio.actual else EscuchaEstudio.NORMAL
         val ab = comparador?.takeIf { it.configurar(modo, ajuste.previo, ajuste) }
-        if (tp == null && !mono && graves == null && b == 0f && dsp == null && ab == null) {
+        if (tp == null && !mono && graves == null && manos == null && b == 0f && dsp == null && ab == null) {
+            posicionMs += inputBuffer.remaining() / 4 * pasoMs
             salida.put(inputBuffer)
         } else {
             val bytes = if (mono) 2 else 4
@@ -228,9 +264,15 @@ internal class Balance(private val canal: Int = 0, private val reloj: RelojEspec
                 graves?.avanzar(objetivo)
                 val l = inputBuffer.short
                 val r = if (mono) l else inputBuffer.short
-                val li = (graves?.procesar(l, 0) ?: l).toFloat()
-                val rd = (graves?.procesar(r, 1) ?: r).toFloat()
-                if (tp == null && dsp == null && ab == null) {
+                var li = (graves?.procesar(l, 0) ?: l).toFloat()
+                var rd = (graves?.procesar(r, 1) ?: r).toFloat()
+                if (manos != null) {
+                    manos.procesar(li, rd, posicionMs)
+                    li = manos.izquierda
+                    rd = manos.derecha
+                }
+                posicionMs += pasoMs
+                if (tp == null && dsp == null && ab == null && manos == null) {
                     salida.putShort((li * izq).toInt().toShort())
                     salida.putShort((rd * der).toInt().toShort())
                 } else {
