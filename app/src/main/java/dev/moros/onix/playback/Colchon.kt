@@ -93,13 +93,17 @@ internal class Colchon(context: Context, private val motor: () -> Player, privat
      * con la canción apartada en la caché y la nueva la encontraba "ocupada" (bajaba sin guardar nada).
      */
     fun revisar() {
-        if (!player.playWhenReady || !hayInternet(app)) return
+        if (!player.puedeAnticipar()) {
+            detener()
+            return
+        }
+        if (!hayInternet(app)) return
         if (trabajo?.isActive == true) return
         trabajo = scope.launch {
             var listas = 0
             while (isActive) {
                 // El reproductor solo se lee en el hilo principal (aquí); lo pesado va en IO.
-                if (!player.playWhenReady || !hayInternet(app)) break
+                if (!player.puedeAnticipar() || !hayInternet(app)) break
                 // Espera a que la que suena lleve 20 s: si brincas o cambias de cola rápido, no se piden links que
                 // se iban a tirar ("Pedidas" subía con cada cambio de cola).
                 val faltaTiempo = ESPERA_ANTES - player.currentPosition
@@ -110,10 +114,11 @@ internal class Colchon(context: Context, private val motor: () -> Player, privat
                 // SoundCloud no entra al colchón: suena en pedazos (HLS) con links que caducan.
                 val quiero = siguientes(if (conDatos()) CON_DATOS else CON_WIFI).filterNot { Remotas.esSoundCloud(it) }
                 pedidas = quiero
-                val falta = kotlinx.coroutines.withContext(Dispatchers.IO) {
-                    quiero.firstOrNull { it !in intentadas && !Fuentes.completa(app, it) }
+                val pendientes = kotlinx.coroutines.withContext(Dispatchers.IO) {
+                    quiero.filterNot { Fuentes.completa(app, it) }
                 }
-                listas = kotlinx.coroutines.withContext(Dispatchers.IO) { quiero.count { Fuentes.completa(app, it) } }
+                val falta = pendientes.firstOrNull { it !in intentadas }
+                listas = quiero.size - pendientes.size
                 EstadoColchon.listas(listas, quiero.size)
                 if (falta == null) break
                 val ok = kotlinx.coroutines.withContext(Dispatchers.IO) { llenar(falta) }
@@ -135,6 +140,7 @@ internal class Colchon(context: Context, private val motor: () -> Player, privat
         // La portada también, para que sin internet no se quede el cuadro vacío.
         Remotas.portadaDe(Remotas.uriDe(ytId))?.let { runCatching { ImagenRemota.guardarParaColchon(it) } }
         if (Fuentes.completa(app, ytId)) return true
+        ActividadAudio.actual?.reservas?.incrementAndGet()
         val spec = DataSpec.Builder().setUri(Remotas.uriDe(ytId)).build()
         val w = CacheWriter(Fuentes.paraColchon(app), spec, null, null)
         escritor = w

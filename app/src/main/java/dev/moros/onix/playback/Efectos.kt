@@ -119,6 +119,7 @@ internal class Balance(private val canal: Int = 0, private val reloj: RelojEspec
     fun reiniciarLectura() { lectura = null }
     private var origen = Any()
     private var escritos = 0L
+    private var bloques = 0
     private var comparador: ComparadorFoster? = null
     private var motor: MotorFoster? = null
     private var filtro: GravesAutomix? = null
@@ -168,6 +169,9 @@ internal class Balance(private val canal: Int = 0, private val reloj: RelojEspec
         // Media3 consulta la salida antes de entregar el primer bloque. Si no hay muestras,
         // replaceOutputBuffer(0) puede devolver el propio EMPTY_BUFFER de entrada.
         if (!inputBuffer.hasRemaining()) return
+        val muestra = ActividadAudio.actual?.takeIf { (++bloques and 31) == 0 }
+        val inicioCpu = if (muestra != null) android.os.Debug.threadCpuTimeNanos() else 0L
+        val bytesEntrada = inputBuffer.remaining()
         if (medir) {
             val m = medidor?.takeIf { it.fs == inputAudioFormat.sampleRate }
                 ?: MedidorSonoridad(inputAudioFormat.sampleRate).also { medidor = it }
@@ -234,6 +238,9 @@ internal class Balance(private val canal: Int = 0, private val reloj: RelojEspec
             while (inputBuffer.hasRemaining()) salida.put(inputBuffer.get())
         }
         entregar(salida, medida)
+        if (muestra != null && inicioCpu > 0L) {
+            muestra.medir(tp != null, bytesEntrada / (if (mono) 2 else 4), fs, android.os.Debug.threadCpuTimeNanos() - inicioCpu)
+        }
     }
 
     private fun ByteBuffer.escribir(i: Float, d: Float) {

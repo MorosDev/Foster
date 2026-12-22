@@ -36,7 +36,11 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.runBlocking
 
@@ -103,8 +107,16 @@ class PlaybackService : MediaSessionService() {
 
     private val volumenCancion get() = volumenBaseAutomix(player)
     private var bajandoVolumen = false
+
+    private fun actualizarReproduccion() {
+        reproduciendo.value = player.isPlaying
+        revisarMezcla.trySend(Unit)
+    }
+
     /** Fundido entre canciones: cuánto (ms) y en qué punto va (0 = callada, 1 = normal). */
     private var fundidoMs = 0L
+    private val reproduciendo = MutableStateFlow(false)
+    private val revisarMezcla = Channel<Unit>(Channel.CONFLATED)
     /** Ajustes → Entre canciones = Automix. */
     private var automixPorDefecto = false
     private var factorFundido = 1f
@@ -144,7 +156,7 @@ class PlaybackService : MediaSessionService() {
     /** Tus archivos que van a sonar (la actual y las 2 siguientes) se miden antes de que lleguen. */
     private fun medirSiguientes() {
         val linea = player.currentTimeline
-        if (!VolumenParejo.activo || linea.isEmpty) {
+        if (!player.puedeAnticipar() || !VolumenParejo.activo || linea.isEmpty) {
             VolumenParejo.medirArchivos(applicationContext, emptyList())
             return
         }
@@ -246,6 +258,7 @@ class PlaybackService : MediaSessionService() {
         motorPrincipal[saliente]?.set(false)
         motorPrincipal[entrante]?.set(true)
         player = entrante
+        actualizarReproduccion()
         LecturaEstudio.principal = balances[entrante]
         reserva = saliente
         ganancias[saliente]?.iniciar(0f)
@@ -279,12 +292,15 @@ class PlaybackService : MediaSessionService() {
         dev.moros.onix.data.Fallos.instalar(applicationContext, dev.moros.onix.ui.VERSION_ONIX)
         dev.moros.onix.data.Avisos.iniciar(applicationContext)
         ModoGrimorio.iniciar(applicationContext)
-        // El Grimorio cuenta aquí (no en la pantalla): cada canción de la página que lleve 30 s sonados.
+        if (dev.moros.onix.BuildConfig.LAB && ActividadAudio.actual == null) ActividadAudio.actual = ActividadAudio()
         scope.launch {
-            while (true) {
-                kotlinx.coroutines.delay(2_000)
-                revisarGrimorio(llegoAlFinal = false)
-            }
+            kotlinx.coroutines.flow.combine(reproduciendo, ModoGrimorio.fecha) { suena, fecha -> suena && fecha != null }
+                .distinctUntilChanged().collectLatest { contar ->
+                    while (contar) {
+                        delay(2_000)
+                        revisarGrimorio(llegoAlFinal = false)
+                    }
+                }
         }
         VolumenParejo.iniciar(applicationContext)
         player = crearMotor(principal = true)
@@ -326,10 +342,14 @@ class PlaybackService : MediaSessionService() {
         // Corazón / ⬇ y aleatorio en la notificación y la pantalla de bloqueo.
         botones = session?.let { BotonesNotificacion(this, it, { player }, scope) }
         observar(object : Player.Listener {
-            override fun onIsPlayingChanged(isPlaying: Boolean) = automix.sincronizarPausa()
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                automix.sincronizarPausa()
+                actualizarReproduccion()
+            }
 
             override fun onPositionDiscontinuity(anterior: Player.PositionInfo, nueva: Player.PositionInfo, reason: Int) {
                 automix.reiniciar()
+                revisarMezcla.trySend(Unit)
             }
 
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
@@ -340,6 +360,7 @@ class PlaybackService : MediaSessionService() {
                 if (events.containsAny(Player.EVENT_TIMELINE_CHANGED, Player.EVENT_SHUFFLE_MODE_ENABLED_CHANGED,
                         Player.EVENT_REPEAT_MODE_CHANGED, Player.EVENT_PLAYBACK_PARAMETERS_CHANGED)) {
                     automix.reiniciar()
+                    revisarMezcla.trySend(Unit)
                 }
                 if (events.containsAny(Player.EVENT_TIMELINE_CHANGED, Player.EVENT_MEDIA_ITEM_TRANSITION,
                         Player.EVENT_SHUFFLE_MODE_ENABLED_CHANGED)) botones?.actualizar()
@@ -494,6 +515,10 @@ class PlaybackService : MediaSessionService() {
                 medirSiguientes()
             }
 
+            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) = medirSiguientes()
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                medirSiguientes()
+            }
             override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) = medirSiguientes()
             override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) = medirSiguientes()
             override fun onRepeatModeChanged(repeatMode: Int) = medirSiguientes()
@@ -502,7 +527,18 @@ class PlaybackService : MediaSessionService() {
             dev.moros.onix.data.Ecualizador.ajustes.map { it.objetivoLufs }.distinctUntilChanged()
                 .collect { ajustarGananciaSuave(manual = true) }
         }
-        scope.launch { VolumenParejo.version.collect { ajustarGananciaSuave(manual = false) } }
+        scope.launch {
+            VolumenParejo.version.collect {
+                ajustarGananciaSuave(manual = false)
+                // Si llegó la medida de la fuente o del archivo, ya no hace falta medir cada muestra.
+                medida?.let { (id, balance) ->
+                    if (VolumenParejo.conocida(id)) {
+                        balance.tomarMedida(false)
+                        medida = null
+                    }
+                }
+            }
+        }
         scope.launch {
             dev.moros.onix.data.Ecualizador.ajustes.map { it.volumenParejo }.distinctUntilChanged().collect {
                 ajustarGananciaSuave(manual = true)
@@ -513,15 +549,17 @@ class PlaybackService : MediaSessionService() {
         // Por dónde suena y a qué volumen: cada salida puede tener su perfil y el volumen bajo realza graves.
         scope.launch {
             val audio = getSystemService(android.media.AudioManager::class.java)
-            while (isActive) {
-                salidas[player]?.salida()?.let { EstadoSalida.publicarSalida(applicationContext, it) }
-                runCatching {
-                    val maximo = audio.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC)
-                    if (maximo > 0) EstadoSalida.publicarVolumen(
-                        audio.getStreamVolume(android.media.AudioManager.STREAM_MUSIC).toFloat() / maximo)
+            reproduciendo.collectLatest { suena ->
+                while (suena) {
+                    salidas[player]?.salida()?.let { EstadoSalida.publicarSalida(applicationContext, it) }
+                    runCatching {
+                        val maximo = audio.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC)
+                        if (maximo > 0) EstadoSalida.publicarVolumen(
+                            audio.getStreamVolume(android.media.AudioManager.STREAM_MUSIC).toFloat() / maximo)
+                    }
+                    if (medida?.first == player.currentMediaItem?.mediaId && player.duration > 0) duracionMedidaMs = player.duration
+                    delay(1_000)
                 }
-                if (medida?.first == player.currentMediaItem?.mediaId && player.duration > 0) duracionMedidaMs = player.duration
-                delay(if (player.isPlaying) 1_000 else 4_000)
             }
         }
 
@@ -562,28 +600,43 @@ class PlaybackService : MediaSessionService() {
         })
         // Temporizador por minutos: al llegar la hora baja el volumen 8 s y pausa.
         scope.launch {
-            while (isActive) {
-                delay(1_000)
-                val fin = Temporizador.fin.value ?: continue
-                if (System.currentTimeMillis() < fin) continue
+            Temporizador.fin.collectLatest { fin ->
+                if (fin == null) return@collectLatest
+                // Se comprueba el reloj a intervalos largos por si cambia la hora del sistema.
+                while (true) {
+                    val falta = fin - System.currentTimeMillis()
+                    if (falta <= 0) break
+                    delay(falta.coerceAtMost(30_000L))
+                }
                 automix.cancelar()
                 bajandoVolumen = true
                 val desde = player.volume
-                for (i in 1..16) {
-                    player.volume = desde * (1f - i / 16f)
-                    delay(500)
+                try {
+                    for (i in 1..16) {
+                        delay(500)
+                        player.volume = desde * (1f - i / 16f)
+                    }
+                    Pausas.siguiente = "Temporizador"
+                    player.pause()
+                    Temporizador.quitar()
+                } finally {
+                    bajandoVolumen = false
+                    if (scope.isActive) {
+                        player.volume = volumenCancion * factorFundido * VozRolo.agache
+                        revisarMezcla.trySend(Unit)
+                    }
                 }
-                Pausas.siguiente = "Temporizador"
-                player.pause()
-                player.volume = volumenCancion * VozRolo.agache
-                bajandoVolumen = false
-                Temporizador.quitar()
             }
         }
 
         // Fundido entre canciones (ajuste): los últimos segundos bajan y los primeros de la siguiente suben.
         // El fundido de Ajustes se usa cuando Automix no está cruzando dos canciones.
-        scope.launch { dev.moros.onix.data.LibraryPrefs(applicationContext).fundidoEfectivo.collect { fundidoMs = it * 1000L } }
+        scope.launch {
+            LibraryPrefs(applicationContext).fundidoEfectivo.distinctUntilChanged().collect {
+                fundidoMs = it * 1000L
+                revisarMezcla.trySend(Unit)
+            }
+        }
         // Automix como predeterminado (Ajustes): prende con cada cola nueva; en la cola se apaga o prende al momento.
         scope.launch {
             dev.moros.onix.data.LibraryPrefs(applicationContext).entreCanciones.collect { modo ->
@@ -595,13 +648,24 @@ class PlaybackService : MediaSessionService() {
         scope.launch {
             while (isActive) {
                 val activo = EstadoAutomix.activo.value
-                delay(if (activo && player.isPlaying && !bajandoVolumen) automix.esperaHastaRevision(player) else 80L)
-                if (bajandoVolumen) continue
+                if (bajandoVolumen || !requiereRevision(player.isPlaying, activo, fundidoMs, factorFundido)) {
+                    revisarMezcla.receive()
+                    continue
+                }
+                // Los saltos y cambios de pista interrumpen la espera larga. Cerca del cruce
+                // conservamos la resolución original sin crear un temporizador extra a cada paso.
+                val espera = when {
+                    activo -> automix.esperaHastaRevision(player).coerceAtMost(if (fundidoMs > 0) 80L else 500L)
+                    factorFundido != 1f || player.duration <= 0 || player.playbackParameters.speed != 1f -> 80L
+                    else -> esperaLejana(player.duration - player.currentPosition - fundidoMs, 80L)
+                }
+                if (espera > 80L) withTimeoutOrNull(espera) { revisarMezcla.receive() } else delay(espera)
+                if (!player.isPlaying || bajandoVolumen) continue
+                ActividadAudio.actual?.revisiones?.incrementAndGet()
                 val disponible = EstadoAutomix.activo.value && !Dj.activo && ModoGrimorio.fecha.value == null &&
                     !Temporizador.alTerminarCancion.value
                 if (automix.avanzar(player, disponible)) continue
                 val nuevo = if (fundidoMs <= 0) 1f else {
-                    if (!player.isPlaying) continue
                     val pos = player.currentPosition
                     val dur = player.duration
                     var x = 1f
@@ -714,9 +778,11 @@ class PlaybackService : MediaSessionService() {
             LibraryPrefs(applicationContext).detenerAlCerrar.collect { detenerAlCerrar = it }
         }
         scope.launch {
-            while (isActive) {
-                delay(10_000)
-                if (session?.player?.isPlaying == true) guardar()
+            reproduciendo.collectLatest { suena ->
+                while (suena) {
+                    delay(10_000)
+                    if (player.isPlaying) guardar()
+                }
             }
         }
     }
@@ -731,6 +797,7 @@ class PlaybackService : MediaSessionService() {
     private fun cambiarAutomix(activo: Boolean) {
         EstadoAutomix.cambiar(activo && !Dj.activo && player.mediaItemCount > 0)
         automix.reiniciar()
+        revisarMezcla.trySend(Unit)
     }
 
     /** Aviso de fallo de la canción que no sonó, con lo técnico para "Detalles técnicos". */
@@ -806,6 +873,7 @@ class PlaybackService : MediaSessionService() {
      * para que al darle "siguiente" suenen casi al instante. Solo pide el link, no baja el audio.
      */
     private fun adelantarLinks(player: Player) {
+        if (!player.puedeAnticipar()) return
         val t = player.currentTimeline
         if (t.isEmpty) return
         val repetir = if (player.repeatMode == Player.REPEAT_MODE_ALL) Player.REPEAT_MODE_ALL else Player.REPEAT_MODE_OFF
@@ -813,15 +881,21 @@ class PlaybackService : MediaSessionService() {
         // Solo la siguiente: cada una es una petición a YouTube y si la brincas fue de más.
         repeat(1) {
             i = t.getNextWindowIndex(i, repetir, player.shuffleModeEnabled)
-            if (i == C.INDEX_UNSET) return
+            if (i == C.INDEX_UNSET || i == player.currentMediaItemIndex) return
             val id = player.getMediaItemAt(i).mediaId
             if (!id.startsWith(Remotas.PREFIJO)) return@repeat
             val ytId = id.removePrefix(Remotas.PREFIJO)
             if (!adelantando.add(ytId)) return@repeat
             scope.launch(Dispatchers.IO) {
                 // Si falla aquí no se marca: cuando le toque, el reproductor lo vuelve a intentar.
-                runCatching { Remotas.enlace(applicationContext, ytId, anotarFallo = false) }
-                adelantando.remove(ytId)
+                try {
+                    if (!Fuentes.completa(applicationContext, ytId)) {
+                        ActividadAudio.actual?.enlaces?.incrementAndGet()
+                        runCatching { Remotas.enlace(applicationContext, ytId, anotarFallo = false) }
+                    }
+                } finally {
+                    adelantando.remove(ytId)
+                }
             }
         }
     }

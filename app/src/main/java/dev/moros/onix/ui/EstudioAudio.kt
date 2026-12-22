@@ -26,6 +26,9 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -234,22 +237,26 @@ internal fun EstudioAudio(a: AjustesEq, cerrar: () -> Unit) {
 
 @Composable
 private fun MedidoresEstudio(a: AjustesEq, actualizar: ((AjustesEq) -> AjustesEq) -> Unit) {
-    val sesion = remember { Any() }
-    DisposableEffect(sesion) {
-        LecturaEstudio.sesion = sesion
-        onDispose { if (LecturaEstudio.sesion === sesion) LecturaEstudio.sesion = null }
-    }
+    val ciclo = LocalLifecycleOwner.current.lifecycle
     var niveles by remember { mutableStateOf("") }
     var picos by remember { mutableStateOf("") }
-    LaunchedEffect(sesion) {
-        fun cifra(v: Double?) = if (v == null || !v.isFinite()) "—" else ((v * 10).roundToInt() / 10.0).toString()
-        while (true) {
-            val m = LecturaEstudio.principal?.lectura?.takeIf { it.sesion === sesion }
-            niveles = "Integrada ${cifra(m?.sonoridad?.lufs())} LUFS · 3 s ${cifra(m?.sonoridad?.corto)} LUFS"
-            val pico = m?.let { 20 * log10(it.pico.toDouble()) }
-            val reduccion = m?.takeIf { it.protegida }?.let { -20 * log10(it.minima.toDouble()) }
-            picos = "Pico máx. ${cifra(pico)} dBTP · Reducción máx. ${cifra(reduccion)} dB"
-            delay(200)
+    LaunchedEffect(ciclo) {
+        ciclo.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            val sesion = Any()
+            LecturaEstudio.sesion = sesion
+            try {
+                fun cifra(v: Double?) = if (v == null || !v.isFinite()) "—" else ((v * 10).roundToInt() / 10.0).toString()
+                while (true) {
+                    val m = LecturaEstudio.principal?.lectura?.takeIf { it.sesion === sesion }
+                    niveles = "Integrada ${cifra(m?.sonoridad?.lufs())} LUFS · 3 s ${cifra(m?.sonoridad?.corto)} LUFS"
+                    val pico = m?.let { 20 * log10(it.pico.toDouble()) }
+                    val reduccion = m?.takeIf { it.protegida }?.let { -20 * log10(it.minima.toDouble()) }
+                    picos = "Pico máx. ${cifra(pico)} dBTP · Reducción máx. ${cifra(reduccion)} dB"
+                    delay(200)
+                }
+            } finally {
+                if (LecturaEstudio.sesion === sesion) LecturaEstudio.sesion = null
+            }
         }
     }
     TituloSeccion("PICOS Y SONORIDAD")
@@ -445,18 +452,22 @@ private fun GraficaEstudio(
     var barras by remember { mutableStateOf(FloatArray(0)) }
     var fs by remember { mutableIntStateOf(0) }
     if (espectro) {
-        DisposableEffect(Unit) {
-            val captura = CapturaAudio()
-            EspectroFoster.captura = captura
-            onDispose { if (EspectroFoster.captura === captura) EspectroFoster.captura = null }
-        }
-        LaunchedEffect(Unit) {
-            val analizador = AnalizadorFoster()
-            while (true) {
-                val captura = EspectroFoster.captura ?: break
-                barras = withContext(Dispatchers.Default) { analizador.leer(captura) }
-                fs = analizador.frecuencia
-                delay(65)
+        val ciclo = LocalLifecycleOwner.current.lifecycle
+        val intervalo by rememberUpdatedState(if (quieto()) 160L else 65L)
+        LaunchedEffect(ciclo) {
+            ciclo.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                val captura = CapturaAudio()
+                val analizador = AnalizadorFoster()
+                EspectroFoster.captura = captura
+                try {
+                    while (true) {
+                        barras = withContext(Dispatchers.Default) { analizador.leer(captura) }
+                        fs = analizador.frecuencia
+                        delay(intervalo)
+                    }
+                } finally {
+                    if (EspectroFoster.captura === captura) EspectroFoster.captura = null
+                }
             }
         }
     }
