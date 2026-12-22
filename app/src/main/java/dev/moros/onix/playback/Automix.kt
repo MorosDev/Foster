@@ -454,7 +454,7 @@ internal class Automix(
     }
 
     private fun preparaDesde(c: Cruce, p: PlanDj) =
-        minOf(p.inicioMs, p.cambioMs - p.preparacionMs) - if (c.remota) PREPARAR_DJ_REMOTA_MS else PREPARAR_DJ_MS
+        p.inicioMs - if (c.remota) PREPARAR_DJ_REMOTA_MS else PREPARAR_DJ_MS
 
     /** La nueva queda en su punto, con su velocidad y sin graves desde la primera muestra. */
     private fun acomodarEntrante(c: Cruce, p: PlanDj) {
@@ -480,7 +480,7 @@ internal class Automix(
         }
     }
 
-    /** La mezcla de DJ: los volúmenes van aquí; los graves, el barrido y el eco van dentro del audio ([GuionDj]). */
+    /** La mezcla de DJ: los volúmenes van aquí; los graves y el filtro van dentro del audio ([GuionDj]). */
     private fun mezclar(c: Cruce, p: PlanDj, player: ExoPlayer): Boolean {
         val posicion = player.currentPosition
         if (c.entrante == null && posicion < preparaDesde(c, p)) return false
@@ -488,8 +488,8 @@ internal class Automix(
         if (c.inicio == null) {
             if (!player.isPlaying) return false
             val lista = listaParaElCruce(c, p.duracionMs)
-            val primero = minOf(p.inicioMs, p.cambioMs - p.preparacionMs)
-            // La que sale solo se toca cuando la nueva ya está lista: un eco sin nadie detrás sería un hueco.
+            val primero = p.inicioMs
+            // La que sale solo se toca cuando la nueva ya está lista: adelgazarla sin nadie detrás sería un hueco.
             if (!c.guionPuesto && lista && posicion >= primero - ADELANTO_AUDIO_MS) {
                 c.guionPuesto = true
                 seguirGuion(player, GuionDj(p, entra = false))
@@ -774,7 +774,7 @@ internal class Automix(
                 val desde = player.currentPosition + if (remota) 5_000L else 3_000L
                 val plan = withContext(Dispatchers.Default) {
                     planearDj(final.rejilla, entrada.rejilla, final.energia, entrada.energia, finAudible, posicionB, desde,
-                        (saliente.mediaId + entrante.mediaId).hashCode() and 0xffff, afinidad)
+                        afinidad)
                 }
                 if (cruce !== c || !c.vigente(player) || c.inicio != null) return@launch
                 if (plan != null) {

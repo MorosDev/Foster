@@ -65,10 +65,10 @@ class MezclaDeDjTest {
         return d.rejilla(0L..segundos * 1000L) to e
     }
 
-    private fun plan(a: Double, b: Double, desdeMs: Long = 0, variante: Int = 0, afinidad: AfinidadAutomix = AfinidadAutomix.INCIERTA): PlanDj? {
+    private fun plan(a: Double, b: Double, desdeMs: Long = 0, afinidad: AfinidadAutomix = AfinidadAutomix.INCIERTA): PlanDj? {
         val (ra, ea) = bateria(a, 30)
         val (rb, eb) = bateria(b, 30)
-        return planearDj(ra, rb, ea, eb, 29_800, 0, desdeMs, variante, afinidad)
+        return planearDj(ra, rb, ea, eb, 29_800, 0, desdeMs, afinidad)
     }
 
     @Test fun mideElTempoSinRedondear() {
@@ -110,10 +110,19 @@ class MezclaDeDjTest {
     }
 
     @Test fun tempoLejanoNoSeEstira() {
-        val eco = plan(90.0, 124.0)!!
-        assertTrue(eco.pase != PaseDj.MEZCLA)
-        assertEquals(1.0, eco.velocidadB, 0.0)
-        assertEquals(setOf(PaseDj.ECO, PaseDj.BARRIDO), (0..4).map { plan(90.0, 124.0, variante = it)!!.pase }.toSet())
+        val p = plan(90.0, 124.0)!!
+        assertEquals(PaseDj.RELEVO, p.pase)
+        assertEquals(1.0, p.velocidadB, 0.0)
+        // Llega hasta el final de la que sale y nunca queda un hueco ni un salto de volumen.
+        assertEquals(29_800L, p.finMs)
+        var previo = p.volumenes(p.inicioMs)
+        assertEquals(0f, previo.second, 0.01f)
+        for (t in p.inicioMs..p.finMs step 40) {
+            val v = p.volumenes(t)
+            assertEquals(1f, v.first * v.first + v.second * v.second, 0.01f)
+            assertTrue(abs(v.first - previo.first) < 0.03f && abs(v.second - previo.second) < 0.03f)
+            previo = v
+        }
     }
 
     @Test fun respetaElMargenYLaTonalidad() {
@@ -177,14 +186,12 @@ class MezclaDeDjTest {
         assertEquals(nivel(tono(2_000.0, 2.0), 0.5, 1.5), nivel(voz, 0.5, 1.5), 400.0)
     }
 
-    @Test fun elEcoRepiteYSeApaga() {
-        val p = PlanDj(PaseDj.ECO, 104_000, 104_000, 107_500, 0, 0, 500.0)
-        val s = balance().apply { guion = GuionDj(p, false) }.pasar(tono(800.0, 5.0), 103_000.0)
-        val directo = nivel(s, 0.2, 0.9)
-        val primero = nivel(s, 1.05, 1.45)
-        val ultimo = nivel(s, 3.6, 4.4)
-        assertTrue(primero in directo * 0.3..directo)
-        assertTrue(ultimo < primero * 0.35)
+    @Test fun enElRelevoLaQueSaleSeAdelgaza() {
+        val p = PlanDj(PaseDj.RELEVO, 100_000, 103_000, 106_000, 0, 3_000, 500.0)
+        val bajo = balance().apply { guion = GuionDj(p, false) }.pasar(tono(120.0, 6.0), 100_000.0)
+        assertTrue(nivel(bajo, 5.0, 5.8) < nivel(bajo, 0.1, 0.8) * 0.15)
+        val voz = balance().apply { guion = GuionDj(p, false) }.pasar(tono(2_000.0, 6.0), 100_000.0)
+        assertTrue(nivel(voz, 5.0, 5.8) > nivel(voz, 0.1, 0.8) * 0.9)
     }
 
     @Test fun moverLaVelocidadNoTruena() {

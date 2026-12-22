@@ -8,8 +8,8 @@ Release en GitHub (el workflow la recorta por el número de versión), así que 
   las pone a tocar juntas, golpe con golpe, hasta 32 tiempos. Si hace falta mueve un poco la velocidad de la que entra y
   luego la regresa sin que se note.
 - El bajo pasa de una canción a la otra justo en el golpe: ya no suenan dos bajos peleando.
-- Cuando los ritmos no se llevan, la que sale se queda en eco o se adelgaza y la nueva entra completa, en vez de
-  encimarse.
+- Cuando los ritmos no se llevan, la que sale se va adelgazando y bajando mientras la nueva entra por debajo, sin
+  cortes y sin encimarse.
 - Con canciones de internet también empata el ritmo, y espera a que terminen de bajar para analizar el final.
 
 ## 4.22.1 — 22 dic 2026

@@ -1,17 +1,18 @@
 package dev.moros.onix.playback
 
+import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.roundToLong
+import kotlin.math.sin
 import kotlin.math.sqrt
 
 internal enum class PaseDj(val nombre: String) {
     /** Las dos al mismo tempo, compás con compás, y los graves pasan de una a otra en un tiempo. */
     MEZCLA("Mezcla al compás"),
-    /** Los tempos no se llevan: la que sale se queda en eco y la nueva entra completa en el golpe. */
-    ECO("Salida en eco"),
-    /** Igual, pero la que sale se va adelgazando antes del golpe. */
-    BARRIDO("Barrido y golpe"),
+    /** Los tempos no se llevan: la que sale se adelgaza y baja mientras la nueva entra por debajo. Nadie corta a nadie. */
+    RELEVO("Relevo suave"),
 }
 
 /**
@@ -22,33 +23,26 @@ internal data class PlanDj(
     val pase: PaseDj,
     /** Cuándo empieza a sonar la nueva. */
     val inicioMs: Long,
-    /** El golpe donde manda la nueva: ahí cambian los graves (o cae la nueva, en eco y barrido). */
+    /** El golpe donde manda la nueva: ahí cambian los graves . */
     val cambioMs: Long,
     /** Cuándo se suelta la que sale. */
     val finMs: Long,
     val posicionB: Long,
     val cambioB: Long,
-    /** Un tiempo, en la que sale. Mide el cambio de graves y el eco. */
+    /** Un tiempo, en la que sale. Mide el cambio de graves. */
     val periodoMs: Double,
     val velocidadB: Double = 1.0,
     val motivo: String = "",
 ) {
     val duracionMs get() = finMs - inicioMs
-    /** Cuánto antes del golpe se empieza a mover el sonido de la que sale. */
-    val preparacionMs get() = when (pase) {
-        PaseDj.MEZCLA -> 0L
-        PaseDj.ECO -> (2 * periodoMs).roundToLong()
-        PaseDj.BARRIDO -> (8 * periodoMs).roundToLong().coerceAtMost(5_000L)
-    }
-
     private fun suave(x: Double): Double = x.coerceIn(0.0, 1.0).let { it * it * (3 - 2 * it) }
 
-    /** Volumen de la que sale y de la que entra. Los graves y el eco van aparte, dentro del audio. */
+    /** Volumen de la que sale y de la que entra. Los graves van aparte, dentro del audio. */
     fun volumenes(ms: Long): Pair<Float, Float> {
-        if (pase != PaseDj.MEZCLA) {
-            // La cola del eco se apaga sola; el último medio segundo solo evita un corte.
-            // Si la nueva trae una entrada suave, empieza por debajo y su parte fuerte cae en el golpe.
-            return (1 - suave((ms - (finMs - 700.0)) / 600)).toFloat() to (if (ms < cambioMs - 20) 0.8f else 1f)
+        if (pase == PaseDj.RELEVO) {
+            // Potencia pareja: con ritmos distintos solo conviven de verdad un par de segundos, y nunca queda un hueco.
+            val x = suave((ms - inicioMs) / (duracionMs * 0.94))
+            return cos(x * PI / 2).toFloat() to sin(x * PI / 2).toFloat()
         }
         // La nueva llega sin graves en el primer tercio y se queda; la que sale solo se retira cuando ya los entregó.
         // En medio suenan las dos casi completas: solo hay un bajo, así que caben sin saturar.
@@ -97,12 +91,12 @@ private const val MARGEN_MEDIO_TIEMPO = 0.0
 
 /**
  * [fin] = donde se acaba la música de la que sale; [desdeMs] = lo más pronto que ya se puede hacer algo con ella.
- * null = mejor un fundido de los de siempre. [variante] cambia entre eco y barrido para que no todas las salidas sean iguales.
+ * null = mejor un fundido de los de siempre.
  */
 internal fun planearDj(
     a: RejillaAutomix.Resultado?, b: RejillaAutomix.Resultado?,
     energiaA: EnergiaAutomix?, energiaB: EnergiaAutomix?,
-    fin: Long, posicionB: Long, desdeMs: Long, variante: Int, afinidad: AfinidadAutomix = AfinidadAutomix.INCIERTA,
+    fin: Long, posicionB: Long, desdeMs: Long, afinidad: AfinidadAutomix = AfinidadAutomix.INCIERTA,
 ): PlanDj? {
     val pa = a?.pulso?.takeIf { it.confianza >= CONFIANZA_DJ }
     val pb = b?.pulso?.takeIf { it.confianza >= CONFIANZA_DJ }
@@ -112,26 +106,19 @@ internal fun planearDj(
     if (pa != null && pb != null) {
         mezclaAlCompas(a, b, energiaA, energiaB, fin, fuerteA, posicionB, suaveB, desdeMs, afinidad)?.let { return it }
     }
-    // Una canción que ya se está apagando, o dos sin ritmo, se funden: un eco o un golpe ahí sobra.
+    // Una canción que ya se está apagando, o dos sin ritmo, se funden sin más.
     if (fin - fuerteA >= 2_500 || (pa == null && pb == null)) return null
-    // Sin tempos compatibles. El eco necesita unos segundos de la que sale para apagarse.
+    // Tempos que no se llevan. El relevo usa el final de verdad de la que sale: soltarla antes suena a interrupción.
     val periodo = (pa ?: pb)?.periodoMs ?: 500.0
-    val cola = (periodo * 6).coerceIn(2_600.0, 4_000.0)
-    var golpe = minOf(fin - cola, fuerteA.toDouble())
-    if (pa != null) {
-        // En un tiempo de ella, y de preferencia donde un compás suyo termina: el tope fuerte de su dibujo.
-        val k = floor((golpe - pa.referenciaMs) / pa.periodoMs)
-        val g = a.compas.graves
-        val inicioDeCompas = (0..3).maxBy { g[it * 4] + 0.5f * a.compas.agudos[it * 4] }
-        val atras = Math.floorMod(k.toLong() - inicioDeCompas, 4L)
-        golpe = pa.referenciaMs + (k - atras) * pa.periodoMs
-    }
-    val cambio = golpe.roundToLong()
-    val pase = if (variante % 5 < 3) PaseDj.ECO else PaseDj.BARRIDO
     val previo = if (suaveB >= 1_000) minOf(suaveB, 4_000L) else 0L
-    val plan = PlanDj(pase, cambio - previo, cambio, minOf(fin, cambio + cola.roundToLong()), posicionB, posicionB + previo, periodo,
+    val largo = (periodo * 12).coerceIn(5_500.0, 7_500.0) + previo
+    fun enGolpe(ms: Double) = if (pa == null) ms else pa.referenciaMs + floor((ms - pa.referenciaMs) / pa.periodoMs) * pa.periodoMs
+    // Entra en un tiempo de la que sale, y toma los graves en otro, cuando ya suena tanto como ella.
+    val inicio = enGolpe(fin - largo).roundToLong()
+    val cambio = enGolpe(inicio + (fin - inicio) * 0.52 + previo * 0.3).roundToLong()
+    val plan = PlanDj(PaseDj.RELEVO, inicio, cambio, fin, posicionB, posicionB + cambio - inicio, periodo,
         motivo = if (pa == null || pb == null) "Una de las dos no tiene un ritmo claro" else "Los tempos no se llevan")
-    return plan.takeIf { it.finMs - it.cambioMs >= 1_500 && minOf(it.inicioMs, it.cambioMs - it.preparacionMs) >= desdeMs }
+    return plan.takeIf { it.inicioMs >= desdeMs }
 }
 
 private fun mezclaAlCompas(
