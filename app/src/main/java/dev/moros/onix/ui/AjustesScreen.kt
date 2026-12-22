@@ -1,5 +1,7 @@
 package dev.moros.onix.ui
 
+import dev.moros.onix.playback.EstadoAutomix
+import dev.moros.onix.playback.EstiloAutomix
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterTransition
@@ -159,6 +161,7 @@ fun AjustesScreen(
             Buscable("Tipografía", accion = { ir(PAGINA_LETRA) }),
             Buscable("Fundido entre canciones", Categoria.REPRODUCCION),
             Buscable("Automix", Categoria.REPRODUCCION),
+            Buscable("Estilo de mezcla", Categoria.REPRODUCCION),
             Buscable("Al terminar la cola", Categoria.REPRODUCCION),
             Buscable("Repetir", Categoria.REPRODUCCION),
             Buscable("Al quitar de recientes", Categoria.REPRODUCCION),
@@ -273,7 +276,7 @@ private const val PAGINA_LICENCIA = "licencia:"
 /** Arranca rápido y se asienta suave: la página "llega" en vez de deslizarse pareja. */
 private val SALIDA = androidx.compose.animation.core.CubicBezierEasing(0.2f, 0f, 0f, 1f)
 
-const val VERSION_ONIX = "v4.22.0 · Foster"
+const val VERSION_ONIX = "v4.22.1 · Foster"
 
 private fun nombreEntre(m: EntreCanciones) = when (m) {
     EntreCanciones.CORTE -> "Corte"
@@ -597,7 +600,8 @@ private fun Reproduccion(
             when (entre) {
                 EntreCanciones.CORTE -> "Una termina y la siguiente empieza tal cual."
                 EntreCanciones.FUNDIDO -> "La que termina baja suave mientras entra la siguiente. Si cambias tú de canción, suena de inmediato."
-                EntreCanciones.AUTOMIX -> "Foster mezcla las dos como DJ: busca dónde cortar y empata el volumen. "
+                EntreCanciones.AUTOMIX -> if (EstadoAutomix.conDj) "Foster mezcla una canción con la otra y empata el volumen."
+                    else EstiloAutomix.SUAVE.explica
             },
             extra = if (entre == EntreCanciones.AUTOMIX) ({
                 Box(Modifier.padding(start = 4.dp).clip(RoundedCornerShape(4.dp)).border(1.dp, e.tenue, RoundedCornerShape(4.dp)).padding(horizontal = 4.dp, vertical = 1.dp)) {
@@ -605,6 +609,13 @@ private fun Reproduccion(
                 }
             }) else null,
         )
+        if (entre == EntreCanciones.AUTOMIX && EstadoAutomix.conDj) {
+            val dj by EstadoAutomix.mezclaDj.collectAsState()
+            val estilo = EstiloAutomix.de(dj)
+            Spacer(Modifier.height(16.dp))
+            Seg(EstiloAutomix.entries.map { it to it.titulo }, estilo) { EstadoAutomix.cambiarMezclaDj(it == EstiloAutomix.DJ) }
+            NotaA(estilo.explica)
+        }
         if (entre == EntreCanciones.FUNDIDO) {
             Spacer(Modifier.height(16.dp))
             Seg(listOf(3 to "3 s", 6 to "6 s", 10 to "10 s"), fundido) { onFundido(it) }

@@ -47,6 +47,7 @@ import androidx.compose.ui.semantics.semantics
 import dev.moros.onix.data.Song
 import dev.moros.onix.playback.Dj
 import dev.moros.onix.playback.EstadoAutomix
+import dev.moros.onix.playback.EstiloAutomix
 import dev.moros.onix.playback.InformeAutomix
 import dev.moros.onix.playback.PlayerState
 import dev.moros.onix.playback.QueueEntry
@@ -61,35 +62,57 @@ internal fun AutomixCola(state: PlayerState) {
     if (Dj.activo || (state.song == null && !activo)) return
     Column {
         OpcionAutomix("Automix", "Entre canciones locales y de YouTube, si hay audio preparado", activo, cambiar)
-        if (activo) {
-            val alinear by EstadoAutomix.alinear.collectAsState()
-            OpcionAutomix("Alinear al ritmo", null, alinear, EstadoAutomix::cambiarAlineacion)
-            if (LocalContext.current.packageName.endsWith(".lab")) {
-                val dj by EstadoAutomix.mezclaDj.collectAsState()
-                OpcionAutomix("Mezcla DJ", "Adapta el cruce y los graves al estilo de cada par", dj,
-                    EstadoAutomix::cambiarMezclaDj)
-                if (dj) {
-                    val intenso by EstadoAutomix.intenso.collectAsState()
-                    OpcionAutomix("DJ intenso", "Busca más tiempo con ambas canciones y marca el relevo de graves",
-                        intenso, EstadoAutomix::cambiarIntensidad)
-                    if (alinear) {
-                        val armonia by EstadoAutomix.armonia.collectAsState()
-                        OpcionAutomix("Compatibilidad armónica", "Ajusta la mezcla según las tonalidades de cada par",
-                            armonia, EstadoAutomix::cambiarArmonia)
-                    }
-                }
-                if (alinear) {
-                    val frases by EstadoAutomix.frases.collectAsState()
-                    OpcionAutomix("Mezclar por frases", "Busca cambios cada 4, 8 o 16 compases",
-                        frases, EstadoAutomix::cambiarFrases)
-                }
-                val compensar by EstadoAutomix.compensar.collectAsState()
-                OpcionAutomix("Compensar retraso", "Tras 3 cruces estables por fuente y salida",
-                    compensar, EstadoAutomix::cambiarCompensacion)
-                AccesoDiagnosticoAutomix()
-            }
+        if (activo && EstadoAutomix.conDj) {
+            val dj by EstadoAutomix.mezclaDj.collectAsState()
+            ElegirEstiloAutomix(Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+            if (LocalContext.current.packageName.endsWith(".lab")) AjustesFinosAutomix(dj)
         }
     }
+}
+
+/** Suave o DJ, y qué hace el elegido. */
+@Composable
+private fun ElegirEstiloAutomix(modifier: Modifier = Modifier) {
+    val o = Onix.current
+    val dj by EstadoAutomix.mezclaDj.collectAsState()
+    val estilo = EstiloAutomix.de(dj)
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Opciones(EstiloAutomix.entries.map { it to it.titulo }, estilo) { EstadoAutomix.cambiarMezclaDj(it == EstiloAutomix.DJ) }
+        OnixText(estilo.explica, size = o.text(12), color = o.palette.textSecondary, align = TextAlign.Start, maxLines = 3,
+            modifier = Modifier.fillMaxWidth())
+    }
+}
+
+/** Para afinar la mezcla en Lab. Cerrado: son demasiados interruptores para tenerlos siempre en la cola. */
+@Composable
+private fun AjustesFinosAutomix(dj: Boolean) {
+    val o = Onix.current
+    var abierto by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    OnixText(if (abierto) "Ocultar ajustes finos" else "Ajustes finos · Lab", size = o.text(14), color = o.palette.textPrimary,
+        align = TextAlign.Start,
+        modifier = Modifier.fillMaxWidth().clickableSinOnda { abierto = !abierto }.padding(horizontal = 16.dp, vertical = 12.dp))
+    if (!abierto) return
+    val alinear by EstadoAutomix.alinear.collectAsState()
+    OpcionAutomix("Alinear al ritmo", null, alinear, EstadoAutomix::cambiarAlineacion)
+    if (dj) {
+        val intenso by EstadoAutomix.intenso.collectAsState()
+        OpcionAutomix("DJ intenso", "Busca más tiempo con ambas canciones y marca el relevo de graves",
+            intenso, EstadoAutomix::cambiarIntensidad)
+        if (alinear) {
+            val armonia by EstadoAutomix.armonia.collectAsState()
+            OpcionAutomix("Compatibilidad armónica", "Ajusta la mezcla según las tonalidades de cada par",
+                armonia, EstadoAutomix::cambiarArmonia)
+        }
+    }
+    if (alinear) {
+        val frases by EstadoAutomix.frases.collectAsState()
+        OpcionAutomix("Mezclar por frases", "Busca cambios cada 4, 8 o 16 compases",
+            frases, EstadoAutomix::cambiarFrases)
+    }
+    val compensar by EstadoAutomix.compensar.collectAsState()
+    OpcionAutomix("Compensar retraso", "Tras 3 cruces estables por fuente y salida",
+        compensar, EstadoAutomix::cambiarCompensacion)
+    AccesoDiagnosticoAutomix()
 }
 
 @Composable
@@ -151,7 +174,8 @@ private fun AccesoDiagnosticoAutomix() {
                 }
                 comparar?.let { (opcion, activa) ->
                     val accion = if (activa) "desactiva" else "activa"
-                    OnixText("Para comparar, $accion «$opcion» y repite el par en orden con la misma salida.",
+                    val paso = if (opcion == "Mezcla DJ") "elige «${if (activa) "Suave" else "DJ"}»" else "$accion «$opcion»"
+                    OnixText("Para comparar, $paso y repite el par en orden con la misma salida.",
                         size = o.text(13), color = o.palette.textSecondary, align = TextAlign.Start, maxLines = 4)
                 }
             }

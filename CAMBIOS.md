@@ -3,6 +3,11 @@
 Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>` se publica sola como descripción de su
 Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
 
+## 4.22.1 — 22 dic 2026
+- **Automix recuerda cómo lo dejaste** aunque cierres la app.
+- En lugar de una lista de interruptores eliges **Suave** o **DJ**, en la cola o en Ajustes → Reproducción. Lo demás quedó
+  guardado en «Ajustes finos», solo en Foster Lab.
+
 ## 4.22.0 — 22 dic 2026
 - **Modo nocturno**, en Ecualizador: Suave, Medio o Fuerte. Dentro de cada canción sube lo que casi no se oye y contiene
   los golpes, para escuchar quedito sin estar moviendo el volumen. Funciona con cualquier motor y también con el

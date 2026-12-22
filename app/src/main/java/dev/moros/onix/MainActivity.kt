@@ -61,6 +61,7 @@ class MainActivity : ComponentActivity() {
         )
         super.onCreate(savedInstanceState)
         dev.moros.onix.data.Rendimiento.iniciar(applicationContext)
+        dev.moros.onix.playback.EstadoAutomix.iniciar(applicationContext)
         // Después de Rendimiento: el modo ligero usa su "celular modesto".
         dev.moros.onix.data.ModoLigero.iniciar(applicationContext)
         // Antes de dibujar nada: si no, la primera pantalla sale un instante con la letra predeterminada.

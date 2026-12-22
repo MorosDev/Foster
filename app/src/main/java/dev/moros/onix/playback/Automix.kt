@@ -30,35 +30,71 @@ internal object EstadoAutomix {
     private val _activo = MutableStateFlow(false)
     val activo = _activo.asStateFlow()
 
-    private val _alinear = MutableStateFlow(true)
-    val alinear = _alinear.asStateFlow()
+    /**
+     * ¿Se puede elegir el estilo DJ? Por ahora solo en Foster Lab; para abrirlo a todos basta con cambiar esto. En el
+     * Foster normal Automix mezcla siempre en [EstiloAutomix.SUAVE].
+     */
+    val conDj: Boolean = dev.moros.onix.BuildConfig.LAB
 
-    private val _mezclaDj = MutableStateFlow(true)
-    val mezclaDj = _mezclaDj.asStateFlow()
-    fun cambiarMezclaDj(activa: Boolean) { _mezclaDj.value = activa }
+    private var prefs: android.content.SharedPreferences? = null
 
-    private val _intenso = MutableStateFlow(true)
-    val intenso = _intenso.asStateFlow()
-    fun cambiarIntensidad(activa: Boolean) { _intenso.value = activa }
+    /** Un ajuste que se recuerda. Antes de [iniciar] (o en las pruebas) vive solo en memoria. */
+    private class Ajuste(val clave: String) {
+        val valor = MutableStateFlow(true)
+        fun cambiar(v: Boolean) {
+            valor.value = v
+            prefs?.edit()?.putBoolean(clave, v)?.apply()
+        }
+    }
 
-    private val _armonia = MutableStateFlow(true)
-    val armonia = _armonia.asStateFlow()
-    fun cambiarArmonia(activa: Boolean) { _armonia.value = activa }
+    private val ajusteAlinear = Ajuste("alinear")
+    private val ajusteDj = Ajuste("dj")
+    private val ajusteIntenso = Ajuste("intenso")
+    private val ajusteArmonia = Ajuste("armonia")
+    private val ajusteFrases = Ajuste("frases")
+    private val ajusteCompensar = Ajuste("compensar")
 
-    private val _frases = MutableStateFlow(true)
-    val frases = _frases.asStateFlow()
-    fun cambiarFrases(activa: Boolean) { _frases.value = activa }
+    /** Lee lo guardado. Lo llaman la app y el servicio: cualquiera puede arrancar primero. */
+    @Synchronized
+    fun iniciar(context: android.content.Context) {
+        if (prefs != null) return
+        val p = context.applicationContext.getSharedPreferences("automix", android.content.Context.MODE_PRIVATE)
+        for (a in listOf(ajusteAlinear, ajusteDj, ajusteIntenso, ajusteArmonia, ajusteFrases, ajusteCompensar)) {
+            a.valor.value = p.getBoolean(a.clave, true)
+        }
+        prefs = p
+    }
 
-    private val _compensar = MutableStateFlow(true)
-    val compensar = _compensar.asStateFlow()
-    fun cambiarCompensacion(activa: Boolean) { _compensar.value = activa }
+    val alinear = ajusteAlinear.valor.asStateFlow()
+    fun cambiarAlineacion(activa: Boolean) = ajusteAlinear.cambiar(activa)
+
+    val mezclaDj = ajusteDj.valor.asStateFlow()
+    fun cambiarMezclaDj(activa: Boolean) = ajusteDj.cambiar(activa)
+
+    val intenso = ajusteIntenso.valor.asStateFlow()
+    fun cambiarIntensidad(activa: Boolean) = ajusteIntenso.cambiar(activa)
+
+    val armonia = ajusteArmonia.valor.asStateFlow()
+    fun cambiarArmonia(activa: Boolean) = ajusteArmonia.cambiar(activa)
+
+    val frases = ajusteFrases.valor.asStateFlow()
+    fun cambiarFrases(activa: Boolean) = ajusteFrases.cambiar(activa)
+
+    val compensar = ajusteCompensar.valor.asStateFlow()
+    fun cambiarCompensacion(activa: Boolean) = ajusteCompensar.cambiar(activa)
 
     fun cambiar(activo: Boolean) {
         _activo.value = activo
     }
+}
 
-    fun cambiarAlineacion(activa: Boolean) {
-        _alinear.value = activa
+/** Cómo mezcla Automix, en palabras de quien lo usa. */
+internal enum class EstiloAutomix(val titulo: String, val explica: String) {
+    SUAVE("Suave", "Cruza una canción con otra donde mejor queda y, si se puede, entra al ritmo."),
+    DJ("DJ", "Empalma los ritmos, cambia los graves de una a otra y alarga la mezcla cuando las dos combinan.");
+
+    companion object {
+        fun de(dj: Boolean) = if (dj && EstadoAutomix.conDj) DJ else SUAVE
     }
 }
 
@@ -77,6 +113,7 @@ internal class Automix(
     private val aplicarVolumen: (ExoPlayer, Float) -> Unit,
     private val entregar: (ExoPlayer, ExoPlayer, Long) -> Unit,
     private val diagnosticoLab: Boolean,
+    private val conDj: Boolean,
     private val salidaActual: (ExoPlayer) -> SalidaAutomix?,
 ) {
     private companion object {
@@ -138,10 +175,10 @@ internal class Automix(
     private fun anticipo(c: Cruce) =
         if (EstadoAutomix.compensar.value) latencia.anticipo(c.perfil) else 0L
 
-    private val usarArmonia get() = diagnosticoLab && EstadoAutomix.mezclaDj.value &&
+    private val usarArmonia get() = conDj && EstadoAutomix.mezclaDj.value &&
         EstadoAutomix.alinear.value && EstadoAutomix.armonia.value
 
-    private val usarFrases get() = diagnosticoLab && EstadoAutomix.alinear.value && EstadoAutomix.frases.value
+    private val usarFrases get() = conDj && EstadoAutomix.alinear.value && EstadoAutomix.frases.value
 
     private fun anticipada(c: Cruce, posicion: Long): EntradaAnticipadaDj? {
         if (c.fundido.dj == null) return null
@@ -175,7 +212,7 @@ internal class Automix(
         cruce?.let { c ->
             if (!c.vigente(player)) cancelar("Cambió la cola o la reproducción")
             else if (c.entrante?.playerError != null) cancelar("Falló el reproductor de entrada")
-            else if (diagnosticoLab && c.inicio == null && c.analisis?.isCompleted == true &&
+            else if (conDj && c.inicio == null && c.analisis?.isCompleted == true &&
                 (c.djActivo != EstadoAutomix.mezclaDj.value || c.analizarArmonia != usarArmonia) &&
                 c.fin - player.currentPosition > 30_000L) {
                 // Hay margen para volver a planificar sin interrumpir un cruce en curso.
@@ -250,7 +287,7 @@ internal class Automix(
                 c.informe = c.informe?.copy(presenciaAnteriorMs = larga.presenciaAnteriorMs, anticipacion =
                     "Entrada anticipada · ${previo - plan} ms antes · relevo a los ${larga.relevoMs - plan} ms")
             }
-            val intenso = diagnosticoLab && EstadoAutomix.mezclaDj.value && EstadoAutomix.intenso.value
+            val intenso = conDj && EstadoAutomix.mezclaDj.value && EstadoAutomix.intenso.value
             val dj = c.fundido.dj
             if (dj != null) {
                 val golpe = larga?.relevoMs ?: c.relevo?.takeIf { alPulso == it.inicioMs }?.golpeMs
@@ -338,7 +375,7 @@ internal class Automix(
             if (c.informe != null) observarInicioAudio(c, entrante, posicion)
             entrante.play()
             // Resolver la curva después de la orden para no retrasar la entrada. Fijarla hasta la entrega.
-            if (dj != null && diagnosticoLab) {
+            if (dj != null) {
                 c.presencia = c.musica?.presencia(c.fundido, maxOf(plan, posicion), c.fin - MARGEN_MS,
                     c.posicionEntradaMs, c.velocidadInicial, volumenBase(player), volumenBase(entrante), intenso)
                 c.informe = c.informe?.copy(presencia = c.presencia)
@@ -531,7 +568,7 @@ internal class Automix(
         val visual = VistaCruce(saliente.mediaId, entrante.mediaId, recurso,
             entrante.mediaMetadata.title?.toString().orEmpty(), entrante.mediaMetadata.artist?.toString().orEmpty())
         val c = Cruce(player, cola, actual, siguiente, player.shuffleModeEnabled, player.repeatMode, duracion, visual, remota,
-            diagnosticoLab && EstadoAutomix.mezclaDj.value, usarArmonia)
+            conDj && EstadoAutomix.mezclaDj.value, usarArmonia)
         c.informe = informe?.copy(djActivo = c.djActivo, motivoRitmo = "El cruce llegó durante el análisis del final")
         cruce = c
         c.analisis = scope.launch {
@@ -572,7 +609,7 @@ internal class Automix(
                 entrada.energia?.tramoSuaveMs(c.posicionEntradaMs, entrada = true))
             val preparacion = if (listaParaElCruce(c)) 500L else PREPARACION_MIN_MS
             val disponibleMs = c.fin - player.currentPosition - preparacion
-            c.djActivo = diagnosticoLab && EstadoAutomix.mezclaDj.value
+            c.djActivo = conDj && EstadoAutomix.mezclaDj.value
             c.armonia = if (c.analizarArmonia && usarArmonia) {
                 // Si no se pudo aplicar el recorte, la tonalidad medida corresponde a otro fragmento.
                 ArmoniaAutomix(resultado.tono.takeIf { c.fin == (resultado.finAudibleMs ?: duracion) },
