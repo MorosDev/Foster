@@ -6,6 +6,9 @@ de la anterior sin perder datos. **No cambiar** el `applicationId`, los nombres 
 guardados: se perderían los datos de quien actualiza.
 
 ## Cómo se trabaja
+- Commits y PR sin firma de Claude: sin `Co-Authored-By`, sin `Claude-Session` y sin "Generated with Claude Code"
+  (`.claude/settings.json`). El autor es la cuenta del repo; en una sesión en la nube, antes del primer commit:
+  `git config user.name Moros && git config user.email 354258917+MorosDev@users.noreply.github.com`.
 - Se escribe en español (código, comentarios, textos de la app y commits).
 - Antes de cambios grandes o dudosos: dar opinión y esperar el OK.
 - Medidas en múltiplos de 8 dp; margen de 16 dp.
