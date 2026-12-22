@@ -25,8 +25,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import dev.moros.onix.data.Categorias
 import dev.moros.onix.data.EtiquetasMb
 import dev.moros.onix.data.FilaDescubrir
@@ -175,11 +173,7 @@ internal fun MatchesExplorar(
         }
     }
     if (!abierta) { panelDestino(); return }
-    // Las barras del sistema se miden aquí, en la ventana de la app: dentro del diálogo algunos teléfonos (Samsung con
-    // botones) las reportan en cero y la fila del destino quedaba escondida bajo los botones de Android.
-    val barrasApp = WindowInsets.systemBars.asPaddingValues()
-    val barras = WindowInsets(top = barrasApp.calculateTopPadding(), bottom = barrasApp.calculateBottomPadding())
-    Dialog(onDismissRequest = ::cerrar, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+    DialogoMatches(::cerrar) { barras ->
         val muestra = rememberMuestraMatch()
         DisposableEffect(c?.clave) { onDispose { muestra.detener() } }
         fun escuchar(repetir: Boolean = false) {

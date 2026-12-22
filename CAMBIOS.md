@@ -3,6 +3,11 @@
 Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>` se publica sola como descripción de su
 Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
 
+## 4.21.2 — 22 dic 2026
+- El fondo de Matches cubre la zona de la barra de estado y los botones quedan dentro del área visible.
+- El diagnóstico identifica ambas fuentes y explica si alguna impide el cruce. Los archivos locales se reconocen por su ubicación aunque su identificador no sea numérico.
+- Automix también puede mezclar desde una canción de YouTube hacia otra de YouTube o del teléfono. Si falta el final en caché, usa un fundido básico cuando la siguiente canción está lista.
+
 ## 4.21.1 — 22 dic 2026
 - Corregimos un cierre inesperado al pasar de una pregunta a otra en la bienvenida.
 - Al pausar, la canción de reserva que ya se está descargando puede terminar. La siguiente espera a que reanudes.

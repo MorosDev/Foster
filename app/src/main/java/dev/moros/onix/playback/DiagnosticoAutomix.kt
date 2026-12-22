@@ -42,6 +42,8 @@ internal data class InformeAutomix(
     val solapamientoMs: Long? = null,
     val duracionPrevistaMs: Long? = null,
     val motivoDuracion: String? = null,
+    val fuentes: String? = null,
+    val bloqueoFuente: String? = null,
 )
 
 /** Última escucha de cada variante y pareja. Vive en memoria durante la prueba. */
