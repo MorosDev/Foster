@@ -1,5 +1,8 @@
 package dev.moros.onix.ui
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.background
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
@@ -91,7 +94,7 @@ internal fun CabezaBiblioteca(
                 "Biblioteca", size = o.text(o.biblioteca.tituloPantalla), color = p.textPrimary, align = TextAlign.Start,
                 weight = FontWeight.ExtraBold, letterSpacing = o.biblioteca.tituloEspaciado, modifier = Modifier.weight(1f),
             )
-            Box(Modifier.size(40.dp).clickableSinOnda(onOpenPerfil), contentAlignment = Alignment.Center) { Avatar(perfil, 40.dp) }
+            FotoConMenu(perfil, 40.dp, area = 40.dp)
         }
         Spacer(Modifier.height(16.dp))
         val forma = RoundedCornerShape(24.dp)
@@ -203,12 +206,34 @@ internal data class Grupo(val nombre: String, val sub: String, val canciones: Li
 
 /** Álbumes o artistas armados con tu música. */
 internal fun agrupar(songs: List<Song>, porArtista: Boolean): List<Grupo> =
-    songs.filter { (if (porArtista) it.artist else it.album).isNotBlank() }
-        .groupBy { if (porArtista) it.artist else it.album }
-        .map { (n, l) ->
-            Grupo(n, if (porArtista) subArtista(l) else (l.first().artist.ifBlank { "Álbum" } + " · " + cuantas(l.size)), l)
-        }
+    if (porArtista) agruparArtistas(songs) else songs.filter { it.album.isNotBlank() }
+        .groupBy { it.album }
+        .filter { (n, l) -> !albumDeCarpeta(n, l) }
+        .map { (n, l) -> Grupo(n, l.first().artist.ifBlank { "Álbum" } + " · " + cuantas(l.size), l) }
         .sortedBy { it.nombre.lowercase() }
+
+/**
+ * Un archivo sin etiqueta de álbum recibe de Android el nombre de su CARPETA como álbum: así una playlist bajada
+ * (Download/<lista>/) o la carpeta de descargas salían como "álbumes". Se reconoce porque el álbum se llama igual
+ * que la carpeta de todas sus canciones y trae a varios artistas; un disco de verdad guardado en una carpeta con su
+ * nombre es de un solo artista y se queda.
+ */
+private fun albumDeCarpeta(nombre: String, l: List<Song>): Boolean {
+    val n = dev.moros.onix.data.normalTexto(nombre)
+    if (!l.all { dev.moros.onix.data.normalTexto(dev.moros.onix.data.nombreDeCarpeta(it.carpeta)) == n }) return false
+    return l.map { dev.moros.onix.data.normalTexto(dev.moros.onix.data.artistaPrincipal(it.artist)) }.distinct().size >= 2
+}
+
+/** Un grupo por artista; una colaboración cuenta para cada uno de los que la cantan. */
+private fun agruparArtistas(songs: List<Song>): List<Grupo> {
+    val porClave = LinkedHashMap<String, Pair<String, MutableList<Song>>>()
+    songs.forEach { s ->
+        dev.moros.onix.data.artistasDe(s.artist).forEach { n ->
+            porClave.getOrPut(dev.moros.onix.data.normalTexto(n)) { n to mutableListOf() }.second += s
+        }
+    }
+    return porClave.values.map { (n, l) -> Grupo(n, subArtista(l), l) }.sortedBy { it.nombre.lowercase() }
+}
 
 @Composable
 internal fun FilaGrupo(g: Grupo, redonda: Boolean, onClick: () -> Unit) {
@@ -460,14 +485,25 @@ internal fun PildoraSeguir(siguiendo: Boolean, onClick: () -> Unit) {
     val p = o.palette
     val e = o.biblioteca
     val forma = RoundedCornerShape(16.dp)
+    // Un brinquito al cambiar (no al aparecer): se nota que el toque sí hizo algo.
+    val escala = remember { androidx.compose.animation.core.Animatable(1f) }
+    var antes by remember { androidx.compose.runtime.mutableStateOf(siguiendo) }
+    LaunchedEffect(siguiendo) {
+        if (siguiendo != antes) {
+            antes = siguiendo
+            escala.snapTo(0.9f)
+            escala.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.4f, stiffness = 500f))
+        }
+    }
     Row(
-        Modifier.height(32.dp).tocableHundido(onClick, hundir = 0.94f)
+        Modifier.height(32.dp).graphicsLayer { scaleX = escala.value; scaleY = escala.value }
+            .tocableHundido(onClick, hundir = 0.94f)
             .background(e.velo, forma)
             .border(1.dp, if (siguiendo) e.lineaSuave else p.textPrimary, forma)
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(if (siguiendo) IconosBib.check else IconosBib.mas, null, tint = if (siguiendo) p.textSecondary else p.textPrimary, modifier = Modifier.size(16.dp))
+        Icon(if (siguiendo) IconosBib.check else IconosBib.personaMas, null, tint = if (siguiendo) p.textSecondary else p.textPrimary, modifier = Modifier.size(16.dp))
         Spacer(Modifier.width(6.dp))
         OnixText(
             if (siguiendo) "Siguiendo" else "Seguir", size = o.text(13),
@@ -594,7 +630,7 @@ internal fun BotonOrdenBib(texto: String, onClick: () -> Unit) {
 
 @Composable
 internal fun OrdenSeguidosSheet(actual: String, onPick: (String) -> Unit, onDismiss: () -> Unit) {
-    val o = Onix.current
+    val o = Onix.hoja
     val p = o.palette
     OnixSheet(onDismiss) {
         TituloSeccion("ORDENAR ARTISTAS")
@@ -668,7 +704,7 @@ private fun pesoLegible(bytes: Long): String {
 }
 
 /** Cuánto pesan en el celular estos archivos (MediaStore). */
-private fun bytesDe(context: android.content.Context, ids: List<Long>): Long {
+internal fun bytesDe(context: android.content.Context, ids: List<Long>): Long {
     var total = 0L
     ids.chunked(400).forEach { grupo ->
         runCatching {

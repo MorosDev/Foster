@@ -60,7 +60,7 @@ internal fun AutomixCola(state: PlayerState) {
     val activo by EstadoAutomix.activo.collectAsState()
     if (Dj.activo || (state.song == null && !activo)) return
     Column {
-        OpcionAutomix("Automix", "De tu música local a otra canción local o de internet", activo, cambiar)
+        OpcionAutomix("Automix", "Entre canciones locales y de YouTube, si hay audio preparado", activo, cambiar)
         if (activo) {
             val alinear by EstadoAutomix.alinear.collectAsState()
             OpcionAutomix("Alinear al ritmo", null, alinear, EstadoAutomix::cambiarAlineacion)
@@ -94,7 +94,7 @@ internal fun AutomixCola(state: PlayerState) {
 
 @Composable
 private fun AccesoDiagnosticoAutomix() {
-    val o = Onix.current
+    val o = Onix.hoja
     var abierto by remember { mutableStateOf(false) }
     OnixText("Ver diagnóstico", size = o.text(14), color = o.palette.textPrimary, align = TextAlign.Start,
         modifier = Modifier.fillMaxWidth().clickableSinOnda { abierto = true }.padding(horizontal = 16.dp, vertical = 12.dp))
@@ -114,6 +114,7 @@ private fun AccesoDiagnosticoAutomix() {
                 escuchas.forEach { informe ->
                     DetalleEscuchaAutomix(informe)
                 }
+                if (ultimo.bloqueoFuente != null) return@Column
                 val intenso = ultimo.presencia?.intenso
                 val conArmonia = ultimo.armonia != null
                 val mismoModo = escuchas.filter {
@@ -161,6 +162,11 @@ private fun AccesoDiagnosticoAutomix() {
 @Composable
 private fun DetalleEscuchaAutomix(i: InformeAutomix) {
     val o = Onix.current
+    i.fuentes?.let { OnixText(it, size = o.text(14), color = o.palette.textSecondary, align = TextAlign.Start) }
+    i.bloqueoFuente?.let {
+        OnixText("${i.resultado} · $it", size = o.text(15), color = o.palette.textPrimary, align = TextAlign.Start, maxLines = 4)
+        return
+    }
     OnixText(if (i.alineacionActiva) "Alinear al ritmo · activado" else "Alinear al ritmo · desactivado", size = o.text(15),
         weight = FontWeight.Bold, color = o.palette.textPrimary, align = TextAlign.Start)
     val detalle = buildList {

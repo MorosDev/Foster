@@ -130,7 +130,7 @@ private fun estadoDe(p: PaginaGrimorio?): String = when {
 
 /** Una bolita por canción de la página: lacre las que ya sonaron, solo el contorno las que faltan. */
 @Composable
-private fun Sellitos(total: Int, hechas: Int) {
+fun Sellitos(total: Int, hechas: Int) {
     Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
         repeat(total.coerceAtMost(24)) { k ->
             Canvas(Modifier.size(8.dp)) {
@@ -142,6 +142,37 @@ private fun Sellitos(total: Int, hechas: Int) {
                 }
             }
         }
+    }
+}
+
+/** Lo del Grimorio de hoy que el Inicio enseña fuera de su carta (el disco del tocadiscos). */
+class GrimorioDeHoy(
+    val artista: String?,
+    /** Foto del artista del día (url), si ya se sabe. */
+    val foto: String?,
+    /** "Página CCCLIV" o "Aún cerrado". */
+    val pagina: String,
+    val estado: String,
+    val total: Int,
+    val hechas: Int,
+)
+
+@Composable
+fun rememberGrimorioDeHoy(): GrimorioDeHoy {
+    val context = LocalContext.current
+    LaunchedEffect(Unit) { Grimorio.asegurar(context) }
+    val meta by Grimorio.meta.collectAsState()
+    val paginas by Grimorio.paginas.collectAsState()
+    val minutos by Grimorio.minutos.collectAsState()
+    val hoy = Grimorio.hoy()
+    val pagina = paginas.lastOrNull()?.takeIf { it.dia == hoy }
+    val artista = remember(pagina?.fecha, pagina?.artista) { pagina?.let { artistaDelDia(it) } }
+    val foto = rememberFotoDelArtista(artista)
+    return if (meta.inicio == null) {
+        GrimorioDeHoy(artista, foto, "Aún cerrado",
+            "${minutos.coerceAtMost(Grimorio.MINUTOS_PARA_ABRIR)} de ${Grimorio.MINUTOS_PARA_ABRIR} min escuchados", 0, 0)
+    } else {
+        GrimorioDeHoy(artista, foto, "Página ${romano(hoy.dayOfYear)}", estadoDe(pagina), pagina?.entradas?.size ?: 0, pagina?.hechas ?: 0)
     }
 }
 

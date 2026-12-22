@@ -36,6 +36,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -62,13 +63,15 @@ import java.util.concurrent.ConcurrentHashMap
 
 /** Páginas de artista ya leídas en esta sesión (volver a uno es instantáneo). */
 private val paginasLeidas = ConcurrentHashMap<String, InnerTube.PaginaArtista>()
+/** Todas las canciones de cada artista ya leídas en esta sesión. */
+private val todasLeidas = ConcurrentHashMap<String, List<Recomendacion>>()
 
 /** Lo que se ve de un artista: su página de YouTube Music o, si falla, solo sus canciones (búsqueda de siempre). */
 private class VistaArtista(val pagina: InnerTube.PaginaArtista?, val canciones: List<Recomendacion>)
 
 /**
- * La página de un artista, como en YouTube Music: foto grande que se funde con el fondo, radio, aleatorio y play;
- * sus canciones principales, álbumes, sencillos y "Los fans también escuchan". Sale de InnerTube; si falla, se
+ * La página de un artista con su música de internet: foto a sangre con el nombre, Seguir, radio, aleatorio y play;
+ * sus populares, TODAS sus canciones (sin tope), álbumes, sencillos y "Si te gusta…". Sale de InnerTube; si falla, se
  * muestran solo sus canciones (NewPipe / yt-dlp) para no dejarte con la pantalla vacía.
  */
 @Composable
@@ -83,107 +86,109 @@ fun ArtistaScreen(
     avancePorClave: Map<String, Avance>,
     onAbrirLista: (ListaYt) -> Unit,
     onAbrirArtista: (InnerTube.ArtistaYt) -> Unit,
-    onVerTodas: (Mix) -> Unit,
+    /** Tus canciones de este artista (para "En tu biblioteca"). */
+    suyas: List<Song> = emptyList(),
+    onAbrirTuyas: (() -> Unit)? = null,
 ) {
+    MedirCuadros("Artista")
     val o = Onix.current
     val p = o.palette
     val context = LocalContext.current
     BackHandler(onBack = onBack)
 
-    // Sin canal (p. ej. desde una canción tuya) se busca por nombre. Si el canal no es la página de artista de
-    // YouTube Music (un canal de videos), también se intenta por nombre.
-    val clave = artista.canal.ifEmpty { "n:" + dev.moros.onix.data.normalTexto(artista.nombre) }
+    val clave = artista.canal + ":" + artista.nombre.trim().lowercase()
     val inicial = remember(clave) { paginasLeidas[clave]?.let { VistaArtista(it, it.canciones) } }
     val vista by produceState(inicial, clave) {
         value = inicial
         if (inicial != null) return@produceState
         val pagina = withContext(Dispatchers.IO) {
-            artista.canal.takeIf { it.isNotEmpty() }?.let { InnerTube.artista(it) }?.takeIf { it.canciones.isNotEmpty() }
-                ?: InnerTube.buscarArtista(artista.nombre)?.let { InnerTube.artista(it.canal) }
+            InnerTube.resolverPerfil(artista)
         }
         value = if (pagina != null) {
-            paginasLeidas[clave] = pagina
+            if (pagina.canciones.isNotEmpty()) paginasLeidas[clave] = pagina
             pagina.parecidos.forEach { FotosDeArtista.anotar(it.canal, it.foto) }
             VistaArtista(pagina, pagina.canciones)
         } else {
-            VistaArtista(null, YouTubeMusica.cancionesDeArtista(context, artista.nombre))
+            val alternativas = if (artista.canal.isBlank()) {
+                YouTubeMusica.cancionesDeArtista(context, artista.nombre)
+                    .filter { it.artista.trim().equals(artista.nombre.trim(), ignoreCase = true) }
+            } else emptyList()
+            VistaArtista(null, alternativas)
         }
     }
     val pagina = vista?.pagina
-    val canciones = vista?.canciones.orEmpty()
+    val base = vista?.canciones.orEmpty()
+    // TODAS sus canciones: la lista de "Ver todo" se lee página por página después de abrir (sin tope de 50).
+    var todas by remember(clave) { androidx.compose.runtime.mutableStateOf(todasLeidas[clave]) }
+    var cargandoTodas by remember(clave) { androidx.compose.runtime.mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(clave, pagina?.listaCanciones) {
+        val id = pagina?.listaCanciones ?: return@LaunchedEffect
+        if (todasLeidas[clave] != null) return@LaunchedEffect
+        cargandoTodas = true
+        val r = withContext(Dispatchers.IO) { InnerTube.cancionesTodas(id) { parcial -> if (parcial.size > (todas?.size ?: 0)) todas = parcial } }
+        if (r != null && r.isNotEmpty()) { todas = r; todasLeidas[clave] = r }
+        cargandoTodas = false
+    }
+    val canciones = todas?.takeIf { it.size >= base.size } ?: base
     val nombre = pagina?.nombre ?: artista.nombre
     val foto = rememberImagenRemota(pagina?.foto ?: artista.foto, grande = true)
     val songs = remember(canciones) { canciones.map { Remotas.registrar(it) } }
     val sonando = player.song?.let { Remotas.recomendacion(it) }?.clave
-    var radioCargando by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    var radioCargando by remember { androidx.compose.runtime.mutableStateOf(false) }
     val alcance = androidx.compose.runtime.rememberCoroutineScope()
+    val listaEstado = androidx.compose.foundation.lazy.rememberLazyListState()
+    remember { dev.moros.onix.data.ArtistasSeguidos.cargar(context) }
+    val sigue = dev.moros.onix.data.ArtistasSeguidos.sigue(nombre)
+    val radio = pagina?.radio
+    var verTodas by androidx.compose.runtime.saveable.rememberSaveable(clave) { androidx.compose.runtime.mutableStateOf(false) }
 
     Box(Modifier.fillMaxSize().background(p.background).clickableSinOnda {}) {
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = o.space(2) + LocalEspacioMini.current)) {
+        LazyColumn(state = listaEstado, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp + LocalEspacioMini.current)) {
             item(key = "cabecera") {
-                Box(Modifier.fillMaxWidth().aspectRatio(1f).background(p.surface)) {
-                    if (foto == null) {
-                        OnixText(dev.moros.onix.data.inicial(nombre), size = o.text(64), color = p.textSecondary, weight = FontWeight.Medium, modifier = Modifier.align(Alignment.Center))
-                    }
-                    ImagenSuave(foto, Modifier.fillMaxSize(), nombre)
-                    Box(Modifier.fillMaxWidth().fillMaxHeight(0.5f).align(Alignment.BottomCenter).background(Brush.verticalGradient(listOf(Color.Transparent, p.background))))
-                    Box(Modifier.fillMaxWidth().height(120.dp).background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.45f), Color.Transparent))))
+                Column {
+                    FotoArtistaGrande(nombre, foto, suyas.firstOrNull())
                     OnixText(
-                        nombre, size = o.text(32), color = p.textPrimary, weight = FontWeight.SemiBold, maxLines = 2,
-                        modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 16.dp),
+                        listOfNotNull(
+                            "Artista",
+                            canciones.takeIf { it.isNotEmpty() }?.let { cuantas(it.size) + if (cargandoTodas) "…" else "" },
+                            suyas.size.takeIf { it > 0 }?.let { "$it tuyas" },
+                        ).joinToString(" · "),
+                        size = o.text(14), color = p.textSecondary, align = TextAlign.Start, numerosFijos = false,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                     )
-                }
-                Spacer(Modifier.height(o.space(1)))
-                OnixText("Artista", size = o.text(13), color = p.textSecondary, modifier = Modifier.fillMaxWidth())
-                Spacer(Modifier.height(o.space(3)))
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(o.space(1)),
-                ) {
-                    // Radio del artista (su "mix" de YouTube Music): sus canciones y parecidas.
-                    val radio = pagina?.radio
-                    if (radio != null && canciones.isNotEmpty()) {
-                        BotonRedondo(Icons.Outlined.Radio, "Radio de $nombre", {
-                            if (!radioCargando) {
-                                radioCargando = true
-                                alcance.launch {
-                                    val lista = withContext(Dispatchers.IO) { InnerTube.radioDeLista(canciones.first().ytId!!, radio) }
-                                    radioCargando = false
-                                    if (!lista.isNullOrEmpty()) onPlay(lista.map { Remotas.registrar(it) }, 0)
-                                }
+                    Spacer(Modifier.height(8.dp))
+                    AccionesArtista(
+                        sigue,
+                        onSeguir = { dev.moros.onix.data.ArtistasSeguidos.alternar(context, nombre, pagina?.canal ?: artista.canal) },
+                        // Radio del artista (su "mix" de YouTube Music): sus canciones y parecidas.
+                        onRadio = if (radio != null && canciones.isNotEmpty() && !radioCargando) ({
+                            radioCargando = true
+                            alcance.launch {
+                                val lista = withContext(Dispatchers.IO) { InnerTube.radioDeLista(canciones.first().ytId!!, radio) }
+                                radioCargando = false
+                                if (!lista.isNullOrEmpty()) onPlay(lista.map { Remotas.registrar(it) }, 0)
                             }
-                        }, activo = !radioCargando)
+                        }) else null,
+                        onAleatorio = if (songs.isEmpty()) null else ({ onPlay(songs.shuffled(), 0) }),
+                        onPlay = if (songs.isEmpty()) null else ({ onPlay(songs, 0) }),
+                    )
+                    if (suyas.isNotEmpty() && onAbrirTuyas != null) {
+                        Spacer(Modifier.height(8.dp))
+                        RenglonIr("En tu biblioteca", cuantas(suyas.size) + " en tu celular", izquierda = {
+                            Box(Modifier.size(48.dp).clip(RoundedCornerShape(8.dp))) { ArtThumb(suyas.first(), 48.dp) }
+                        }, onClick = onAbrirTuyas)
                     }
-                    remember { dev.moros.onix.data.ArtistasSeguidos.cargar(context) }
-                    val sigue = dev.moros.onix.data.ArtistasSeguidos.sigue(nombre)
-                    Box(
-                        Modifier.height(48.dp)
-                            .background(if (sigue) p.border else androidx.compose.ui.graphics.Color.Transparent, RoundedCornerShape(24.dp))
-                            .border(1.dp, if (sigue) p.border else p.borderStrong, RoundedCornerShape(24.dp))
-                            .clickableSinOnda { dev.moros.onix.data.ArtistasSeguidos.alternar(context, nombre, pagina?.canal ?: artista.canal) }
-                            .padding(horizontal = 16.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        OnixText(if (sigue) "Siguiendo" else "Seguir", size = o.text(14), color = p.textPrimary, weight = FontWeight.SemiBold)
-                    }
-                    Spacer(Modifier.weight(1f))
-                    ControlSlot(onClick = { if (songs.isNotEmpty()) onPlay(songs.shuffled(), 0) }) {
-                        Icon(Icons.Filled.Shuffle, "Aleatorio", tint = if (songs.isNotEmpty()) p.textPrimary else p.textSecondary.copy(alpha = 0.5f))
-                    }
-                    PlayButton(playing = false, size = 56, onClick = { if (songs.isNotEmpty()) onPlay(songs, 0) })
                 }
-                Spacer(Modifier.height(o.space(2)))
             }
 
             if (vista == null) {
                 item(key = "cargando") { Column { repeat(5) { SiluetaResultado() } } }
             } else if (canciones.isEmpty()) {
                 item(key = "vacio") {
-                    OnixText("No encontré su música", size = o.text(15), color = p.textSecondary, modifier = Modifier.fillMaxWidth().padding(vertical = o.space(4)))
+                    OnixText(if (pagina == null) "No se pudo confirmar el perfil de este artista" else "No encontré su música", size = o.text(15), color = p.textSecondary, modifier = Modifier.fillMaxWidth().padding(vertical = o.space(4)))
                 }
             } else {
-                item(key = "t-canciones") { Seccion("Canciones", null) }
+                item(key = "t-canciones") { TituloArtista("Populares") }
                 items(canciones.take(5), key = { "c-" + it.clave }) { c ->
                     val i = canciones.indexOf(c)
                     FilaResultado(
@@ -195,13 +200,10 @@ fun ArtistaScreen(
                         onDetener = { onDetenerDescarga(c) },
                     )
                 }
-                if (canciones.size > 5) item(key = "ver-todas") {
-                    OnixText(
-                        "Ver todas (${canciones.size})", size = o.text(14), color = p.textPrimary, weight = FontWeight.SemiBold, align = TextAlign.Start,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).clickableSinOnda {
-                            onVerTodas(Mix("rec:$nombre", nombre, "Sus canciones", songs))
-                        },
-                    )
+                if (canciones.size > 5 || cargandoTodas) item(key = "ver-todas") {
+                    BotonAncho(
+                        if (cargandoTodas) "Ver todas sus canciones · ${canciones.size}…" else "Ver todas sus canciones · ${canciones.size}",
+                    ) { verTodas = true }
                 }
             }
 
@@ -214,7 +216,7 @@ fun ArtistaScreen(
             pagina?.parecidos?.takeIf { it.isNotEmpty() }?.let { parecidos ->
                 item(key = "parecidos") {
                     Column {
-                        Seccion("Los fans también escuchan", null)
+                        TituloArtista("Si te gusta $nombre")
                         LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                             items(parecidos, key = { it.canal }) { a ->
                                 CirculoArtista(ArtistaRecomendado(a.nombre, a.canal, emptyList())) { onAbrirArtista(a) }
@@ -224,9 +226,13 @@ fun ArtistaScreen(
                 }
             }
         }
-        Box(Modifier.windowInsetsPadding(WindowInsets.statusBars).padding(start = 8.dp, top = 4.dp)) {
-            BotonFlotante(Icons.AutoMirrored.Filled.ArrowBack, "Volver", solido = false, onClick = onBack)
-        }
+        BarraArtista(nombre, listaEstado, onBack)
+        // Encima de la página del artista: al regresar, la página sigue donde estaba.
+        if (verTodas) TodasSusCanciones(
+            nombre = nombre, canciones = canciones, songs = songs, cargando = cargandoTodas, player = player,
+            sonando = sonando, avancePorClave = avancePorClave, onBack = { verTodas = false },
+            onPlay = onPlay, onMenu = onMenu, onDescargar = onDescargar, onDetenerDescarga = onDetenerDescarga,
+        )
     }
 }
 
@@ -234,7 +240,7 @@ fun ArtistaScreen(
 @Composable
 private fun CarruselListas(titulo: String, listas: List<ListaYt>, onAbrir: (ListaYt) -> Unit) {
     Column {
-        Seccion(titulo, null)
+        TituloArtista(titulo)
         LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             items(listas, key = { it.album ?: it.id }) { l ->
                 TarjetaLista(l.copy(autor = l.anio ?: ""), Modifier.width(152.dp)) { onAbrir(l) }

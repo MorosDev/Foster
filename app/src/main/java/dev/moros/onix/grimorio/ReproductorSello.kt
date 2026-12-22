@@ -120,6 +120,9 @@ import dev.moros.onix.playback.LocalPosicion
 import dev.moros.onix.playback.PlayerState
 import dev.moros.onix.theme.ImFellEnglish
 import dev.moros.onix.ui.IconosRepro
+import dev.moros.onix.ui.cicloInfinito
+import dev.moros.onix.ui.MedirCuadros
+import dev.moros.onix.data.ModoLigero
 import dev.moros.onix.ui.OnixText
 import dev.moros.onix.ui.PlayerActions
 import dev.moros.onix.ui.clickableSinOnda
@@ -161,6 +164,7 @@ fun ReproductorSello(
     onDescargar: () -> Unit,
     onCancion: (Song) -> Unit,
 ) {
+    MedirCuadros("Grimorio")
     var verLetra by remember { mutableStateOf(false) }
     var verCola by remember { mutableStateOf(false) }
     BackHandler {
@@ -274,8 +278,7 @@ private val MINI_SELLO = 88.dp
 @Composable
 private fun FondoSello(song: Song?) {
     val chica = rememberArtwork(song?.uri, 48.dp)
-    val vela = rememberInfiniteTransition(label = "vela")
-    val luz by vela.animateFloat(0.7f, 1f, infiniteRepeatable(tween(3200, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "luz")
+    val luz by cicloInfinito(0.7f, 1f, infiniteRepeatable(tween(3200, easing = FastOutSlowInEasing), RepeatMode.Reverse), "luz", quieto = 0.85f)
     val grano = remember { granoDePapel() }
     val pincel = remember(grano) { ShaderBrush(ImageShader(grano, TileMode.Repeated, TileMode.Repeated)) }
     Box(Modifier.fillMaxSize()) {
@@ -326,10 +329,11 @@ internal fun granoDePapel(): ImageBitmap {
 
 @Composable
 private fun SelloSonando(song: Song?, sonando: Boolean, velada: Boolean, anillo: String, modifier: Modifier) {
-    // El anillo gira (48 s por vuelta) y se queda donde iba al pausar.
+    // El anillo gira (48 s por vuelta) y se queda donde iba al pausar (o al prenderse el modo ligero).
     val giro = remember { Animatable(0f) }
-    LaunchedEffect(sonando) {
-        while (sonando) {
+    val gira = sonando && !ModoLigero.activo
+    LaunchedEffect(gira) {
+        while (gira) {
             giro.animateTo(giro.value + 360f, tween(48_000, easing = LinearEasing))
             giro.snapTo(giro.value % 360f)
         }
@@ -813,8 +817,7 @@ private fun FilaSello(i: Int, e: EntradaGrimorio, s: Song, revelada: Boolean, so
 
 @Composable
 private fun Barritas(sonando: Boolean) {
-    val baile = rememberInfiniteTransition(label = "barritas")
-    val f by baile.animateFloat(0f, 1f, infiniteRepeatable(tween(1000, easing = LinearEasing), RepeatMode.Reverse), label = "f")
+    val f by cicloInfinito(0f, 1f, infiniteRepeatable(tween(1000, easing = LinearEasing), RepeatMode.Reverse), "f", quieto = 0.6f)
     Canvas(Modifier.size(12.dp)) {
         val w = 2.dp.toPx()
         for (k in 0 until 3) {

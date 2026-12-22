@@ -18,7 +18,10 @@ android {
         minSdk = 26
         targetSdk = 35
         versionCode = (System.getenv("FOSTER_VERSION_CODE") ?: System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
-        versionName = "4.0.1"
+        versionName = "4.21.2"
+        // Lo que es solo para probar (copiar para Claude, volver a ver la bienvenida…) se apaga aquí y el
+        // compilador lo quita del Foster normal: no depende de revisar el nombre del paquete en cada pantalla.
+        buildConfigField("boolean", "LAB", "false")
 
         // yt-dlp trae Python y ffmpeg nativos: solo arm64 (los celulares actuales) para no inflar la APK.
         ndk {
@@ -64,6 +67,7 @@ android {
             initWith(getByName("release"))
             applicationIdSuffix = ".lab"
             versionNameSuffix = "-lab"
+            buildConfigField("boolean", "LAB", "true")
             matchingFallbacks += listOf("release")
         }
     }

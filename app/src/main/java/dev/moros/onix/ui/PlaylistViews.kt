@@ -1,8 +1,16 @@
 package dev.moros.onix.ui
 
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.shadow
+import androidx.compose.material.icons.outlined.Image
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import dev.moros.onix.data.tomar
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
 import kotlin.math.roundToInt
@@ -91,6 +99,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.navigationBars
@@ -107,54 +117,102 @@ import dev.moros.onix.data.nombreDeCarpeta
 import androidx.compose.runtime.produceState
 import dev.moros.onix.data.PortadasDePlaylist
 import dev.moros.onix.data.Song
-import dev.moros.onix.data.coloresDePlaylist
+import dev.moros.onix.data.tonosDePlaylist
+import dev.moros.onix.data.PortadaElegida
+import dev.moros.onix.data.EstiloPortada
+import dev.moros.onix.data.portadaElegida
+import dev.moros.onix.data.imagenPropia
+import dev.moros.onix.data.imagenesPropias
+import dev.moros.onix.data.DentroPlaylist
+import dev.moros.onix.data.ArribaPlaylist
+import dev.moros.onix.data.QueSeVe
+import dev.moros.onix.data.ListaPlaylist
+import dev.moros.onix.data.FondoPlaylist
+import dev.moros.onix.data.FundeSangre
+import dev.moros.onix.data.fundeE
+import dev.moros.onix.data.dentroE
+import dev.moros.onix.data.fondoE
+import dev.moros.onix.data.arribaE
+import dev.moros.onix.data.queE
+import dev.moros.onix.data.listaE
+import dev.moros.onix.data.cadaSegundos
 import dev.moros.onix.data.rememberArtwork
 import dev.moros.onix.data.rememberPortadaDePlaylist
 import dev.moros.onix.playback.PlayerState
 import dev.moros.onix.theme.Onix
 import dev.moros.onix.theme.biblioteca
 import dev.moros.onix.theme.toColor
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 
 // ───────────────────────── Portada ─────────────────────────
 
 /**
- * La portada elegida tiene prioridad. Las playlists propias muestran la primera canción;
- * las vistas con mosaico buscan hasta cuatro canciones con portada.
+ * Una playlist con su marco (esquinas y orilla). Lo de adentro es [PortadaDePlaylistAdentro], la MISMA en todos lados.
+ * [mosaico]: si no elegiste nada, cuatro portadas en vez de la primera (lo usan los mixes, que cambian cada día).
  */
 @Composable
-fun PlaylistCover(playlist: Playlist, canciones: List<Song>, size: Dp?, modifier: Modifier = Modifier, plana: Boolean = false, mosaico: Boolean = true) {
+fun PlaylistCover(playlist: Playlist, canciones: List<Song>, size: Dp?, modifier: Modifier = Modifier, plana: Boolean = false, mosaico: Boolean = false) {
     val o = Onix.current
     val p = o.palette
     val shape = if (plana) RectangleShape else RoundedCornerShape(o.coverRadius + 2.dp)
-    val fondo = playlist.color?.toColor() ?: p.surface
-    val propia = rememberPortadaDePlaylist(playlist.portada)
     val base = if (size != null) modifier.size(size) else modifier.fillMaxWidth().aspectRatio(1f)
-    val ladoCuadro = if (plana) 240.dp else 160.dp
-    val collage = rememberCollage(if (mosaico && propia == null) canciones else emptyList(), ladoCuadro)
-    Box(
-        base.clip(shape).background(fondo).then(if (plana) Modifier else Modifier.border(1.dp, p.border, shape)),
-        contentAlignment = Alignment.Center,
-    ) {
+    Box(base.clip(shape).then(if (plana) Modifier else Modifier.border(1.dp, p.border, shape))) {
+        PortadaDePlaylistAdentro(playlist, canciones, size ?: 240.dp, Modifier.fillMaxSize(), mosaicoSiNada = mosaico)
+    }
+}
+
+/**
+ * La portada de una playlist, sin marco: la usan la Biblioteca, el Inicio, "Sigue donde te quedaste", el Pasillo y
+ * el editor, para que la que elijas se vea igual en todos lados. Imagen propia > canción elegida > mosaico > primera
+ * canción. Sin ninguna portada: el tono de la playlist con su inicial.
+ */
+@Composable
+internal fun PortadaDePlaylistAdentro(
+    playlist: Playlist,
+    canciones: List<Song>,
+    lado: Dp,
+    modifier: Modifier = Modifier,
+    mosaicoSiNada: Boolean = false,
+    /** Para el editor: la imagen que se acaba de elegir, antes de guardarla. */
+    elegida: PortadaElegida = playlist.portadaElegida,
+) {
+    val fondo = playlist.color?.toColor() ?: Onix.inicio.linea
+    val propia = rememberPortadaDePlaylist((elegida as? PortadaElegida.Imagen)?.nombre)
+    // Los mixes cambian cada día: sin portada elegida van en mosaico (su "mix:" viene de Mix.comoPlaylist).
+    val mosaicoPorDefecto = mosaicoSiNada || playlist.id.startsWith("mix:")
+    val usarMosaico = propia == null && (elegida == PortadaElegida.Mosaico || (mosaicoPorDefecto && elegida == PortadaElegida.Primera))
+    val cuadro = lado / 2
+    val collage = rememberCollage(if (usarMosaico) canciones else emptyList(), cuadro)
+    // La canción de la portada: la elegida si sigue en la playlist; si no (o si la imagen propia ya no está), la primera.
+    val cancion = remember(elegida, canciones) {
+        (elegida as? PortadaElegida.DeCancion)?.let { e -> canciones.firstOrNull { it.id == e.id } } ?: canciones.firstOrNull()
+    }
+    val estilo = (elegida as? PortadaElegida.Estilo)?.estilo
+    if (estilo != null) {
+        PortadaConEstilo(estilo, playlist, canciones, lado, modifier)
+        return
+    }
+    Box(modifier.background(fondo), contentAlignment = Alignment.Center) {
         when {
             propia != null -> Image(propia, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-            !mosaico -> PortadaSimple(canciones.firstOrNull(), fondo, size ?: ladoCuadro * 2)
-            collage.size >= 4 -> Column(Modifier.fillMaxSize()) {
+            usarMosaico && collage.size >= 4 -> Column(Modifier.fillMaxSize()) {
                 listOf(0, 2).forEach { fila ->
                     Row(Modifier.weight(1f).fillMaxWidth()) {
                         listOf(fila, fila + 1).forEach { i ->
-                            Box(Modifier.weight(1f).fillMaxHeight()) { PortadaSimple(collage[i], fondo, ladoCuadro) }
+                            Box(Modifier.weight(1f).fillMaxHeight()) { ImagenSuave(rememberArtwork(collage[i].uri, cuadro), Modifier.fillMaxSize()) }
                         }
                     }
                 }
             }
-            collage.isNotEmpty() -> PortadaSimple(collage.first(), fondo, ladoCuadro * 2)
+            cancion != null -> ImagenSuave(rememberArtwork(cancion.uri, lado), Modifier.fillMaxSize())
             else -> OnixText(
                 dev.moros.onix.data.inicial(playlist.nombre),
-                size = o.text(if ((size ?: 120.dp) < 64.dp) 16 else if (plana) 96 else 32),
-                color = p.textSecondary,
-                weight = FontWeight.Medium,
+                size = (lado.value * .4f).coerceIn(12f, 96f).sp,
+                color = Color.White.copy(alpha = .9f),
+                weight = FontWeight.Bold,
             )
         }
     }
@@ -432,6 +490,30 @@ internal fun FilaPunteada(
     }
 }
 
+/**
+ * Solo el ícono de la carpeta a la que está vinculada la playlist; tocarlo enseña su nombre un momento
+ * (con el nombre siempre a la vista, la cabeza quedaba muy larga).
+ */
+@Composable
+private fun IconoCarpetaVinculada(nombre: String, color: Color) {
+    var ver by remember { mutableStateOf(false) }
+    LaunchedEffect(ver) { if (ver) { delay(2500); ver = false } }
+    Row(
+        Modifier.height(40.dp).clip(RoundedCornerShape(20.dp)).clickableSinOnda { ver = !ver }.padding(horizontal = 8.dp)
+            .semantics { contentDescription = "Vinculada a la carpeta $nombre" },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        androidx.compose.animation.AnimatedVisibility(
+            ver,
+            enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.expandHorizontally(expandFrom = Alignment.End),
+            exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.shrinkHorizontally(shrinkTowards = Alignment.End),
+        ) {
+            OnixText(nombre, size = Onix.current.text(13), color = color, maxLines = 1, modifier = Modifier.padding(end = 8.dp))
+        }
+        Icon(Icons.Outlined.Folder, null, tint = color, modifier = Modifier.size(20.dp))
+    }
+}
+
 /** Carpeta detectada que puede volverse playlist (fila punteada + "Crear"). Mantener presionada = ya no sugerirla. */
 @Composable
 internal fun CarpetaDetectada(carpeta: String, cantidad: Int, onCrear: () -> Unit, onIgnorar: () -> Unit) {
@@ -504,6 +586,7 @@ fun PlaylistScreen(
     /** Sugerencias al final (solo playlists propias): escuchar una sin agregarla y agregarla. */
     onProbarSugerencia: ((dev.moros.onix.data.Recomendacion) -> Unit)? = null,
     onAgregarSugerencia: ((dev.moros.onix.data.Recomendacion) -> Unit)? = null,
+    onColaSugerencia: ((dev.moros.onix.data.Recomendacion) -> Unit)? = null,
     // ── Seleccionar varias (desde "Seleccionar varias" del ⋮ de una canción de esta playlist) ──
     /** ID de la canción con la que empieza la selección (null = no empezar). */
     seleccionarDesde: Long? = null,
@@ -522,6 +605,7 @@ fun PlaylistScreen(
     onSaltarEnCola: ((Int) -> Unit)? = null,
     redisenada: Boolean = !soloLectura && onPlayDesdeRuleta != null,
 ) {
+    MedirCuadros("Playlist")
     val o = Onix.current
     val p = o.palette
     // Seleccionar varias: null = no se está seleccionando.
@@ -583,6 +667,8 @@ fun PlaylistScreen(
     val giro = remember(playlist.id) { Animatable(0f) }
     var girando by remember(playlist.id) { mutableStateOf(false) }
     var portadasProvisionales by remember(playlist.id) { mutableStateOf<List<Song>?>(null) }
+    // Mientras gira la ruleta, el Pasillo recorre esta tira (de lo que se veía a lo que quedará) en vez de la lista.
+    var cinta by remember(playlist.id) { mutableStateOf<CintaPasillo?>(null) }
     val alcanceRuleta = rememberCoroutineScope()
     fun iniciarDesdeVista(song: Song) {
         val indice = orden.indexOfFirst { it.id == song.id }
@@ -598,6 +684,18 @@ fun PlaylistScreen(
         val enCola = if (sonandoAqui) (if (mezclaActiva) player.recorridoCola else player.upNext)
             .firstOrNull { it.song.id == song.id } else null
         if (enCola != null && onSaltarEnCola != null) onSaltarEnCola(enCola.index) else iniciarDesdeVista(song)
+    }
+
+    // "Ibas en la N": la última canción de esta playlist que sonó, si quedó a medias (no si ya suena aquí).
+    val ibasEn = remember(orden, sonandoAqui, redisenada) {
+        if (!redisenada || sonandoAqui || orden.size < 3) null else {
+            val ultima = HashMap<Long, Long>()
+            dev.moros.onix.data.PlayLog.enMemoria.orEmpty().forEach { e -> if (e.inicio > (ultima[e.id] ?: 0L)) ultima[e.id] = e.inicio }
+            var mejor = 0L
+            var indice = -1
+            orden.forEachIndexed { i, s -> val t = ultima[s.id] ?: 0L; if (t > mejor) { mejor = t; indice = i } }
+            if (indice in 1 until orden.lastIndex) indice to orden[indice] else null
+        }
     }
 
     // El abanico usa exactamente la misma lista; el foco, no el orden, sigue a la canción.
@@ -628,6 +726,9 @@ fun PlaylistScreen(
     // La portada que está enfrente pone la luz de fondo (como el Inicio).
     val enfrenteAbanico by remember(playlist.id) {
         derivedStateOf {
+            // En un giro, el fondo va directo a la que quedará enfrente: seguir cada portada que pasa
+            // apilaba fundidos de imágenes borrosas y trababa el giro.
+            cinta?.let { c -> return@derivedStateOf c.canciones.getOrNull(c.hasta) }
             val l = portadasProvisionales ?: abanicoVisto
             l.getOrNull(Math.floorMod(foco.value.roundToInt(), l.size.coerceAtLeast(1)))
         }
@@ -648,8 +749,73 @@ fun PlaylistScreen(
 
     // Fondo de la playlist: carbón con grano y, detrás del abanico, la portada de enfrente desenfocada.
     val estiloInicio = Onix.inicio
-    val fondoPl = if (redisenada) estiloInicio.fondo else p.background
-    val portadaEnfrente = rememberArtwork(enfrenteAbanico?.takeIf { redisenada }?.uri, 48.dp)
+    val fondoCarbon = if (redisenada) estiloInicio.fondo else p.background
+    // Mientras no suena ni está revuelta, la primera carta del Pasillo es la portada de la playlist (la que elegiste).
+    val portadaEnId = orden.firstOrNull()?.id?.takeIf { redisenada && !sonandoAqui && !mezclaActiva && portadasProvisionales == null }
+    val imagenPropia = rememberPortadaDePlaylist(playlist.imagenPropia?.takeIf { redisenada })
+    val cancionDePortada = (playlist.portadaElegida as? PortadaElegida.DeCancion)?.let { e -> orden.firstOrNull { it.id == e.id } }
+    val enfrenteEsPortada = cinta?.let { it.hasta in it.portadas } ?: (enfrenteAbanico?.id != null && enfrenteAbanico?.id == portadaEnId)
+    val artEnfrente = rememberArtwork(
+        (if (enfrenteEsPortada && cancionDePortada != null) cancionDePortada else enfrenteAbanico)?.takeIf { redisenada }?.uri, 48.dp,
+    )
+    val portadaEnfrente = if (enfrenteEsPortada && imagenPropia != null) imagenPropia else artEnfrente
+    // El tono elegido pinta la luz, la ruleta y la barra; en automático la luz es la portada de enfrente desenfocada.
+    val tonoElegido = playlist.color?.toColor()?.takeIf { redisenada }
+
+    // Cómo se ve por dentro (lo elegido en el editor).
+    val dentroPl = playlist.dentroE
+    val arribaDentro = dentroPl.arribaE
+    val queDentro = dentroPl.queE
+    val fotosDentro = dentroPl.fotos
+    val focoFotos = remember(playlist.id) { Animatable(0f) }
+    var fotoSangre by remember(playlist.id) { mutableIntStateOf(0) }
+    LaunchedEffect(arribaDentro, queDentro, fotosDentro.size, dentroPl.cadaSegundos) {
+        if (arribaDentro != ArribaPlaylist.SANGRE || queDentro != QueSeVe.FOTOS || fotosDentro.size < 2) return@LaunchedEffect
+        while (true) {
+            delay(dentroPl.cadaSegundos * 1000L)
+            fotoSangre += 1
+        }
+    }
+    // Lo que suena aquí, o la portada si no suena nada de esta playlist.
+    val imagenSuena: ImagenArriba = actualAbanico?.let { ImagenArriba.DeCancion(it) } ?: ImagenArriba.Portada
+    // En el abanico: la de enfrente sigue al foco (que sigue a la que suena), con la portada en su lugar si no suena.
+    val cancionEnfrente = abanicoVisto.takeIf { it.isNotEmpty() }?.let { l -> l[Math.floorMod(foco.value.roundToInt(), l.size)] }
+    // La rueda del abanico: todas, en el orden de la cola (o tus fotos); el foco dice cuál va enfrente.
+    val fotosEnRueda = queDentro == QueSeVe.FOTOS && fotosDentro.isNotEmpty()
+    val imagenesRueda: List<ImagenArriba> = if (fotosEnRueda) {
+        fotosDentro.map { ImagenArriba.Foto(it) }
+    } else {
+        abanicoVisto.map { song -> if (song.id == portadaEnId) ImagenArriba.Portada else ImagenArriba.DeCancion(song) }
+            .ifEmpty { listOf(ImagenArriba.Portada) }
+    }
+    val focoRueda = if (fotosEnRueda) focoFotos else foco
+    val imagenArriba: ImagenArriba = when {
+        queDentro == QueSeVe.FOTOS && fotosDentro.isNotEmpty() -> when (arribaDentro) {
+            ArribaPlaylist.SANGRE -> ImagenArriba.Foto(fotosDentro[Math.floorMod(fotoSangre, fotosDentro.size)])
+            else -> ImagenArriba.Foto(fotosDentro[Math.floorMod(focoFotos.value.roundToInt(), fotosDentro.size)])
+        }
+        arribaDentro == ArribaPlaylist.ABANICO -> imagenesRueda[Math.floorMod(focoRueda.value.roundToInt(), imagenesRueda.size)]
+        queDentro == QueSeVe.SUENA || queDentro == QueSeVe.CON_CADA -> imagenSuena
+        else -> ImagenArriba.Portada
+    }
+    // La luz de fondo: en el Pasillo de canciones, la portada de enfrente (como siempre); en los demás, lo de arriba.
+    val pasilloDeCanciones = arribaDentro == ArribaPlaylist.PASILLO && queDentro != QueSeVe.FOTOS
+    val luzOtra = rememberBitmapArriba(if (redisenada && !pasilloDeCanciones) imagenArriba else null, playlist, orden, 48.dp)
+    val tonoAuto = rememberTonoDePlaylist(playlist, orden)
+    // "A sangre · Con sus colores": toda la página toma el tono de la foto, para que su orilla no tenga dónde cortarse.
+    val fundeSangre = dentroPl.fundeE
+    val conTonoDeSangre = redisenada && arribaDentro == ArribaPlaylist.SANGRE && fundeSangre == FundeSangre.COLORES
+    val tonoFoto by produceState<Color?>(null, luzOtra, conTonoDeSangre) {
+        val b = luzOtra?.takeIf { conTonoDeSangre } ?: return@produceState
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { colorDominante(b) }
+            ?.let { tonoDeSangre(it, estiloInicio.oscuro) }
+    }
+    val fondoPl by androidx.compose.animation.animateColorAsState(
+        if (conTonoDeSangre) tonoFoto ?: fondoCarbon else fondoCarbon, tween(1600), label = "fondoPlaylist",
+    )
+    fun tocarArriba() {
+        if (sonandoAqui) onTogglePlay() else ordenVisto.firstOrNull()?.let { iniciarDesdeVista(it) }
+    }
     val granoPl = remember { dev.moros.onix.grimorio.granoDePapel() }
     val pincelGranoPl = remember(granoPl) {
         androidx.compose.ui.graphics.ShaderBrush(androidx.compose.ui.graphics.ImageShader(granoPl, androidx.compose.ui.graphics.TileMode.Repeated, androidx.compose.ui.graphics.TileMode.Repeated))
@@ -664,8 +830,15 @@ fun PlaylistScreen(
             )
             .clickableSinOnda {}, // no deja pasar toques a la biblioteca
     ) {
-        if (redisenada) FondoDeAbanico(portadaEnfrente, fondoPl) {
-            if (listState.firstVisibleItemIndex == 0) listState.firstVisibleItemScrollOffset.toFloat() else Float.MAX_VALUE
+        // "A sangre" no lleva luz detrás: la foto misma es el fondo (con la luz, la foto se veía pegada encima).
+        if (redisenada && playlist.fondoE != FondoPlaylist.LISO && arribaDentro != ArribaPlaylist.SANGRE) {
+            val conTono = playlist.fondoE == FondoPlaylist.TONO
+            FondoDeAbanico(
+                if (pasilloDeCanciones) portadaEnfrente else luzOtra, fondoPl,
+                if (conTono) tonoElegido ?: tonoAuto else null,
+            ) {
+                if (listState.firstVisibleItemIndex == 0) listState.firstVisibleItemScrollOffset.toFloat() else Float.MAX_VALUE
+            }
         }
         Column(Modifier.fillMaxSize()) {
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
@@ -721,19 +894,58 @@ fun PlaylistScreen(
                             },
                             reproduciendo = sonandoAqui && player.isPlaying,
                             onCompartir = onCompartir,
+                            ibasEn = ibasEn,
+                            onIbasEn = { ibasEn?.let { tocarCancion(it.second) } },
                             desplazado = { if (listState.firstVisibleItemIndex == 0) listState.firstVisibleItemScrollOffset.toFloat() else 100_000f },
-                            abanico = if (redisenada) ({
-                                Spacer(Modifier.windowInsetsPadding(WindowInsets.statusBars).height(48.dp))
-                                if (ordenVisto.isEmpty()) {
-                                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                                        PlaylistCover(playlist, emptyList(), 192.dp, mosaico = false)
+                            abanico = if (redisenada) ({ textos ->
+                                // "A sangre" empieza hasta arriba, detrás de la barra; los demás, debajo de ella.
+                                if (arribaDentro != ArribaPlaylist.SANGRE) Spacer(Modifier.windowInsetsPadding(WindowInsets.statusBars).height(48.dp))
+                                when {
+                                    arribaDentro == ArribaPlaylist.SANGRE -> ArribaSangre(
+                                        imagenArriba,
+                                        // Se mueve mientras suena (tus fotos pasan solas, suene o no).
+                                        mueve = queDentro != QueSeVe.QUIETA && (queDentro == QueSeVe.FOTOS || (sonandoAqui && player.isPlaying)),
+                                        fundeSangre, fondoPl, playlist, orden,
+                                        puntos = if (queDentro == QueSeVe.FOTOS) Math.floorMod(fotoSangre, fotosDentro.size) to fotosDentro.size else null,
+                                    ) { Box(Modifier.align(Alignment.BottomStart)) { textos() } }
+                                    arribaDentro == ArribaPlaylist.MINIMA -> ArribaMinima(actualAbanico, abanicoVisto, playlist, orden) { textos() }
+                                    arribaDentro == ArribaPlaylist.PORTADA -> ArribaPortadaSola(imagenArriba, sonando = sonandoAqui && player.isPlaying, playlist, orden, ::tocarArriba)
+                                    arribaDentro == ArribaPlaylist.DISCO -> ArribaDisco(imagenArriba, girando = sonandoAqui && player.isPlaying, abanicoVisto, playlist, orden, ::tocarArriba)
+                                    arribaDentro == ArribaPlaylist.ABANICO -> ArribaAbanico(imagenesRueda, { focoRueda.value }, playlist, orden) { i, alFrente ->
+                                        // La de enfrente hace lo de siempre; una de los lados se pone (si es canción).
+                                        if (alFrente) cancionEnfrente?.let { tocarCancion(it) } ?: tocarArriba()
+                                        else (imagenesRueda.getOrNull(i) as? ImagenArriba.DeCancion)?.let { tocarCancion(it.song) }
                                     }
-                                } else AbanicoPlaylist(
-                                    portadasProvisionales ?: abanicoVisto, foco, girando,
-                                    onTocar = { song -> if (!girando && !marcando && !eligiendo) tocarCancion(song) },
-                                ) { paso ->
-                                    if (!foco.isRunning && !girando) alcanceRuleta.launch {
-                                        foco.animateTo(foco.value.roundToInt() + paso.toFloat(), tween(280))
+                                    queDentro == QueSeVe.FOTOS -> PasilloDeCartas(
+                                        fotosDentro, focoFotos, girando = false,
+                                        descripcion = { "Tu foto" },
+                                        carta = { _, nombre, lado -> PintarImagenArriba(ImagenArriba.Foto(nombre), playlist, orden, lado, Modifier.fillMaxSize()) },
+                                    ) { paso ->
+                                        if (!focoFotos.isRunning) alcanceRuleta.launch {
+                                            focoFotos.animateTo(focoFotos.value.roundToInt() + paso.toFloat(), tween(280))
+                                        }
+                                    }
+                                    else -> {
+                                        if (ordenVisto.isEmpty()) {
+                                            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                                                PlaylistCover(playlist, emptyList(), 192.dp, mosaico = false)
+                                            }
+                                        } else {
+                                          val c = cinta
+                                          val lista = portadasProvisionales ?: abanicoVisto
+                                          PasilloPlaylist(
+                                            c?.canciones ?: lista, foco, girando,
+                                            esPortada = if (c != null) ({ it in c.portadas }) else ({ lista.getOrNull(it)?.id == portadaEnId }),
+                                            portada = { PortadaDePlaylistAdentro(playlist, orden, 216.dp, Modifier.fillMaxSize()) },
+                                            lados = c?.lados ?: lista.size,
+                                            precargarCerca = c?.hasta,
+                                            onTocar = { song -> if (!girando && !marcando && !eligiendo) tocarCancion(song) },
+                                        ) { paso ->
+                                            if (!foco.isRunning && !girando) alcanceRuleta.launch {
+                                                foco.animateTo(foco.value.roundToInt() + paso.toFloat(), tween(280))
+                                            }
+                                          }
+                                        }
                                     }
                                 }
                             }) else null,
@@ -742,42 +954,57 @@ fun PlaylistScreen(
                                     if (!girando && !foco.isRunning) {
                                         girando = true
                                         alcanceRuleta.launch {
+                                            var final: Pair<List<Song>, Int>? = null
                                             try {
+                                                val antes = abanicoVisto
+                                                val enfrente = Math.floorMod(foco.value.roundToInt(), antes.size.coerceAtLeast(1))
                                                 if (mezclaActiva) {
-                                                    launch { giro.animateTo(kotlin.math.round(giro.value / 360f) * 360f, tween(310)) }
-                                                    foco.animateTo(foco.value - 1f, tween(160))
+                                                    // Quitar la ruleta: las portadas se rebobinan hacia el orden de la playlist
+                                                    // y frenan en la que suena (o en la primera, con su portada).
                                                     val destino = orden.indexOfFirst { sigueSonandoAqui && it.id == playerActual.song?.id }.coerceAtLeast(0)
+                                                    val portadaAlFinal = orden.firstOrNull()?.id?.takeIf { !sigueSonandoAqui }
+                                                    val t = armarCinta(antes, enfrente, orden, destino, recorrido = 9, haciaAtras = true,
+                                                        portadaAntes = portadaEnId, portadaDespues = portadaAlFinal)
+                                                    final = orden to destino
+                                                    cinta = t
+                                                    foco.snapTo(t.desde.toFloat())
                                                     portadasProvisionales = orden
-                                                    foco.snapTo(destino + 1f)
                                                     MezclasPlaylist.poner(playlist.id, null)
                                                     onCambiarRuleta?.invoke(null)
-                                                    foco.animateTo(destino.toFloat(), tween(250))
+                                                    val suave = CubicBezierEasing(.4f, 0f, .2f, 1f)
+                                                    launch { giro.animateTo(kotlin.math.round(giro.value / 360f) * 360f - 360f, tween(1300, easing = suave)) }
+                                                    foco.animateTo(t.hasta.toFloat(), tween(1300, easing = suave))
                                                 } else {
                                                     val nueva = orden.shuffled().let { lista ->
                                                         if (lista.map { it.id } == orden.map { it.id }) lista.drop(1) + lista.take(1) else lista
                                                     }
-                                                    val comienzo = foco.value
-                                                    val angulo = giro.value
-                                                    val acelerar = CubicBezierEasing(.47f, 0f, .80f, .45f)
-                                                    val frenar = CubicBezierEasing(.20f, .55f, .53f, 1f)
-                                                    launch {
-                                                        giro.animateTo(angulo + 650f, tween(730, easing = acelerar))
-                                                        giro.animateTo(angulo + 1320f, tween(940, easing = frenar))
-                                                    }
-                                                    foco.animateTo(comienzo + 6f, tween(730, easing = acelerar))
-                                                    // Resolver el recorrido antes de frenar, usando las mismas reglas
-                                                    // que el servicio (historial y huecos manuales no se pierden).
+                                                    // El recorrido se resuelve antes de girar, con las mismas reglas que el servicio
+                                                    // (historial y huecos manuales no se pierden), para frenar justo en la que suena.
                                                     val estado = playerActual
                                                     val real = if (sigueSonandoAqui) predecirRecorridoRuleta(nueva, estado) else nueva
                                                     val destino = real.indexOfFirst { sigueSonandoAqui && it.id == estado.song?.id }.coerceAtLeast(0)
+                                                    val t = armarCinta(antes, enfrente, real, destino, recorrido = 10, haciaAtras = false,
+                                                        portadaAntes = portadaEnId)
+                                                    final = real to destino
+                                                    cinta = t
+                                                    foco.snapTo(t.desde.toFloat())
                                                     portadasProvisionales = real
-                                                    foco.snapTo(destino - 7f)
                                                     MezclasPlaylist.poner(playlist.id, nueva.map { it.id }.toLongArray())
                                                     onCambiarRuleta?.invoke(nueva)
-                                                    foco.animateTo(destino.toFloat(), tween(940, easing = frenar))
+                                                    // Arranca suave, toma vuelo y frena largo: como una ruleta que se va quedando.
+                                                    val ruleta = CubicBezierEasing(.5f, 0f, .15f, 1f)
+                                                    val angulo = giro.value
+                                                    launch { giro.animateTo(angulo + 1320f, tween(1800, easing = ruleta)) }
+                                                    foco.animateTo(t.hasta.toFloat(), tween(1800, easing = ruleta))
                                                 }
                                             } finally {
-                                                portadasProvisionales?.let { abanicoVisto = it }
+                                                // Las cartas a la vista al final de la tira son las mismas que en la lista nueva:
+                                                // el cambio de una a otra no se ve.
+                                                final?.let { (lista, d) ->
+                                                    abanicoVisto = lista
+                                                    runCatching { withContext(NonCancellable) { foco.snapTo(d.toFloat()) } }
+                                                }
+                                                cinta = null
                                                 // El giro ya aterrizó en la actual: no iniciar otro desplazamiento.
                                                 volverAlActual[0] = false
                                                 portadasProvisionales = null
@@ -787,7 +1014,7 @@ fun PlaylistScreen(
                                     }
                                 }
                                 val puede = !girando && !foco.isRunning && !marcando && !eligiendo && orden.size > 1
-                                BotonRuletaPlaylist(giro, mezclaActiva, puede, alGirar)
+                                BotonRuletaPlaylist(giro, mezclaActiva, puede, alGirar, lado = 48.dp, tono = tonoElegido)
                             }) else null,
                         )
                     }
@@ -827,8 +1054,14 @@ fun PlaylistScreen(
                         }
                     }
                     if (redisenada && canciones.isNotEmpty()) item(key = "titulo-canciones") {
-                        OnixText("CANCIONES", size = o.text(13), color = p.textSecondary, weight = FontWeight.Bold,
-                            align = TextAlign.Start, modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp))
+                        Row(
+                            Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp).height(40.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            OnixText("CANCIONES", size = o.text(13), color = p.textSecondary, weight = FontWeight.Bold,
+                                align = TextAlign.Start, modifier = Modifier.weight(1f))
+                            playlist.carpeta?.let { carpeta -> IconoCarpetaVinculada(nombreDeCarpeta(carpeta), p.textSecondary) }
+                        }
                     }
                     if (canciones.isEmpty()) {
                         item(key = "vacia") {
@@ -877,6 +1110,8 @@ fun PlaylistScreen(
                                 selecting = (eligiendo && song.id < 0) || marcando,
                                 selected = song.id in elegidas || song.id in marcadas.orEmpty(),
                                 nueva = redisenada,
+                                numero = if (redisenada && dentroPl.listaE != ListaPlaylist.PORTADAS) i + 1 else null,
+                                conPortada = !redisenada || dentroPl.listaE != ListaPlaylist.NUMEROS,
                                 onClick = {
                                     if (marcando) {
                                         val m = marcadas.orEmpty()
@@ -917,7 +1152,8 @@ fun PlaylistScreen(
                     }
                     if (!soloLectura && !eligiendo && !marcando && onAgregarSugerencia != null) {
                         item(key = "sugerencias") {
-                            SugerenciasPlaylist(playlist.id, orden, onProbarSugerencia, onAgregarSugerencia)
+                            SugerenciasPlaylist(playlist.id, playlist.nombre, orden, onProbarSugerencia, onAgregarSugerencia, onColaSugerencia,
+                                pausar = { if (player.isPlaying) onTogglePlay() })
                         }
                     }
                 }
@@ -1033,7 +1269,8 @@ fun PlaylistScreen(
                             // Se va volviendo sólida conforme bajas (antes cambiaba de golpe).
                             val d = if (listState.firstVisibleItemIndex == 0) listState.firstVisibleItemScrollOffset.toFloat() else Float.MAX_VALUE
                             val f = ((d - ladoPortadaPx * 0.35f) / (ladoPortadaPx * 0.3f)).coerceIn(0f, 1f)
-                            drawRect(fondoPl.copy(alpha = f))
+                            // Con tono elegido, la barra sólida lleva un poco de él (se reconoce la playlist al bajar).
+                            drawRect((tonoElegido?.let { androidx.compose.ui.graphics.lerp(fondoPl, it, .35f) } ?: fondoPl).copy(alpha = f))
                         }
                         .windowInsetsPadding(WindowInsets.statusBars)
                         .padding(horizontal = o.space(1), vertical = 4.dp),
@@ -1097,15 +1334,24 @@ private fun Cabecera(
     /** Cuánto se está jalando hacia abajo (0..1+): la portada crece desde arriba. Se lee solo al dibujar. */
     /** Cuánto se ha bajado la lista (px; enorme si la cabecera ya se fue). Se lee SOLO al dibujar. */
     desplazado: () -> Float = { 0f },
-    abanico: (@Composable () -> Unit)? = null,
+    abanico: (@Composable (textos: @Composable () -> Unit) -> Unit)? = null,
     ruleta: (@Composable () -> Unit)? = null,
+    /** "Ibas en la N": la canción en la que te quedaste y su número (solo en la nueva, si quedó a medias). */
+    ibasEn: Pair<Int, Song>? = null,
+    onIbasEn: () -> Unit = {},
 ) {
     val o = Onix.current
     val p = o.palette
+    if (abanico != null) {
+        CabeceraSimetrica(playlist, canciones, perfil, guardada, faltan, avanceFaltantes, onDescargarFaltantes, onDetenerFaltantes,
+            onElegir, onEdit, onAddToQueue, onPlay, reproduciendo, onCompartir, abanico, ruleta, ibasEn, onIbasEn,
+            onGuardar = onGuardar.takeIf { soloLectura })
+        return
+    }
     Column(Modifier.fillMaxWidth()) {
         // Portada a todo lo ancho, cuadrada, que se funde con el fondo abajo; el título va encima.
         // clipToBounds: al bajar, la portada se desliza y crece; sin recorte se asomaba debajo del título.
-        if (abanico != null) abanico() else Box(Modifier.fillMaxWidth().aspectRatio(1f).clipToBounds()) {
+        Box(Modifier.fillMaxWidth().aspectRatio(1f).clipToBounds()) {
             // Al bajar: la portada se queda atrás (va a la mitad de velocidad), crece apenas y se oscurece.
             Box(
                 Modifier.fillMaxSize().graphicsLayer {
@@ -1116,7 +1362,7 @@ private fun Cabecera(
                     scaleX = e; scaleY = e
                     alpha = (1f - f * 1.1f).coerceIn(0f, 1f)
                 },
-            ) { PlaylistCover(playlist, canciones, size = null, plana = true) }
+            ) { PlaylistCover(playlist, canciones, size = null, plana = true, mosaico = true) }
             Box(
                 Modifier
                     .fillMaxWidth()
@@ -1162,30 +1408,7 @@ private fun Cabecera(
             if (canciones.isEmpty()) "Vacía" else cuantas(canciones.size),
             duracionTotal(canciones).takeIf { canciones.isNotEmpty() },
         ).joinToString(" · ")
-        // Playlist: todo a la izquierda bajo el abanico y los datos en UN renglón.
-        val disenoA = abanico != null
-        val alinear = TextAlign.Start
-        if (abanico != null) Column(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-            horizontalAlignment = Alignment.Start,
-        ) {
-            OnixText(playlist.nombre, size = o.text(32), color = p.textPrimary, weight = FontWeight.ExtraBold,
-                maxLines = 2, numerosFijos = false, align = alinear, modifier = Modifier.fillMaxWidth())
-            Spacer(Modifier.height(4.dp))
-            val metaCorta = listOfNotNull(
-                autor,
-                "Guardada".takeIf { guardada && !soloLectura },
-                when (playlist.reproducciones) {
-                    0 -> null
-                    1 -> "1 reproducción"
-                    else -> "${playlist.reproducciones} reproducciones"
-                },
-                if (canciones.isEmpty()) "Vacía" else cuantas(canciones.size),
-                duracionCorta(canciones).takeIf { canciones.isNotEmpty() },
-            ).joinToString(" · ")
-            OnixText(metaCorta, size = o.text(13), color = p.textSecondary, weight = FontWeight.SemiBold, maxLines = 1,
-                numerosFijos = false, align = alinear, modifier = Modifier.fillMaxWidth())
-        } else Row(
+        Row(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
@@ -1197,17 +1420,17 @@ private fun Cabecera(
             OnixText(meta, size = o.text(13), color = p.textSecondary, maxLines = 2, modifier = Modifier.weight(1f, fill = false))
         }
         playlist.carpeta?.let { carpeta ->
-            Spacer(Modifier.height(if (abanico != null) 8.dp else 6.dp))
+            Spacer(Modifier.height(6.dp))
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.Start,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(Icons.Outlined.Folder, null, tint = p.textSecondary, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(if (abanico != null) 8.dp else 6.dp))
+                Spacer(Modifier.width(6.dp))
                 OnixText(
-                    if (abanico != null) "Carpeta ${nombreDeCarpeta(carpeta)}" else "Vinculada a la carpeta ${nombreDeCarpeta(carpeta)}",
-                    size = o.text(if (abanico != null) 13 else 12), color = p.textSecondary, modifier = Modifier.weight(1f, fill = false),
+                    "Vinculada a la carpeta ${nombreDeCarpeta(carpeta)}",
+                    size = o.text(12), color = p.textSecondary, modifier = Modifier.weight(1f, fill = false),
                 )
             }
         }
@@ -1222,39 +1445,8 @@ private fun Cabecera(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
             )
         }
-        Spacer(Modifier.height(if (abanico != null) 16.dp else o.space(3)))
-        if (disenoA) {
-            // Play blanco y ruleta juntos (redondos, 56); compartir, cola y editar a la derecha (48, grises).
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Box(
-                    Modifier.size(56.dp).clip(CircleShape).background(p.textPrimary)
-                        .clickableSinOnda { if (canciones.isNotEmpty()) onPlay() },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(if (reproduciendo) Icons.Filled.Pause else Icons.Filled.PlayArrow, if (reproduciendo) "Pausar" else "Reproducir",
-                        tint = p.background, modifier = Modifier.size(28.dp))
-                }
-                ruleta?.invoke()
-                Spacer(Modifier.weight(1f))
-                if (onCompartir != null) BotonGris(Icons.Outlined.Share, "Compartir", onCompartir)
-                BotonGris(Icons.AutoMirrored.Outlined.QueueMusic, "Agregar a la cola", onAddToQueue, activo = canciones.isNotEmpty())
-                if (!soloLectura) BotonGris(Icons.Outlined.Edit, "Editar", onEdit)
-                if (faltan > 0 || avanceFaltantes != null) {
-                    BotonDescarga(avanceFaltantes, onDescargarFaltantes, onDetenerFaltantes, onMantener = onElegir)
-                }
-            }
-            if (soloLectura) Row(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                onGuardar?.let { BotonGris(Icons.Outlined.LibraryAdd, "Guardar como playlist", it) }
-                BotonGris(Icons.AutoMirrored.Outlined.PlaylistPlay, "Reproducir a continuación", onPlayNext, activo = canciones.isNotEmpty())
-            }
-        } else Row(
+        Spacer(Modifier.height(o.space(3)))
+        Row(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(o.space(1)),
@@ -1282,13 +1474,184 @@ private fun Cabecera(
 }
 
 /**
+ * Lo de abajo de la playlist nueva, "Simétrica": todo en el eje. Nombre y datos centrados, y una sola fila con el play
+ * grande en medio (descargar o cola · ruleta · PLAY · compartir · editar). "Ibas en la N" es una píldora chica debajo.
+ */
+@Composable
+private fun CabeceraSimetrica(
+    playlist: Playlist,
+    canciones: List<Song>,
+    perfil: Perfil,
+    guardada: Boolean,
+    faltan: Int,
+    avanceFaltantes: dev.moros.onix.data.Avance?,
+    onDescargarFaltantes: () -> Unit,
+    onDetenerFaltantes: () -> Unit,
+    onElegir: () -> Unit,
+    onEdit: () -> Unit,
+    onAddToQueue: () -> Unit,
+    onPlay: () -> Unit,
+    reproduciendo: Boolean,
+    onCompartir: (() -> Unit)?,
+    pasillo: @Composable (textos: @Composable () -> Unit) -> Unit,
+    ruleta: (@Composable () -> Unit)?,
+    ibasEn: Pair<Int, Song>?,
+    onIbasEn: () -> Unit,
+    /** Listas de internet (solo lectura): en lugar de Editar va Guardar, que abre la hoja de copia o "al día". */
+    onGuardar: (() -> Unit)? = null,
+) {
+    val o = Onix.current
+    val e = Onix.inicio
+    val arriba = playlist.dentroE.arribaE
+    // "A sangre" lleva el nombre encima de la foto y "Mínima" grande a la izquierda; los demás, centrado.
+    val aLaIzquierda = arriba == ArribaPlaylist.SANGRE || arriba == ArribaPlaylist.MINIMA
+    val alineado = if (aLaIzquierda) TextAlign.Start else TextAlign.Center
+    val margen = if (aLaIzquierda) 16.dp else 24.dp
+    val datos: @Composable () -> Unit = {
+        Row(
+            Modifier.then(if (aLaIzquierda) Modifier.fillMaxWidth() else Modifier).padding(horizontal = margen),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (playlist.creador == null) {
+                Avatar(perfil, 20.dp)
+                Spacer(Modifier.width(8.dp))
+            }
+            val texto = listOfNotNull(
+                playlist.creador ?: "Tú",
+                "Guardada".takeIf { guardada },
+                if (canciones.isEmpty()) "Vacía" else cuantas(canciones.size),
+                duracionCorta(canciones).takeIf { canciones.isNotEmpty() },
+            ).joinToString(" · ")
+            OnixText(texto, size = o.text(13), color = if (arriba == ArribaPlaylist.SANGRE) e.texto.copy(alpha = .8f) else e.tenue,
+                weight = FontWeight.Medium, maxLines = 1, numerosFijos = false, align = alineado)
+        }
+    }
+    val nombre: @Composable (tam: Int) -> Unit = { tam ->
+        OnixText(playlist.nombre, size = o.text(tam), color = e.texto, weight = FontWeight.ExtraBold, maxLines = 2,
+            numerosFijos = false, letterSpacing = (-0.4).sp, align = alineado,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = margen))
+    }
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        when (arriba) {
+            ArribaPlaylist.SANGRE -> pasillo {
+                Column(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
+                    nombre(34)
+                    Spacer(Modifier.height(8.dp))
+                    datos()
+                }
+            }
+            // La raya y el renglón de lo que suena los pone lo de arriba (saben qué suena); aquí, el nombre y los datos.
+            ArribaPlaylist.MINIMA -> pasillo {
+                Column(Modifier.fillMaxWidth()) {
+                    nombre(40)
+                    Spacer(Modifier.height(8.dp))
+                    datos()
+                }
+            }
+            else -> {
+                pasillo {}
+                Spacer(Modifier.height(8.dp))
+                nombre(28)
+                Spacer(Modifier.height(8.dp))
+                datos()
+            }
+        }
+        // La carpeta vinculada ya no va aquí: es un ícono junto a "CANCIONES", para que la cabeza quede más junta.
+        if (playlist.descripcion.isNotBlank()) {
+            Spacer(Modifier.height(8.dp))
+            OnixText(playlist.descripcion, size = o.text(14), color = e.tenue, maxLines = 3, align = alineado,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = margen))
+        }
+        Spacer(Modifier.height(20.dp))
+        val hay = canciones.isNotEmpty()
+        val bajando = faltan > 0 || avanceFaltantes != null
+        val play: @Composable () -> Unit = {
+            Box(
+                Modifier.size(64.dp).clip(CircleShape).background(e.texto).clickableSinOnda { if (hay) onPlay() },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(if (reproduciendo) Icons.Filled.Pause else Icons.Filled.PlayArrow, if (reproduciendo) "Pausar" else "Reproducir",
+                    tint = e.fondo, modifier = Modifier.size(32.dp))
+            }
+        }
+        val izquierda: @Composable () -> Unit = {
+            // Descargar lo que falta; si no falta nada, mandar todo a la cola.
+            if (bajando) BotonDescarga(avanceFaltantes, onDescargarFaltantes, onDetenerFaltantes, tam = 40, conFondo = false, onMantener = onElegir)
+            else BotonSimple(Icons.AutoMirrored.Outlined.QueueMusic, "Agregar a la cola", onAddToQueue, activo = hay)
+        }
+        val compartir: @Composable () -> Unit = {
+            // Si se descarga a la izquierda, la cola pasa al lugar de compartir cuando no se puede compartir.
+            when {
+                onCompartir != null -> BotonGris(Icons.Outlined.Share, "Compartir", onCompartir)
+                bajando -> BotonGris(Icons.AutoMirrored.Outlined.QueueMusic, "Agregar a la cola", onAddToQueue, activo = hay)
+                else -> Spacer(Modifier.size(48.dp))
+            }
+        }
+        val editarOGuardar: @Composable () -> Unit = {
+            if (onGuardar != null) BotonSimple(if (guardada) Icons.Filled.Check else Icons.Outlined.LibraryAdd,
+                if (guardada) "Ya está en tu biblioteca" else "Guardar en tu biblioteca", onGuardar)
+            else BotonSimple(Icons.Outlined.Edit, "Editar", onEdit)
+        }
+        if (aLaIzquierda) {
+            // Todo hacia la orilla, como el nombre: play y ruleta a la izquierda, lo demás a la derecha.
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                play()
+                Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) { ruleta?.invoke() }
+                Spacer(Modifier.weight(1f))
+                izquierda()
+                if (onCompartir != null) compartir()
+                editarOGuardar()
+            }
+        } else {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                izquierda()
+                Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) { ruleta?.invoke() }
+                play()
+                compartir()
+                editarOGuardar()
+            }
+        }
+        if (ibasEn != null) {
+            val (n, song) = ibasEn
+            Spacer(Modifier.height(12.dp))
+            Row(
+                Modifier.then(if (aLaIzquierda) Modifier.fillMaxWidth().padding(horizontal = 16.dp) else Modifier),
+                horizontalArrangement = if (aLaIzquierda) Arrangement.Start else Arrangement.Center,
+            ) {
+                Row(
+                    Modifier.height(32.dp).clip(RoundedCornerShape(16.dp)).background(e.texto.copy(alpha = .08f))
+                        .clickableSinOnda(onIbasEn).padding(start = 4.dp, end = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(Modifier.size(24.dp).clip(CircleShape).background(e.linea)) { ImagenSuave(rememberArtwork(song.uri, 24.dp), Modifier.fillMaxSize()) }
+                    Spacer(Modifier.width(8.dp))
+                    OnixText("Ibas en la ${n + 1} · ${song.title}", size = o.text(13), color = e.texto, weight = FontWeight.Medium,
+                        maxLines = 1, numerosFijos = false, modifier = Modifier.widthIn(max = 240.dp))
+                }
+            }
+        }
+        Spacer(Modifier.height(16.dp))
+    }
+}
+
+/** Botón de 40 sin fondo (las orillas de la fila simétrica). */
+@Composable
+private fun BotonSimple(icono: ImageVector, descripcion: String, onClick: () -> Unit, activo: Boolean = true) {
+    val e = Onix.inicio
+    Box(Modifier.size(40.dp).clip(CircleShape).clickableSinOnda { if (activo) onClick() }, contentAlignment = Alignment.Center) {
+        Icon(icono, descripcion, tint = if (activo) e.texto else e.tenue.copy(alpha = .5f), modifier = Modifier.size(22.dp))
+    }
+}
+
+/**
  * Detrás del abanico: la portada de enfrente desenfocada (como el fondo del reproductor) que se funde con el carbón.
  * Sube con la lista y se apaga al bajar. `desplazado` se lee solo al dibujar.
  * Velo ligero arriba y color un poco más vivo (si no, apenas se nota salvo con portadas de colores fuertes);
  * con portadas claras el velo sube, como en el reproductor, para que el título se siga leyendo.
  */
 @Composable
-private fun FondoDeAbanico(portada: androidx.compose.ui.graphics.ImageBitmap?, fondo: Color, desplazado: () -> Float) {
+private fun FondoDeAbanico(portada: androidx.compose.ui.graphics.ImageBitmap?, fondo: Color, tono: Color?, desplazado: () -> Float) {
     val claridad by produceState(0f, portada) {
         val img = portada
         if (img != null) value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { luminanciaMedia(img) }
@@ -1306,20 +1669,31 @@ private fun FondoDeAbanico(portada: androidx.compose.ui.graphics.ImageBitmap?, f
             alpha = (1f - d / size.height).coerceIn(0f, 1f)
         }.clipToBounds(),
     ) {
-        androidx.compose.animation.Crossfade(targetState = portada, animationSpec = tween(700), label = "fondoAbanico") { img ->
-            if (img != null) Image(
-                img, null,
-                contentScale = ContentScale.Crop,
-                filterQuality = androidx.compose.ui.graphics.FilterQuality.High,
-                colorFilter = masVivo,
-                modifier = Modifier.fillMaxSize()
-                    .graphicsLayer { scaleX = 1.2f; scaleY = 1.2f }
-                    .blur(48.dp, androidx.compose.ui.draw.BlurredEdgeTreatment.Rectangle),
-            )
+        // Con un tono elegido, la luz es ese tono (de arriba hacia el carbón); si no, la portada de enfrente desenfocada.
+        androidx.compose.animation.Crossfade(targetState = tono ?: portada, animationSpec = tween(700), label = "fondoAbanico") { cosa ->
+            when (cosa) {
+                is Color -> Box(Modifier.fillMaxSize().drawBehind {
+                    drawRect(Brush.radialGradient(
+                        0f to cosa, .55f to cosa.copy(alpha = .45f), 1f to Color.Transparent,
+                        center = Offset(size.width / 2, size.height * .2f), radius = size.width * 1.1f,
+                    ))
+                })
+                is androidx.compose.ui.graphics.ImageBitmap -> Image(
+                    cosa, null,
+                    contentScale = ContentScale.Crop,
+                    filterQuality = androidx.compose.ui.graphics.FilterQuality.High,
+                    colorFilter = masVivo,
+                    modifier = Modifier.fillMaxSize()
+                        .graphicsLayer { scaleX = 1.2f; scaleY = 1.2f }
+                        .blur(48.dp, androidx.compose.ui.draw.BlurredEdgeTreatment.Rectangle),
+                )
+            }
         }
         Box(
             Modifier.fillMaxSize().drawBehind {
-                fun velo(a: Float) = fondo.copy(alpha = (a + extra).coerceAtMost(1f))
+                // El tono ya viene apagado: con él, el velo de arriba es más ligero.
+                val extra = if (tono != null) -.12f else extra
+                fun velo(a: Float) = fondo.copy(alpha = (a + extra).coerceIn(0f, 1f))
                 drawRect(Brush.verticalGradient(0f to velo(.12f), 0.45f to velo(.36f), 0.75f to velo(.72f), 1f to fondo))
             },
         )
@@ -1397,7 +1771,7 @@ fun PlaylistMenuSheet(
     fijada: Boolean = false,
     onFijar: (() -> Unit)? = null,
 ) {
-    val o = Onix.current
+    val o = Onix.hoja
     val p = o.palette
     OnixSheet(onDismiss) {
         Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1435,7 +1809,7 @@ fun AddToPlaylistSheet(
     onNew: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val o = Onix.current
+    val o = Onix.hoja
     val p = o.palette
     val ids = songs.map { it.id }
     OnixSheet(onDismiss) {
@@ -1468,32 +1842,59 @@ fun AddToPlaylistSheet(
     }
 }
 
-/** Crear o editar: nombre, descripción, color e imagen. */
+/**
+ * Crear o editar, en una hoja con vista previa en vivo arriba (cómo se va a ver la playlist): nombre, portada (primera
+ * canción, una de sus canciones, de tu galería o mosaico), tono, descripción y fijarla en la Biblioteca.
+ */
 @Composable
 fun PlaylistEditor(
     original: Playlist?,
     nuevaId: String,
-    onSave: (nombre: String, descripcion: String, color: String?, portada: String?) -> Unit,
+    canciones: List<Song>,
+    perfil: Perfil,
+    fijadaAntes: Boolean,
+    onSave: (nombre: String, descripcion: String, color: String?, portada: String?, dentro: DentroPlaylist?, fijada: Boolean) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val o = Onix.current
+    val o = Onix.hoja
     val p = o.palette
+    val e = Onix.inicio
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val id = original?.id ?: nuevaId
     var nombre by remember { mutableStateOf(original?.nombre.orEmpty()) }
     var descripcion by remember { mutableStateOf(original?.descripcion.orEmpty()) }
     var color by remember { mutableStateOf(original?.color) }
-    var portada by remember { mutableStateOf(original?.portada) }
+    var elegida by remember { mutableStateOf(original?.portadaElegida ?: PortadaElegida.Primera) }
+    var fijada by remember { mutableStateOf(fijadaAntes) }
+    var dentro by remember { mutableStateOf(original?.dentro ?: DentroPlaylist()) }
     // Imágenes elegidas en esta ventana: si cancelas, se borran.
     var temporales by remember { mutableStateOf(listOf<String>()) }
+    // La última imagen de galería que elegiste aquí (o la que ya tenía): para volver a ella sin abrir la galería otra vez.
+    var imagenGaleria by remember { mutableStateOf(original?.imagenPropia) }
 
     val elegirImagen = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) {
             scope.launch {
                 PortadasDePlaylist.guardar(context, uri, id)?.let { nombreArchivo ->
                     temporales = temporales + nombreArchivo
-                    portada = nombreArchivo
+                    imagenGaleria = nombreArchivo
+                    elegida = PortadaElegida.Imagen(nombreArchivo)
+                }
+            }
+        }
+    }
+
+    // Varias de una vez (hasta las que falten para el tope).
+    val elegirFotos = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(DentroPlaylist.MAX_FOTOS)) { uris ->
+        if (uris.isNotEmpty()) {
+            scope.launch {
+                for (uri in uris) {
+                    if (dentro.fotos.size >= DentroPlaylist.MAX_FOTOS) break
+                    PortadasDePlaylist.guardar(context, uri, id)?.let { nombreArchivo ->
+                        temporales = temporales + nombreArchivo
+                        dentro = dentro.copy(fotos = dentro.fotos + nombreArchivo)
+                    }
                 }
             }
         }
@@ -1504,104 +1905,246 @@ fun PlaylistEditor(
         onDismiss()
     }
 
-    OnixDialog(onDismiss = ::cancelar) {
-        OnixText(
-            if (original == null) "Nueva playlist" else "Editar playlist",
-            size = o.text(18),
-            color = p.textPrimary,
-            weight = FontWeight.SemiBold,
-            align = TextAlign.Start,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Spacer(Modifier.height(o.space(2)))
-        OnixField(nombre, { nombre = it.tomar(60) }, "Nombre")
-        Spacer(Modifier.height(o.space(1)))
-        OnixField(descripcion, { descripcion = it.tomar(200) }, "Descripción (opcional)", unaLinea = false)
+    // Lo que se ve en la vista previa: la playlist como quedaría al guardar.
+    val vista = (original ?: Playlist(id = id, nombre = "")).copy(nombre = nombre, color = color, portada = elegida.guardada)
+    val tono = rememberTonoDePlaylist(vista, canciones)
 
-        Spacer(Modifier.height(o.space(2)))
-        OnixText("Color", size = o.text(12), color = p.textSecondary, align = TextAlign.Start, modifier = Modifier.fillMaxWidth())
-        Spacer(Modifier.height(8.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            coloresDePlaylist.forEach { (hex, nombreColor) ->
-                val elegido = color == hex
-                Box(
-                    Modifier
-                        .size(32.dp)
-                        .border(if (elegido) 2.dp else 1.dp, if (elegido) p.textPrimary else p.borderStrong, CircleShape)
-                        .padding(4.dp)
-                        .background(hex?.toColor() ?: p.surface, CircleShape)
-                        .clickableSinOnda { color = hex },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (hex == null) Icon(Icons.Filled.Close, nombreColor, tint = p.textSecondary, modifier = Modifier.size(14.dp))
-                }
-            }
-        }
-
-        Spacer(Modifier.height(o.space(2)))
-        OnixText("Portada", size = o.text(12), color = p.textSecondary, align = TextAlign.Start, modifier = Modifier.fillMaxWidth())
-        Spacer(Modifier.height(8.dp))
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            val vista = rememberPortadaDePlaylist(portada)
-            Box(
-                Modifier
-                    .size(56.dp)
-                    .clip(RoundedCornerShape(o.coverRadius + 2.dp))
-                    .background(color?.toColor() ?: p.background)
-                    .border(1.dp, p.border, RoundedCornerShape(o.coverRadius + 2.dp)),
-                contentAlignment = Alignment.Center,
+    OnixSheet(::cancelar) {
+        Column(Modifier.fillMaxHeight(0.92f).verticalScroll(rememberScrollState()).padding(horizontal = 8.dp)) {
+            OnixText(if (original == null) "Nueva playlist" else "Editar playlist", size = o.text(20), color = p.textPrimary,
+                weight = FontWeight.ExtraBold, align = TextAlign.Start, modifier = Modifier.fillMaxWidth())
+            Spacer(Modifier.height(16.dp))
+            // Vista previa: su luz con el tono, portada, nombre y los dos botones como se van a ver.
+            val tonoAnimado by androidx.compose.animation.animateColorAsState(tono, tween(400), label = "tonoVista")
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+                    .drawBehind {
+                        drawRect(e.fondo)
+                        drawRect(Brush.radialGradient(listOf(tonoAnimado, e.fondo), center = Offset.Zero, radius = size.width * 1.1f))
+                    }
+                    .padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (vista != null) {
-                    Image(vista, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                } else {
-                    OnixText("Mosaico", size = o.text(10), color = p.textSecondary)
+                PortadaDePlaylistAdentro(vista, canciones, 88.dp, Modifier.size(88.dp).shadow(12.dp, RoundedCornerShape(10.dp)).clip(RoundedCornerShape(10.dp)), elegida = elegida)
+                Spacer(Modifier.width(16.dp))
+                Column(Modifier.weight(1f)) {
+                    OnixText(nombre.ifBlank { "Sin nombre" }, size = o.text(20), color = e.texto, weight = FontWeight.ExtraBold,
+                        maxLines = 2, numerosFijos = false, align = TextAlign.Start, modifier = Modifier.fillMaxWidth())
+                    Spacer(Modifier.height(4.dp))
+                    val autor = original?.creador ?: perfil.nombre.ifBlank { "Tú" }
+                    OnixText("$autor · ${cuantas(canciones.size)}", size = o.text(12), color = e.tenue, maxLines = 1,
+                        numerosFijos = false, align = TextAlign.Start, modifier = Modifier.fillMaxWidth())
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Box(Modifier.size(32.dp).clip(CircleShape).background(e.texto), contentAlignment = Alignment.Center) {
+                            Icon(Icons.Filled.PlayArrow, null, tint = e.fondo, modifier = Modifier.size(18.dp))
+                        }
+                        Box(Modifier.size(32.dp).clip(CircleShape).background(tonoAnimado), contentAlignment = Alignment.Center) {
+                            Icon(Icons.Filled.Shuffle, null, tint = e.texto, modifier = Modifier.size(16.dp))
+                        }
+                    }
                 }
             }
-            Spacer(Modifier.width(o.space(2)))
-            Column(Modifier.weight(1f)) {
-                OnixText(
-                    "Elegir imagen",
-                    size = o.text(14),
-                    color = p.textPrimary,
-                    weight = FontWeight.Medium,
-                    align = TextAlign.Start,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickableSinOnda {
-                            elegirImagen.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+
+            EtiquetaEditor("Nombre")
+            OnixField(nombre, { nombre = it.tomar(60) }, "Nombre")
+
+            EtiquetaEditor("Portada")
+            val opciones = listOf(
+                "Primera canción" to PortadaElegida.Primera,
+                "Una de sus canciones" to ((elegida as? PortadaElegida.DeCancion) ?: PortadaElegida.DeCancion(canciones.getOrNull(1)?.id ?: canciones.firstOrNull()?.id ?: 0L)),
+                "De tu galería" to (imagenGaleria?.let { PortadaElegida.Imagen(it) }),
+                "Mosaico" to PortadaElegida.Mosaico,
+            )
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                opciones.forEach { (texto, opcion) ->
+                    val si = when (opcion) {
+                        null -> false
+                        is PortadaElegida.DeCancion -> elegida is PortadaElegida.DeCancion
+                        is PortadaElegida.Imagen -> elegida is PortadaElegida.Imagen
+                        else -> elegida == opcion
+                    }
+                    Column(
+                        Modifier.weight(1f).clickableSinOnda {
+                            if (opcion == null || (opcion is PortadaElegida.Imagen && si)) {
+                                elegirImagen.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                            } else elegida = opcion
+                        },
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        val forma = RoundedCornerShape(10.dp)
+                        Box(
+                            Modifier.fillMaxWidth().aspectRatio(1f).clip(forma)
+                                .border(if (si) 2.dp else 1.dp, if (si) e.texto else e.linea, forma),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (opcion == null) {
+                                Box(Modifier.fillMaxSize().background(e.tarjeta), contentAlignment = Alignment.Center) {
+                                    Icon(Icons.Outlined.Image, null, tint = e.tenue, modifier = Modifier.size(24.dp))
+                                }
+                            } else PortadaDePlaylistAdentro(vista, canciones, 72.dp, Modifier.fillMaxSize().padding(if (si) 2.dp else 1.dp).clip(RoundedCornerShape(8.dp)), elegida = opcion)
                         }
-                        .padding(vertical = 8.dp),
-                )
-                if (portada != null) {
-                    OnixText(
-                        "Usar mosaico de portadas",
-                        size = o.text(14),
-                        color = p.textSecondary,
-                        align = TextAlign.Start,
-                        modifier = Modifier.fillMaxWidth().clickableSinOnda { portada = null }.padding(vertical = 8.dp),
+                        Spacer(Modifier.height(6.dp))
+                        OnixText(texto, size = o.text(11), color = if (si) e.texto else e.tenue, weight = if (si) FontWeight.SemiBold else FontWeight.Medium,
+                            maxLines = 2, numerosFijos = false)
+                    }
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+            OnixText("Hechas por Foster", size = o.text(12), color = e.tenue, weight = FontWeight.SemiBold,
+                align = TextAlign.Start, modifier = Modifier.fillMaxWidth())
+            Spacer(Modifier.height(8.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                EstiloPortada.entries.forEach { estilo ->
+                    val opcion = PortadaElegida.Estilo(estilo)
+                    val si = elegida == opcion
+                    Column(Modifier.weight(1f).clickableSinOnda { elegida = opcion }, horizontalAlignment = Alignment.CenterHorizontally) {
+                        val forma = RoundedCornerShape(10.dp)
+                        Box(
+                            Modifier.fillMaxWidth().aspectRatio(1f).clip(forma)
+                                .border(if (si) 2.dp else 1.dp, if (si) e.texto else e.linea, forma),
+                        ) {
+                            PortadaDePlaylistAdentro(vista, canciones, 72.dp, Modifier.fillMaxSize().padding(if (si) 2.dp else 1.dp).clip(RoundedCornerShape(8.dp)), elegida = opcion)
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        OnixText(estilo.nombre, size = o.text(11), color = if (si) e.texto else e.tenue, weight = if (si) FontWeight.SemiBold else FontWeight.Medium,
+                            maxLines = 2, numerosFijos = false)
+                    }
+                }
+            }
+            val explicacion = when ((elegida as? PortadaElegida.Estilo)?.estilo) {
+                EstiloPortada.RECORTE -> "El nombre en grande; la portada de la primera canción se ve a través de las letras."
+                EstiloPortada.VINILO -> "La primera canción de funda y la segunda en la etiqueta del disco."
+                EstiloPortada.HUELLA -> "Una barra por canción, más alta mientras más la pones. Cambia sola con el tiempo."
+                EstiloPortada.SELLO -> "La portada de la primera canción como estampilla, con el nombre debajo."
+                null -> null
+            }
+            if (explicacion != null) {
+                Spacer(Modifier.height(8.dp))
+                OnixText(explicacion, size = o.text(12), color = e.tenue, align = TextAlign.Start, maxLines = 3,
+                    modifier = Modifier.fillMaxWidth())
+            }
+            if (elegida is PortadaElegida.Imagen) {
+                Spacer(Modifier.height(8.dp))
+                OnixText("Toca otra vez \"De tu galería\" para elegir otra imagen.", size = o.text(12), color = e.tenue,
+                    align = TextAlign.Start, modifier = Modifier.fillMaxWidth())
+            }
+            val cancionElegida = elegida as? PortadaElegida.DeCancion
+            if (cancionElegida != null && canciones.isNotEmpty()) {
+                Spacer(Modifier.height(12.dp))
+                androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(canciones.size, key = { canciones[it].id }) { i ->
+                        val s = canciones[i]
+                        val si = s.id == cancionElegida.id
+                        Box(
+                            Modifier.size(56.dp).clip(RoundedCornerShape(8.dp))
+                                .border(if (si) 2.dp else 0.dp, if (si) e.texto else Color.Transparent, RoundedCornerShape(8.dp))
+                                .clickableSinOnda { elegida = PortadaElegida.DeCancion(s.id) }
+                                .padding(if (si) 3.dp else 0.dp).clip(RoundedCornerShape(6.dp)).background(e.linea),
+                        ) { ImagenSuave(rememberArtwork(s.uri, 56.dp), Modifier.fillMaxSize(), s.title) }
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                OnixText("Elige cuál de sus canciones hace de portada.", size = o.text(12), color = e.tenue,
+                    align = TextAlign.Start, modifier = Modifier.fillMaxWidth())
+            }
+
+            EtiquetaEditor("Tono")
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                val auto = color == null
+                Box(
+                    Modifier.height(32.dp).clip(RoundedCornerShape(16.dp))
+                        .background(if (auto) e.texto else e.tarjeta).clickableSinOnda { color = null }.padding(horizontal = 12.dp),
+                    contentAlignment = Alignment.Center,
+                ) { OnixText("Auto", size = o.text(13), color = if (auto) e.fondo else e.tenue, weight = FontWeight.SemiBold) }
+                // Un tono viejo (de antes de esta lista) también se ve elegido como uno más.
+                val lista = tonosDePlaylist.map { it.first }.let { l -> color?.takeIf { it !in l }?.let { listOf(it) + l.dropLast(1) } ?: l }
+                lista.forEach { hex ->
+                    val si = color == hex
+                    Box(
+                        Modifier.size(28.dp).border(if (si) 2.dp else 0.dp, if (si) e.texto else Color.Transparent, CircleShape)
+                            .padding(if (si) 3.dp else 0.dp).clip(CircleShape).background(hex.toColor() ?: e.linea)
+                            .clickableSinOnda { color = hex }
+                            .semantics { contentDescription = tonosDePlaylist.firstOrNull { it.first == hex }?.second ?: "Tono" },
                     )
                 }
             }
-        }
+            Spacer(Modifier.height(8.dp))
+            OnixText("Pinta la luz de la playlist, la ruleta y la barra de arriba al bajar. Automático lo saca de la portada.",
+                size = o.text(12), color = e.tenue, align = TextAlign.Start, maxLines = 3, modifier = Modifier.fillMaxWidth())
 
-        Spacer(Modifier.height(o.space(3)))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(o.space(1))) {
-            BotonDialogo("Cancelar", principal = false, modifier = Modifier.weight(1f), onClick = ::cancelar)
-            BotonDialogo("Guardar", principal = true, modifier = Modifier.weight(1f)) {
-                val limpio = nombre.trim()
-                if (limpio.isEmpty()) return@BotonDialogo
-                // Se borran las imágenes que ya no se usan (la vieja y las que se probaron).
-                (temporales + listOfNotNull(original?.portada)).filter { it != portada }
-                    .forEach { PortadasDePlaylist.borrar(context, it) }
-                onSave(limpio, descripcion.trim(), color, portada)
+            SeccionPorDentro(
+                dentro,
+                fondo = (original ?: Playlist(id = id, nombre = "")).copy(color = color, dentro = dentro).fondoE,
+                onCambiar = { dentro = it },
+                onAgregarFoto = { elegirFotos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                onQuitarFoto = { n -> dentro = dentro.copy(fotos = dentro.fotos - n) },
+            )
+
+            EtiquetaEditor("Descripción")
+            OnixField(descripcion, { descripcion = it.tomar(200) }, "Opcional", unaLinea = false)
+
+            Spacer(Modifier.height(24.dp))
+            Interruptor("Fijar en la Biblioteca", "Siempre arriba, junto a Favoritas", fijada) { fijada = it }
+
+            Spacer(Modifier.height(24.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                BotonDialogo("Cancelar", principal = false, modifier = Modifier.weight(1f), onClick = ::cancelar)
+                BotonDialogo("Guardar", principal = true, modifier = Modifier.weight(1f)) {
+                    val limpio = nombre.trim()
+                    if (limpio.isEmpty()) return@BotonDialogo
+                    val guardada = elegida.guardada
+                    // Se borran las imágenes que ya no se usan (las viejas y las que se probaron).
+                    val enUso = setOfNotNull(guardada) + dentro.fotos
+                    (temporales + original?.imagenesPropias.orEmpty()).filter { it !in enUso }
+                        .forEach { PortadasDePlaylist.borrar(context, it) }
+                    // Sin tocar "Por dentro" en una que nunca lo tuvo, se queda sin guardar (= lo de siempre).
+                    val dentroGuardado = dentro.takeUnless { it == DentroPlaylist() && original?.dentro == null }
+                    onSave(limpio, descripcion.trim(), color, guardada, dentroGuardado, fijada)
+                }
             }
+            Spacer(Modifier.height(16.dp))
         }
     }
 }
 
 @Composable
+internal fun EtiquetaEditor(texto: String) {
+    Spacer(Modifier.height(24.dp))
+    OnixText(texto.uppercase(), size = Onix.current.text(11), color = Onix.inicio.tenue, weight = FontWeight.SemiBold,
+        align = TextAlign.Start, letterSpacing = 0.9.sp, modifier = Modifier.fillMaxWidth())
+    Spacer(Modifier.height(8.dp))
+}
+
+/**
+ * El tono de una playlist: el que elegiste o, en automático, el color de su portada apagado (sin gritar sobre el
+ * carbón, como la luz del Inicio). Mientras se lee la portada, la línea de siempre.
+ */
+@Composable
+internal fun rememberTonoDePlaylist(playlist: Playlist, canciones: List<Song>): Color {
+    val elegida = playlist.portadaElegida
+    val propia = rememberPortadaDePlaylist((elegida as? PortadaElegida.Imagen)?.nombre)
+    val cancion = remember(elegida, canciones) {
+        (elegida as? PortadaElegida.DeCancion)?.let { e -> canciones.firstOrNull { it.id == e.id } } ?: canciones.firstOrNull()
+    }
+    val art = rememberArtwork(if (propia == null) cancion?.uri else null, 48.dp)
+    val img = propia ?: art
+    val auto by produceState<Color?>(null, img) {
+        value = img?.let { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { colorDominante(it) } }?.let(::tonoApagado)
+    }
+    return playlist.color?.toColor() ?: auto ?: Onix.inicio.linea
+}
+
+/** Un color de portada vuelto tono: su matiz, saturación tope 55 % y claridad fija (como el tono que eliges). */
+internal fun tonoApagado(c: Color): Color {
+    val hsl = FloatArray(3)
+    androidx.core.graphics.ColorUtils.RGBToHSL((c.red * 255).toInt(), (c.green * 255).toInt(), (c.blue * 255).toInt(), hsl)
+    return Color.hsl(hsl[0], (hsl[1] * 1.2f).coerceAtMost(0.55f), 0.34f)
+}
+
+@Composable
 fun BorrarPlaylistDialog(playlist: Playlist, onConfirm: () -> Unit, onDismiss: () -> Unit) {
-    val o = Onix.current
+    val o = Onix.hoja
     val p = o.palette
     OnixDialog(onDismiss) {
         OnixText("¿Eliminar la playlist?", size = o.text(18), color = p.textPrimary, weight = FontWeight.SemiBold, align = TextAlign.Start, modifier = Modifier.fillMaxWidth())
@@ -1625,7 +2168,7 @@ fun SongPickerSheet(
     onAdd: (List<Long>) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val o = Onix.current
+    val o = Onix.hoja
     val p = o.palette
     var consulta by remember { mutableStateOf("") }
     var elegidas by remember { mutableStateOf(listOf<Long>()) }
@@ -1678,7 +2221,7 @@ fun SongPickerSheet(
 /** Elegir el orden de la biblioteca. */
 @Composable
 fun OrdenSheet(actual: dev.moros.onix.data.Orden, onPick: (dev.moros.onix.data.Orden) -> Unit, onDismiss: () -> Unit) {
-    val o = Onix.current
+    val o = Onix.hoja
     val p = o.palette
     OnixSheet(onDismiss) {
         TituloSeccion("ORDENAR POR")
@@ -1727,7 +2270,7 @@ fun Avatar(perfil: Perfil, lado: Dp) {
 /** Canciones de la carpeta que quitaste de una playlist vinculada; se pueden regresar. */
 @Composable
 fun QuitadasSheet(playlist: Playlist, canciones: List<Song>, onRegresar: (Song) -> Unit, onDismiss: () -> Unit) {
-    val o = Onix.current
+    val o = Onix.hoja
     val p = o.palette
     OnixSheet(onDismiss) {
         TituloSeccion("QUITADAS DE ${playlist.nombre.uppercase()}")
@@ -1772,7 +2315,7 @@ fun GuardarMixSheet(
     /** Es una playlist o álbum de YouTube (cambian los textos). */
     deYoutube: Boolean = false,
 ) {
-    val o = Onix.current
+    val o = Onix.hoja
     val p = o.palette
     OnixSheet(onDismiss) {
         TituloSeccion("GUARDAR «${nombre.uppercase()}»")
@@ -1794,69 +2337,3 @@ fun GuardarMixSheet(
 }
 
 
-/** Canciones que combinan con la playlist (de lo que ya trajo internet); se agregan con un toque y se pueden refrescar. */
-@Composable
-private fun SugerenciasPlaylist(
-    playlistId: String,
-    canciones: List<Song>,
-    onProbar: ((dev.moros.onix.data.Recomendacion) -> Unit)?,
-    onAgregar: (dev.moros.onix.data.Recomendacion) -> Unit,
-) {
-    val o = Onix.current
-    val p = o.palette
-    val filas = dev.moros.onix.data.Recomendaciones.enMemoria
-    var vuelta by remember(playlistId) { mutableStateOf(0) }
-    var agregadas by remember(playlistId) { mutableStateOf(emptySet<String>()) }
-    val yaEsta = remember(canciones) { canciones.map { dev.moros.onix.data.normalTexto(it.title) + "|" + dev.moros.onix.data.normalTexto(dev.moros.onix.data.artistaPrincipal(it.artist)) }.toSet() }
-    val pool = remember(filas, yaEsta, playlistId) {
-        (filas ?: emptyList()).flatMap { it.canciones }.filter { it.ytId != null }
-            .distinctBy { it.clave }
-            .filter { (dev.moros.onix.data.normalTexto(it.titulo) + "|" + dev.moros.onix.data.normalTexto(dev.moros.onix.data.artistaPrincipal(it.artista))) !in yaEsta }
-            .shuffled(java.util.Random(playlistId.hashCode().toLong()))
-    }
-    if (filas == null || pool.size < 2) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 24.dp)) {
-            OnixText("SUGERENCIAS", size = o.text(12), color = p.textSecondary, weight = FontWeight.Bold, align = TextAlign.Start, modifier = Modifier.fillMaxWidth())
-            OnixText("Aún no hay sugerencias. Aparecen cuando Foster trae recomendaciones de internet.", size = o.text(13), color = p.textSecondary, align = TextAlign.Start, modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
-        }
-        return
-    }
-    val visibles = remember(pool, vuelta, agregadas) {
-        val sin = pool.filter { it.clave !in agregadas }
-        if (sin.isEmpty()) emptyList() else List(minOf(4, sin.size)) { i -> sin[(vuelta * 4 + i) % sin.size] }
-    }
-    Column(Modifier.fillMaxWidth().padding(top = 24.dp)) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                OnixText("SUGERENCIAS", size = o.text(12), color = p.textSecondary, weight = FontWeight.Bold, align = TextAlign.Start, modifier = Modifier.fillMaxWidth())
-                OnixText("Canciones que combinan con esta playlist.", size = o.text(13), color = p.textSecondary, align = TextAlign.Start, modifier = Modifier.fillMaxWidth())
-            }
-            ControlSlot(size = 40, onClick = { vuelta++ }) {
-                Icon(Icons.Filled.Refresh, "Actualizar sugerencias", tint = p.textSecondary, modifier = Modifier.size(20.dp))
-            }
-        }
-        Spacer(Modifier.height(8.dp))
-        visibles.forEach { r ->
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(64.dp)
-                    .then(if (onProbar != null) Modifier.clickableSinOnda { onProbar(r) } else Modifier),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                val img = dev.moros.onix.data.rememberImagenRemota(r.portada)
-                Box(Modifier.size(48.dp).clip(RoundedCornerShape(8.dp)).background(p.border)) { ImagenSuave(img, Modifier.fillMaxSize(), r.titulo) }
-                Spacer(Modifier.width(16.dp))
-                Column(Modifier.weight(1f)) {
-                    OnixText(r.titulo, size = o.text(15), color = p.textPrimary, weight = FontWeight.SemiBold, align = TextAlign.Start, modifier = Modifier.fillMaxWidth())
-                    OnixText(r.artista, size = o.text(13), color = p.textSecondary, align = TextAlign.Start, modifier = Modifier.fillMaxWidth())
-                }
-                Spacer(Modifier.width(8.dp))
-                Box(
-                    Modifier.height(32.dp).border(1.dp, p.borderStrong, RoundedCornerShape(10.dp))
-                        .clickableSinOnda { onAgregar(r); agregadas = agregadas + r.clave }
-                        .padding(horizontal = 12.dp),
-                    contentAlignment = Alignment.Center,
-                ) { OnixText("+ Agregar", size = o.text(13), color = p.textPrimary, weight = FontWeight.Bold) }
-            }
-        }
-    }
-}

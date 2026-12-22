@@ -50,12 +50,18 @@ import kotlin.math.roundToInt
  */
 @Composable
 fun EcualizadorSheet(onDismiss: () -> Unit) {
-    val o = Onix.current
+    val o = Onix.hoja
     val p = o.palette
     val context = LocalContext.current
     remember { Ecualizador.cargar(context) }
     val a by Ecualizador.ajustes.collectAsState()
-    val bandas by Ecualizador.bandas.collectAsState()
+    val celular by Ecualizador.bandas.collectAsState()
+    val bandas = if (a.foster) Ecualizador.FOSTER else celular
+    var estudio by rememberSaveable { mutableStateOf(false) }
+    if (estudio && a.foster) {
+        EstudioAudio(a) { estudio = false }
+        return
+    }
     var avanzado by rememberSaveable { mutableStateOf(false) }
     var nombrando by remember { mutableStateOf<String?>(null) }
     val niveles = Ecualizador.nivelesActuales(a, bandas)
@@ -69,11 +75,42 @@ fun EcualizadorSheet(onDismiss: () -> Unit) {
             Box(Modifier.padding(horizontal = 8.dp)) {
                 Opciones(listOf(true to "Encendido", false to "Apagado"), a.activo) { v -> Ecualizador.cambiar(context) { it.copy(activo = v) } }
             }
+            TituloSeccion("MOTOR DE AUDIO")
+            Column(Modifier.padding(horizontal = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Opciones(listOf(false to "Android", true to "Foster Audio"), a.foster) { v ->
+                    Ecualizador.cambiar(context) { Ecualizador.elegirMotor(it, v, celular) }
+                }
+                OnixText(
+                    if (a.foster) "Foster Audio · Ecualizador y limitador de picos para mono y estéreo PCM de 16 bits. En otros formatos se conserva el audio original."
+                    else "Android · Las bandas y los graves dependen de tu dispositivo.",
+                    size = o.text(13), color = p.textSecondary, maxLines = 5, align = TextAlign.Start,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            // No depende del motor ni del ecualizador: por eso está aquí afuera.
+            TituloSeccion("VOLUMEN PAREJO")
+            Column(Modifier.padding(horizontal = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Opciones(listOf(true to "Activado", false to "Desactivado"), a.volumenParejo) { v ->
+                    Ecualizador.cambiar(context) { it.copy(volumenParejo = v) }
+                }
+                OnixText("Todas las canciones suenan al mismo volumen, vengan de tus archivos o de internet.",
+                    size = o.text(13), color = p.textSecondary, maxLines = 3, align = TextAlign.Start,
+                    modifier = Modifier.fillMaxWidth())
+            }
+            if (a.foster) {
+                Accion("Abrir estudio de Foster Audio") { estudio = true }
+                if (a.avanzada != null) {
+                    val modo = a.avanzada?.modo ?: 0
+                    OnixText(if (modo == 0) "Paramétrico" else "Gráfico · $modo bandas",
+                        size = o.text(14), color = p.textPrimary, modifier = Modifier.fillMaxWidth().padding(8.dp))
+                    return@Column
+                }
+            }
             Spacer(Modifier.height(16.dp))
             Column(Modifier.padding(horizontal = 8.dp).alpha(if (a.activo) 1f else 0.5f)) {
                 // Presets, de 3 en 3.
                 val nombres = (Ecualizador.PRESETS + a.propios).map { it.nombre } +
-                    if (a.preset == Ecualizador.TUYO || a.tuyo.isNotEmpty()) listOf(Ecualizador.TUYO) else emptyList()
+                    if (a.preset == Ecualizador.TUYO || (if (a.foster) a.tuyoFoster else a.tuyo).isNotEmpty()) listOf(Ecualizador.TUYO) else emptyList()
                 nombres.chunked(3).forEach { fila ->
                     Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         fila.forEach { n ->
@@ -82,6 +119,28 @@ fun EcualizadorSheet(onDismiss: () -> Unit) {
                             }
                         }
                         repeat(3 - fila.size) { Spacer(Modifier.weight(1f)) }
+                    }
+                }
+
+                if (a.foster) {
+                    Spacer(Modifier.height(8.dp))
+                    val porcentaje = (a.amplitud * 100).roundToInt()
+                    val etiqueta = when (porcentaje) {
+                        0 -> "Mono"
+                        100 -> "Estéreo original"
+                        else -> "$porcentaje %"
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        OnixText("Amplitud estéreo", size = o.text(14), color = p.textPrimary, align = TextAlign.Start, modifier = Modifier.weight(1f))
+                        OnixText(etiqueta, size = o.text(13), color = p.textSecondary, modifier = Modifier.clickableSinOnda { cambiar { it.copy(amplitud = 1f) } })
+                    }
+                    BarraHorizontal(a.amplitud, 0f, 2f, desdeCentro = true) { v, soltar ->
+                        cambiar(soltar) { it.copy(amplitud = if (kotlin.math.abs(v - 1f) < 0.04f) 1f else v) }
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        OnixText("Mono", size = o.text(12), color = p.textSecondary)
+                        OnixText("100 %", size = o.text(12), color = p.textSecondary)
+                        OnixText("Amplio", size = o.text(12), color = p.textSecondary)
                     }
                 }
 
@@ -96,7 +155,18 @@ fun EcualizadorSheet(onDismiss: () -> Unit) {
 
                 if (avanzado) {
                     Spacer(Modifier.height(8.dp))
-                    // Las bandas del celular: barras verticales, del grave (izquierda) al agudo (derecha).
+                    if (a.foster) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            OnixText("Preamplificación", size = o.text(14), color = p.textPrimary, align = TextAlign.Start, modifier = Modifier.weight(1f))
+                            OnixText("${signo(a.previoDb)} dB", size = o.text(13), color = p.textSecondary, modifier = Modifier.clickableSinOnda { cambiar { it.copy(previoDb = 0f) } })
+                        }
+                        BarraHorizontal(a.previoDb, -12f, 0f, desdeCentro = false) { v, soltar ->
+                            cambiar(soltar) { it.copy(previoDb = (v * 2).roundToInt() / 2f) }
+                        }
+                        OnixText("Bájala para dejar margen al realzar las bandas.", size = o.text(12), color = p.textSecondary, maxLines = 2)
+                        Spacer(Modifier.height(16.dp))
+                    }
+                    // Las bandas del motor: barras verticales, del grave (izquierda) al agudo (derecha).
                     Row(Modifier.fillMaxWidth()) {
                         bandas.frecuenciasHz.forEachIndexed { i, hz ->
                             val db = niveles.getOrElse(i) { 0f }
@@ -107,7 +177,10 @@ fun EcualizadorSheet(onDismiss: () -> Unit) {
                                     valor = db, min = bandas.minDb, max = bandas.maxDb,
                                     alCambiar = { nuevo, soltar ->
                                         val curva = niveles.toMutableList().also { it[i] = (nuevo * 2).roundToInt() / 2f }
-                                        cambiar(guardar = soltar) { it.copy(preset = Ecualizador.TUYO, tuyo = curva) }
+                                        cambiar(guardar = soltar) {
+                                            if (it.foster) it.copy(preset = Ecualizador.TUYO, tuyoFoster = curva)
+                                            else it.copy(preset = Ecualizador.TUYO, tuyo = curva)
+                                        }
                                     },
                                 )
                                 Spacer(Modifier.height(8.dp))
@@ -118,12 +191,13 @@ fun EcualizadorSheet(onDismiss: () -> Unit) {
 
                     Spacer(Modifier.height(24.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        OnixText("Refuerzo de graves", size = o.text(14), color = p.textPrimary, align = TextAlign.Start, modifier = Modifier.weight(1f))
+                        OnixText(if (a.foster) "Graves adaptativos" else "Refuerzo de graves", size = o.text(14), color = p.textPrimary, align = TextAlign.Start, modifier = Modifier.weight(1f))
                         OnixText("${(a.graves * 100).roundToInt()} %", size = o.text(13), color = p.textSecondary)
                     }
                     Spacer(Modifier.height(8.dp))
                     BarraHorizontal(a.graves, 0f, 1f, desdeCentro = false) { v, soltar -> cambiar(soltar) { it.copy(graves = v) } }
 
+                    if (a.foster) OnixText("El refuerzo disminuye cuando los graves ya son intensos.", size = o.text(12), color = p.textSecondary, maxLines = 2)
                     Spacer(Modifier.height(24.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         OnixText("Balance", size = o.text(14), color = p.textPrimary, align = TextAlign.Start, modifier = Modifier.weight(1f))
@@ -150,7 +224,7 @@ fun EcualizadorSheet(onDismiss: () -> Unit) {
                     Spacer(Modifier.height(16.dp))
                     val nombre = nombrando
                     if (nombre == null) {
-                        Accion("Guardar como preset") { nombrando = "" }
+                        Accion(if (a.foster) "Guardar curva como preset" else "Guardar como preset") { nombrando = "" }
                     } else {
                         OnixField(nombre, { nombrando = it.take(16) }, "Nombre del preset")
                         Spacer(Modifier.height(8.dp))
@@ -173,7 +247,7 @@ fun EcualizadorSheet(onDismiss: () -> Unit) {
                         }
                     }
                     Accion("Restablecer todo") {
-                        Ecualizador.cambiar(context) { it.copy(preset = "Normal", tuyo = emptyList(), graves = 0f, balance = 0f) }
+                        Ecualizador.cambiar(context) { it.copy(preset = "Normal", tuyo = emptyList(), tuyoFoster = emptyList(), graves = 0f, balance = 0f, previoDb = 0f, amplitud = 1f, compensar = true) }
                     }
                 }
             }
@@ -190,7 +264,7 @@ private fun signo(db: Float): String {
 
 /** Una barra vertical de banda: línea fina, el tramo desde 0 dB en gris claro y la perilla. */
 @Composable
-private fun BarraVertical(valor: Float, min: Float, max: Float, alCambiar: (Float, Boolean) -> Unit) {
+internal fun BarraVertical(valor: Float, min: Float, max: Float, alCambiar: (Float, Boolean) -> Unit) {
     val p = Onix.current.palette
     val cambio by rememberUpdatedState(alCambiar)
     val rango by rememberUpdatedState(min to max)
@@ -280,5 +354,10 @@ private fun BarraHorizontal(valor: Float, min: Float, max: Float, desdeCentro: B
 /** Para el ⋮ del reproductor: "Ecualizador · Graves" o "· Apagado". */
 fun textoEcualizador(): String {
     val a = Ecualizador.ajustes.value
-    return if (a.activo) "Ecualizador · ${a.preset}" else "Ecualizador · Apagado"
+    return when {
+        !a.activo -> "Ecualizador · Apagado"
+        a.foster && a.avanzada != null -> if (a.avanzada.modo == 0) "Foster Audio · Paramétrico" else "Foster Audio · ${a.avanzada.modo} bandas"
+        a.foster -> "Foster Audio · ${a.preset}"
+        else -> "Ecualizador · ${a.preset}"
+    }
 }

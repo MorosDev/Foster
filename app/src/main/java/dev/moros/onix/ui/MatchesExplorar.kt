@@ -25,8 +25,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import dev.moros.onix.data.Categorias
 import dev.moros.onix.data.EtiquetasMb
 import dev.moros.onix.data.FilaDescubrir
@@ -175,7 +173,7 @@ internal fun MatchesExplorar(
         }
     }
     if (!abierta) { panelDestino(); return }
-    Dialog(onDismissRequest = ::cerrar, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+    DialogoMatches(::cerrar) { barras ->
         val muestra = rememberMuestraMatch()
         DisposableEffect(c?.clave) { onDispose { muestra.detener() } }
         fun escuchar(repetir: Boolean = false) {
@@ -199,7 +197,7 @@ internal fun MatchesExplorar(
             }
         }
         PantallaMatches(c, indice + 1, ronda.size, historial.size, filtro, genero, motivo,
-            activo.nombre, activo.icono, muestra, ::cerrar, { panel = it },
+            activo.nombre, activo.icono, muestra, ::cerrar, { panel = it }, barras = barras,
             paraTi = { if (filtro.isNotBlank() || c == null) iniciar(sugeridas) },
             otraRonda = { iniciar(fuente, filtro, genero) },
             atras = if (!regresar || indice < 1) null else ({

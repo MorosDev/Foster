@@ -42,7 +42,7 @@ object InnerTube {
     const val SOLO_PLAYLISTS = "Eg-KAQwIABAAGAAgACgBMABqChAEEAUQAxAKEAk="
     const val SOLO_ARTISTAS = "Eg-KAQwIABAAGAAgASgAMABqChAEEAUQAxAKEAk="
 
-    private fun llamar(endpoint: String, que: String, pais: String = "MX", cuerpo: JsonObjectBuilder.() -> Unit): JsonObject? = try {
+    private fun llamar(endpoint: String, que: String, pais: String = "MX", extra: String = "", cuerpo: JsonObjectBuilder.() -> Unit): JsonObject? = try {
         NewPipeYt.asegurarInicio()
         val version = YoutubeParsingHelper.getYoutubeMusicClientVersion()
         val datos = buildJsonObject {
@@ -59,7 +59,7 @@ object InnerTube {
             cuerpo()
         }
         val r = NewPipe.getDownloader().postWithContentTypeJson(
-            "$BASE$endpoint?prettyPrint=false", YoutubeParsingHelper.getYoutubeMusicHeaders(), datos.toString().toByteArray(),
+            "$BASE$endpoint?prettyPrint=false$extra", YoutubeParsingHelper.getYoutubeMusicHeaders(), datos.toString().toByteArray(),
         )
         if (r.responseCode() !in 200..299) {
             EstadoFuentes.mal(EstadoFuentes.Fuente.INNERTUBE, "$que: HTTP ${r.responseCode()}")
@@ -117,6 +117,9 @@ object InnerTube {
             .maxByOrNull { (it.str("width")?.toIntOrNull() ?: 0) }?.str("url")
 
     private val TAMANO = Regex("=w\\d+-h\\d+")
+    // Los parámetros de tamaño al final de la dirección ("=s120", "=w60-h60-l90-rj"…). Pegarle otro "=w800" a una que
+    // ya traía "=s120" la rompe (sale cuadro negro en las playlists).
+    private val PARAMETROS = Regex("=(?:w\\d+-h\\d+|s\\d+)[^/=]*$")
 
     /**
      * Portada lista para Foster: las de YouTube Music (lh3.googleusercontent.com) son la portada CUADRADA del álbum y
@@ -127,7 +130,11 @@ object InnerTube {
     private fun portadaNormal(url: String?, vid: String?): String? = when {
         url == null -> vid?.let { "https://i.ytimg.com/vi/$it/maxresdefault.jpg" }
         url.contains("googleusercontent.com") || url.contains("ggpht.com") ->
-            if (TAMANO.containsMatchIn(url)) url.replace(TAMANO, "=w800-h800") else "$url=w800-h800-l90-rj"
+            when {
+                PARAMETROS.containsMatchIn(url) -> url.replace(PARAMETROS, "=w800-h800-l90-rj")
+                TAMANO.containsMatchIn(url) -> url.replace(TAMANO, "=w800-h800")
+                else -> "$url=w800-h800-l90-rj"
+            }
         else -> vid?.let { "https://i.ytimg.com/vi/$it/maxresdefault.jpg" } ?: url
     }
 
@@ -212,6 +219,57 @@ object InnerTube {
             put("params", filtro)
         }?.let { cancionesDe(it).take(cuantas) }
 
+    // Cada llamada lee solo una respuesta. La vista decide cuándo mostrar el resto o pedir otra.
+    internal fun paginaBusqueda(texto: String, grupo: GrupoBusqueda, paso: PasoBusqueda = PasoBusqueda()): ResultadosBusqueda? =
+        seguro("página de búsqueda") {
+            if (grupo == GrupoBusqueda.OTROS) {
+                val pag = buscarYoutubeCrudo(texto, paso.token) ?: return@seguro null
+                return@seguro pag.copy(otros = pag.otros.filter { it.duracion <= 30 * 60 })
+            }
+            val token = paso.token
+            val r = when {
+                token == null -> llamar("search", "buscar en ${grupo.titulo}") {
+                    put("query", texto)
+                    put("params", when (grupo) {
+                        GrupoBusqueda.CANCIONES -> SOLO_CANCIONES
+                        GrupoBusqueda.VIDEOS -> SOLO_VIDEOS
+                        GrupoBusqueda.ARTISTAS -> SOLO_ARTISTAS
+                        GrupoBusqueda.ALBUMES -> "Eg-KAQwIABAAGAEgACgAMABqChAEEAUQAxAKEAk="
+                        GrupoBusqueda.LISTAS -> SOLO_PLAYLISTS
+                        GrupoBusqueda.OTROS -> error("Fuente distinta")
+                    })
+                }
+                paso.enUrl -> {
+                    val t = java.net.URLEncoder.encode(token, "UTF-8")
+                    llamar("search", "continuación", extra = "&ctoken=$t&continuation=$t&type=next") {}
+                }
+                else -> llamar("search", "continuación") { put("continuation", token) }
+            } ?: return@seguro null
+            leerPaginaBusqueda(r, grupo)
+        }
+
+    internal fun leerPaginaBusqueda(r: JsonObject, grupo: GrupoBusqueda): ResultadosBusqueda {
+        val paginas = siguientePagina(r)?.let { (token, enUrl) ->
+            mapOf(grupo to PasoBusqueda(token, enUrl))
+        }.orEmpty()
+        return when (grupo) {
+            GrupoBusqueda.CANCIONES -> ResultadosBusqueda(canciones = cancionesDe(r), paginas = paginas)
+            GrupoBusqueda.VIDEOS -> ResultadosBusqueda(videos = cancionesDe(r), paginas = paginas)
+            GrupoBusqueda.ARTISTAS -> ResultadosBusqueda(artistas = variosDe(r, true).artistas, paginas = paginas)
+            GrupoBusqueda.ALBUMES -> ResultadosBusqueda(albumes = variosDe(r, true).albumes, paginas = paginas)
+            GrupoBusqueda.LISTAS -> ResultadosBusqueda(listas = variosDe(r, true).listas, paginas = paginas)
+            GrupoBusqueda.OTROS -> error("Fuente distinta")
+        }
+    }
+
+    internal fun gruposBusqueda(texto: String): ResultadosBusqueda? = seguro("grupos de búsqueda") {
+        val v = buscarVariosCrudo(texto, completo = true) ?: return@seguro null
+        // La respuesta mixta no tiene un cursor común. Al pulsar se consulta solo la categoría elegida.
+        val grupos = listOf(GrupoBusqueda.ARTISTAS, GrupoBusqueda.ALBUMES, GrupoBusqueda.LISTAS)
+        ResultadosBusqueda(artistas = v.artistas, albumes = v.albumes, listas = v.listas,
+            paginas = grupos.associateWith { PasoBusqueda() })
+    }
+
     /** Sugerencias mientras escribes ("peso plu" → "peso pluma", …). null = falló. */
     private fun sugerenciasCrudo(texto: String): List<String>? =
         llamar("music/get_search_suggestions", "sugerencias") { put("input", texto) }?.let { r ->
@@ -288,6 +346,43 @@ object InnerTube {
         )
     }
 
+    /**
+     * El token para pedir la siguiente página de la repisa de canciones. Se busca DENTRO de la repisa: la página
+     * trae otra continuación (la de "Sugerencias", debajo) que no son canciones de la lista.
+     * [conUrl] = token viejo (nextContinuationData), que va en la dirección y no en el cuerpo.
+     */
+    private fun siguientePagina(r: JsonObject): Pair<String, Boolean>? {
+        val repisa: JsonElement = buscarTodas(r, "musicPlaylistShelfRenderer").firstOrNull()
+            ?: buscarTodas(r, "musicShelfRenderer").firstOrNull()
+            ?: buscarTodas(r, "musicPlaylistShelfContinuation").firstOrNull()
+            ?: buscarTodas(r, "musicShelfContinuation").firstOrNull()
+            ?: (r["onResponseReceivedActions"] ?: return null)
+        buscarTodas(repisa, "continuationCommand").firstNotNullOfOrNull { it.str("token") }?.let { return it to false }
+        buscarTodas(repisa, "nextContinuationData").firstNotNullOfOrNull { it.str("continuation") }?.let { return it to true }
+        return null
+    }
+
+    /**
+     * TODAS las canciones de una playlist, página por página (YouTube Music da unas 100 por vuelta). [alPaso] recibe
+     * lo que va juntando para enseñarlo mientras llega lo demás. null = ni la primera página salió.
+     */
+    private fun cancionesTodasCrudo(id: String, tope: Int, alPaso: (List<Recomendacion>) -> Unit): List<Recomendacion>? {
+        var r = pedir("VL$id") ?: return null
+        val todas = LinkedHashMap<String, Recomendacion>()
+        var vueltas = 0
+        while (true) {
+            val antes = todas.size
+            cancionesDe(r).forEach { c -> todas.putIfAbsent(c.ytId ?: c.clave, c) }
+            if (todas.size > antes) alPaso(todas.values.toList())
+            // Una página sin nada nuevo = YouTube ya repite: se corta (y nunca más de 40 vueltas).
+            if (todas.size >= tope || todas.size == antes && vueltas > 0 || ++vueltas >= 40) break
+            val (token, conUrl) = siguientePagina(r) ?: break
+            r = (if (conUrl) llamar("browse", "lista $id (página ${vueltas + 1})", extra = "&ctoken=$token&continuation=$token&type=next") {}
+            else llamar("browse", "lista $id (página ${vueltas + 1})") { put("continuation", token) }) ?: break
+        }
+        return todas.values.take(tope)
+    }
+
     /** Un álbum (por su "MPREb…"): sus canciones en orden, con la portada del álbum, y su año. null = falló. */
     private fun albumCrudo(browseId: String): ListaYt? {
         val p = pedir(browseId) ?: return null
@@ -359,8 +454,10 @@ object InnerTube {
         val nombre: String,
         val canal: String,
         val foto: String?,
-        /** Sus canciones principales (hasta 50, para "Reproducir" y "Ver todas"). */
+        /** Sus canciones principales (la primera página; las demás se leen con [cancionesTodas]). */
         val canciones: List<Recomendacion>,
+        /** La lista con TODAS sus canciones ("Ver todo" de su repisa), si la tiene. */
+        val listaCanciones: String? = null,
         val albumes: List<ListaYt>,
         val sencillos: List<ListaYt>,
         /** "Los fans también escuchan". */
@@ -369,16 +466,26 @@ object InnerTube {
         val radio: String?,
     )
 
-    /**
-     * [estricto]: la tarjeta misma tiene que llevar al canal. Sin eso, una tarjeta de VIDEO (que lleva al video y solo
-     * menciona al artista en el subtítulo) pasaba por artista: salía "Agua (Film Version)" con la imagen del video y al
-     * tocarla abría a Tainy (el que aparecía en el subtítulo).
-     */
-    private fun aArtista(t: JsonObject, estricto: Boolean = false): ArtistaYt? {
-        val canal = t.obj("navigationEndpoint").obj("browseEndpoint").str("browseId")?.takeIf { it.startsWith("UC") }
-            ?: (if (estricto) null else primerTexto(t, "browseId")?.takeIf { it.startsWith("UC") }) ?: return null
-        val nombre = texto(t["title"]) ?: t.arr("flexColumns")?.firstOrNull()?.let { texto(it.obj("musicResponsiveListItemFlexColumnRenderer")?.get("text")) } ?: return null
-        return ArtistaYt(nombre, canal, portada(imagen(t), null))
+    // El enlace de reproducción y el canal del subtítulo pertenecen a una canción, no a su título.
+    internal fun aArtista(fila: JsonObject): ArtistaYt? {
+        val enlace = fila.obj("navigationEndpoint")
+        if (enlace.obj("watchEndpoint") != null || enlace.obj("watchPlaylistEndpoint") != null ||
+            fila.obj("playlistItemData").str("videoId") != null) return null
+        val titulo = fila["title"] ?: fila.arr("flexColumns")?.firstOrNull()
+            .obj("musicResponsiveListItemFlexColumnRenderer")?.get("text")
+        val nombre = texto(titulo)?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        val propio = enlace.obj("browseEndpoint")
+        if (runs(titulo).any { it.obj("navigationEndpoint").obj("watchEndpoint") != null }) return null
+        val enlaces = runs(titulo).filter { browseDe(it) != null }
+        val delTitulo = enlaces.singleOrNull()?.takeIf { it.str("text")?.trim() == nombre }
+            .obj("navigationEndpoint").obj("browseEndpoint")
+        if (enlaces.isNotEmpty() && delTitulo == null) return null
+        if (propio != null && delTitulo != null && propio.str("browseId") != delTitulo.str("browseId")) return null
+        val destino = propio ?: delTitulo ?: return null
+        val canal = destino.str("browseId")?.takeIf { it.startsWith("UC") && it.length > 2 } ?: return null
+        val tipo = destino.obj("browseEndpointContextSupportedConfigs").obj("browseEndpointContextMusicConfig").str("pageType")
+        if (tipo != "MUSIC_PAGE_TYPE_ARTIST") return null
+        return ArtistaYt(nombre, canal, portada(fila.obj("thumbnail")?.let(::imagen), null))
     }
 
     private fun aAlbum(t: JsonObject): ListaYt? {
@@ -399,10 +506,12 @@ object InnerTube {
         val p = pedir(canal) ?: return null
         val h = encabezado(p) ?: return null
         val nombre = texto(h["title"]) ?: return null
-        // Canciones principales: las de su primera repisa; si tiene "Ver todo", se lee esa lista (hasta 50).
+        // Canciones principales: las de su primera repisa. Si tiene "Ver todo", aquí solo se lee la primera página
+        // de esa lista (para abrir rápido); el resto lo pide la pantalla con cancionesTodas.
         val repisa = buscarTodas(p, "musicShelfRenderer").firstOrNull()
         val principales = repisa?.let { cancionesDe(it) }.orEmpty()
-        val todas = repisa?.let { primerTexto(it, "browseId") }?.takeIf { it.startsWith("VL") }?.let { lista(it.removePrefix("VL"), 50)?.canciones }
+        val listaCanciones = repisa?.let { primerTexto(it, "browseId") }?.takeIf { it.startsWith("VL") }?.removePrefix("VL")
+        val todas = listaCanciones?.let { lista(it, 200)?.canciones }
         val albumes = mutableListOf<ListaYt>()
         val sencillos = mutableListOf<ListaYt>()
         val parecidos = mutableListOf<ArtistaYt>()
@@ -415,8 +524,8 @@ object InnerTube {
                 titulo.contains("album") -> tarjetas.mapNotNullTo(albumes, ::aAlbum)
                 // Solo repisas de artistas de verdad (cada tarjeta abre un canal): fuera videos, playlists y presentaciones.
                 titulo.contains("video") || titulo.contains("playlist") || titulo.contains("presentad") -> Unit
-                tarjetas.isNotEmpty() && tarjetas.all { aArtista(it, estricto = true) != null } ->
-                    tarjetas.mapNotNullTo(parecidos) { aArtista(it, estricto = true) }
+                tarjetas.isNotEmpty() && tarjetas.all { aArtista(it) != null } ->
+                    tarjetas.mapNotNullTo(parecidos) { aArtista(it) }
             }
         }
         val radio = buscarTodas(h, "watchPlaylistEndpoint").mapNotNull { it.str("playlistId") }.firstOrNull { it.startsWith("RD") }
@@ -425,6 +534,7 @@ object InnerTube {
             canal = canal,
             foto = imagen(h)?.let { portada(it, null) },
             canciones = (todas ?: principales).ifEmpty { principales },
+            listaCanciones = listaCanciones,
             albumes = albumes.distinctBy { it.album },
             sencillos = sencillos.distinctBy { it.album },
             parecidos = parecidos.filter { it.canal != canal }.distinctBy { it.canal },
@@ -437,13 +547,33 @@ object InnerTube {
         llamar("search", "buscar artista «$nombre»") {
             put("query", nombre)
             put("params", SOLO_ARTISTAS)
-        }?.let { r -> buscarTodas(r, "musicResponsiveListItemRenderer").firstNotNullOfOrNull(::aArtista) }
+        }?.let { r -> artistaPorNombre(r, nombre) }
+
+    internal fun artistaPorNombre(r: JsonObject, nombre: String): ArtistaYt? =
+        buscarTodas(r, "musicResponsiveListItemRenderer").mapNotNull(::aArtista)
+            .filter { it.nombre.equals(nombre.trim(), ignoreCase = true) }
+            .distinctBy { it.canal }.singleOrNull()
+
+    // Un fallo de red o un perfil sin canciones no justifican cambiar de canal.
+    internal fun resolverPerfil(
+        seleccionado: ArtistaYt,
+        buscar: (String) -> ArtistaYt? = ::buscarArtista,
+        cargar: (String) -> PaginaArtista? = ::artista,
+    ): PaginaArtista? {
+        val canal = seleccionado.canal.ifBlank { buscar(seleccionado.nombre)?.canal.orEmpty() }
+        if (canal.isBlank()) return null
+        return cargar(canal)?.takeIf {
+            it.canal == canal && it.nombre.trim().equals(seleccionado.nombre.trim(), ignoreCase = true)
+        }
+    }
 
     /** Lo demás que encuentra una búsqueda: artistas, álbumes y playlists (las canciones van aparte, con filtro). */
     data class Varios(val artistas: List<ArtistaYt>, val albumes: List<ListaYt>, val listas: List<ListaYt>)
 
-    private fun buscarVariosCrudo(texto: String): Varios? =
-        llamar("search", "buscar «$texto» (todo)") { put("query", texto) }?.let { r ->
+    private fun buscarVariosCrudo(texto: String, completo: Boolean = false): Varios? =
+        llamar("search", "buscar «$texto» (todo)") { put("query", texto) }?.let { variosDe(it, completo) }
+
+    private fun variosDe(r: JsonObject, completo: Boolean): Varios {
             // El "resultado principal" (la tarjeta grande de arriba) va PRIMERO: si buscas a un artista, YouTube Music lo
             // pone ahí y no lo repite en la lista; al final se cortaba con el límite de 6 (Vicente Fernández no salía).
             val filas = buscarTodas(r, "musicCardShelfRenderer") + buscarTodas(r, "musicResponsiveListItemRenderer")
@@ -451,9 +581,11 @@ object InnerTube {
             val albumes = mutableListOf<ListaYt>()
             val listas = mutableListOf<ListaYt>()
             filas.forEach { f ->
+                aArtista(f)?.let {
+                    artistas += it
+                    return@forEach
+                }
                 val nombre = texto(f["title"]) ?: f.arr("flexColumns")?.firstOrNull()?.let { texto(it.obj("musicResponsiveListItemFlexColumnRenderer")?.get("text")) } ?: return@forEach
-                // A dónde lleva la fila. Si el link no es de la fila entera sino de un pedazo del título, solo vale si ese
-                // pedazo ES el nombre (antes, una canción "hola" se colaba como artista "hola" con el canal de su cantante).
                 val propio = f.obj("navigationEndpoint").obj("browseEndpoint")
                 val delTitulo = ((f["title"] as? JsonObject)?.let { runs(it) }
                     ?: f.arr("flexColumns")?.firstOrNull()?.let { col -> runs(col.obj("musicResponsiveListItemFlexColumnRenderer")?.get("text")) })
@@ -462,15 +594,11 @@ object InnerTube {
                     ?.obj("navigationEndpoint").obj("browseEndpoint")
                 val destino = propio ?: delTitulo ?: return@forEach
                 val browse = destino.str("browseId") ?: return@forEach
-                val tipoPagina = destino.obj("browseEndpointContextSupportedConfigs").obj("browseEndpointContextMusicConfig").str("pageType")
-                // Un canal solo es "artista" si YouTube Music lo dice (los perfiles de gente van fuera).
-                if (browse.startsWith("UC") && tipoPagina != null && tipoPagina != "MUSIC_PAGE_TYPE_ARTIST") return@forEach
                 val detalle = f.arr("flexColumns")?.getOrNull(1)?.let { texto(it.obj("musicResponsiveListItemFlexColumnRenderer")?.get("text")) }
                     ?: texto(f["subtitle"]).orEmpty()
                 // La foto de la fila misma (la tarjeta trae dentro canciones con sus portadas: no tomar esas).
                 val img = portada(imagen(f.obj("thumbnail") ?: f), null)
                 when {
-                    browse.startsWith("UC") -> artistas += ArtistaYt(nombre, browse, img)
                     browse.startsWith("MPREb") -> albumes += ListaYt(
                         id = primerTexto(f, "playlistId") ?: browse, titulo = nombre, autor = detalle, portada = img,
                         album = browse, anio = ANIO.find(detalle)?.value,
@@ -478,7 +606,8 @@ object InnerTube {
                     browse.startsWith("VL") -> listas += ListaYt(id = browse.removePrefix("VL"), titulo = nombre, autor = detalle, portada = img)
                 }
             }
-            Varios(artistas.distinctBy { it.canal }.take(6), albumes.distinctBy { it.album }.take(8), listas.distinctBy { it.id }.take(8))
+            val v = Varios(artistas.distinctBy { it.canal }, albumes.distinctBy { it.album }, listas.distinctBy { it.id })
+            return if (completo) v else Varios(v.artistas.take(6), v.albumes.take(8), v.listas.take(8))
         }
 
     // ── Estados de ánimo y géneros ──
@@ -508,7 +637,7 @@ object InnerTube {
     }
     // ── YouTube normal (no Music): para "Más de YouTube" en la búsqueda ──
 
-    private fun buscarYoutubeCrudo(texto: String, cuantos: Int): List<Recomendacion>? = try {
+    private fun buscarYoutubeCrudo(texto: String, token: String? = null): ResultadosBusqueda? = try {
         NewPipeYt.asegurarInicio()
         val datos = buildJsonObject {
             putJsonObject("context") {
@@ -519,8 +648,10 @@ object InnerTube {
                     put("gl", "MX")
                 }
             }
-            put("query", texto)
-            put("params", "EgIQAQ==")  // solo videos
+            if (token == null) {
+                put("query", texto)
+                put("params", "EgIQAQ==")  // solo videos
+            } else put("continuation", token)
         }
         val r = NewPipe.getDownloader().postWithContentTypeJson(
             "https://www.youtube.com/youtubei/v1/search?prettyPrint=false", YoutubeParsingHelper.getYouTubeHeaders(), datos.toString().toByteArray(),
@@ -531,7 +662,7 @@ object InnerTube {
         } else {
             val j = json.parseToJsonElement(r.responseBody())
             EstadoFuentes.bien(EstadoFuentes.Fuente.INNERTUBE)
-            buscarTodas(j, "videoRenderer").mapNotNull { v ->
+            val otros = buscarTodas(j, "videoRenderer").mapNotNull { v ->
                 val vid = v.str("videoId") ?: return@mapNotNull null
                 val canalRuns = runs(v["ownerText"]).ifEmpty { runs(v["longBylineText"]) }
                 val artista = YouTubeMusica.limpiarArtista(canalRuns.mapNotNull { it.str("text") }.joinToString(""))
@@ -545,7 +676,12 @@ object InnerTube {
                     ytId = vid,
                     canal = canalRuns.firstNotNullOfOrNull { browseDe(it) }?.takeIf { it.startsWith("UC") },
                 )
-            }.distinctBy { it.ytId }.take(cuantos)
+            }.distinctBy { it.ytId }
+            val siguiente = buscarTodas(j, "continuationItemRenderer")
+                .firstNotNullOfOrNull { it.obj("continuationEndpoint").obj("continuationCommand").str("token") }
+            ResultadosBusqueda(otros = otros, paginas = siguiente?.let {
+                mapOf(GrupoBusqueda.OTROS to PasoBusqueda(it))
+            }.orEmpty())
         }
     } catch (e: Throwable) {
         android.util.Log.w("Foster", "InnerTube: buscar en YouTube falló", e)
@@ -587,7 +723,7 @@ object InnerTube {
         opciones.firstOrNull { it.str("videoId") != null && tipo(it) != "MUSIC_VIDEO_TYPE_ATV" }?.str("videoId").orEmpty()
     }
 
-    fun buscarYoutube(texto: String, cuantos: Int = 15): List<Recomendacion>? = seguro("buscarYoutube") { buscarYoutubeCrudo(texto, cuantos) }
+    fun buscarYoutube(texto: String, cuantos: Int = 15): List<Recomendacion>? = seguro("buscarYoutube") { buscarYoutubeCrudo(texto)?.otros?.take(cuantos) }
 
     /** La foto de un artista: la de su página de YouTube Music. "" = no tiene; null = falló. */
     fun fotoDeArtista(canal: String): String? = seguro("fotoDeArtista") {
@@ -605,7 +741,21 @@ object InnerTube {
     fun listas(browseId: String, params: String? = null): List<ListaYt>? = seguro("listas") { listasCrudo(browseId, params) }
     fun buscarListas(texto: String, cuantas: Int): List<ListaYt>? = seguro("buscarListas") { buscarListasCrudo(texto, cuantas) }
     fun artista(canal: String): PaginaArtista? = seguro("artista") { artistaCrudo(canal) }
+    fun cancionesTodas(id: String, tope: Int = 2000, alPaso: (List<Recomendacion>) -> Unit = {}): List<Recomendacion>? =
+        seguro("cancionesTodas") { cancionesTodasCrudo(id, tope, alPaso) }
     fun buscarArtista(nombre: String): ArtistaYt? = seguro("buscarArtista") { buscarArtistaCrudo(nombre) }
+
+    /**
+     * Como [buscarArtista], pero dice si YouTube contestó: (true, null) = contestó y no hay tal artista; (false, null) =
+     * no se pudo preguntar. Sirve para recordar "no tiene" sin confundirlo con una falla de red.
+     */
+    fun buscarArtistaRespondio(nombre: String): Pair<Boolean, ArtistaYt?> = seguro("buscarArtista") {
+        val r = llamar("search", "buscar artista «$nombre»") {
+            put("query", nombre)
+            put("params", SOLO_ARTISTAS)
+        } ?: return@seguro false to null
+        true to artistaPorNombre(r, nombre)
+    } ?: (false to null)
     fun buscarVarios(texto: String): Varios? = seguro("buscarVarios") { buscarVariosCrudo(texto) }
     fun listasDeAnimo(nombre: String): List<ListaYt>? = seguro("listasDeAnimo") { listasDeAnimoCrudo(nombre) }
 

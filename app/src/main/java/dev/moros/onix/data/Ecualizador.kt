@@ -7,14 +7,29 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlin.math.ln
+import dev.moros.onix.playback.CurvaPro
+import dev.moros.onix.playback.BandaPro
 
 /**
- * El ecualizador de Foster (lo aplica el servicio con el ecualizador de Android; ver playback/Efectos.kt).
+ * El servicio aplica estos ajustes en Android o en el motor propio de Foster.
  * Los presets se definen como una curva en 5 frecuencias de referencia y se adaptan a las bandas que tenga
  * el celular (casi siempre 5, a veces más). Lo que mueves a mano queda como "Tuyo".
  */
 @Serializable
 data class PresetEq(val nombre: String, /** dB en [Ecualizador.REFERENCIA]. */ val curva: List<Float>)
+
+@Serializable
+data class PerfilFoster(
+    val nombre: String,
+    val curva: CurvaPro,
+    val previoDb: Float,
+    val amplitud: Float,
+    val graves: Float,
+    val balance: Float,
+    val compensar: Boolean,
+    val bajito: Boolean? = null,
+    val cruce: Boolean? = null,
+)
 
 @Serializable
 data class AjustesEq(
@@ -29,7 +44,74 @@ data class AjustesEq(
     val balance: Float = 0f,
     /** Presets que guardaste. */
     val propios: List<PresetEq> = emptyList(),
+    val foster: Boolean = false,
+    val tuyoFoster: List<Float> = emptyList(),
+    val previoDb: Float = 0f,
+    val amplitud: Float = 1f,
+    val avanzada: CurvaPro? = null,
+    val compensar: Boolean = true,
+    val perfiles: List<PerfilFoster> = emptyList(),
+    /** Acerca cada canción al mismo volumen. Funciona con cualquier motor, incluso con el ecualizador apagado. */
+    val volumenParejo: Boolean = true,
+    val objetivoLufs: Int = -14,
+    val picoReal: Boolean = false,
+    /** Con el volumen del celular bajo, realza graves y agudos que el oído deja de percibir. */
+    val bajito: Boolean = true,
+    /** Con audífonos, pasa un poco de los graves de cada lado al otro, como al oír bocinas. */
+    val cruce: Boolean = false,
+    /** Salida (clave de [dev.moros.onix.playback.SalidaAudio]) → nombre del perfil que se pone solo. */
+    val porSalida: Map<String, String> = emptyMap(),
+    /** Solo se guardan las correcciones manuales. Sin entrada se usa la detección de Android. */
+    val tipoPorSalida: Map<String, String> = emptyMap(),
+    @kotlinx.serialization.Transient val salidaTemporal: String? = null,
+    /** Lo que tenías antes de que una salida pusiera su perfil; regresa al volver a una salida sin perfil. */
+    val respaldoSalida: RespaldoSalida? = null,
+) {
+    /** Al guardar o desconectar se descartan tanto la asignación temporal como el sonido que aplicó. */
+    fun sinSalidaTemporal(): AjustesEq {
+        val clave = salidaTemporal ?: return this
+        val base = respaldoSalida?.let { restaurar(it) } ?: this
+        return base.copy(porSalida = porSalida - clave, tipoPorSalida = tipoPorSalida - clave, salidaTemporal = null)
+    }
+
+    fun curvaFoster(): CurvaPro = avanzada ?: CurvaPro(5,
+        Ecualizador.nivelesActuales(copy(foster = true), Ecualizador.FOSTER).mapIndexed { i, db ->
+            BandaPro(Ecualizador.REFERENCIA[i], db, 0.85f)
+        })
+
+    fun conCurva(c: CurvaPro): AjustesEq = if (c.modo == 5)
+        copy(avanzada = null, preset = Ecualizador.TUYO, tuyoFoster = c.puntos.map { it.db })
+    else copy(avanzada = c)
+
+    fun perfil(nombre: String) = PerfilFoster(nombre, curvaFoster(), previoDb, amplitud, graves, balance, compensar, bajito, cruce)
+
+    fun aplicar(p: PerfilFoster): AjustesEq = conCurva(p.curva).copy(
+        foster = true, activo = true, previoDb = p.previoDb, amplitud = p.amplitud,
+        graves = p.graves, balance = p.balance, compensar = p.compensar,
+        bajito = p.bajito ?: bajito, cruce = p.cruce ?: cruce,
+    )
+
+    fun respaldo() = RespaldoSalida(perfil("respaldo"), activo, foster, preset, tuyo, tuyoFoster, avanzada)
+
+    fun restaurar(r: RespaldoSalida): AjustesEq {
+        val base = aplicar(r.perfil)
+        return base.copy(
+            activo = r.activo, foster = r.foster, preset = r.preset,
+            tuyo = r.tuyo ?: tuyo,
+            // Los respaldos antiguos solo guardaban la curva audible.
+            tuyoFoster = r.tuyoFoster ?: if (r.preset == Ecualizador.TUYO) base.tuyoFoster else tuyoFoster,
+            avanzada = if (r.tuyoFoster == null) base.avanzada else r.avanzada,
+            respaldoSalida = null,
+        )
+    }
+}
+
+@Serializable
+data class RespaldoSalida(
+    val perfil: PerfilFoster, val activo: Boolean, val foster: Boolean, val preset: String,
+    val tuyo: List<Float>? = null, val tuyoFoster: List<Float>? = null, val avanzada: CurvaPro? = null,
 )
+
 
 /** Las bandas del ecualizador del celular (las publica el servicio al crearlo). */
 data class BandasEq(val frecuenciasHz: List<Int>, val minDb: Float, val maxDb: Float) {
@@ -41,7 +123,8 @@ data class BandasEq(val frecuenciasHz: List<Int>, val minDb: Float, val maxDb: F
 
 object Ecualizador {
     const val TUYO = "Tuyo"
-    val REFERENCIA = listOf(60, 230, 910, 3600, 14000)
+    val REFERENCIA = dev.moros.onix.playback.CurvaFoster.frecuencias
+    val FOSTER = BandasEq(REFERENCIA, -12f, 12f)
     val PRESETS = listOf(
         PresetEq("Normal", listOf(0f, 0f, 0f, 0f, 0f)),
         PresetEq("Graves", listOf(6f, 4f, 0f, 0f, 0f)),
@@ -74,7 +157,7 @@ object Ecualizador {
         cargar(context)
         val nuevo = cambio(_ajustes.value)
         _ajustes.value = nuevo
-        if (guardar) prefs(context).edit().putString("ajustes", json.encodeToString(AjustesEq.serializer(), nuevo)).apply()
+        if (guardar) prefs(context).edit().putString("ajustes", json.encodeToString(AjustesEq.serializer(), nuevo.sinSalidaTemporal())).apply()
     }
 
     fun publicarBandas(b: BandasEq) { _bandas.value = b }
@@ -92,9 +175,22 @@ object Ecualizador {
         return curva[i] + (curva[i + 1] - curva[i]) * t
     }
 
-    /** Los dB que deben sonar ahora en cada banda del celular. */
-    fun nivelesActuales(a: AjustesEq = _ajustes.value, b: BandasEq = _bandas.value): List<Float> {
-        if (a.preset == TUYO && a.tuyo.size == b.frecuenciasHz.size) return a.tuyo.map { it.coerceIn(b.minDb, b.maxDb) }
+    /** Al cambiar de motor conserva la curva manual del otro, aunque tenga distintas bandas. */
+    fun elegirMotor(a: AjustesEq, foster: Boolean, celular: BandasEq): AjustesEq {
+        val nuevo = a.copy(foster = foster)
+        if (a.preset != TUYO || a.foster == foster) return nuevo
+        return when {
+            foster && a.tuyoFoster.isEmpty() -> nuevo.copy(tuyoFoster = comoPreset(TUYO, a.tuyo, celular).curva)
+            !foster && a.tuyo.isEmpty() && a.tuyoFoster.size == REFERENCIA.size ->
+                nuevo.copy(tuyo = curvaEn(PresetEq(TUYO, a.tuyoFoster), celular))
+            else -> nuevo
+        }
+    }
+
+    /** Los dB de cada banda del motor seleccionado. */
+    fun nivelesActuales(a: AjustesEq = _ajustes.value, b: BandasEq = if (a.foster) FOSTER else _bandas.value): List<Float> {
+        val manual = if (a.foster) a.tuyoFoster else a.tuyo
+        if (a.preset == TUYO && manual.size == b.frecuenciasHz.size) return manual.map { it.coerceIn(b.minDb, b.maxDb) }
         val p = (PRESETS + a.propios).firstOrNull { it.nombre == a.preset } ?: PRESETS.first()
         return curvaEn(p, b).map { it.coerceIn(b.minDb, b.maxDb) }
     }

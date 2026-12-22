@@ -3,6 +3,349 @@
 Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>` se publica sola como descripción de su
 Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
 
+## 4.21.2 — 22 dic 2026
+- El fondo de Matches cubre la zona de la barra de estado y los botones quedan dentro del área visible.
+- El diagnóstico identifica ambas fuentes y explica si alguna impide el cruce. Los archivos locales se reconocen por su ubicación aunque su identificador no sea numérico.
+- Automix también puede mezclar desde una canción de YouTube hacia otra de YouTube o del teléfono. Si falta el final en caché, usa un fundido básico cuando la siguiente canción está lista.
+
+## 4.21.1 — 22 dic 2026
+- Corregimos un cierre inesperado al pasar de una pregunta a otra en la bienvenida.
+- Al pausar, la canción de reserva que ya se está descargando puede terminar. La siguiente espera a que reanudes.
+- Al volver al Estudio en la misma pista se conservan la sonoridad integrada, el pico y la reducción máximos.
+  La lectura de tres segundos empieza de nuevo y el Estudio sigue sin medir mientras está oculto.
+
+## 4.21.0 — 22 dic 2026
+- En pausa se detienen las revisiones de mezcla, la medición anticipada de archivos y las descargas de reserva.
+  Al volver a reproducir se retoman. Foster evita pedir enlaces anticipados de canciones ya guardadas completas en caché.
+- True Peak necesita menos cálculos y conserva la protección 4×. Al ocultar el Estudio se suspenden el espectro y
+  los medidores. Al volver empieza una medición nueva.
+- En Lab, Ajustes → Ayuda → Diagnóstico muestra una estimación del tiempo de CPU del procesador de audio
+  con y sin True Peak, las revisiones de mezcla y las precargas de la sesión.
+
+## 4.20.0 — 21 dic 2026
+- Nueva letra para toda la app: Bricolage en los títulos y Figtree en lo demás.
+- Ahora eliges la letra en Ajustes → Apariencia → Letra. Hay combinaciones listas o puedes elegir por partes:
+  títulos, texto, el nombre de la canción en el reproductor y la letra de las canciones. Hay 19 letras.
+  La vista previa se queda arriba mientras bajas y todo cambia al momento; si no te gusta, «Deshacer».
+- El Grimorio y Rolo conservan su propia letra.
+- Playlist «Portada sola»: el resplandor de atrás ya no se ve como un disco gris con orilla.
+- Playlist «A sangre»: se quitó la línea que salía en la orilla izquierda; el color se derrama a todo lo ancho.
+
+## 4.19.1 — 21 dic 2026
+- Las tarjetas de Rolo en Inicio y Explorar usan la misma letra que su reproductor. Las frases animadas conservan Sora.
+- «A continuación» y la cola vuelven a usar la letra del tema. El reproductor normal conserva Inter.
+
+## 4.19.0 — 21 dic 2026
+- El reproductor muestra dónde suena tu música. Al cambiar de salida aparece el nombre durante tres segundos.
+  En el menú ⋮ puedes elegir si después queda el nombre, solo el icono o si se adapta a la letra y el espacio.
+- Toca la salida para cambiar de dispositivo con Android, elegir un perfil de Foster Audio o corregir el tipo
+  si tus audífonos, bocina o automóvil aparecen como Bluetooth. Puedes recordar la elección o usarla solo esta vez.
+- El título, el artista y los controles usan la misma tipografía que Inicio y Ajustes. Los versos conservan la suya.
+
+## 4.18.1 — 21 dic 2026
+- Lo que queda tapado por el reproductor, una playlist o un mix ya no se sigue moviendo ni dibujando a escondidas
+  (el disco del Inicio, las barritas, los mixes). Al regresar está donde lo dejaste. Así el celular gasta menos y
+  lo que sí ves va más fluido. Funciona siempre, con o sin Modo ligero.
+
+## 4.18.0 — 21 dic 2026
+- En el estudio de Foster Audio puedes activar True Peak para reducir los picos entre muestras. Viene apagado
+  para que puedas comparar. Añade unos 2 ms de retardo y protege cada pista por separado.
+- El estudio muestra el pico real estimado, la reducción máxima, la sonoridad integrada y la de los últimos
+  tres segundos de la pista principal. Puedes reiniciar la medición.
+- Volumen parejo permite elegir un objetivo entre −20 y −12 LUFS. Si no lo cambias, se mantiene en −14.
+
+## 4.17.0 — 21 dic 2026
+- Nuevo Modo ligero en Ajustes → Apariencia: deja quietas las animaciones que nunca paran (el disco del Inicio, las
+  barritas de lo que suena, Rolo, el anillo del Grimorio, los mixes) y aligera las más pesadas (menos cartas en el
+  Pasillo, letra sin desenfoque, galaxia con menos estrellas). Lo que se mueve al tocar algo sigue animado.
+- En Automático se prende solo con el ahorro de batería, si quitaste las animaciones de Android o si tu celular tiene
+  poca memoria. También puedes dejarlo siempre prendido o nunca.
+
+## 4.16.1 — 21 dic 2026
+- Al desconectar los audífonos o borrar el perfil en uso vuelven los ajustes anteriores, incluida tu curva manual.
+- Los perfiles nuevos también guardan Volumen bajito y Mezcla para audífonos. El estudio muestra el margen
+  conjunto del ecualizador y Volumen bajito. La mezcla se queda apagada en salidas Bluetooth sin identificar.
+- Puedes cambiar Volumen parejo en cualquier momento de la canción. Cada grabación conserva su propia medición
+  aunque coincidan el título y el artista. El análisis en segundo plano sigue la cola actual.
+
+## 4.16.0 — 21 dic 2026
+- Las playlists de internet se guardan desde el botón de su cabecera, sin descargarlas. Si ya la sigues, el
+  botón lo dice.
+- El buscador ya no se mezcla con Explorar: al escribir otra búsqueda no aparecen secciones de Explorar debajo, y al
+  salir del buscador Explorar sigue donde lo dejaste (antes quedaba hasta abajo).
+- "Ver todas sus canciones" de un artista abre su propia pantalla: solo la lista completa, ordenada por
+  populares o de la A a la Z, con aleatorio y play.
+- Las demás listas que arma Foster (como las olvidadas) se abren con la pantalla nueva de playlist.
+- Volumen parejo: todas las canciones suenan al mismo volumen, sean tuyas o de internet. Se activa o se quita en
+  Ecualizador y funciona aunque Foster Audio esté apagado.
+- Foster Audio puede tener un perfil para cada salida (bocina, audífonos de cable o cada aparato Bluetooth). Se
+  pone solo al conectarlos y, al volver a una salida sin perfil, regresa lo que tenías.
+- Volumen bajito: con el volumen del celular bajo, realza los graves y agudos que el oído deja de percibir.
+- Mezcla para audífonos: acerca al centro los graves que suenan de un solo lado. Viene apagada.
+- Al igualar el volumen de A y B en el estudio, la medida se queda fija tras unos segundos y ya no sube y baja con
+  la canción.
+
+## 4.15.1 — 21 dic 2026
+- Foster Audio aplica tu curva desde el primer instante al adelantar o cambiar de canción. También procesa
+  pistas mono de 16 bits. La compensación viene encendida por defecto y se puede desactivar en el estudio.
+- Los graves adaptativos se concentran en las frecuencias bajas. Al ampliar el estéreo, los graves se acercan
+  al centro. Los cambios de bandas estrechas son más suaves.
+- El espectro rellena los huecos entre mediciones, sigue la reproducción y muestra las dos pistas de Automix.
+- El estudio usa el estilo de Inicio. A permite escuchar el original temporalmente. Puedes igualar el volumen
+  de A y B durante la comparación. Al salir, Foster Audio vuelve a su nivel habitual.
+
+## 4.15.0 — 21 dic 2026
+- En Ecualizador, elige Foster Audio y abre el estudio. Hay curvas gráficas de 5, 10, 15 y 31 bandas y un
+  modo paramétrico de hasta 10 filtros. Toca o arrastra la curva para ajustar una banda.
+- Compara el original y el procesado con A y B. El espectro muestra la señal estéreo que pasa por el motor,
+  sin usar el micrófono. La compensación permite reservar margen para los realces del ecualizador.
+- Guarda y recupera perfiles completos con bandas, preamplificación, balance, graves y amplitud.
+
+## 4.14.0 — 21 dic 2026
+- Búsqueda nueva, todo hacia abajo: arriba el mejor resultado en una tarjeta (el artista si lo escribiste casi completo,
+  si no la canción), luego tus descargadas que coinciden, canciones, artistas, álbumes y playlists en cuadrícula, y
+  videos.
+- Las categorías van en píldoras con cuántas hay y se quedan arriba al bajar. Dentro de una categoría se cargan más
+  solas al llegar al final, hasta "Son todas".
+- Mientras escribes, en gris sale lo que te falta de algo que ya buscaste. Solo se usa si lo tocas o deslizas la
+  barra a la derecha: Buscar busca exactamente lo que escribiste.
+- Las versiones de una canción (remix, en vivo, cover…) se juntan en un "+N" que se abre. Las descargadas llevan una
+  flechita verde.
+- Personalizar la búsqueda: vista compacta, normal o amplia, orden y categorías visibles, tus canciones primero,
+  sugerencias, historial y animaciones.
+- Búsquedas recientes que se quitan una por una y "Abriste hace poco".
+- Si no sale nada: "¿Quisiste decir…?" y buscar solo en tus canciones.
+- Las playlists de internet ya no salen con la portada negra.
+- Arreglado: atrás dentro de un mix del Inicio sacaba de la app.
+
+## 4.13.0 — 21 dic 2026
+- En el ecualizador puedes elegir Foster Audio. Ajusta la amplitud estéreo, desde mono hasta un sonido más amplio.
+- En Avanzado tienes cinco bandas, graves que se adaptan a la canción y preamplificación. El limitador controla los
+  picos de la señal procesada. Esta primera versión funciona con audio estéreo PCM de 16 bits.
+- Android sigue seleccionado al actualizar. Puedes alternar entre los dos motores y conservar la curva manual de cada uno.
+
+## 4.12.0 — 20 dic 2026
+- Cada estilo de arriba de la playlist se mueve a su manera al cambiar de canción: en A sangre la foto nueva aparece
+  acercándose; la Portada sola se inclina y la nueva sube con un rebotito y un resplandor de sus colores que respira;
+  el Abanico gira como rueda (al revés si regresas); el Disco se cambia por otro; y en Mínima la raya toma el color de
+  la canción y el renglón "Sonando" sube como marcador.
+- A sangre ya no se ve como una foto pegada encima de otro fondo: abajo se funde con el resto de la playlist. En el
+  editor eliges cómo: Se apaga, Con sus colores (la predeterminada; toda la playlist toma el tono de la foto) o Niebla.
+- En "Tus fotos" puedes poner las que quieras, hasta 15, y elegir varias de una vez.
+
+## 4.11.0 — 20 dic 2026
+- Los mixes de Foster tienen su propia pantalla por dentro (ya no la de una playlist). Arriba se ven a su manera y
+  debajo están Guardar, la ruleta, el play, bajar y compartir; las canciones que nunca has oído llevan la marca NUEVA y
+  al final puedes brincar a tus otros mixes.
+- "¿Por qué este mix?" va cerrado en un renglón con cuántas son tuyas y cuántas nuevas; tócalo para ver de dónde salió,
+  sus artistas y cuándo cambia.
+- En Ajustes → Apariencia eliges cómo se ven todos los mixes: Carta (la de siempre, tres portadas encimadas que se
+  recorren con cada canción), Mosaico vivo (nueve portadas que se van cambiando), Al aire (como una estación de radio,
+  con su dial y la portada en círculo), Desfile (dos filas de portadas que pasan despacio mientras suena) o Cartel (el
+  nombre en letras enormes sobre su color).
+
+## 4.10.0 — 20 dic 2026
+- Cada playlist se puede ver a tu gusto por dentro: en su editor hay una parte nueva, "Por dentro". Arriba eliges
+  entre Pasillo (el de siempre), A sangre (una foto grande de orilla a orilla con el nombre encima), Portada, Abanico,
+  Disco (un vinilo que gira mientras suena) o Mínima (sin imágenes, la lista empieza luego luego).
+- También eliges qué se ve arriba: lo que suena, la portada de la playlist o hasta 6 fotos tuyas de la galería, que
+  se quedan quietas aunque cambie la canción. En A sangre la foto se funde poco a poco con cada canción nueva, o tus
+  fotos van pasando solas cada 5, 8 o 15 segundos.
+- Las canciones pueden ir con portadas, con números o con las dos, y el fondo con la luz de lo de arriba, con el tono
+  de la playlist o liso. Si no tocas nada, se ve como siempre.
+- La luz de la portada en el Inicio ya no se ve pixeleada.
+
+## 4.9.0 — 20 dic 2026
+- Inicio nuevo arriba: el logo de Foster y tu foto, un saludo según la hora ("Buenas tardes") con la fecha, y "Para
+  ti, hoy" como un tocadiscos. El disco de enfrente gira con la portada de su canción; deslízalo para cambiar de disco
+  o toca uno de las fundas de abajo. Detrás se enciende la luz de la portada que está sonando en el plato.
+- El Grimorio es el primer disco, con su lacre: enseña al artista del día y cuántas llevas. Tócalo para abrirlo.
+
+## 4.8.0 — 20 dic 2026
+- Portadas hechas por Foster: al editar una playlist, en "Portada" hay cuatro estilos nuevos que la app dibuja sola con
+  el nombre, el tono y las canciones de la playlist:
+  - **Recorte**: el nombre en grande; la portada de la primera canción se ve a través de las letras.
+  - **Vinilo**: la primera canción de funda y el disco asomándose con la segunda en la etiqueta.
+  - **Huella**: una barra por canción, más alta mientras más la pones. Cambia sola con el tiempo.
+  - **Sello**: la portada de la primera canción como estampilla, con el nombre debajo.
+  Se ven igual en la Biblioteca, el Inicio y dentro de la playlist, y se guardan en el respaldo.
+- El Pasillo de portadas ya deja dar varios jalones seguidos: cada uno cuenta desde donde iba la portada, en vez de
+  gastarse en terminar el anterior.
+
+## 4.7.6 — 20 dic 2026
+- El Inicio regresa a sus medidas de antes, salvo la parte de arriba: el logo y la carta de "Para ti, hoy" se quedan más chicos.
+
+## 4.7.5 — 20 dic 2026
+- El Inicio ocupa menos: menos aire entre secciones y todo un poco más chico (cartas de "Para ti, hoy", mixes, portadas, filas y artistas), sin cambiar el diseño.
+- Los accesos rápidos van en 4 renglones por página.
+- Los estrenos traen el artista y el año en un solo renglón.
+
+## 4.7.4 — 20 dic 2026
+- Los accesos rápidos del Inicio abren la página de verdad: Favoritas y Descargas, sus pantallas de la Biblioteca (y
+  atrás te regresa al Inicio); un artista, su página. Antes se abrían como un mix con la pantalla vieja.
+- Un álbum de los accesos rápidos se pone a sonar, como en la Biblioteca.
+
+## 4.7.3 — 20 dic 2026
+- Las sugerencias de cada playlist ahora salen de la playlist misma: Foster toma algunas de sus canciones (las que
+  más pones y las últimas que agregaste), busca sus parecidas y pone primero lo que más encaja. Una playlist de rap ya
+  no te sugiere corridos.
+- Botón "Matches" en las sugerencias: ves las canciones de una en una con su muestra; a la derecha se agrega a la
+  playlist y a la izquierda la pasas.
+- Las fotos de "Siguiendo" llenan todo el círculo, sin el aro gris alrededor.
+- Arranque: si tocas la pantalla mientras corre la animación, se salta con un desvanecido (antes podías abrir otra
+  pantalla y la animación seguía encima). Con tema claro, el logo llega ya de su color.
+- Si Android cerró Foster en segundo plano y lo vuelves a abrir donde estabas, ya no sale la animación encima.
+
+## 4.7.2 — 20 dic 2026
+- Las portadas de arriba de una playlist pasan de una en una al deslizarlas: ya no se te van tres de golpe. Para
+  avanzar rápido, desliza varias veces seguidas.
+- La carpeta vinculada ya no ocupa un renglón debajo del nombre: ahora es un ícono a la derecha de "Canciones".
+  Tócalo para ver el nombre de la carpeta.
+
+## 4.7.1 — 20 dic 2026
+- La ruleta de las playlists gira de corrido: al prenderla, las portadas pasan sin brincos del orden de antes al nuevo y
+  van frenando hasta caer en la canción que suena (o en la primera, si no suena nada).
+- Al quitarla, las portadas se rebobinan suave hasta el orden de la playlist.
+- El giro ya no se traba: el fondo cambia una sola vez, directo a la portada donde va a caer, y las portadas se
+  preparan antes de llegar.
+
+## 4.7.0 — 20 dic 2026
+- Playlists por dentro con diseño nuevo. Arriba, las portadas forman un pasillo: la de enfrente queda derecha y las
+  demás giradas hacia ella, como cuando hojeas discos en una tienda. Se deslizan con el dedo, y con la ruleta pasan de
+  corrido y van frenando.
+- Abajo, todo centrado: el nombre, los datos y una sola fila de botones con el play grande en medio. Si dejaste la
+  playlist a medias, una píldora chica te dice en qué canción ibas y te regresa ahí.
+- La portada de una playlist es la misma en todos lados: Biblioteca, Inicio, "Sigue donde te quedaste" y la página de
+  la playlist. Si no eliges otra, es la de su primera canción (adiós al mosaico de cuatro).
+- Crear y editar playlist, con vista previa en vivo. De portada puedes elegir la primera canción, una de sus
+  canciones, una imagen de tu galería o el mosaico. También se puede fijar en la Biblioteca desde ahí.
+- El color de la playlist ahora es su tono y sí se nota: pinta la luz de la página, la ruleta y la barra de arriba al
+  bajar. En automático sale de la portada.
+
+## 4.6.3 — 20 dic 2026
+- Seguir a un artista se siente: un aro blanco se dibuja alrededor de su foto, el botón cambia a "Siguiendo" con un
+  brinquito y el artista entra al principio de Siguiendo con un rebote. Se queda en "Para ti" mientras estés ahí, por si
+  te arrepientes; la próxima vez ya no sale.
+- Botón de Seguir con ícono nuevo.
+
+## 4.6.2 — 20 dic 2026
+- Artistas: "Más escuchados" ahora cuenta lo que de verdad escuchas, también lo que oyes por internet. Quien solo
+  sale de invitado en una canción ya no llena la lista (lo encuentras al buscar), y "Los que más pones" ya aparece.
+- Los artistas que sigues salen con su foto, no con la portada de una canción.
+- Las playlists que bajaste ya no aparecen también como álbumes.
+- En la Biblioteca ya no se ve un rectángulo cortando la luz de arriba al bajar.
+- Las hojas y ventanas (opciones, compartir, descargar, ecualizador, temporizador, cola y demás), Explorar y las
+  playlists usan los mismos colores y letra que lo nuevo.
+
+## 4.6.1 — 20 dic 2026
+- Tus estadísticas con el diseño nuevo, y ahora salen las fotos de los artistas.
+- Ya salen las portadas de las canciones que escuchaste por internet y luego bajaste (antes quedaba un cuadro vacío).
+  También se cuentan juntas: si la oíste de las dos formas, suma todas.
+- Si abres tus estadísticas desde tu perfil, atrás te regresa al perfil (antes te sacaba de Ajustes).
+- Foster le pregunta menos a YouTube por las fotos de los artistas: cada una se busca una sola vez, y si un artista
+  no tiene foto ya no se vuelve a preguntar a cada rato.
+
+## 4.6.0 — 20 dic 2026
+- Toca tu foto (en Inicio, Explorar o Biblioteca): gira y abre un menú chico con Perfil, Tus estadísticas y Ajustes.
+- Tu perfil ahora es una pantalla completa: foto, nombre (se edita ahí mismo), sobre ti, tus números, tu música,
+  respaldo e importar.
+- El ⋮ del reproductor ahora es solo del reproductor: temporizador, velocidad y ecualizador con su valor, y cómo se
+  ve. Las opciones de la canción salen tocando su título (mantenlo presionado para los 5 círculos).
+- El engrane de la Biblioteca abre Ajustes directo. "Buscar canciones duplicadas" vive en Ajustes → Espacio y
+  respaldo.
+- Ayuda ordenada por grupos, con "Reportar un problema" para contarnos lo que sea.
+- Problemas comunes, Diagnóstico y Licencias con el diseño nuevo de Ajustes. El diagnóstico se carga sin trabar la
+  pantalla y se lee por partes.
+- Cambiar de página en Ajustes ya es más rápido y suave.
+- Las portadas del Top México se buscan más despacio, para no pedirle de más a YouTube.
+
+## 4.5.0 — 20 dic 2026
+- Mantén presionada una canción y salen 5 círculos alrededor del dedo: Favorita, A continuación, A la cola, A una
+  playlist y Compartir. Sin soltar, arrastra a uno y suelta. Si sueltas sin moverte, sale el menú completo.
+- El menú completo (también con el ⋮) está ordenado: la canción con su corazón arriba, 4 botones grandes para lo de
+  diario, luego radio, artista y tus números, lo del archivo guardado en "Más opciones" y, hasta abajo, No me
+  interesa y Eliminar.
+- Ajustes nuevo: un índice con buscador y tu perfil arriba. Solo trae lo que cambia la app; si buscas algo que se
+  cambia al escuchar (ecualizador, velocidad, letra, voz de Rolo), te dice dónde está y te lleva.
+- "Entre canciones": elige cómo empieza siempre: corte, fundido o Automix. En la cola lo sigues cambiando al momento.
+- La voz de Rolo ahora se prende y apaga desde su menú (⋮).
+- Top México: ya salen las portadas de las 100 (se buscan solas, de a poco).
+- Fuera de Ajustes las opciones que ya no hacían nada.
+
+## 4.4.1 — 20 dic 2026
+- La animación al abrir ya va fluida (antes se trababa mientras la app cargaba debajo).
+
+## 4.4.0 — 20 dic 2026
+- Ícono nuevo: la F de Foster en carbón sobre blanco hueso. En Android 13+ también sale en los íconos temáticos.
+- Arranque nuevo: empieza desde el ícono, crece, se oscurece y la F se va a su lugar mientras aparece el resto del
+  logo. Al terminar, el logo sube y se acomoda arriba del Inicio.
+- La pantalla con que abre Android 12+ ya enseña el ícono (antes salía vacía) y empata con el arranque.
+- Bienvenida: fotos nuevas en la presentación y en la transición, y "Foster" con letra nueva.
+- "Todo listo" es ahora una galaxia: los artistas que elegiste son planetas alrededor de ti. Se gira con el dedo, se
+  inclina de arriba abajo y responde al tocarla. Sin nombre ni foto, en el centro va la F de Foster.
+
+## 4.3.2 — 19 dic 2026
+- Biblioteca: el botón de atrás del celular quita el filtro que tengas puesto (antes te sacaba al Inicio).
+- El filtro Descargas vuelve a enseñar lo de siempre: el espacio que ocupan, lo que se está bajando y la palomita verde.
+
+## 4.3.1 — 19 dic 2026
+- Biblioteca: regresa "Sigue donde te quedaste" arriba de la lista, en tarjetas que se deslizan.
+- Artistas por separado: una canción de "Rey Quinto, Peso Pluma" cuenta para los dos.
+- Tocar un artista abre su página (antes ponía una canción). Con internet, la de su música en línea; sin internet,
+  la tuya con lo que más le pones, sus álbumes que tienes y todas tus canciones suyas.
+- El filtro Artistas trae "Siguiendo", "Para ti", "Los que más pones" y todos ordenados por más escuchados o de la A a la Z.
+- Playlists por tramos (fijadas y las demás, con su orden) y Álbumes con su orden.
+- La página de un artista en internet es nueva y trae TODAS sus canciones, ya no solo 50.
+- "Para ti, hoy" pone primero las canciones con portada de álbum (las miniaturas de video se veían borrosas o con letras encima).
+
+## 4.3.0 — 19 dic 2026
+
+- Biblioteca nueva, "Todo junto": una sola lista con Favoritas, Descargas y tus playlists fijadas hasta arriba, y luego tus playlists, álbumes y artistas por lo último que escuchaste.
+- Filtros arriba para ver solo Playlists, Álbumes, Artistas, Descargas o Canciones. Se quedan pegados al bajar.
+- Ordena por Recientes o A–Z y cambia entre lista y cuadrícula; se recuerda.
+- Al tocar algo se abren las mismas pantallas de siempre.
+
+## 4.2.1 — 19 dic 2026
+
+- Inicio igual al diseño elegido: todo en la misma letra, también las cartas de "Para ti, hoy".
+- Los títulos de "Accesos rápidos" y "Rolo" ya se ven como los demás.
+- La frase de Rolo se ve completa.
+- Estrenos con su diseño nuevo: portada a la derecha sobre su propio color.
+
+## 4.2.0 — 19 dic 2026
+- **Inicio nuevo**, más largo y con el logo nuevo de Foster arriba.
+- **Accesos rápidos**: Favoritas, Descargas y lo que más pones (playlists, mixes, artistas, álbumes y canciones) en
+  píldoras, en 3 páginas que se deslizan.
+- **Rolo** con su propia carta: te dice qué te va a poner antes de prenderlo.
+- **Tus mixes** con portada nueva.
+- Secciones nuevas: lo que sueles poner a esta hora (mañana, tarde, noche o madrugada), "Porque escuchas…", lo nuevo
+  que te gustó, tus épocas (lo que más sonaba cada temporada), tu mes y "Hace mucho no suenan".
+- "Tu semana" y "Hace un año" con otro diseño.
+
+## 4.1.2 — 19 dic 2026
+- Rolo ahora es un botón arriba en la Biblioteca, junto a ajustes y tu perfil: se pone blanco y sus barras se mueven
+  mientras está sonando. Tócalo para prenderlo o, si ya suena, para pedirle algo.
+
+## 4.1.1 — 19 dic 2026
+- **Biblioteca por dentro**: Favoritas, Playlists, Álbumes, Artistas y Descargas con el mismo estilo que la
+  principal. Al bajar, el título se encoge a una barra arriba.
+- **Favoritas como diario**: ordenadas por cuándo les diste corazón (esta semana, por mes) y arriba "Lo último que te
+  gustó". Las más viejas, de cuando Foster aún no guardaba la fecha, van al final en "Antes".
+- **Álbumes**: arriba el que más pones; abajo todos en cuadrícula, ordenados por última escucha, más escuchados o A–Z.
+- **Artistas**: los que sigues en círculos, artistas para ti con botón de Seguir y los tuyos en cuadrícula.
+
+## 4.1.0 — 19 dic 2026
+- **Biblioteca nueva**: letra nueva más limpia y los colores de Explorar.
+- Favoritas y Descargas en grande con la portada de lo último que guardaste; Playlists, Álbumes y Artistas con sus
+  portadas en chiquito.
+- Rolo tiene su propia tarjeta en la Biblioteca.
+- "Sigue donde te quedaste": tus playlists fijadas y lo último que oíste, con la canción en la que ibas.
+- "Tus canciones" se queda pegada arriba al bajar, con filtros para ver todo, tus playlists o tus descargas.
+
+## 4.0.2 — 19 dic 2026
+- **Matches**: la fila de abajo (a dónde van tus matches) ya no queda escondida detrás de los botones de Android en
+  algunos teléfonos.
+
 ## 4.0.1 — 19 dic 2026
 - Regresa el **Top México** a Explorar (Top 50 y Tendencias con los 100), con las flechas de quién sube y quién baja.
   Los nombres y el orden vienen de Apple Music; si no responde, del Top de Shazam. Las canciones suenan como siempre.

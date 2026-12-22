@@ -71,6 +71,21 @@ val Manrope = FontFamily(
     manrope(FontWeight.Bold),
     manrope(FontWeight.ExtraBold),
 )
+@OptIn(ExperimentalTextApi::class)
+private fun inter(weight: FontWeight) = Font(
+    R.font.inter,
+    weight = weight,
+    variationSettings = FontVariation.Settings(FontVariation.weight(weight.weight)),
+)
+
+/** Inter: la de las portadas hechas por Foster (y una de las que se pueden elegir). */
+val Inter = FontFamily(
+    inter(FontWeight.Normal),
+    inter(FontWeight.Medium),
+    inter(FontWeight.SemiBold),
+    inter(FontWeight.Bold),
+    inter(FontWeight.ExtraBold),
+)
 val Marcellus = FontFamily(Font(R.font.marcellus))
 val Gotica = FontFamily(Font(R.font.unifraktur))
 val ImFellEnglish = FontFamily(Font(R.font.im_fell_english))

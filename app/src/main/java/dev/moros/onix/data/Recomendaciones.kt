@@ -2,6 +2,7 @@ package dev.moros.onix.data
 
 import android.content.Context
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.last
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -62,6 +63,7 @@ data class ResultadosBusqueda(
     val artistas: List<InnerTube.ArtistaYt> = emptyList(),
     val albumes: List<ListaYt> = emptyList(),
     val listas: List<ListaYt> = emptyList(),
+    val paginas: Map<GrupoBusqueda, PasoBusqueda> = emptyMap(),
 )
 
 /** Una fila de recomendaciones: "Porque escuchas Clairo", "Más de Clairo"… */
@@ -100,6 +102,15 @@ fun artistasDe(artista: String, canal: String?, canales: List<String>): List<Pai
 
 /** El artista principal: "Grupo Frontera, Grupo Firme" → "Grupo Frontera". */
 fun artistaPrincipal(a: String): String = a.split(",", "&", " feat", " ft.", " x ")[0].trim()
+
+/**
+ * Cada artista de una canción por separado: "Rey Quinto, Peso Pluma" son dos. Se parte en comas, "&", " x " y
+ * feat/ft, pero NO en " y ": hay grupos que lo llevan en el nombre ("Cornelio Vega y Su Dinastía").
+ */
+fun artistasDe(a: String): List<String> =
+    a.split(SEPARA_COLABORACIONES).map { it.trim() }.filter { it.isNotEmpty() }.distinctBy { normalTexto(it) }
+
+private val SEPARA_COLABORACIONES = Regex("\\s*(?:,|&|\\s[xX×]\\s|\\s(?:feat\\.?|ft\\.?|featuring)\\s)\\s*", RegexOption.IGNORE_CASE)
 
 // Compiladas una sola vez: normalTexto se llama miles de veces (cada canción, cada recomendación).
 private val normalizados = java.util.concurrent.ConcurrentHashMap<String, String>()
@@ -236,10 +247,11 @@ object YouTubeMusica {
         }
 
     /**
-     * Buscar en internet. Tres búsquedas a la vez:
+     * Buscar en internet. Cuatro consultas en paralelo:
      * - [ResultadosBusqueda.canciones]: sección "Canciones" de YouTube Music (las versiones oficiales).
      * - [ResultadosBusqueda.videos]: sección "Videos" de YouTube Music (canciones que solo existen como video).
-     *   Estas dos llegan solo con título y portada; el artista y la duración se piden después con [detalles].
+     *   Se aprovechan los datos de cada respuesta para no consultar de nuevo al mostrar la fila.
+     * - Una consulta conjunta de artistas, álbumes y playlists.
      * - [ResultadosBusqueda.otros]: YouTube normal, que ya trae canal y duración; puede traer resubidos, por eso va
      *   abajo. Se quitan las repetidas y lo que dura más de 30 min (mixes, compilaciones).
      * Si una búsqueda falla se reintenta una vez; si vuelve a fallar se marca [ResultadosBusqueda.fallo]
@@ -248,40 +260,49 @@ object YouTubeMusica {
     suspend fun buscar(context: Context, texto: String): ResultadosBusqueda =
         buscarPorSecciones(context, texto).last()
 
-    fun buscarPorSecciones(context: Context, texto: String): Flow<ResultadosBusqueda> {
+    fun buscarPorSecciones(context: Context, texto: String): Flow<ResultadosBusqueda> =
+        buscarConPaginas(context, texto).map { it.visibles(emptyMap()).copy(paginas = emptyMap()) }
+
+    internal fun buscarConPaginas(context: Context, texto: String): Flow<ResultadosBusqueda> {
+        if (ContadorYt.pausaBusqueda()) return kotlinx.coroutines.flow.flowOf(ResultadosBusqueda(fallo = true))
         suspend fun respaldo(url: String, items: String): List<JsonObject>? {
+            if (ContadorYt.pausaBusqueda()) return null
             leer(context, url, items)?.let { return entradas(it) }
             kotlinx.coroutines.delay(800)
+            if (ContadorYt.pausaBusqueda()) return null
             return leer(context, url, items)?.let { entradas(it) }
         }
 
-        suspend fun musica(filtro: String, filtroNewPipe: String, limite: Int, url: String): List<Recomendacion>? {
-            val rapidas = InnerTube.buscar(texto, filtro, limite)?.takeIf { it.isNotEmpty() }
-                ?: NewPipeYt.buscar(texto, filtroNewPipe, limite, limpiar = false)?.takeIf { it.isNotEmpty() }
+        suspend fun musica(grupo: GrupoBusqueda, filtroNewPipe: String, url: String): ResultadosBusqueda {
+            val limite = grupo.porPagina
+            val pagina = InnerTube.paginaBusqueda(texto, grupo)
+            val primeras = pagina?.let { it.canciones + it.videos }.orEmpty()
+            val rapidas = primeras.takeIf { it.isNotEmpty() }
+                ?: (if (ContadorYt.pausaBusqueda()) null else NewPipeYt.buscar(texto, filtroNewPipe, limite, limpiar = false)?.takeIf { it.isNotEmpty() })
+            fun seccion(pistas: List<Recomendacion>?) = if (grupo == GrupoBusqueda.CANCIONES)
+                ResultadosBusqueda(canciones = pistas.orEmpty(), fallo = pistas == null)
+            else ResultadosBusqueda(videos = pistas.orEmpty(), fallo = pistas == null)
             if (rapidas != null) {
                 rapidas.forEach { r -> r.ytId?.takeIf { r.artista.isNotBlank() }?.let { detallesListos[it] = r.artista to r.duracion } }
-                return rapidas
+                return if (primeras.isNotEmpty()) requireNotNull(pagina) else seccion(rapidas)
             }
-            return respaldo(url, "1:$limite")?.mapNotNull { e ->
+            return seccion(respaldo(url, "1:$limite")?.mapNotNull { e ->
                 val id = e.texto("id") ?: return@mapNotNull null
                 val titulo = e.texto("title") ?: return@mapNotNull null
                 val d = detallesListos[id]
-                Recomendacion("yt:$id", titulo, d?.first.orEmpty(), d?.second ?: 0, "https://i.ytimg.com/vi/$id/maxresdefault.jpg", null, id)
-            }
+                val artista = d?.first ?: limpiarArtista(e.texto("channel") ?: e.texto("uploader") ?: "")
+                val duracion = d?.second ?: (e["duration"] as? JsonPrimitive)?.doubleOrNull?.toInt() ?: 0
+                Recomendacion("yt:$id", titulo, artista, duracion, "https://i.ytimg.com/vi/$id/maxresdefault.jpg", null, id)
+            })
         }
 
         return reunirSecciones(
-            {
-                val pistas = musica(InnerTube.SOLO_CANCIONES, NewPipeYt.CANCIONES, 10, urlBusqueda(texto))
-                ResultadosBusqueda(canciones = pistas.orEmpty(), fallo = pistas == null)
-            },
-            {
-                val videos = musica(InnerTube.SOLO_VIDEOS, NewPipeYt.VIDEOS_MUSICA, 6, "https://music.youtube.com/search?q=${q(texto)}#videos")
-                ResultadosBusqueda(videos = videos.orEmpty(), fallo = videos == null)
-            },
-            {
-                val otros = InnerTube.buscarYoutube(texto, 15)?.takeIf { it.isNotEmpty() }
-                    ?: NewPipeYt.buscar(texto, NewPipeYt.VIDEOS, 15)?.takeIf { it.isNotEmpty() }
+            { musica(GrupoBusqueda.CANCIONES, NewPipeYt.CANCIONES, urlBusqueda(texto)) },
+            { musica(GrupoBusqueda.VIDEOS, NewPipeYt.VIDEOS_MUSICA, "https://music.youtube.com/search?q=${q(texto)}#videos") },
+            otros@{
+                val pagina = InnerTube.paginaBusqueda(texto, GrupoBusqueda.OTROS)
+                if (pagina != null && pagina.otros.isNotEmpty()) return@otros pagina
+                val otros = (if (ContadorYt.pausaBusqueda()) null else NewPipeYt.buscar(texto, NewPipeYt.VIDEOS, 15)?.takeIf { it.isNotEmpty() })
                     ?: respaldo("ytsearch15:$texto", "1:15")?.mapNotNull { e ->
                         val id = e.texto("id") ?: return@mapNotNull null
                         val artista = limpiarArtista(e.texto("channel") ?: e.texto("uploader") ?: "")
@@ -292,9 +313,9 @@ object YouTubeMusica {
                 ResultadosBusqueda(otros = otros.orEmpty().filter { it.duracion <= 30 * 60 }, fallo = otros == null)
             },
             {
-                val v = InnerTube.buscarVarios(texto)
+                val v = InnerTube.gruposBusqueda(texto)
                 v?.artistas?.forEach { FotosDeArtista.anotar(it.canal, it.foto) }
-                ResultadosBusqueda(artistas = v?.artistas.orEmpty(), albumes = v?.albumes.orEmpty(), listas = v?.listas.orEmpty(), fallo = v == null)
+                v ?: ResultadosBusqueda(fallo = true)
             },
         )
     }
@@ -488,7 +509,7 @@ object Recomendaciones {
      * resultado debe traer el mismo título, el mismo artista y, si se sabe, durar lo mismo (±15 s). Si ninguno
      * cuadra, esa semilla no se usa: mejor sin fila que una fila de otra persona.
      */
-    private fun semillaEnYoutube(semilla: Song): Recomendacion? {
+    internal fun semillaEnYoutube(semilla: Song): Recomendacion? {
         Remotas.recomendacion(semilla)?.takeIf { it.ytId != null }?.let { return it }
         val artista = artistaPrincipal(semilla.artist)
         val titulo = normalTexto(semilla.title.substringBefore(" (").substringBefore(" - ").substringBefore(" ["))

@@ -47,6 +47,13 @@ object Actualizaciones {
     @Volatile var ultimaFallo = false
         private set
 
+    /** Foster Lab: GitHub rechazó el token (401/403). Solo entonces vale la pena pedir otro. */
+    @Volatile var tokenRechazado = false
+        private set
+
+    /** GitHub contestó que no a la credencial (no una falla de red ni de otra cosa). */
+    private class TokenRechazado(codigo: Int) : IOException("GitHub rechazó el token (HTTP $codigo)")
+
     fun buildPropio(context: Context): Int = runCatching {
         codigoBuild(context.packageManager.getPackageInfo(context.packageName, 0))
     }.getOrDefault(0)
@@ -64,6 +71,7 @@ object Actualizaciones {
             val token = LabCredencial.leer(context) ?: return@withContext null
             val resultado = runCatching { leerLab(token) }
             ultimaFallo = resultado.isFailure
+            tokenRechazado = resultado.exceptionOrNull() is TokenRechazado
             return@withContext resultado.getOrNull()?.takeIf { it.build > buildPropio(context) }
         }
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -82,7 +90,11 @@ object Actualizaciones {
             c.setRequestProperty("Authorization", "Bearer $token")
             c.setRequestProperty("Accept", "application/vnd.github+json")
             try {
-                if (c.responseCode != HttpURLConnection.HTTP_OK) throw IOException("GitHub respondió HTTP ${c.responseCode}")
+                val codigo = c.responseCode
+                // Un 403 por límite de la API no es culpa del token.
+                val limite = c.getHeaderField("x-ratelimit-remaining") == "0"
+                if (codigo == HttpURLConnection.HTTP_UNAUTHORIZED || (codigo == HttpURLConnection.HTTP_FORBIDDEN && !limite)) throw TokenRechazado(codigo)
+                if (codigo != HttpURLConnection.HTTP_OK) throw IOException("GitHub respondió HTTP $codigo")
                 val releases = Json.parseToJsonElement(c.inputStream.bufferedReader().use { it.readText() }) as JsonArray
                 elegirLab(releases)?.let { return it }
                 if (c.getHeaderField("Link")?.contains("rel=\"next\"") != true) return null

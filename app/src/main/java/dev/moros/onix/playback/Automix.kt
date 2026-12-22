@@ -153,8 +153,14 @@ internal class Automix(
 
     /** Acorta la última espera del servicio si la entrada cae entre dos revisiones de 40 ms. */
     fun esperaHastaRevision(player: ExoPlayer): Long {
-        val c = cruce ?: return 40L
-        if (c.inicio != null || c.entrante == null || c.saliente !== player) return 40L
+        val c = cruce
+        if (c == null) {
+            val duracion = player.duration
+            if (duracion <= 0 || player.playbackParameters.speed != 1f) return 500L
+            return esperaLejana(duracion - player.currentPosition - ANTICIPO_ANALISIS_MS, 40L)
+        }
+        if (c.inicio != null || c.saliente !== player) return 40L
+        if (c.entrante == null) return esperaLejana(c.fin - player.currentPosition - 30_000L, 40L)
         val objetivo = anticipada(c, player.currentPosition)?.inicioMs
             ?: c.frase?.inicioMs?.takeIf { usarFrases }
             ?: c.inicioAlPulso?.takeIf { EstadoAutomix.alinear.value } ?: (c.fin - c.fundido.duracionMs)
@@ -498,20 +504,28 @@ internal class Automix(
         ) return null
         val saliente = player.getMediaItemAt(actual)
         val entrante = player.getMediaItemAt(siguiente)
-        val uri = uriLocal(saliente)
-        val uriEntrante = uriLocal(entrante)
+        val uri = saliente.localConfiguration?.uri
+        val recurso = entrante.localConfiguration?.uri
+        val salida = fuenteAutomix(saliente.mediaId, uri?.scheme, uri?.host)
+        val entradaPrevista = fuenteAutomix(entrante.mediaId, recurso?.scheme, recurso?.host)
+        val salidaRemota = salida == FuenteAutomix.YOUTUBE
+        val remota = entradaPrevista == FuenteAutomix.YOUTUBE
+        val bloqueo = bloqueoAutomix(salida, entradaPrevista, player.isCurrentMediaItemLive || player.isCurrentMediaItemDynamic)
         intento = cola
         indiceIntentado = actual
         val informe = if (diagnosticoLab) InformeAutomix(
             pareja = ParejaAutomix(saliente.mediaId, entrante.mediaId),
             titulos = "${saliente.mediaMetadata.title ?: saliente.mediaId} → ${entrante.mediaMetadata.title ?: entrante.mediaId}",
             alineacionActiva = EstadoAutomix.alinear.value,
+            djActivo = EstadoAutomix.mezclaDj.value,
+            frasesActivas = usarFrases,
+            compensar = EstadoAutomix.compensar.value,
+            fuentes = "${salida.nombre} → ${entradaPrevista.nombre}",
+            bloqueoFuente = bloqueo,
             resultado = "Cambio natural",
         ) else null
-        val recurso = entrante.localConfiguration?.uri
-        val remota = esEntradaDeYoutubeAutomix(entrante.mediaId, recurso?.scheme, recurso?.host)
-        if (uri == null || recurso == null || (uriEntrante == null && !remota)) {
-            informe?.let { EstadoAutomix.historial.registrar(it.copy(resultado = "Cambio natural · este par de fuentes aún no admite Automix")) }
+        if (uri == null || recurso == null || bloqueo != null) {
+            informe?.let { EstadoAutomix.historial.registrar(it) }
             return null
         }
         val visual = VistaCruce(saliente.mediaId, entrante.mediaId, recurso,
@@ -674,7 +688,7 @@ internal class Automix(
             c.informe = c.informe?.copy(motivoFrase = "Análisis de frase pendiente al iniciar el cruce")
             val frase = withContext(Dispatchers.IO) {
                 val corta = entradaPorFrase(fin, inicioPulso, pulsoSalida, desfase, acentos, maxCruce)
-                if (corta != null || !ampliar) return@withContext corta
+                if (corta != null || !ampliar || salidaRemota) return@withContext corta
                 val desde = (fin - maxCruce - 500L - (64 * pulsoSalida.periodoMs).toLong()).coerceAtLeast(0)
                 val anteriores = acentosPrevios(uri, duracion, desde)
                 if (anteriores.isEmpty()) null
@@ -714,10 +728,29 @@ internal class Automix(
         return reserva
     }
 
-    private fun uriLocal(item: MediaItem?): Uri? {
-        val uri = item?.localConfiguration?.uri ?: return null
-        if ((item.mediaId.toLongOrNull() ?: 0L) <= 0) return null
-        return uri.takeIf { it.scheme == "file" || it.scheme == "content" }
+}
+
+internal enum class FuenteAutomix(val nombre: String) {
+    LOCAL("Archivo local"), YOUTUBE("YouTube"), RADIO("Radio"), SOUNDCLOUD("SoundCloud"),
+    SIN_URI("Sin ubicación"), OTRA("Fuente no reconocida")
+}
+
+internal fun fuenteAutomix(mediaId: String, esquema: String?, id: String?): FuenteAutomix = when {
+    esquema == null -> FuenteAutomix.SIN_URI
+    mediaId.startsWith(dev.moros.onix.data.Radios.PREFIJO) -> FuenteAutomix.RADIO
+    esquema == "file" || esquema == "content" -> FuenteAutomix.LOCAL
+    esEntradaDeYoutubeAutomix(mediaId, esquema, id) -> FuenteAutomix.YOUTUBE
+    esquema == dev.moros.onix.data.Remotas.ESQUEMA && dev.moros.onix.data.Remotas.esSoundCloud(id) -> FuenteAutomix.SOUNDCLOUD
+    else -> FuenteAutomix.OTRA
+}
+
+internal fun bloqueoAutomix(salida: FuenteAutomix, entrada: FuenteAutomix, enVivo: Boolean): String? {
+    fun compatible(f: FuenteAutomix) = f == FuenteAutomix.LOCAL || f == FuenteAutomix.YOUTUBE
+    return when {
+        !compatible(salida) -> "Automix no puede mezclar desde esta fuente"
+        !compatible(entrada) -> "Automix no puede mezclar hacia esta fuente"
+        enVivo -> "El final de la pista no es fijo"
+        else -> null
     }
 }
 

@@ -26,7 +26,7 @@ guardados: se perderían los datos de quien actualiza.
     de la APK: el actualizador los compara.
 - Secretos: `FOSTER_KEYSTORE_B64` y `FOSTER_KEYSTORE_PASSWORD` (llave de firma, alias `onix`) y `FOSTER_PRIVADO` (trae las
   fotos de fondo y publica Foster Lab). La llave **nunca** va en el repo.
-- Las fotos de fondo (`res/drawable-nodpi`: `arranque_*`, `bienvenida_*`, `grimorio_*`) no están en el repo: el workflow
+- Las fotos de fondo (`res/drawable-nodpi`: `bienvenida_*`, `grimorio_*`) no están en el repo: el workflow
   las trae al compilar sin pisar las que ya estén. El código las busca por nombre (`ImagenOpcional`, `ArteGrimorio`) y
   sin ellas usa fondos de reserva.
 

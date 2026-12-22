@@ -18,7 +18,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import dev.moros.onix.theme.inicio
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -143,9 +145,52 @@ fun ControlSlot(size: Int = 48, onClick: (() -> Unit)? = null, content: @Composa
 }
 
 /** Hoja inferior con el estilo de Foster (fondo del tema, asa fina, esquinas del tema). */
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun OnixSheet(
+    onDismiss: () -> Unit,
+    content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
+) {
+    dev.moros.onix.theme.ConTema(temaDeHoja()) { HojaOnix(onDismiss, content) }
+}
+
+/**
+ * Las hojas toman los colores y la letra de las pantallas nuevas (carbón de Explorar y la letra elegida): casi todas salen de
+ * aquí, así que se ven parejas con lo rediseñado sin rehacer cada una. Las del Grimorio conservan sus colores.
+ */
+@Composable
+internal fun temaDeHoja(): dev.moros.onix.theme.ResolvedTheme = temaNuevo(Onix.current)
+
+/** El tema de las hojas: lo de [temaDeHoja] leído al momento (para colores que se toman antes de abrirla). */
+internal val Onix.hoja: dev.moros.onix.theme.ResolvedTheme
+    @Composable get() = temaDeHoja()
+
+@Composable
+private fun temaNuevo(actual: dev.moros.onix.theme.ResolvedTheme): dev.moros.onix.theme.ResolvedTheme {
+    val ini = Onix.inicio
+    val letras = dev.moros.onix.theme.LetraFoster.elegidas
+    return remember(actual, ini, letras) {
+        val p = actual.palette
+        when {
+            // El Grimorio pinta sus hojas con fondo transparente y tinta vino: no se toca.
+            p.background == androidx.compose.ui.graphics.Color.Transparent -> actual
+            ini.oscuro -> dev.moros.onix.theme.conLetras(actual, letras).copy(
+                palette = p.copy(
+                    background = ini.fondo,
+                    surface = ini.tarjeta,
+                    border = ini.linea,
+                    borderStrong = androidx.compose.ui.graphics.Color(0xFF3A393F),
+                    textPrimary = ini.texto,
+                    textSecondary = ini.tenue,
+                ),
+            )
+            else -> dev.moros.onix.theme.conLetras(actual, letras)
+        }
+    }
+}
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun HojaOnix(
     onDismiss: () -> Unit,
     content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
 ) {
@@ -177,16 +222,16 @@ fun OnixSheet(
     }
 }
 
-/** Título pequeño en mayúsculas espaciadas para secciones de hojas. */
+/** Título pequeño en mayúsculas para secciones de hojas (como los de Ajustes). */
 @Composable
 fun TituloSeccion(texto: String) {
     val o = Onix.current
     OnixText(
-        texto,
+        texto.uppercase(),
         size = o.text(11),
         color = o.palette.textSecondary,
-        letterSpacing = 3.sp,
-        weight = androidx.compose.ui.text.font.FontWeight.Medium,
+        letterSpacing = 0.9.sp,
+        weight = androidx.compose.ui.text.font.FontWeight.SemiBold,
         align = androidx.compose.ui.text.style.TextAlign.Start,
         modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
     )

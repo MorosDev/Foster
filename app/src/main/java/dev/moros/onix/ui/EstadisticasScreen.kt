@@ -62,7 +62,10 @@ fun EstadisticasScreen(
     onPlay: (List<Song>, Int) -> Unit,
     onArtista: (String) -> Unit,
     onBack: () -> Unit,
+    /** Dentro del Grimorio se queda con su tema y su fondo; fuera, con el diseño de Ajustes. */
+    grimorio: Boolean = false,
 ) {
+    if (!grimorio) { EstadisticasNuevas(porId, onPlay, onArtista, onBack); return }
     val o = Onix.current
     val p = o.palette
     val context = LocalContext.current
@@ -244,7 +247,7 @@ private fun Horas(porHora: LongArray) {
 /** Las estadísticas de una canción (desde su menú). */
 @Composable
 fun EstadisticasCancionSheet(song: Song, onDismiss: () -> Unit) {
-    val o = Onix.current
+    val o = Onix.hoja
     val p = o.palette
     val context = LocalContext.current
     val datos by produceState<DeCancion?>(null, song.id) {

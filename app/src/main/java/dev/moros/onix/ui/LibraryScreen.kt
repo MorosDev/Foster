@@ -1,5 +1,7 @@
 package dev.moros.onix.ui
 
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import kotlin.math.roundToInt
 
 import androidx.compose.ui.layout.layout
@@ -101,10 +103,20 @@ import dev.moros.onix.theme.RellenoMini
 import dev.moros.onix.theme.Onix
 import dev.moros.onix.theme.biblioteca
 
+/**
+ * Lo que otra pantalla pide abrir en la Biblioteca (los accesos rápidos del Inicio abren Favoritas y Descargas aquí,
+ * en su pantalla de verdad). Con [volverAlInicio], atrás regresa al Inicio en vez de quedarse en la Biblioteca.
+ */
+internal object PedidoBiblioteca {
+    var filtro by mutableStateOf<Filtro?>(null)
+    var volverAlInicio = false
+}
+
 internal enum class Filtro(val nombre: String) {
     TODO("Todo"), FAVORITAS("Favoritos"), PLAYLISTS("Playlists"), ALBUMES("Álbumes"), ARTISTAS("Artistas"), DESCARGADAS("Descargadas")
 }
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun LibraryScreen(
     songs: List<Song>?,
@@ -146,7 +158,7 @@ fun LibraryScreen(
     onIrAExplorar: (() -> Unit)? = null,
     /** Deslizar hacia abajo: volver a leer la música del celular. */
     onRefrescar: () -> Unit = {},
-    /** Abrir el Grimorio (tarjeta arriba de tus playlists). */
+    /** Abrir el Grimorio. La pantalla principal ya no lo enseña (vive en Inicio); se queda para quien lo pase. */
     onAbrirGrimorio: (() -> Unit)? = null,
     /** Deslizar una canción: derecha = borrar del celular (pregunta) o, en Favoritos, quitarla de favoritos. */
     onDeslizarBorrar: ((Song) -> Unit)? = null,
@@ -158,12 +170,21 @@ fun LibraryScreen(
     /** Id de la playlist que suena (para que su fila se llene) y cómo darle play/pausa desde la fila. */
     sonandoPlaylistId: String? = null,
     onTogglePlaylist: (Playlist) -> Unit = {},
+    /** Atrás desde lo que se abrió con [PedidoBiblioteca] (viniendo del Inicio). */
+    onVolverAlInicio: () -> Unit = {},
 ) {
+    MedirCuadros("Biblioteca")
     val seleccionando = selection != null
     val o = Onix.current
     val p = o.palette
     val actualId = player.song?.id
-    var filtro by remember { mutableStateOf(Filtro.TODO) }
+    var filtro by remember { mutableStateOf(PedidoBiblioteca.filtro ?: Filtro.TODO) }
+    LaunchedEffect(PedidoBiblioteca.filtro) {
+        PedidoBiblioteca.filtro?.let { filtro = it; PedidoBiblioteca.filtro = null }
+    }
+    var vistaTodo by remember { mutableStateOf(VistaTodo.CANCIONES) }
+    // "Todo junto": filtro de arriba (null = todo), orden de las colecciones y lista o cuadrícula (se recuerdan).
+    var filtroTodo by remember { mutableStateOf<FiltroTodo?>(null) }
     var buscando by remember { mutableStateOf(false) }
     var consulta by remember { mutableStateOf("") }
     var reconociendo by remember { mutableStateOf(false) }
@@ -173,16 +194,23 @@ fun LibraryScreen(
     if (reconociendo) ReconocerSheet(onBuscar = { q -> reconociendo = false; consulta = q }, onDismiss = { reconociendo = false })
     // Vista (lista o bloques) POR PANTALLA: cada sección recuerda la suya.
     val vistasPrefs = remember { contexto.getSharedPreferences("vistas_biblioteca", 0) }
+    var ordenTodo by remember { mutableStateOf(runCatching { OrdenTodo.valueOf(vistasPrefs.getString("todo_orden", null) ?: "") }.getOrDefault(OrdenTodo.RECIENTES)) }
+    var rejillaTodo by remember { mutableStateOf(vistasPrefs.getBoolean("todo_rejilla", false)) }
     var vistasCambio by remember { mutableStateOf(0) }
 
-    val enPlaylists = filtro == Filtro.PLAYLISTS && !seleccionando
+    val enPlaylists = (filtro == Filtro.PLAYLISTS || (filtro == Filtro.TODO && vistaTodo == VistaTodo.PLAYLISTS)) && !seleccionando
     val termino = remember(consulta) { normalizar(consulta.trim()) }
     // Todo recordado: antes se filtraba y normalizaba la biblioteca entera en cada redibujado.
     val descargadasIds = dev.moros.onix.data.DescargasOnix.ids
-    val porFiltro = remember(songs, filtro, favorites, descargadasIds, favoritasRemotas) {
+    // Favoritas = Diario: de la más reciente a la más vieja, en tramos (esta semana, por mes y "Antes" sin fecha).
+    val fechasFav = rememberFechasFavoritas(favorites, favoritasRemotas)
+    val tramosFav = remember(songs, favorites, favoritasRemotas, fechasFav) {
+        songs?.let { l -> diarioDeFavoritas(l.filter { it.id in favorites } + favoritasRemotas, fechasFav) }.orEmpty()
+    }
+    val porFiltro = remember(songs, filtro, filtroTodo, favorites, descargadasIds, favoritasRemotas, tramosFav) {
         when (filtro) {
-            Filtro.TODO -> songs
-            Filtro.FAVORITAS -> songs?.filter { it.id in favorites }?.plus(favoritasRemotas)
+            Filtro.TODO -> if (filtroTodo == FiltroTodo.DESCARGAS) songs?.let { dev.moros.onix.data.DescargasOnix.de(it) } else songs
+            Filtro.FAVORITAS -> songs?.let { tramosFav.flatMap { it.canciones } }
             Filtro.DESCARGADAS -> songs?.let { dev.moros.onix.data.DescargasOnix.de(it) }
             else -> songs
         }
@@ -196,22 +224,59 @@ fun LibraryScreen(
         ordenSeguidos = it; contexto.getSharedPreferences("vistas_biblioteca", 0).edit().putString("orden_seguidos", it).apply(); hojaSeguidos = false
     }, onDismiss = { hojaSeguidos = false })
     val filasYt = dev.moros.onix.data.Recomendaciones.enMemoria
-    val recomendados = remember(filasYt, songs, dev.moros.onix.data.ArtistasSeguidos.lista) {
+    // Quien sigues desde "Para ti" se queda ahí (con su aro) mientras no salgas; la próxima vez ya no sale.
+    val seguidosAqui = remember(filtro, filtroTodo) { androidx.compose.runtime.mutableStateListOf<String>() }
+    val recomendados = remember(filasYt, songs, dev.moros.onix.data.ArtistasSeguidos.lista, seguidosAqui.toList()) {
         if (filasYt == null) emptyList()
-        else dev.moros.onix.data.artistasRecomendados(filasYt, songs.orEmpty(), 12).filter { !dev.moros.onix.data.ArtistasSeguidos.sigue(it.nombre) }
+        else dev.moros.onix.data.artistasRecomendados(filasYt, songs.orEmpty(), 12)
+            .filter { !dev.moros.onix.data.ArtistasSeguidos.sigue(it.nombre) || it.nombre in seguidosAqui }
     }
-    val grupos = remember(songs, filtro) {
+    val seguirDesdeParaTi: (dev.moros.onix.data.ArtistaRecomendado) -> Unit = { a ->
+        if (a.nombre !in seguidosAqui) seguidosAqui += a.nombre
+        dev.moros.onix.data.ArtistasSeguidos.alternar(contexto, a.nombre, a.canal.orEmpty())
+    }
+    var ordenAlb by remember { mutableStateOf(OrdenAlbumes.RECIENTES) }
+    var ordenArt by remember { mutableStateOf(OrdenArtistas.MAS) }
+    // Cuánto tiempo has oído cada canción (para "el que más pones" y "Más escuchados"). Por título y artista, no
+    // por id: lo que oíste por internet antes de bajarla también cuenta para el archivo.
+    val oidoPorCancion = remember(songs, dev.moros.onix.data.PlayLog.enMemoria) {
+        val porClave = HashMap<String, Long>()
+        dev.moros.onix.data.PlayLog.enMemoria.orEmpty().forEach { e ->
+            val k = dev.moros.onix.data.claveDeEscucha(e)
+            porClave[k] = (porClave[k] ?: 0L) + e.escuchadoMs
+        }
+        val m = HashMap<Long, Long>()
+        songs.orEmpty().forEach { s ->
+            val k = dev.moros.onix.data.normalTexto(s.title) + "|" + dev.moros.onix.data.normalTexto(dev.moros.onix.data.artistaPrincipal(s.artist))
+            porClave[k]?.let { m[s.id] = it }
+        }
+        m
+    }
+    val grupos = remember(songs, filtro, ordenAlb, ordenArt, oidoPorCancion) {
         if (!esGrupo) emptyList()
         else if (filtro == Filtro.ALBUMES) {
-            // Álbumes: el que oíste más recientemente primero (si nunca sonó, por cuándo llegó al celular).
+            // Última escucha: el que oíste más recientemente primero (si nunca sonó, por cuándo llegó al celular).
             val ultima = HashMap<Long, Long>()
             dev.moros.onix.data.PlayLog.enMemoria.orEmpty().forEach { e -> if (e.inicio > (ultima[e.id] ?: 0L)) ultima[e.id] = e.inicio }
             // Solo discos con 2 o más canciones tuyas: cada sencillo bajado trae su propio "álbum" de 1 canción.
-            agrupar(songs.orEmpty(), false).filter { it.canciones.size >= 2 }.sortedWith(
-                compareByDescending<Grupo> { g -> g.canciones.maxOf { ultima[it.id] ?: 0L } }
-                    .thenByDescending { g -> g.canciones.maxOf { it.dateAdded } },
-            )
-        } else agrupar(songs.orEmpty(), true)
+            val albs = agrupar(songs.orEmpty(), false).filter { it.canciones.size >= 2 }
+            when (ordenAlb) {
+                OrdenAlbumes.RECIENTES -> albs.sortedWith(
+                    compareByDescending<Grupo> { g -> g.canciones.maxOf { ultima[it.id] ?: 0L } }
+                        .thenByDescending { g -> g.canciones.maxOf { it.dateAdded } },
+                )
+                OrdenAlbumes.MAS -> albs.sortedByDescending { g -> g.canciones.sumOf { oidoPorCancion[it.id] ?: 0L } }
+                OrdenAlbumes.AZ -> albs
+            }
+        } else agrupar(songs.orEmpty(), true).let { arts ->
+            if (ordenArt == OrdenArtistas.MAS) arts.sortedByDescending { it.canciones.size } else arts
+        }
+    }
+    // El álbum que más pones (por tiempo oído); sin escuchas, el primero de la lista.
+    val albumTop = remember(grupos, filtro, oidoPorCancion) {
+        if (filtro != Filtro.ALBUMES) null
+        else grupos.maxByOrNull { g -> g.canciones.sumOf { oidoPorCancion[it.id] ?: 0L } }
+            ?.takeIf { g -> g.canciones.any { (oidoPorCancion[it.id] ?: 0L) > 0L } } ?: grupos.firstOrNull()
     }
     val gruposVisibles = remember(grupos, buscando, termino) {
         if (buscando && termino.isNotEmpty()) grupos.filter { normalizar(it.nombre).contains(termino) } else grupos
@@ -243,14 +308,13 @@ fun LibraryScreen(
             Filtro.DESCARGADAS to dev.moros.onix.data.DescargasOnix.de(l).firstOrNull(),
         )
     }
-    val imagenFondo = if (filtro == Filtro.TODO || filtro == Filtro.DESCARGADAS) null else rememberArtwork(portadas[filtro]?.uri, 420.dp)
     val descargadasTodas = remember(songs, dev.moros.onix.data.DescargasOnix.ids) {
         val set = dev.moros.onix.data.DescargasOnix.ids.toSet()
         songs.orEmpty().filter { it.id in set }
     }
-    val brilloFondo = remember(imagenFondo) { imagenFondo?.let { brilloParaFondo(it) } ?: 1f }
     // Solo la pantalla principal cambia entre lista y bloques; las secciones van en lista.
-    val puedeCambiarVista = filtro == Filtro.TODO
+    // La pantalla principal va siempre en lista (la barra pegada de "Tus canciones" manda sobre ella).
+    val puedeCambiarVista = false
     val vistaEf = if (buscando || !puedeCambiarVista) LibraryView.LISTA else {
         vistasCambio.let {
             vistasPrefs.getString(filtro.name, null)?.let { v -> runCatching { LibraryView.valueOf(v) }.getOrNull() }
@@ -275,125 +339,149 @@ fun LibraryScreen(
         }
     }
 
+    // Accesos de la pantalla principal: portadas en chiquito de lo que hay adentro.
+    val albumesTodos = remember(songs, escuchas) {
+        val ultima = HashMap<Long, Long>()
+        escuchas.orEmpty().forEach { e -> if (e.inicio > (ultima[e.id] ?: 0L)) ultima[e.id] = e.inicio }
+        agrupar(songs.orEmpty(), false).filter { it.canciones.size >= 2 }.sortedWith(
+            compareByDescending<Grupo> { g -> g.canciones.maxOf { ultima[it.id] ?: 0L } }
+                .thenByDescending { g -> g.canciones.maxOf { it.dateAdded } },
+        )
+    }
+    val artistasTodos = remember(songs) { agrupar(songs.orEmpty(), true).sortedByDescending { it.canciones.size } }
+    val playlistsAcceso = remember(playlists, fijadas) {
+        playlists.filter { it.grimorio == null }.sortedByDescending { it.id in fijadas }.take(3).map { it to cancionesDe(it) }
+    }
+    val totalFavoritas = remember(songs, favorites, favoritasRemotas) { songs.orEmpty().count { it.id in favorites } + favoritasRemotas.size }
+    val seguidosNombres = dev.moros.onix.data.ArtistasSeguidos.lista
+    val elementos = remember(filtroTodo, ordenTodo, totalFavoritas, descargadasTodas, playlists, fijadas, albumesTodos, artistasTodos, escuchas, seguidosNombres) {
+        val ultimaPorId = HashMap<Long, Long>()
+        escuchas.orEmpty().forEach { e -> if (e.inicio > (ultimaPorId[e.id] ?: 0L)) ultimaPorId[e.id] = e.inicio }
+        armarTodoJunto(
+            filtroTodo, ordenTodo, totalFavoritas, descargadasTodas.size, playlists, cancionesDe, fijadas,
+            albumesTodos, artistasTodos, ultimaPorId, seguidosNombres.map { normalizar(it.nombre) }.toSet(),
+        )
+    }
+    val continuar = remember(playlists, albumesTodos, fijadas, escuchas) {
+        sigueDondeTeQuedaste(playlists, cancionesDe, albumesTodos, fijadas, escuchas)
+    }
+    var ordenPlTodo by remember { mutableStateOf(OrdenPlTodo.RECIENTES) }
+    var ordenAlTodo by remember { mutableStateOf(OrdenAlbumes.RECIENTES) }
+    var ordenArtTodo by remember { mutableStateOf(OrdenArtTodo.MAS) }
+    val oidoDe: (Grupo) -> Long = { g -> g.canciones.sumOf { oidoPorCancion[it.id] ?: 0L } }
+    val oidoArtistas = remember(escuchas) { oidoDeArtistas(escuchas.orEmpty()) }
+    val artistasConOido = remember(artistasTodos, oidoArtistas, seguidosNombres) {
+        artistasDelFiltro(artistasTodos, oidoArtistas, seguidosNombres.map { dev.moros.onix.data.normalTexto(it.nombre) }.toSet())
+    }
+    val albumesFiltro = remember(albumesTodos, ordenAlTodo, oidoPorCancion) {
+        when (ordenAlTodo) {
+            OrdenAlbumes.RECIENTES -> albumesTodos
+            OrdenAlbumes.MAS -> albumesTodos.sortedByDescending(oidoDe)
+            OrdenAlbumes.AZ -> albumesTodos.sortedBy { normalizar(it.nombre) }
+        }
+    }
+    val artistasFiltro = remember(artistasConOido, ordenArtTodo, oidoArtistas) {
+        when (ordenArtTodo) {
+            OrdenArtTodo.MAS -> artistasConOido.sortedWith(
+                compareByDescending<Grupo> { oidoArtistas.de(it.nombre) }.thenByDescending { comoPrincipal(it) }.thenByDescending { it.canciones.size },
+            )
+            OrdenArtTodo.AZ -> artistasConOido.sortedBy { normalizar(it.nombre) }
+        }
+    }
+    val artistasTop = remember(artistasConOido, oidoArtistas) {
+        artistasConOido.map { it to oidoArtistas.de(it.nombre) }.filter { it.second >= 60_000L }.sortedByDescending { it.second }.take(8)
+    }
+    // Al tocar un artista se abre su página (con internet la de YouTube Music; sin internet, la tuya).
+    val abrirArtista: (String) -> Unit = { n ->
+        onAbrirArtista(n, dev.moros.onix.data.ArtistasSeguidos.lista.firstOrNull { normalizar(it.nombre) == normalizar(n) }?.canal.orEmpty())
+    }
+    // En "Todo" se ven canciones con los filtros Canciones o Descargas (y al seleccionar); si no, colecciones.
+    val cancionesEnTodo = filtroTodo?.deCanciones == true || seleccionando
+    val abrirElemento: (ElementoBib) -> Unit = { el ->
+        when (el) {
+            is ElementoBib.Favoritas -> filtro = Filtro.FAVORITAS
+            is ElementoBib.Descargas -> filtro = Filtro.DESCARGADAS
+            is ElementoBib.DePlaylist -> onOpenPlaylist(el.pl)
+            is ElementoBib.DeAlbum -> onPlay(el.g.canciones, 0)
+            is ElementoBib.DeArtista -> abrirArtista(el.g.nombre)
+        }
+    }
+
     // Encabezado: va dentro de la lista para que se desplace con ella.
     val encabezado: @Composable () -> Unit = {
         Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
             if (filtro == Filtro.TODO) {
-                CabezaBiblioteca(perfil, onOpenPerfil, onBuscar = { buscando = true }, portadas = portadas, onElegir = { filtro = it })
+                CabezaTodoJunto(perfil, onOpenPerfil, onAjustes = onOpenMenu, onBuscar = { buscando = true }, conRolo = !songs.isNullOrEmpty())
+                if (filtroTodo == null && continuar.isNotEmpty()) {
+                    TarjetasSigue(
+                        continuar,
+                        onAbrir = { c -> if (c.playlist != null) onOpenPlaylist(c.playlist) else onPlay(c.canciones, if (c.aMedias) c.desde else 0) },
+                        onPlay = { c -> onPlay(c.canciones, if (c.aMedias) c.desde else 0) },
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
             } else {
                 val sigues = dev.moros.onix.data.ArtistasSeguidos.lista.size
-                CabezaSeccion(
-                    filtro.nombre,
-                    titulo = when (filtro) {
-                        Filtro.PLAYLISTS -> if (playlists.size == 1) "1 playlist" else "${playlists.size} playlists"
-                        Filtro.ARTISTAS -> "Artistas"
-                        Filtro.ALBUMES -> if (grupos.size == 1) "1 álbum" else "${grupos.size} álbumes"
-                        Filtro.DESCARGADAS -> "${descargadasTodas.size} descargadas"
-                        else -> null
-                    },
-                    subtitulo = when (filtro) {
-                        Filtro.PLAYLISTS -> "Mantén presionada una para fijarla arriba."
-                        Filtro.ARTISTAS -> if (sigues == 0) "Aquí aparecerán los que sigas." else "Sigues a $sigues."
-                        Filtro.ALBUMES -> "Ordenados por lo último que oíste."
-                        Filtro.DESCARGADAS -> "Suenan sin conexión."
-                        else -> null
-                    },
-                    onBack = { filtro = Filtro.TODO; onExitSelection() },
-                )
-                if (filtro == Filtro.FAVORITAS && visibles.orEmpty().isNotEmpty()) {
-                    val fav = visibles.orEmpty()
-                    HeroFavoritos(fav, onPlay = { onPlay(fav, 0) }, onAleatorio = { onPlay(fav.shuffled(), 0) })
+                when (filtro) {
+                    Filtro.FAVORITAS -> {
+                        val fav = visibles.orEmpty()
+                        CabezaInterior("Favoritas", null, derecha = if (fav.isEmpty()) null else "${fav.size} · ${tiempoTotal(fav)}")
+                        // La más reciente con fecha; si ninguna tiene, la última a la que le diste corazón (si sigue siendo favorita).
+                        val ultima = fav.firstOrNull { fechasFav[it.id] != null } ?: fav.firstOrNull { it.id == ultimaFavorita }
+                        ultima?.let { u -> UltimaFavorita(u, fechasFav[u.id]) { onPlay(fav, fav.indexOf(u).coerceAtLeast(0)) } }
+                    }
+                    Filtro.PLAYLISTS -> CabezaInterior(
+                        "Playlists",
+                        (if (playlists.size == 1) "1 playlist" else "${playlists.size} playlists") + " · mantén presionada una para fijarla",
+                    )
+                    Filtro.ALBUMES -> {
+                        CabezaInterior("Álbumes", if (grupos.isEmpty()) "Aquí salen los discos de los que tengas 2 o más canciones." else "${grupos.size} con 2 o más canciones tuyas")
+                        albumTop?.let { g -> AlbumQueMasPones(g) { onPlay(g.canciones, 0) } }
+                    }
+                    Filtro.ARTISTAS -> CabezaInterior("Artistas", "${grupos.size} en tu biblioteca" + if (sigues > 0) " · sigues a $sigues" else "")
+                    Filtro.DESCARGADAS -> CabezaInterior("Descargas", "${cuantas(descargadasTodas.size)} · suenan sin conexión")
+                    Filtro.TODO -> {}
                 }
+                Spacer(Modifier.height(8.dp))
             }
             if (filtro == Filtro.TODO && onDarPermiso != null) {
                 TarjetaSinPermiso(onDarPermiso)
                 Spacer(Modifier.height(16.dp))
             }
-            // El Grimorio va con los accesos, ANTES de la línea de orden: esa línea manda sobre la lista y debe quedar pegada a ella.
-            if (filtro == Filtro.TODO && onAbrirGrimorio != null) {
-                dev.moros.onix.grimorio.TarjetaGrimorio(onAbrirGrimorio)
-                Spacer(Modifier.height(16.dp))
-            }
-            // Rolo, el DJ (beta), solo con tu música del celular (sirve sin internet).
-            if (filtro == Filtro.TODO && !songs.isNullOrEmpty()) {
-                val tuyas = songs.size
-                val olvidadas = remember(songs, dev.moros.onix.data.PlayLog.enMemoria) {
-                    val ultima = dev.moros.onix.data.PlayLog.enMemoria?.groupBy { it.id }?.mapValues { (_, l) -> l.maxOf { it.inicio } } ?: return@remember null
-                    val limite = System.currentTimeMillis() - 90L * 86_400_000L
-                    songs.count { s -> ultima[s.id]?.let { it < limite } == true }.takeIf { it > 0 }
-                }
-                CartaRoloBiblioteca(tuyas, olvidadas)
-                Spacer(Modifier.height(16.dp))
-            }
-            // Alto fijo: con o sin el control de orden, la línea mide lo mismo y nada se mueve.
-            // Solo en la pantalla principal (las secciones no llevan esta línea).
-            if (filtro == Filtro.TODO) Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically) {
-                OnixText(
-                    when {
-                        filtro != Filtro.TODO -> ""
-                        enPlaylists -> if (playlists.size == 1) "Tus playlists · 1" else "Tus playlists · ${playlists.size}"
-                        songs == null -> "Buscando tu música…"
-                        filtro == Filtro.ALBUMES -> "${grupos.size} álbumes"
-                        filtro == Filtro.ARTISTAS -> "${grupos.size} artistas"
-                        filtro == Filtro.FAVORITAS -> "${porFiltro.orEmpty().size} favoritos"
-                        filtro == Filtro.DESCARGADAS -> "${porFiltro.orEmpty().size} descargadas"
-                        songs.size == 1 -> "Tu biblioteca · 1 canción"
-                        else -> "Tu biblioteca · ${songs.size} canciones"
-                    },
-                    size = o.text(13),
-                    color = p.textSecondary,
-                    align = TextAlign.Start,
-                    modifier = Modifier.weight(1f),
-                )
-                if (!enPlaylists && !esGrupo) {
-                    Row(
-                        Modifier.fillMaxHeight().clickableSinOnda(onOpenOrden),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(Icons.AutoMirrored.Filled.Sort, null, tint = p.textSecondary, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
-                        OnixText(orden.nombre, size = o.text(13), color = p.textSecondary, weight = FontWeight.Medium)
-                    }
-                }
-                if (puedeCambiarVista) {
-                    ControlSlot(size = 40, onClick = {
-                        val nueva = if (vistaEf == LibraryView.LISTA) LibraryView.CUADRICULA else LibraryView.LISTA
-                        vistasPrefs.edit().putString(filtro.name, nueva.name).apply()
-                        vistasCambio++
-                        if (filtro == Filtro.TODO) onViewChange(nueva)
-                    }) {
-                        Icon(
-                            if (vistaEf == LibraryView.LISTA) Icons.Outlined.GridView else Icons.Outlined.ViewList,
-                            "Cambiar vista",
-                            tint = p.textSecondary,
-                        )
-                    }
-                }
-            }
-            if (filtro == Filtro.TODO) Spacer(Modifier.height(o.space(1)))
         }
     }
     val estiloBib = Onix.biblioteca
+    val arteSonando = if (filtro == Filtro.TODO && estiloBib.oscuro) rememberArtwork(player.song?.uri, 64.dp) else null
+    val luzSonando = remember(arteSonando) { arteSonando?.let { colorDominante(it) }?.let { luzDe(it, true).copy(alpha = 0.16f) } }
+    val luzBib = remember(luzSonando) { luzSonando?.let { LuzBiblioteca(it, 420.dp) } }
 
+    androidx.compose.runtime.CompositionLocalProvider(LocalLuzBiblioteca provides luzBib) {
     Column(
         Modifier
             .fillMaxSize()
             .background(p.background)
+            .then(if (luzBib != null) Modifier.onGloballyPositioned { luzBib.caja = it.boundsInRoot() } else Modifier)
             .drawBehind {
-                // Vino arriba que se funde a casi negro hacia abajo (sin brillos). Solo en temas oscuros.
-                if (estiloBib.oscuro) {
-                    val f = estiloBib.fondoArriba + p.background
-                    val alto = estiloBib.fondoAlto.dp.toPx()
-                    drawRect(
-                        Brush.verticalGradient(*Array(f.size) { i -> (i.toFloat() / f.lastIndex) to f[i] }, startY = 0f, endY = alto),
-                        size = androidx.compose.ui.geometry.Size(size.width, alto),
+                // La principal: carbón liso como Explorar, con apenas una luz del color de lo que suena.
+                if (filtro == Filtro.TODO) {
+                    if (luzSonando != null) drawRect(
+                        Brush.radialGradient(
+                            listOf(luzSonando, Color.Transparent),
+                            center = androidx.compose.ui.geometry.Offset(size.width / 2f, 0f),
+                            radius = 420.dp.toPx(),
+                        ),
                     )
-                    if (imagenFondo != null) dibujarFondoImagen(imagenFondo, estiloBib, brilloFondo)
                 }
+                // Las de adentro van en el carbón liso, como Explorar.
             }
             .margenSistema(),
     ) {
-        if (filtro != Filtro.TODO && !seleccionando && !buscando) BackHandler { filtro = Filtro.TODO }
+        if (filtro != Filtro.TODO && !seleccionando && !buscando) BackHandler {
+            filtro = Filtro.TODO
+            if (PedidoBiblioteca.volverAlInicio) { PedidoBiblioteca.volverAlInicio = false; onVolverAlInicio() }
+        }
+        // Con un filtro de "Todo" puesto, atrás lo quita (antes te sacaba de la Biblioteca).
+        if (filtro == Filtro.TODO && filtroTodo != null && !seleccionando && !buscando) BackHandler { filtroTodo = null }
         if (seleccionando) {
             BackHandler(onBack = onExitSelection)
             BarraSeleccion(
@@ -420,6 +508,23 @@ fun LibraryScreen(
         val listaTodo = androidx.compose.foundation.lazy.rememberLazyListState()
         val listaLib = if (filtro == Filtro.TODO) listaTodo else remember(filtro) { androidx.compose.foundation.lazy.LazyListState() }
         val cuadricula = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
+        if (filtro != Filtro.TODO && !seleccionando && !buscando) {
+            val densidad = androidx.compose.ui.platform.LocalDensity.current
+            // El título grande mide ~48 dp: en cuanto se va, la barra se vuelve sólida y lo enseña en chico.
+            val encogida by remember(listaLib) {
+                androidx.compose.runtime.derivedStateOf { listaLib.firstVisibleItemIndex > 0 || listaLib.firstVisibleItemScrollOffset > with(densidad) { 48.dp.toPx() } }
+            }
+            BarraInterior(
+                titulo = when (filtro) {
+                    Filtro.FAVORITAS -> "Favoritas"
+                    Filtro.DESCARGADAS -> "Descargas"
+                    else -> filtro.nombre
+                },
+                encogida = encogida,
+                onBack = { filtro = Filtro.TODO; onExitSelection() },
+                onBuscar = { buscando = true },
+            )
+        }
         SubirAlTocarPestana {
             if (vistaEf == LibraryView.LISTA) listaLib.animateScrollToItem(0) else cuadricula.animateScrollToItem(0)
         }
@@ -461,6 +566,126 @@ fun LibraryScreen(
                 // 8dp de la lista + 8dp de cada fila = todo arranca a 16dp del borde.
                 LazyColumn(state = listaLib, contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = o.space(1), bottom = o.space(1) + LocalEspacioMini.current)) {
                     if (!buscando) item(key = "encabezado") { encabezado() }
+                    if (!buscando && !seleccionando && filtro == Filtro.TODO) stickyHeader(key = "filtros-todo") {
+                        FiltrosTodoJunto(
+                            filtro = filtroTodo,
+                            onFiltro = { filtroTodo = it },
+                            orden = ordenTodo,
+                            onOrden = {
+                                ordenTodo = OrdenTodo.entries[(ordenTodo.ordinal + 1) % OrdenTodo.entries.size]
+                                vistasPrefs.edit().putString("todo_orden", ordenTodo.name).apply()
+                            },
+                            rejilla = rejillaTodo,
+                            onRejilla = { rejillaTodo = !rejillaTodo; vistasPrefs.edit().putBoolean("todo_rejilla", rejillaTodo).apply() },
+                            ordenCanciones = orden.nombre,
+                            cuantas = lista.size,
+                            onOrdenCanciones = onOpenOrden,
+                            onAleatorio = if (lista.isEmpty()) null else ({ onPlay(lista.shuffled(), 0) }),
+                            onPlay = if (lista.isEmpty()) null else ({ onPlay(lista, 0) }),
+                        )
+                    }
+                    if (!buscando && filtro == Filtro.TODO && !cancionesEnTodo) {
+                        val largoPl: (ElementoBib) -> (() -> Unit)? = { el -> (el as? ElementoBib.DePlaylist)?.let { { onPlaylistLongPress(it.pl) } } }
+                        val filaDe: @Composable (ElementoBib) -> Unit = { el ->
+                            FilaElementoBib(
+                                el,
+                                sonando = el is ElementoBib.DePlaylist && sonandoPlaylistId == el.pl.id,
+                                onClick = { abrirElemento(el) },
+                                onLongClick = largoPl(el),
+                            )
+                        }
+                        when (filtroTodo) {
+                            FiltroTodo.PLAYLISTS -> {
+                                item(key = "nueva") { NuevaPlaylist(cuadro = false, onClick = onNewPlaylist) }
+                                sugerencias.forEach { (carpeta, n) ->
+                                    item(key = "sug-$carpeta") {
+                                        CarpetaDetectada(carpeta, n, onCrear = { onCrearDeCarpeta(carpeta) }, onIgnorar = { onIgnorarCarpeta(carpeta) })
+                                    }
+                                }
+                                val arriba = elementos.filter { it is ElementoBib.Favoritas || (it as? ElementoBib.DePlaylist)?.fijada == true }
+                                val resto = elementos.filterIsInstance<ElementoBib.DePlaylist>().filter { !it.fijada }.let { l ->
+                                    when (ordenPlTodo) {
+                                        OrdenPlTodo.RECIENTES -> l.sortedWith(compareByDescending<ElementoBib.DePlaylist> { it.ultima }.thenByDescending { it.pl.creada })
+                                        OrdenPlTodo.AZ -> l.sortedBy { normalizar(it.nombre) }
+                                        OrdenPlTodo.MAS -> l.sortedByDescending { it.canciones.size }
+                                    }
+                                }
+                                item(key = "t-fijadas") { TramoTodo("Fijadas · ${arriba.size}") }
+                                itemsIndexed(arriba, key = { _, el -> el.clave }) { _, el -> filaDe(el) }
+                                if (resto.isNotEmpty()) {
+                                    item(key = "t-tus-pl") {
+                                        Column {
+                                            TramoTodo("Tus playlists · ${resto.size}")
+                                            PildorasOrden(OrdenPlTodo.entries, ordenPlTodo, { it.nombre }, { ordenPlTodo = it })
+                                        }
+                                    }
+                                    itemsIndexed(resto, key = { _, el -> el.clave }) { _, el -> filaDe(el) }
+                                }
+                            }
+                            FiltroTodo.ALBUMES -> {
+                                if (albumesFiltro.isNotEmpty()) item(key = "orden-al") { PildorasOrden(OrdenAlbumes.entries, ordenAlTodo, { it.nombre }, { ordenAlTodo = it }) }
+                                itemsIndexed(albumesFiltro.chunked(2), key = { _, par -> "alt-" + par.first().nombre + "\u0000" + par.first().sub }) { _, par ->
+                                    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                                        par.forEach { g -> CeldaAlbum(g, Modifier.weight(1f)) { onPlay(g.canciones, 0) } }
+                                        if (par.size == 1) Spacer(Modifier.weight(1f))
+                                    }
+                                }
+                            }
+                            FiltroTodo.ARTISTAS -> {
+                                val seguidos = dev.moros.onix.data.ArtistasSeguidos.lista
+                                if (seguidos.isNotEmpty()) item(key = "t-siguiendo") {
+                                    Column {
+                                        TramoTodo("Siguiendo · ${seguidos.size}")
+                                        FilaSiguiendo(seguidos, songs.orEmpty()) { a -> onAbrirArtista(a.nombre, a.canal) }
+                                    }
+                                }
+                                if (recomendados.isNotEmpty()) item(key = "t-para-ti") {
+                                    Column {
+                                        TramoTodo(if (seguidos.isEmpty()) "Para seguir" else "Para ti")
+                                        FilaParaTi(
+                                            recomendados,
+                                            onAbrir = { a -> onAbrirArtista(a.nombre, a.canal.orEmpty()) },
+                                            onSeguir = seguirDesdeParaTi,
+                                        )
+                                    }
+                                }
+                                if (artistasTop.size >= 3) item(key = "t-top") {
+                                    Column {
+                                        TramoTodo("Los que más pones")
+                                        CirculosTop(artistasTop) { g -> abrirArtista(g.nombre) }
+                                    }
+                                }
+                                if (artistasFiltro.isNotEmpty()) item(key = "t-todos") {
+                                    Column {
+                                        TramoTodo("Todos · ${artistasFiltro.size}")
+                                        PildorasOrden(OrdenArtTodo.entries, ordenArtTodo, { it.nombre }, { ordenArtTodo = it })
+                                    }
+                                }
+                                var letraAntes = ""
+                                artistasFiltro.forEach { g ->
+                                    if (ordenArtTodo == OrdenArtTodo.AZ) {
+                                        val letra = normalizar(g.nombre).firstOrNull()?.let { if (it.isLetter()) it.uppercase() else "#" } ?: "#"
+                                        if (letra != letraAntes) {
+                                            letraAntes = letra
+                                            item(key = "letra-$letra") { LetraTodo(letra) }
+                                        }
+                                    }
+                                    item(key = "art-" + g.nombre) { FilaArtistaTodo(g, oidoArtistas.de(g.nombre)) { abrirArtista(g.nombre) } }
+                                }
+                            }
+                            else -> if (rejillaTodo) {
+                                itemsIndexed(elementos.chunked(3), key = { _, t -> "rej-" + t.first().clave }) { _, trio ->
+                                    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                        trio.forEach { el -> CeldaElementoBib(el, Modifier.weight(1f), { abrirElemento(el) }, largoPl(el)) }
+                                        repeat(3 - trio.size) { Spacer(Modifier.weight(1f)) }
+                                    }
+                                }
+                            } else {
+                                itemsIndexed(elementos, key = { _, el -> el.clave }) { _, el -> filaDe(el) }
+                            }
+                        }
+                        if (songs != null && songs.isEmpty() && playlists.isEmpty()) item(key = "vacio-todo") { Vacio(filtro, false, onIrAExplorar) }
+                    }
                     if (enPlaylists) {
                         // Prototipo: Nueva playlist · Carpetas detectadas · Tus playlists.
                         if (!buscando) item(key = "nueva") { NuevaPlaylist(cuadro = false, onClick = onNewPlaylist) }
@@ -490,47 +715,53 @@ fun LibraryScreen(
                         }
                         if (playlists.isEmpty()) item(key = "sin-playlists") { SinPlaylists(onRestaurar) }
                     } else if (esGrupo) {
-                        if (filtro == Filtro.ARTISTAS && !buscando) {
-                            val crudos = dev.moros.onix.data.ArtistasSeguidos.lista
-                            val seguidos = when (ordenSeguidos) {
-                                "az" -> crudos.sortedBy { dev.moros.onix.data.normalTexto(it.nombre) }
-                                "za" -> crudos.sortedByDescending { dev.moros.onix.data.normalTexto(it.nombre) }
-                                "new" -> crudos
-                                else -> crudos.sortedByDescending { a -> songs.orEmpty().count { dev.moros.onix.data.normalTexto(dev.moros.onix.data.artistaPrincipal(it.artist)) == dev.moros.onix.data.normalTexto(a.nombre) } }
-                            }
-                            if (seguidos.isEmpty()) item(key = "sin-seguidos") { SinSeguidos() }
-                            else {
-                                item(key = "t-siguiendo") { BarraSeguidos(seguidos.size, ordenSeguidos) { hojaSeguidos = true } }
-                                itemsIndexed(seguidos, key = { _, a -> "sg-" + a.nombre }) { _, a ->
-                                    FilaSeguido(a, songs.orEmpty(), onClick = { onAbrirArtista(a.nombre, a.canal) })
+                        if (filtro == Filtro.ARTISTAS) {
+                            // Los que sigues (el más nuevo primero), en círculos; luego "Para ti" con su botón de Seguir.
+                            val seguidos = dev.moros.onix.data.ArtistasSeguidos.lista
+                            if (seguidos.isEmpty()) item(key = "sin-seguidos") { Column { Spacer(Modifier.height(16.dp)); SinSeguidos() } }
+                            else item(key = "siguiendo") {
+                                Column {
+                                    EtiquetaInterior("Siguiendo · ${seguidos.size}")
+                                    FilaSiguiendo(seguidos, songs.orEmpty()) { a -> onAbrirArtista(a.nombre, a.canal) }
                                 }
                             }
-                            if (recomendados.isNotEmpty()) {
-                                item(key = "t-recomendados") { SeccionBib("Artistas que te recomendamos") }
-                                itemsIndexed(recomendados, key = { _, a -> "rc-" + a.nombre }) { _, a ->
-                                    FilaRecomendado(
-                                        a,
-                                        onAbrir = { onAbrirArtista(a.nombre, a.canal.orEmpty()) },
-                                        onSeguir = { dev.moros.onix.data.ArtistasSeguidos.alternar(contexto, a.nombre, a.canal.orEmpty()) },
+                            if (recomendados.isNotEmpty()) item(key = "para-ti") {
+                                Column {
+                                    EtiquetaInterior("Para ti")
+                                    FilaParaTi(
+                                        recomendados,
+                                        onAbrir = { a -> onAbrirArtista(a.nombre, a.canal.orEmpty()) },
+                                        onSeguir = seguirDesdeParaTi,
                                     )
                                 }
                             }
-                            item(key = "t-tus-artistas") { SeccionBib("Tus artistas") }
-                        }
-                        if (filtro == Filtro.ALBUMES) {
+                            item(key = "aire-tus") { Spacer(Modifier.height(16.dp)) }
+                            stickyHeader(key = "orden-artistas") {
+                                PildorasOrden(OrdenArtistas.entries, ordenArt, { it.nombre }, { ordenArt = it }, titulo = "Tus artistas")
+                            }
+                            itemsIndexed(gruposVisibles.chunked(3), key = { _, t -> "art-" + t.first().nombre }) { _, trio ->
+                                Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                                    trio.forEach { g -> CeldaArtista(g, Modifier.weight(1f)) { abrirArtista(g.nombre) } }
+                                    repeat(3 - trio.size) { Spacer(Modifier.weight(1f)) }
+                                }
+                            }
+                        } else {
+                            if (grupos.isNotEmpty()) stickyHeader(key = "orden-albumes") {
+                                PildorasOrden(OrdenAlbumes.entries, ordenAlb, { it.nombre }, { ordenAlb = it })
+                            }
                             itemsIndexed(gruposVisibles.chunked(2), key = { _, par -> "alb-" + par.first().nombre }) { _, par ->
                                 Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                                    par.forEach { g -> TarjetaAlbum(g, Modifier.weight(1f)) { onPlay(g.canciones, 0) } }
+                                    par.forEach { g -> CeldaAlbum(g, Modifier.weight(1f)) { onPlay(g.canciones, 0) } }
                                     if (par.size == 1) Spacer(Modifier.weight(1f))
                                 }
                             }
-                        } else itemsIndexed(gruposVisibles, key = { _, g -> "g-" + g.nombre }) { _, g ->
-                            FilaGrupo(g, redonda = filtro == Filtro.ARTISTAS, onClick = { onPlay(g.canciones, 0) })
                         }
-                    } else if (visibles != null && lista.isEmpty()) {
+                    } else if (visibles != null && lista.isEmpty() && (filtro != Filtro.TODO || cancionesEnTodo || buscando)) {
                         item(key = "vacio") { Vacio(filtro, buscando && termino.isNotEmpty(), onIrAExplorar) }
                     }
-                    if (!buscando && filtro == Filtro.DESCARGADAS) {
+                    // El filtro Descargas enseña lo mismo que la pantalla de Descargas: espacio, lo que baja y las palomitas.
+                    val enDescargas = filtro == Filtro.DESCARGADAS || (filtro == Filtro.TODO && filtroTodo == FiltroTodo.DESCARGAS && !seleccionando)
+                    if (!buscando && enDescargas) {
                         item(key = "tarjeta-descargadas") {
                             val completas = playlists.count { pl -> pl.canciones.isNotEmpty() && pl.canciones.none { it < 0 } }
                             TarjetaDescargadas(descargadasTodas.map { it.id }, descargadasTodas.size, completas)
@@ -538,7 +769,7 @@ fun LibraryScreen(
                         item(key = "descargando") { DescargandoAhora() }
                         if (lista.isNotEmpty()) item(key = "t-recientes") { SeccionBib("Listas para sin conexión") }
                     }
-                    if (!enPlaylists && !esGrupo) itemsIndexed(lista, key = { _, s -> s.id }) { i, song ->
+                    val filaCancion: @Composable (Int, Song) -> Unit = { i, song ->
                         val enFavoritas = filtro == Filtro.FAVORITAS
                         Deslizable(
                             clave = song.id,
@@ -560,15 +791,29 @@ fun LibraryScreen(
                             song,
                             isCurrent = song.id == actualId,
                             isPlaying = player.isPlaying,
-                            tarjeta = filtro == Filtro.FAVORITAS,
+                            tarjeta = false,
                             onClick = { if (seleccionando) onToggleSelect(song.id) else onPlay(lista, i) },
                             onLongClick = { if (seleccionando) onToggleSelect(song.id) else onLongPress(song) },
-                            derecha = if (filtro == Filtro.DESCARGADAS) ({ Icon(IconosBib.listo, "Sin conexión", tint = estiloBib.verde, modifier = Modifier.size(20.dp)) }) else null,
+                            derecha = if (enDescargas) ({ Icon(IconosBib.listo, "Sin conexión", tint = estiloBib.verde, modifier = Modifier.size(20.dp)) }) else null,
                             seleccionando = seleccionando,
                             elegida = selection?.contains(song.id) == true,
                             conMenu = true,
                         )
                         }
+                    }
+                    if (!enPlaylists && !esGrupo && (filtro != Filtro.TODO || cancionesEnTodo || buscando)) {
+                        if (filtro == Filtro.FAVORITAS && lista.isNotEmpty()) {
+                            if (!seleccionando) stickyHeader(key = "acciones-fav") {
+                                AccionesPegadas(onPlay = { onPlay(lista, 0) }, onRuleta = { onPlay(lista.shuffled(), 0) })
+                            }
+                            var base = 0
+                            tramosFav.forEach { t ->
+                                val desde = base
+                                item(key = "tramo-" + t.nombre) { TituloTramo(t.nombre, t.canciones.size) }
+                                itemsIndexed(t.canciones, key = { _, s -> s.id }) { j, song -> filaCancion(desde + j, song) }
+                                base += t.canciones.size
+                            }
+                        } else itemsIndexed(lista, key = { _, s -> s.id }) { i, song -> filaCancion(i, song) }
                     }
                     if (buscando && consulta.isNotBlank() && onBuscarEnInternet != null) {
                         item(key = "internet") { BuscarEnInternet(consulta.trim()) { onBuscarEnInternet(consulta.trim()) } }
@@ -627,6 +872,7 @@ fun LibraryScreen(
         if (!LocalEnPestanas.current && player.song != null) {
             MiniPlayer(player, onOpen = onOpenPlayer, onTogglePlay = onTogglePlay)
         }
+    }
     }
 }
 
@@ -728,6 +974,12 @@ internal fun SongRow(
     trailing: (@Composable () -> Unit)? = null,
     /** Fila como las de la Biblioteca nueva: 64 dp, sin bordes; la que suena lleva un velo claro que se desvanece. */
     nueva: Boolean = false,
+    /** Su número en la lista (las playlists que se ven "con números"); null = sin número. */
+    numero: Int? = null,
+    /** Sin portada (solo número): la que suena lleva la onda donde va el número. */
+    conPortada: Boolean = true,
+    /** Pastilla chica junto al título ("NUEVA" en los mixes). */
+    etiqueta: String? = null,
 ) {
     val o = Onix.current
     val p = o.palette
@@ -749,8 +1001,16 @@ internal fun SongRow(
                 .then(if (nueva) Modifier.height(64.dp).padding(horizontal = 8.dp) else Modifier.padding(horizontal = 8.dp, vertical = 10.dp)),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            if (numero != null) {
+                Box(Modifier.width(32.dp), contentAlignment = Alignment.CenterEnd) {
+                    if (isCurrent && !conPortada) Onda(animada = isPlaying, color = p.textPrimary)
+                    else OnixText("$numero", size = o.text(14), color = if (isCurrent) p.textPrimary else p.textSecondary,
+                        weight = if (isCurrent) FontWeight.SemiBold else FontWeight.Medium)
+                }
+                Spacer(Modifier.width(if (conPortada) 12.dp else 0.dp))
+            }
             // La canción que suena lleva la onda encima de su portada: no ocupa espacio propio.
-            Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+            if (conPortada || numero == null) Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
                 ArtThumb(song, 48.dp)
                 if (isCurrent) {
                     Box(
@@ -764,14 +1024,22 @@ internal fun SongRow(
             }
             Spacer(Modifier.width(o.space(2)))
             Column(Modifier.weight(1f)) {
-                OnixText(
-                    song.title,
-                    size = o.text(if (nueva) 16 else 15),
-                    color = p.textPrimary,
-                    weight = if (nueva || isCurrent) FontWeight.SemiBold else FontWeight.Medium,
-                    align = TextAlign.Start,
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    OnixText(
+                        song.title,
+                        size = o.text(if (nueva) 16 else 15),
+                        color = p.textPrimary,
+                        weight = if (nueva || isCurrent) FontWeight.SemiBold else FontWeight.Medium,
+                        align = TextAlign.Start,
+                        modifier = if (etiqueta == null) Modifier.fillMaxWidth() else Modifier.weight(1f, fill = false),
+                    )
+                    if (etiqueta != null) {
+                        Spacer(Modifier.width(8.dp))
+                        Box(Modifier.clip(RoundedCornerShape(6.dp)).background(p.textPrimary.copy(alpha = .1f)).padding(horizontal = 6.dp, vertical = 2.dp)) {
+                            OnixText(etiqueta, size = o.text(10), color = p.textPrimary, weight = FontWeight.ExtraBold, letterSpacing = 0.6.sp)
+                        }
+                    }
+                }
                 val segunda = subtitle ?: song.artist
                 if (segunda.isNotBlank()) {
                     Spacer(Modifier.height(if (nueva) 2.dp else 3.dp))
@@ -794,16 +1062,19 @@ internal fun SongRow(
 /** Tres barritas que suben y bajan mientras suena la canción. */
 @Composable
 internal fun Onda(animada: Boolean, color: Color) {
-    val t = rememberInfiniteTransition(label = "onda")
     val reposo = listOf(0.5f, 0.9f, 0.6f)
-    val alturas = List(3) { i ->
-        val v by t.animateFloat(
-            initialValue = 0.35f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(tween(420 + i * 130), RepeatMode.Reverse),
-            label = "barra$i",
-        )
-        if (animada) v else reposo[i]
+    // Quieta (sin pedir cuadros) si no suena o en modo ligero: una lista larga puede traer varias.
+    val alturas = if (!animada || quieto()) reposo else {
+        val t = rememberInfiniteTransition(label = "onda")
+        List(3) { i ->
+            val v by t.animateFloat(
+                initialValue = 0.35f,
+                targetValue = 1f,
+                animationSpec = infiniteRepeatable(tween(420 + i * 130), RepeatMode.Reverse),
+                label = "barra$i",
+            )
+            v
+        }
     }
     Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
         alturas.forEach { h ->

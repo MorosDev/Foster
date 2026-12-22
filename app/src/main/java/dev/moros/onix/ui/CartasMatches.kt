@@ -1,5 +1,7 @@
 package dev.moros.onix.ui
 
+import android.os.Build
+import android.view.WindowManager.LayoutParams
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -29,6 +31,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.view.WindowCompat
 import dev.moros.onix.data.Recomendacion
 import dev.moros.onix.theme.CormorantGaramond
 import dev.moros.onix.theme.Onix
@@ -146,7 +153,7 @@ private fun OndaMatch(muestra: MuestraMatch, semilla: Int) {
 
 @Composable
 private fun CartaMatch(
-    c: Recomendacion, foto: ImageBitmap?, numero: Int, total: Int, modifier: Modifier, opciones: () -> Unit,
+    c: Recomendacion, foto: ImageBitmap?, numero: Int, total: Int, modifier: Modifier, opciones: (() -> Unit)?,
     salida: Int, elegir: (Int) -> Unit, confirmar: (Boolean) -> Unit,
 ) {
     var arrastre by remember { mutableFloatStateOf(0f) }
@@ -178,7 +185,7 @@ private fun CartaMatch(
             OnixText(numero.toString().padStart(2, '0') + " / " + total, o.text(12), Color.White,
                 Modifier.padding(14.dp).background(Color(0x7914111b), CircleShape).padding(12.dp, 6.dp), weight = FontWeight.Bold)
             Box(Modifier.align(Alignment.TopEnd).padding(9.dp)) {
-                BotonMatch(Icons.Outlined.MoreHoriz, "Opciones de la canción", 40, Color(0x7014111b), Color.White, opciones)
+                if (opciones != null) BotonMatch(Icons.Outlined.MoreHoriz, "Opciones de la canción", 40, Color(0x7014111b), Color.White, opciones)
             }
             Column(Modifier.align(Alignment.BottomStart).padding(20.dp)) {
                 OnixText(c.titulo, o.text(if (c.titulo.length > 17) 29 else 39), Color.White, fontOverride = CormorantGaramond,
@@ -193,11 +200,48 @@ private fun CartaMatch(
 }
 
 @Composable
+internal fun DialogoMatches(cerrar: () -> Unit, contenido: @Composable (WindowInsets) -> Unit) {
+    // Algunos teléfonos reportan barras de tamaño cero dentro del diálogo.
+    val barras = WindowInsets.systemBars.union(WindowInsets.displayCutout)
+    Dialog(onDismissRequest = cerrar, properties = DialogProperties(
+        usePlatformDefaultWidth = false, decorFitsSystemWindows = false,
+    )) {
+        val vista = LocalView.current
+        val ventana = (vista.parent as? DialogWindowProvider)?.window
+        LaunchedEffect(ventana) {
+            if (ventana == null) return@LaunchedEffect
+            // El fondo cubre también la cámara y las barras. Solo el contenido reserva esos márgenes.
+            ventana.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(0xff121215.toInt()))
+            ventana.attributes = ventana.attributes.apply {
+                width = LayoutParams.MATCH_PARENT
+                height = LayoutParams.MATCH_PARENT
+                if (Build.VERSION.SDK_INT >= 30) {
+                    setFitInsetsTypes(0)
+                    layoutInDisplayCutoutMode = LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                } else if (Build.VERSION.SDK_INT >= 28) {
+                    layoutInDisplayCutoutMode = LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                }
+            }
+            WindowCompat.getInsetsController(ventana, vista).apply {
+                isAppearanceLightStatusBars = false
+                isAppearanceLightNavigationBars = false
+            }
+        }
+        contenido(barras)
+    }
+}
+
+@Composable
 internal fun PantallaMatches(
     c: Recomendacion?, numero: Int, total: Int, guardadas: Int, filtro: String, genero: Boolean, motivo: String,
     nombre: String, icono: ImageVector, muestra: MuestraMatch, salir: () -> Unit, abrir: (String) -> Unit,
     paraTi: () -> Unit, otraRonda: () -> Unit, atras: (() -> Unit)?, escuchar: () -> Unit, cola: () -> Unit,
-    confirmar: (Boolean) -> Unit,
+    confirmar: (Boolean) -> Unit, barras: WindowInsets = WindowInsets(0),
+    /**
+     * Matches para un solo destino (desde una playlist): sin filtros, historial ni opciones, que ahí no aplican.
+     * [titulo] va arriba en lugar de "Matches" y [volver] es el texto del botón de atrás.
+     */
+    simple: Boolean = false, titulo: String = "Matches", volver: String = "Volver a Explorar",
 ) {
     val o = Onix.current
     val foto = c?.let { rememberPortadaMix(it) }
@@ -208,23 +252,24 @@ internal fun PantallaMatches(
     fun elegir(direccion: Int) { if (salida == 0) salida = direccion }
     BoxWithConstraints(Modifier.fillMaxSize().background(Color(0xff121215)).background(
         Brush.verticalGradient(0f to tono.copy(alpha = .12f), .31f to tono.copy(alpha = .45f), .92f to Color.Transparent)
-    ).safeDrawingPadding(), contentAlignment = Alignment.TopCenter) {
+    ).windowInsetsPadding(WindowInsets.safeDrawing.union(barras)), contentAlignment = Alignment.TopCenter) {
         val corto = maxHeight < 735.dp
         val alto = maxHeight.coerceAtLeast(606.dp)
         Column(Modifier.widthIn(max = 460.dp).fillMaxWidth().verticalScroll(rememberScrollState())
             .height(alto).padding(horizontal = 19.dp, vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(Modifier.fillMaxWidth().height(44.dp), contentAlignment = Alignment.Center) {
                 Box(Modifier.align(Alignment.CenterStart)) {
-                    BotonMatch(Icons.Outlined.ArrowBack, "Volver a Explorar", 42, Color.Transparent, Color.White, salir)
+                    BotonMatch(Icons.Outlined.ArrowBack, volver, 42, Color.Transparent, Color.White, salir)
                 }
-                OnixText("Matches", o.text(22), Color.White, letterSpacing = (-.7).sp, weight = FontWeight.Bold)
-                Row(Modifier.align(Alignment.CenterEnd).clip(CircleShape).background(cristal)
+                OnixText(titulo, o.text(22), Color.White, letterSpacing = (-.7).sp, weight = FontWeight.Bold)
+                if (!simple) Row(Modifier.align(Alignment.CenterEnd).clip(CircleShape).background(cristal)
                     .clickableSinOnda { abrir("historial") }.padding(12.dp, 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Filled.Favorite, "Historial de matches", Modifier.size(17.dp), tint = rosaMatch)
                     OnixText(guardadas.toString(), o.text(14), Color.White, Modifier.padding(start = 6.dp), weight = FontWeight.Bold)
                 }
             }
-            Row(Modifier.fillMaxWidth().padding(vertical = if (corto) 9.dp else 19.dp),
+            if (simple) Spacer(Modifier.height(if (corto) 8.dp else 16.dp))
+            else Row(Modifier.fillMaxWidth().padding(vertical = if (corto) 9.dp else 19.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)) {
                 listOf("Para ti", "Género", "Momento").forEachIndexed { i, texto ->
                     val activo = i == (if (filtro.isBlank()) 0 else if (genero) 1 else 2)
@@ -244,13 +289,13 @@ internal fun PantallaMatches(
                     Icon(Icons.Filled.Favorite, null, Modifier.size(48.dp), tint = rosaMatch)
                     OnixText(if (total == 0) "Sin canciones nuevas aquí" else "Terminaste la ronda", o.text(32), Color.White,
                         Modifier.padding(vertical = 16.dp), fontOverride = CormorantGaramond, maxLines = 2)
-                    AccionExplorar("Ver mis matches", Icons.Filled.Favorite, true) { abrir("historial") }
+                    if (!simple) AccionExplorar("Ver mis matches", Icons.Filled.Favorite, true) { abrir("historial") }
                     if (total > 0) OnixText("Otra ronda", o.text(15), Color.White, Modifier.clickableSinOnda(otraRonda).padding(18.dp))
                     if (atras != null) OnixText("Recuperar último pase", o.text(14), rosaMatch, Modifier.clickableSinOnda(atras).padding(12.dp))
                 }
             } else {
                 key(c.clave, numero) {
-                    CartaMatch(c, foto, numero, total, Modifier.fillMaxWidth().weight(1f), { abrir("opciones") }, salida, ::elegir, confirmar)
+                    CartaMatch(c, foto, numero, total, Modifier.fillMaxWidth().weight(1f), if (simple) null else ({ abrir("opciones") }), salida, ::elegir, confirmar)
                 }
                 Row(Modifier.height(if (corto) 42.dp else 64.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Outlined.AutoAwesome, null, Modifier.size(16.dp), tint = rosaMatch)
@@ -271,7 +316,7 @@ internal fun PantallaMatches(
             Row(Modifier.fillMaxWidth().padding(bottom = 5.dp), horizontalArrangement = Arrangement.spacedBy(9.dp, Alignment.CenterHorizontally),
                 verticalAlignment = Alignment.CenterVertically) {
                 OnixText("← Pasar", o.text(13), Color.LightGray)
-                Box(Modifier.weight(1f, false)) { DestinoMatch(nombre, icono, false) { abrir("destino") } }
+                Box(Modifier.weight(1f, false)) { DestinoMatch(nombre, icono, false) { if (!simple) abrir("destino") } }
                 OnixText("Match →", o.text(13), rosaMatch)
             }
         }

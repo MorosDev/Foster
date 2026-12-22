@@ -97,6 +97,7 @@ fun ReproductorRolo(
     /** El ⋮ de siempre de la canción (playlist, compartir, ir al artista…). */
     onOpcionesCancion: () -> Unit,
 ) = ConEstiloDeReproductor {
+    MedirCuadros("Rolo")
     val song = state.song
     val habla = Dj.habla
     var ultima by remember { mutableStateOf(habla) }
@@ -165,8 +166,7 @@ fun ReproductorRolo(
 /** La luz del color del bloque arriba, que "respira" (crece y se aviva un poco cada 2.4 s). */
 @Composable
 private fun LuzQueRespira(color: Color, k: Float) {
-    val ciclo = rememberInfiniteTransition(label = "respira")
-    val r by ciclo.animateFloat(0f, 1f, infiniteRepeatable(tween(1200, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "r")
+    val r by cicloInfinito(0f, 1f, infiniteRepeatable(tween(1200, easing = FastOutSlowInEasing), RepeatMode.Reverse), "r", quieto = 0.5f)
     Box(
         Modifier.fillMaxSize().drawBehind {
             val radio = (size.width / 2f + 80.dp.toPx()) * (1f + 0.08f * r)
@@ -369,6 +369,11 @@ private fun MenuRolo(onCerrar: () -> Unit, onOpcionesCancion: () -> Unit) {
             OpcionRolo("Opciones de la canción") { onCerrar(); onOpcionesCancion() }
             if (Dj.puedeRegresar) OpcionRolo("Regresar a lo de antes") { onCerrar(); Dj.regresar() }
             OpcionRolo(if (Dj.callado) "Que ${Dj.NOMBRE} vuelva a hablar" else "Callar a ${Dj.NOMBRE}") { onCerrar(); Dj.alternarCallar() }
+            val context = androidx.compose.ui.platform.LocalContext.current
+            val conVoz = remember { dev.moros.onix.playback.VozRolo.activa(context) }
+            OpcionRolo(if (conVoz) "Que solo escriba" else "Que hable con voz") {
+                onCerrar(); dev.moros.onix.playback.VozRolo.activar(context, !conVoz)
+            }
             OpcionRolo("Apagar a ${Dj.NOMBRE}") { onCerrar(); Dj.apagar() }
         }
     }

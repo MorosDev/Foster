@@ -30,7 +30,7 @@ object ContadorYt {
     /** Lo más que espera un pedido de fondo antes de rendirse. */
     private const val ESPERA_MAX = 45_000L
 
-    private class Marca(val t: Long, val tipo: Tipo, val fondo: Boolean, val que: String)
+    private class Marca(val t: Long, val tipo: Tipo, val fondo: Boolean, val que: String, val origen: String?)
 
     private val marcas = ConcurrentLinkedQueue<Marca>()
 
@@ -69,9 +69,23 @@ object ContadorYt {
     @Volatile private var rendidas = 0
 
     fun anotar(tipo: Tipo, que: String) {
-        marcas += Marca(System.currentTimeMillis(), tipo, esDeFondo(), que)
+        marcas += Marca(System.currentTimeMillis(), tipo, esDeFondo(), que, if (que == "search") origen() else null)
         limpiar()
     }
+
+    /**
+     * Quién pidió una búsqueda: la primera parte de Foster en la pila que no sea la conexión misma. Solo para "search",
+     * que es lo que más se pide (el buscador mientras escribes, las portadas del Top, Rolo…) y donde hace falta saber
+     * de dónde salen los picos.
+     */
+    private fun origen(): String = Throwable().stackTrace.asSequence()
+        .map { it.className }
+        .filter { it.startsWith("dev.moros.onix.") }
+        .map { it.substringAfterLast('.').substringBefore('$') }
+        .firstOrNull { it !in CONEXION }
+        ?: "otro"
+
+    private val CONEXION = setOf("ContadorYt", "NewPipeYt", "InnerTube", "ClienteYt", "Enlaces", "Red")
 
     /** Qué es un pedido según su dirección. null = no cuenta (audio, imágenes, otros servicios). */
     fun deUrl(url: String): Pair<Tipo, String>? {
@@ -109,6 +123,16 @@ object ContadorYt {
         anotar(tipo, que)
     }
 
+    @Volatile private var pausaHasta = 0L
+
+    internal fun pausarBusqueda(segundos: Long?) {
+        val espera = (segundos ?: 300L).coerceIn(300L, 86_400L)
+        pausaHasta = maxOf(pausaHasta, android.os.SystemClock.elapsedRealtime() + espera * 1000L)
+    }
+
+    internal fun pausaBusqueda() = android.os.SystemClock.elapsedRealtime() < pausaHasta
+    internal fun admiteSugerencias() = !pausaBusqueda() && enElUltimoMinuto() < FONDO_POR_MINUTO
+
     private fun enElUltimoMinuto(): Int {
         val corte = System.currentTimeMillis() - MINUTO
         return marcas.count { it.t >= corte && it.tipo != Tipo.DESCARGA }
@@ -130,6 +154,33 @@ object ContadorYt {
         return max
     }
 
+    /** Lo mismo que [resumen], en partes (para el Diagnóstico). */
+    class Cuenta(
+        val total: Int,
+        val fondo: Int,
+        val pico: Int,
+        val porQue: List<Pair<String, Int>>,
+        val busquedas: List<Pair<String, Int>>,
+        val esperas: Int,
+        val rendidas: Int,
+    )
+
+    fun cuenta(): Cuenta? {
+        limpiar()
+        val lista = marcas.toList()
+        if (lista.isEmpty()) return null
+        return Cuenta(
+            total = lista.size,
+            fondo = lista.count { it.fondo },
+            pico = pico(lista),
+            porQue = lista.groupingBy { it.que }.eachCount().entries.sortedByDescending { it.value }.map { it.key to it.value },
+            busquedas = lista.mapNotNull { it.origen }.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }
+                .map { it.key to it.value },
+            esperas = esperas,
+            rendidas = rendidas,
+        )
+    }
+
     /**
      * Para Ajustes avanzados, en renglones cortos:
      * "64 en la última hora · 20 de fondo" / "40 datos, 18 enlaces, 6 yt-dlp" / "Pico: 22 en un minuto" /
@@ -148,6 +199,8 @@ object ContadorYt {
             add(porTipo.joinToString(", "))
             add("Pico: ${pico(lista)} en un minuto")
             add("Más: $mas")
+            val buscan = lista.mapNotNull { it.origen }.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }
+            if (buscan.isNotEmpty()) add("Búsquedas de: " + buscan.take(5).joinToString(", ") { "${it.key} ${it.value}" })
             if (esperas + rendidas > 0) add("Freno: esperó $esperas, pospuso $rendidas")
         }.joinToString("\n")
     }

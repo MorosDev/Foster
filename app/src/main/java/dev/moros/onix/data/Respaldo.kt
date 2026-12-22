@@ -45,6 +45,15 @@ data class PlaylistRespaldo(
     val mixId: String? = null,
     /** Imagen propia en JPG, como texto base64. */
     val portada: String? = null,
+    /**
+     * Si la portada no es una imagen: "mosaico", o "pos:<n>" = la canción n de [canciones] (por posición, porque los
+     * IDs cambian de un celular a otro).
+     */
+    val portadaModo: String? = null,
+    /** Cómo se ve por dentro (sin sus fotos: esas van en [fotosDentro]). */
+    val dentro: DentroPlaylist? = null,
+    /** Las fotos de adentro en JPG, como texto base64, en su orden. */
+    val fotosDentro: List<String> = emptyList(),
 )
 
 @Serializable
@@ -105,7 +114,15 @@ object Respaldo {
         quitadas = pl.quitadas.mapNotNull { porId[it]?.ref() },
         remotas = pl.remotas,
         mixId = pl.mixId,
-        portada = portadaBase64(context, pl.portada),
+        portada = portadaBase64(context, pl.imagenPropia),
+        portadaModo = when (val e = pl.portadaElegida) {
+            PortadaElegida.Mosaico -> "mosaico"
+            is PortadaElegida.DeCancion -> canciones.indexOfFirst { it.id == e.id }.takeIf { it >= 0 }?.let { "pos:$it" }
+            is PortadaElegida.Estilo -> e.guardada
+            else -> null
+        },
+        dentro = pl.dentro?.copy(fotos = emptyList()),
+        fotosDentro = pl.dentro?.fotos.orEmpty().mapNotNull { portadaBase64(context, it) },
     )
 
     suspend fun armar(
@@ -242,6 +259,21 @@ object Respaldo {
         }.getOrNull()
     }
 
+    /**
+     * La portada elegida que no es imagen. La canción va por posición en la lista del archivo; si esa no se encontró en
+     * este celular, se queda la primera canción.
+     */
+    private fun portadaDeModo(modo: String?, refs: List<CancionRef>, canciones: List<Long>): String? = when {
+        modo == "mosaico" -> PortadaElegida.Mosaico.guardada
+        modo?.startsWith("estilo:") == true -> (PortadaElegida.de(modo) as? PortadaElegida.Estilo)?.guardada
+        modo?.startsWith("pos:") == true -> {
+            val n = modo.removePrefix("pos:").toIntOrNull()
+            // Solo si cada referencia se emparejó (si no, las posiciones ya no coinciden).
+            if (n != null && refs.size == canciones.size) canciones.getOrNull(n)?.let { PortadaElegida.DeCancion(it).guardada } else null
+        }
+        else -> null
+    }
+
     /** Convierte las playlists del archivo en playlists tuyas; se saltan las que ya tienes (mismo ID). */
     suspend fun playlistsDe(
         context: Context,
@@ -253,18 +285,17 @@ object Respaldo {
         val ya = existentes.map { it.id }.toSet()
         val autor = archivo.creador.takeIf { it.isNotBlank() && it != miNombre }
         archivo.playlists.orEmpty().filterNot { it.id in ya }.map { r ->
+            // Las de internet no se emparejan: se quedan con su ID en su lugar.
+            val locales = emparejar(r.canciones.filter { it.id >= 0 }, biblioteca).toMutableList()
+            val deInternet = r.remotas.map { it.id }.toSet()
+            val canciones = r.canciones.mapNotNull { ref -> if (ref.id in deInternet) ref.id else locales.removeFirstOrNull() }
             Playlist(
                 id = r.id,
                 nombre = r.nombre,
                 descripcion = r.descripcion,
                 color = r.color,
-                portada = guardarImagen(context, r.portada, r.id),
-                canciones = run {
-                    // Las de internet no se emparejan: se quedan con su ID en su lugar.
-                    val locales = emparejar(r.canciones.filter { it.id >= 0 }, biblioteca).toMutableList()
-                    val deInternet = r.remotas.map { it.id }.toSet()
-                    r.canciones.mapNotNull { ref -> if (ref.id in deInternet) ref.id else locales.removeFirstOrNull() }
-                },
+                canciones = canciones,
+                portada = guardarImagen(context, r.portada, r.id) ?: portadaDeModo(r.portadaModo, r.canciones, canciones),
                 remotas = r.remotas,
                 mixId = r.mixId,
                 creada = if (r.creada > 0) r.creada else System.currentTimeMillis(),
@@ -272,6 +303,8 @@ object Respaldo {
                 reproducciones = r.reproducciones,
                 creador = r.creador ?: autor,
                 quitadas = emparejar(r.quitadas, biblioteca),
+                // Cada foto con su número en el nombre: guardadas en el mismo milisegundo se pisarían.
+                dentro = r.dentro?.copy(fotos = r.fotosDentro.mapIndexedNotNull { k, f -> guardarImagen(context, f, "${r.id}-d$k") }),
             )
         }
     }

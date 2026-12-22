@@ -65,7 +65,7 @@ fun textoTemporizador(): String? {
 /** Temporizador para apagar la música. */
 @Composable
 fun TemporizadorSheet(onDismiss: () -> Unit) {
-    val o = Onix.current
+    val o = Onix.hoja
     val p = o.palette
     val estado = textoTemporizador()
     OnixSheet(onDismiss) {
@@ -94,7 +94,7 @@ fun TemporizadorSheet(onDismiss: () -> Unit) {
 /** Velocidad de reproducción (sin cambiar el tono). */
 @Composable
 fun VelocidadSheet(actual: Float, onElegir: (Float) -> Unit, onDismiss: () -> Unit) {
-    val o = Onix.current
+    val o = Onix.hoja
     val p = o.palette
     var v by remember { mutableFloatStateOf(actual) }
     OnixSheet(onDismiss) {
@@ -121,7 +121,7 @@ fun VelocidadSheet(actual: Float, onElegir: (Float) -> Unit, onDismiss: () -> Un
 /** Volumen propio de una canción (dB), para las que suenan más fuerte o más bajito que las demás. */
 @Composable
 fun GananciaSheet(song: Song, onDismiss: () -> Unit) {
-    val o = Onix.current
+    val o = Onix.hoja
     val p = o.palette
     val context = LocalContext.current
     val inicial = remember(song.id) { Metadatos.de(context, song.id) }
@@ -158,7 +158,7 @@ fun GananciaSheet(song: Song, onDismiss: () -> Unit) {
  */
 @Composable
 fun EditarCancionSheet(song: Song, onGuardado: () -> Unit, onDismiss: () -> Unit) {
-    val o = Onix.current
+    val o = Onix.hoja
     val p = o.palette
     val context = LocalContext.current
     val ajuste = remember(song.id) { Metadatos.de(context, song.id) }

@@ -60,11 +60,16 @@ fun descubrimientosDiarios(filas: List<FilaDescubrir>, cuantos: Int = 8): List<D
         // Orden: el algoritmo (sección Inicio) con un poco de azar del día; sin cálculo todavía, solo azar.
         .let { l -> val pf = Gusto.enMemoria; if (pf == null) l.shuffled(azar) else l.map { it to Gusto.puntuar(pf, it.rec.titulo, it.rec.artista, Gusto.Seccion.INICIO) + azar.nextDouble() * 0.4 }.sortedByDescending { it.second }.map { it.first } }
         .filter { vistas.add(normalTexto(it.rec.titulo)) }
+        // Las cartas son grandes: primero las que traen portada de álbum. La miniatura de un video a veces solo
+        // existe en chico (se ve borrosa) o trae letras encima que chocan con el título.
+        .sortedBy { esMiniaturaDeVideo(it.rec.portada) }
     if (candidatas.isNotEmpty()) return candidatas.take(cuantos)
     // Sin radios (YouTube falló o no hay semillas): lo de Deezer, con el título de su fila como razón.
     return filas.flatMap { f -> f.canciones.take(3).map { Descubrimiento(it, f.titulo) } }
         .filter { vistas.add(normalTexto(it.rec.titulo)) }.take(cuantos)
 }
+
+private fun esMiniaturaDeVideo(url: String?) = url == null || url.contains("ytimg.com/")
 
 /** "Mix para descubrir": las recomendaciones de internet juntas, como un mix (se escucha sin descargar). */
 fun mixDescubrir(filas: List<FilaDescubrir>?): Mix? {

@@ -43,6 +43,7 @@ internal object AnalisisColaAutomix {
     private const val PLAZO_MS = 8_000L
     private const val ESPERA_US = 5_000L
 
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     suspend fun medirFinal(context: Context, uri: Uri, duracionMs: Long, ampliar: Boolean, armonia: Boolean): FinalAutomix {
         val ventana = if (ampliar) 32_000L else FINAL_MS
         val desdeMs = (duracionMs - ventana).coerceAtLeast(0L)
@@ -52,7 +53,17 @@ internal object AnalisisColaAutomix {
         val muestra = Muestra(desdeMs * 1_000L, duracionMs * 1_000L, pulso, EnergiaAutomix(desdeMs, duracionMs), silencioFinal = silencio,
             apoyo = if (ampliar) DetectorPulsoAutomix(desdeMs, duracionMs) else null,
             tonal = if (armonia) DetectorTonalAutomix(desdeMs, duracionMs) else null)
-        val fallo = decodificar(context, uri, muestra, hastaUs = null)
+        val fallo = if (uri.scheme != dev.moros.onix.data.Remotas.ESQUEMA) {
+            decodificar(context, uri, muestra, hastaUs = null)
+        } else try {
+            val fuente = Fuentes.cacheParaAutomix(context, uri, completo = true)
+                ?: return FinalAutomix(null, null, "Final aún sin guardar", lectura = "Internet · caché incompleta")
+            fuente.use { decodificar(context, uri, muestra, hastaUs = null, fuente = it) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            "No se pudo leer el final en caché"
+        }
         if (fallo != null) return FinalAutomix(null, null, fallo, lectura = muestra.resumen)
         val finAudible = silencio.finAudibleMs()
         val fin = finAudible ?: duracionMs
@@ -78,7 +89,7 @@ internal object AnalisisColaAutomix {
     suspend fun medirInicio(context: Context, uri: Uri, ampliar: Boolean, armonia: Boolean): InicioAutomix? {
         if (uri.scheme != dev.moros.onix.data.Remotas.ESQUEMA) return analizarInicio(context, uri, null, ampliar, armonia)
         return try {
-            val fuente = Fuentes.inicioParaAutomix(context, uri) ?: return null
+            val fuente = Fuentes.cacheParaAutomix(context, uri, completo = false) ?: return null
             fuente.use {
                 val resultado = analizarInicio(context, uri, it, false, armonia)
                 resultado.copy(lectura = "Internet · caché · " + resultado.lectura.orEmpty())

@@ -12,12 +12,14 @@ import dev.moros.onix.data.AjustesEq
 import dev.moros.onix.data.BandasEq
 import dev.moros.onix.data.Ecualizador
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import java.nio.ByteBuffer
+import kotlin.math.roundToInt
 
 /**
- * Aplica el ecualizador (bandas + refuerzo de graves, con los efectos de Android sobre la sesión de audio del
- * reproductor) y el balance izquierda/derecha (dentro de ExoPlayer, con [Balance]). Vive en el servicio.
+ * Cada reproductor aplica el motor elegido. [Balance] comparte el paso PCM de Foster y Automix.
+ * El ecualizador y el refuerzo de sesión de Android se desactivan al elegir el motor propio.
  */
 @UnstableApi
 internal class Efectos(context: Context, private val player: ExoPlayer, private val balance: Balance, scope: CoroutineScope) {
@@ -27,7 +29,9 @@ internal class Efectos(context: Context, private val player: ExoPlayer, private 
 
     init {
         Ecualizador.cargar(app)
-        scope.launch { Ecualizador.ajustes.collect { aplicar(it) } }
+        scope.launch {
+            combine(Ecualizador.ajustes, EstadoSalida.actual, EstadoSalida.bajito) { a, _, _ -> a }.collect { aplicar(it) }
+        }
     }
 
     /** La sesión de audio cambió: los efectos se vuelven a crear sobre la nueva. */
@@ -57,12 +61,19 @@ internal class Efectos(context: Context, private val player: ExoPlayer, private 
     }
 
     private fun aplicar(a: AjustesEq) {
+        balance.foster = a.activo && a.foster
         balance.valor = if (a.activo) a.balance.coerceIn(-1f, 1f) else 0f
-        if (!a.activo) {
+        if (!a.activo || a.foster) {
             runCatching { eq?.enabled = false }
             runCatching { graves?.enabled = false }
+            balance.curva = if (a.activo) CurvaFoster(
+                Ecualizador.nivelesActuales(a), a.previoDb, a.graves, a.amplitud, a.avanzada, a.compensar,
+                bajito = if (a.bajito) EstadoSalida.bajito.value else 0f,
+                cruce = if (a.cruce && EstadoSalida.actual.value?.tipo(a) == TipoSalida.AUDIFONOS) 1f else 0f,
+            ) else CurvaFoster.neutra
             return
         }
+        balance.curva = CurvaFoster.neutra
         crear()
         eq?.let { e ->
             runCatching {
@@ -91,54 +102,183 @@ internal class Efectos(context: Context, private val player: ExoPlayer, private 
     }
 }
 
-/**
- * Balance izquierda/derecha dentro de ExoPlayer (el ecualizador de Android no lo tiene). Solo audio estéreo de
- * 16 bits (lo normal); con otra cosa se queda quieto y deja pasar el sonido tal cual.
- */
+/** PCM de 16 bits. Convertir mono antes de aplicar el balance mantiene fija la salida de Media3. */
 @UnstableApi
-internal class Balance : BaseAudioProcessor() {
+internal class Balance(private val canal: Int = 0, private val reloj: RelojEspectro? = null) : BaseAudioProcessor() {
     /** -1 = todo a la izquierda, 0 = centro, 1 = todo a la derecha. */
     @Volatile var valor = 0f
     @Volatile var recorte = 0f
+    @Volatile var curva = CurvaFoster.neutra
+    @Volatile var foster = false
+    /** Cero mantiene el camino tradicional. Con protección, el realce se aplica antes del techo. */
+    @Volatile var realcePcm = 0f
+    private var limitador: LimitadorPicoReal? = null
+    @Volatile var lectura: MedidorSalida? = null
+        private set
+
+    fun reiniciarLectura() { lectura = null }
+    private var origen = Any()
+    private var escritos = 0L
+    private var bloques = 0
+    private var comparador: ComparadorFoster? = null
+    private var motor: MotorFoster? = null
     private var filtro: GravesAutomix? = null
+    // Medida de volumen de la canción que suena, para el volumen parejo. Se toma la entrada tal cual,
+    // antes del ecualizador y del balance: así no depende de tus ajustes.
+    @Volatile private var medir = false
+    @Volatile private var medidor: MedidorSonoridad? = null
+
+    /** Entrega lo medido hasta ahora y empieza de cero ([seguir] = medir lo que viene). */
+    fun tomarMedida(seguir: Boolean): MedidorSonoridad? {
+        medir = false
+        val m = medidor
+        medidor = null
+        medir = seguir
+        return m
+    }
 
     override fun onFlush() {
+        // Saltar o cambiar de pista nunca arrastra las muestras de la pista anterior.
+        limitador = null
+        lectura = null
+        origen = Any()
+        escritos = 0L
+        comparador = if (inputAudioFormat.sampleRate > 0) ComparadorFoster(inputAudioFormat.sampleRate) else null
+        motor = if (inputAudioFormat.sampleRate > 0) MotorFoster(inputAudioFormat.sampleRate) else null
         filtro = if (inputAudioFormat.sampleRate > 0) GravesAutomix(inputAudioFormat.sampleRate) else null
     }
 
-    override fun onReset() { filtro = null }
+    override fun onReset() {
+        limitador = null
+        lectura = null
+        comparador = null
+        filtro = null
+        motor = null
+    }
 
     override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
-        if (inputAudioFormat.encoding != C.ENCODING_PCM_16BIT || inputAudioFormat.channelCount != 2) {
+        if (inputAudioFormat.encoding != C.ENCODING_PCM_16BIT || inputAudioFormat.channelCount !in 1..2) {
             return AudioProcessor.AudioFormat.NOT_SET
         }
-        return inputAudioFormat
+        return if (inputAudioFormat.channelCount == 1)
+            AudioProcessor.AudioFormat(inputAudioFormat.sampleRate, 2, inputAudioFormat.encoding)
+        else inputAudioFormat
     }
 
     override fun queueInput(inputBuffer: ByteBuffer) {
         // Media3 consulta la salida antes de entregar el primer bloque. Si no hay muestras,
         // replaceOutputBuffer(0) puede devolver el propio EMPTY_BUFFER de entrada.
         if (!inputBuffer.hasRemaining()) return
+        val muestra = ActividadAudio.actual?.takeIf { (++bloques and 31) == 0 }
+        val inicioCpu = if (muestra != null) android.os.Debug.threadCpuTimeNanos() else 0L
+        val bytesEntrada = inputBuffer.remaining()
+        if (medir) {
+            val m = medidor?.takeIf { it.fs == inputAudioFormat.sampleRate }
+                ?: MedidorSonoridad(inputAudioFormat.sampleRate).also { medidor = it }
+            val paso = if (inputAudioFormat.channelCount == 1) 2 else 4
+            var k = inputBuffer.position()
+            while (k + paso <= inputBuffer.limit()) {
+                val l = inputBuffer.getShort(k) / 32768f
+                m.agregar(l, if (paso == 2) l else inputBuffer.getShort(k + 2) / 32768f)
+                k += paso
+            }
+        }
         val b = valor
         val izq = if (b > 0f) 1f - b else 1f
         val der = if (b < 0f) 1f + b else 1f
-        val salida = replaceOutputBuffer(inputBuffer.remaining())
+        val mono = inputAudioFormat.channelCount == 1
+        val positivo = realcePcm
+        val fs = inputAudioFormat.sampleRate
+        val anterior = limitador
+        val extra = if (positivo == 0f) (anterior?.pendientes ?: 0) * 4 else 0
+        val salida = replaceOutputBuffer(inputBuffer.remaining() * (if (mono) 2 else 1) + extra)
+        if (anterior != null && positivo == 0f) vaciar(anterior, salida)
+        val tp = if (positivo > 0f) anterior ?: LimitadorPicoReal(fs) else null
+        limitador = tp
+        val sesion = LecturaEstudio.sesion
+        // Mantener la lectura no implica procesar PCM mientras el Estudio está oculto.
+        val medida = when {
+            LecturaEstudio.principal !== this -> null
+            sesion == null -> null
+            else -> lectura?.takeIf { it.protegida == (tp != null) }?.also { it.reanudar(sesion) }
+                ?: MedidorSalida(fs, sesion, tp != null).also { lectura = it }
+        }
         val objetivo = recorte
         val graves = filtro?.takeIf { objetivo > 0f || it.activo }
-        if (graves == null && b == 0f) {
+        val ajuste = curva
+        val dsp = motor?.also { it.ajustar(ajuste) }?.takeIf { it.activo }
+        val modo = if (foster) EscuchaEstudio.actual else EscuchaEstudio.NORMAL
+        val ab = comparador?.takeIf { it.configurar(modo, ajuste.previo, ajuste) }
+        if (tp == null && !mono && graves == null && b == 0f && dsp == null && ab == null) {
             salida.put(inputBuffer)
-            salida.flip()
-            return
+        } else {
+            val bytes = if (mono) 2 else 4
+            while (inputBuffer.remaining() >= bytes) {
+                graves?.avanzar(objetivo)
+                val l = inputBuffer.short
+                val r = if (mono) l else inputBuffer.short
+                val li = (graves?.procesar(l, 0) ?: l).toFloat()
+                val rd = (graves?.procesar(r, 1) ?: r).toFloat()
+                if (tp == null && dsp == null && ab == null) {
+                    salida.putShort((li * izq).toInt().toShort())
+                    salida.putShort((rd * der).toInt().toShort())
+                } else {
+                    dsp?.procesar(li, rd, tp != null)
+                    val fi = (dsp?.izquierda ?: li) * izq
+                    val fd = (dsp?.derecha ?: rd) * der
+                    ab?.procesar(li, rd, fi, fd)
+                    val i = ab?.izquierda ?: fi
+                    val d = ab?.derecha ?: fd
+                    if (tp == null) {
+                        salida.escribir(i, d)
+                    } else if (tp.procesar(i * positivo, d * positivo)) {
+                        salida.escribir(tp.izquierda, tp.derecha)
+                        medida?.registrarGanancia(tp.ganancia)
+                    }
+                }
+            }
+            while (inputBuffer.hasRemaining()) salida.put(inputBuffer.get())
         }
-        while (inputBuffer.remaining() >= 4) {
-            graves?.avanzar(objetivo)
-            val l = inputBuffer.short
-            val r = inputBuffer.short
-            salida.putShort(((graves?.procesar(l, 0) ?: l) * izq).toInt().toShort())
-            salida.putShort(((graves?.procesar(r, 1) ?: r) * der).toInt().toShort())
+        entregar(salida, medida)
+        if (muestra != null && inicioCpu > 0L) {
+            muestra.medir(tp != null, bytesEntrada / (if (mono) 2 else 4), fs, android.os.Debug.threadCpuTimeNanos() - inicioCpu)
         }
-        // Un byte suelto (no debería pasar): se pasa tal cual.
-        while (inputBuffer.hasRemaining()) salida.put(inputBuffer.get())
+    }
+
+    private fun ByteBuffer.escribir(i: Float, d: Float) {
+        putShort(i.roundToInt().coerceIn(-32768, 32767).toShort())
+        putShort(d.roundToInt().coerceIn(-32768, 32767).toShort())
+    }
+
+    private fun lecturaActiva() = lectura?.takeIf {
+        LecturaEstudio.principal === this && it.sesion === LecturaEstudio.sesion
+    }
+
+    private fun vaciar(tp: LimitadorPicoReal, salida: ByteBuffer) {
+        val medida = lecturaActiva()
+        while (tp.pendientes > 0) {
+            if (tp.procesar(0f, 0f, fin = true)) {
+                salida.escribir(tp.izquierda, tp.derecha)
+                medida?.registrarGanancia(tp.ganancia)
+            }
+        }
+        limitador = null
+    }
+
+    override fun onQueueEndOfStream() {
+        val tp = limitador
+        if (tp != null && tp.pendientes > 0) {
+            val salida = replaceOutputBuffer(tp.pendientes * 4)
+            vaciar(tp, salida)
+            entregar(salida, lecturaActiva())
+        }
+        lecturaActiva()?.terminar()
+    }
+
+    private fun entregar(salida: ByteBuffer, medida: MedidorSalida?) {
         salida.flip()
+        medida?.recibir(salida)
+        escritos += salida.remaining() / 4
+        EspectroFoster.captura?.recibir(origen, salida, inputAudioFormat.sampleRate, canal, reloj, escritos)
     }
 }
