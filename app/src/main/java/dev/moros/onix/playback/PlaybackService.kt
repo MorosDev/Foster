@@ -177,7 +177,13 @@ class PlaybackService : MediaSessionService() {
 
     private fun volumenBaseAutomix(motor: ExoPlayer) = ganancias[motor]?.volumen ?: 1f
 
+    /** Cómo suena la canción de cada motor, para que el modo nocturno sepa qué es "bajito" en ella desde el principio. */
+    private fun ponerReferencia(motor: ExoPlayer) {
+        balances[motor]?.referencia = motor.currentMediaItem?.mediaId?.let { VolumenParejo.lufs(it) } ?: Float.NaN
+    }
+
     private fun aplicarGanancia(motor: ExoPlayer) {
+        ponerReferencia(motor)
         ganancias[motor]?.iniciar(motor.currentMediaItem?.let { gananciaPista(it.mediaId) } ?: 0f)
     }
 
@@ -529,6 +535,7 @@ class PlaybackService : MediaSessionService() {
         }
         scope.launch {
             VolumenParejo.version.collect {
+                balances.keys.forEach(::ponerReferencia)
                 ajustarGananciaSuave(manual = false)
                 // Si llegó la medida de la fuente o del archivo, ya no hace falta medir cada muestra.
                 medida?.let { (id, balance) ->

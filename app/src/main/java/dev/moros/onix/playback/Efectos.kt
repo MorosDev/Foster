@@ -70,10 +70,11 @@ internal class Efectos(context: Context, private val player: ExoPlayer, private 
                 Ecualizador.nivelesActuales(a), a.previoDb, a.graves, a.amplitud, a.avanzada, a.compensar,
                 bajito = if (a.bajito) EstadoSalida.bajito.value else 0f,
                 cruce = if (a.cruce && EstadoSalida.actual.value?.tipo(a) == TipoSalida.AUDIFONOS) 1f else 0f,
-            ) else CurvaFoster.neutra
+                nocturno = a.modoNocturno, compresor = a.compresor,
+            ) else soloNocturno(a)
             return
         }
-        balance.curva = CurvaFoster.neutra
+        balance.curva = soloNocturno(a)
         crear()
         eq?.let { e ->
             runCatching {
@@ -91,6 +92,11 @@ internal class Efectos(context: Context, private val player: ExoPlayer, private 
             }
         }
     }
+
+    /** El modo nocturno funciona con cualquier motor, incluso con el ecualizador apagado (como el volumen parejo). */
+    private fun soloNocturno(a: AjustesEq) =
+        if (a.modoNocturno == Nocturno.APAGADO) CurvaFoster.neutra
+        else CurvaFoster(emptyList(), 0f, 0f, 1f, compensar = false, nocturno = a.modoNocturno)
 
     fun recortarGraves(cantidad: Float) { balance.recorte = cantidad }
 
@@ -110,6 +116,11 @@ internal class Balance(private val canal: Int = 0, private val reloj: RelojEspec
     @Volatile var recorte = 0f
     @Volatile var curva = CurvaFoster.neutra
     @Volatile var foster = false
+    /** Sonoridad medida de la canción que suena (LUFS), o NaN si aún no se conoce. */
+    @Volatile var referencia = Float.NaN
+    /** dB que mueven el compresor y el modo nocturno en este momento. */
+    @Volatile var movimientoDb = 0f
+        private set
     /** Cero mantiene el camino tradicional. Con protección, el realce se aplica antes del techo. */
     @Volatile var realcePcm = 0f
     private var limitador: LimitadorPicoReal? = null
@@ -206,7 +217,7 @@ internal class Balance(private val canal: Int = 0, private val reloj: RelojEspec
         val objetivo = recorte
         val graves = filtro?.takeIf { objetivo > 0f || it.activo }
         val ajuste = curva
-        val dsp = motor?.also { it.ajustar(ajuste) }?.takeIf { it.activo }
+        val dsp = motor?.also { it.ajustar(ajuste, referencia) }?.takeIf { it.activo }
         val modo = if (foster) EscuchaEstudio.actual else EscuchaEstudio.NORMAL
         val ab = comparador?.takeIf { it.configurar(modo, ajuste.previo, ajuste) }
         if (tp == null && !mono && graves == null && b == 0f && dsp == null && ab == null) {
@@ -239,6 +250,7 @@ internal class Balance(private val canal: Int = 0, private val reloj: RelojEspec
             }
             while (inputBuffer.hasRemaining()) salida.put(inputBuffer.get())
         }
+        movimientoDb = dsp?.movimientoDb ?: 0f
         entregar(salida, medida)
         if (muestra != null && inicioCpu > 0L) {
             muestra.medir(tp != null, bytesEntrada / (if (mono) 2 else 4), fs, android.os.Debug.threadCpuTimeNanos() - inicioCpu)

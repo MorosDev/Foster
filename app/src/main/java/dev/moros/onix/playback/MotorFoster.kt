@@ -23,7 +23,11 @@ internal class CurvaFoster(
     bajito: Float = 0f,
     /** 0–1: mezcla de graves entre lados, solo con audífonos. */
     cruce: Float = 0f,
+    val nocturno: Nocturno = Nocturno.APAGADO,
+    compresor: Compresor? = null,
 ) {
+    val compresor = compresor?.takeIf { it.activo }
+
     private fun seguro(v: Float, normal: Float, min: Float, max: Float) =
         if (v.isFinite()) v.coerceIn(min, max) else normal
 
@@ -31,7 +35,7 @@ internal class CurvaFoster(
 
     val pro = avanzada?.let { c -> c.copy(puntos = c.puntos.take(31).map { it.acotada() }) }
         ?.takeIf { it.puntos.any { b -> b.activa && b.db != 0f } }
-    val realce = seguro(bajito, 0f, 0f, 1f)
+    val realce = seguro(bajito, 0f, 0f, 1f) * nocturno.bajito
     val cruce = seguro(cruce, 0f, 0f, 1f)
     private val margen = if (compensar) {
         val eq = RespuestaEq(avanzada ?: CurvaPro(5, frecuencias.mapIndexed { i, hz ->
@@ -46,7 +50,8 @@ internal class CurvaFoster(
         if (avanzada != null) 0f else ganancia(seguro(nivelesDb.getOrElse(i) { 0f }, 0f, -12f, 12f)) - 1f
     }
     val clasicas = bandas.any { it != 0f }
-    val plana = pro == null && previo == 1f && bajo == 0f && ancho == 1f && !clasicas && realce == 0f && cruce == 0f
+    val plana = pro == null && previo == 1f && bajo == 0f && ancho == 1f && !clasicas && realce == 0f && this.cruce == 0f &&
+        nocturno == Nocturno.APAGADO && this.compresor == null
 
     companion object {
         val frecuencias = listOf(60, 230, 910, 3600, 14000)
@@ -176,6 +181,8 @@ internal class MotorFoster(frecuencia: Int) {
 
     private val bandas = Array(CurvaFoster.frecuencias.size) { Banda(CurvaFoster.frecuencias[it], frecuencia) }
     private val filtros = FiltrosFoster(frecuencia)
+    private val dinamica = Dinamica(frecuencia)
+    val movimientoDb: Float get() = if (activo) dinamica.movimientoDb else 0f
     private val rampa = (frecuencia * 0.020).roundToInt().coerceAtLeast(1)
     private val estanteI = Filtro.graves(frecuencia)
     private val estanteD = Filtro.graves(frecuencia)
@@ -220,8 +227,12 @@ internal class MotorFoster(frecuencia: Int) {
 
     val activo: Boolean get() = faltan > 0 || !destino.plana
 
-    /** Una vez por bloque. Con la curva plana y sin transición se omite todo el cálculo. */
-    fun ajustar(curva: CurvaFoster) {
+    /**
+     * Una vez por bloque. Con la curva plana y sin transición se omite todo el cálculo. [referencia] = la sonoridad de
+     * la canción (LUFS) si ya se conoce: el modo nocturno la usa desde el primer segundo en vez de aprenderla.
+     */
+    fun ajustar(curva: CurvaFoster, referencia: Float = Float.NaN) {
+        dinamica.configurar(curva.nocturno, curva.compresor, referencia)
         // El primer bloque tras un flush ya pertenece a la nueva pista o posición.
         // La rampa solo corresponde a un cambio mientras está sonando.
         if (inicio) {
@@ -276,6 +287,7 @@ internal class MotorFoster(frecuencia: Int) {
         }
         if (destino.plana) {
             filtros.limpiar()
+            dinamica.limpiar()
             ganancia = 1f
         }
     }
@@ -353,6 +365,13 @@ internal class MotorFoster(frecuencia: Int) {
             val diferencia = 0.3f * cruce * (cruceD - cruceI)
             i += diferencia
             d -= diferencia
+        }
+
+        // Después de la curva (para actuar sobre lo que se oye) y antes del limitador, que ataja lo que se devuelva de más.
+        if (dinamica.activa) {
+            dinamica.procesar(l, r, i, d)
+            i = dinamica.izquierda
+            d = dinamica.derecha
         }
 
         // Con anticipación se conserva la señal flotante hasta el limitador final de Balance.

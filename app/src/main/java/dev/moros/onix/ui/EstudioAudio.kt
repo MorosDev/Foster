@@ -85,7 +85,7 @@ internal fun EstudioAudio(a: AjustesEq, cerrar: () -> Unit) {
     var espectro by rememberSaveable { mutableStateOf(true) }
     val respuesta = remember(curva) { RespuestaEq(curva) }
     val nivel by EstadoSalida.bajito.collectAsState()
-    val realce = if (a.bajito) nivel else 0f
+    val realce = if (a.bajito) nivel * a.modoNocturno.bajito else 0f
     val margen = remember(respuesta, realce) { respuesta.margen(realce) }
     fun ajustar(guardar: Boolean = true, f: (AjustesEq) -> AjustesEq) =
         Ecualizador.cambiar(context, guardar, f)
@@ -224,6 +224,7 @@ internal fun EstudioAudio(a: AjustesEq, cerrar: () -> Unit) {
                         a.balance < 0f -> "Izq. ${(-a.balance * 100).roundToInt()} %"
                         else -> "Der. ${(a.balance * 100).roundToInt()} %"
                     }, a.balance, -1f..1f, { v -> ajustar(false) { it.copy(balance = if (abs(v) < 0.03f) 0f else v) } }, ::guardar)
+                    CompresorEstudio(a, ::ajustar)
                     MedidoresEstudio(a) { cambio -> ajustar(true, cambio) }
                     EscuchaExtra(a) { cambio -> ajustar(true, cambio) }
                     PerfilesEstudio(a, { cambio -> ajustar(true, cambio) }, { original = false })
@@ -233,6 +234,39 @@ internal fun EstudioAudio(a: AjustesEq, cerrar: () -> Unit) {
             }
         }
     }
+}
+
+@Composable
+private fun CompresorEstudio(a: AjustesEq, ajustar: (Boolean, (AjustesEq) -> AjustesEq) -> Unit) {
+    val c = a.compresor.acotado()
+    fun mover(guardar: Boolean = false, f: (Compresor) -> Compresor) = ajustar(guardar) { it.copy(compresor = f(it.compresor).acotado()) }
+    val fin = { ajustar(true) { it } }
+    TituloSeccion("COMPRESOR")
+    InterruptorEstudio("Compresor", c.activo) { v -> mover(true) { it.copy(activo = v) } }
+    NotaEstudio("Acerca lo fuerte a lo suave. El volumen se compensa solo, para que compares el sonido y no cuál suena más fuerte.")
+    if (!c.activo) return
+    if (a.activo) {
+        val ciclo = LocalLifecycleOwner.current.lifecycle
+        var baja by remember { mutableStateOf(0f) }
+        LaunchedEffect(ciclo) {
+            ciclo.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                while (true) {
+                    baja = LecturaEstudio.principal?.movimientoDb ?: 0f
+                    delay(120)
+                }
+            }
+        }
+        NotaEstudio("Ahora mueve ${dbTexto(baja)}" + if (a.modoNocturno != Nocturno.APAGADO) ", junto con el modo nocturno." else ".")
+    }
+    ControlEstudio("Umbral", dbTexto(c.umbralDb), c.umbralDb, Compresor.UMBRAL,
+        { v -> mover { it.copy(umbralDb = v.roundToInt().toFloat()) } }, fin)
+    ControlEstudio("Proporción", "${c.proporcion}:1", c.proporcion, Compresor.PROPORCION,
+        { v -> mover { it.copy(proporcion = (v * 2).roundToInt() / 2f) } }, fin)
+    ControlEstudio("Ataque", "${c.ataqueMs.roundToInt()} ms", c.ataqueMs, Compresor.ATAQUE,
+        { v -> mover { it.copy(ataqueMs = v.roundToInt().toFloat()) } }, fin)
+    ControlEstudio("Recuperación", "${c.recuperacionMs.roundToInt()} ms", c.recuperacionMs, Compresor.RECUPERACION,
+        { v -> mover { it.copy(recuperacionMs = (v / 10).roundToInt() * 10f) } }, fin)
+    NotaEstudio("Umbral más bajo y proporción más alta comprimen más. Un ataque lento deja pasar los golpes; uno rápido los aplana.")
 }
 
 @Composable
@@ -287,6 +321,11 @@ private fun EscuchaExtra(a: AjustesEq, actualizar: ((AjustesEq) -> AjustesEq) ->
         }
         NotaEstudio("Objetivo de $objetivo LUFS (predeterminado −14). Cada pista puede bajar hasta 12 dB o subir hasta 3 dB.")
     }
+    TituloSeccion("MODO NOCTURNO")
+    Opciones(Nocturno.entries.map { it.ordinal to it.titulo }, a.modoNocturno.ordinal) { v -> actualizar { it.copy(nocturno = v) } }
+    NotaEstudio(if (a.modoNocturno == Nocturno.APAGADO)
+        "Para escuchar quedito: dentro de cada canción sube lo que casi no se oye y contiene los golpes."
+        else "Sube hasta ${a.modoNocturno.sube.roundToInt()} dB lo bajito y contiene lo fuerte. Con él, Volumen bajito realza menos.")
     InterruptorEstudio("Volumen bajito", a.bajito) { v -> actualizar { it.copy(bajito = v) } }
     NotaEstudio(when {
         !a.bajito -> "Con el volumen del celular bajo, realza los graves y agudos que el oído deja de percibir."
@@ -424,7 +463,8 @@ private fun PerfilesEstudio(a: AjustesEq, actualizar: ((AjustesEq) -> AjustesEq)
             Column(Modifier.weight(1f).clickableSinOnda { actualizar { it.aplicar(perfil) }; escuchar(); borrar = null }.padding(vertical = 8.dp)) {
                 OnixText(perfil.nombre, size = o.text(15), color = p.textPrimary, weight = FontWeight.SemiBold, maxLines = 2)
                 val tipo = if (perfil.curva.modo == 0) "Paramétrico" else "${perfil.curva.modo} bandas"
-                NotaEstudio(if (a.activo && perfil.copy(bajito = perfil.bajito ?: a.bajito, cruce = perfil.cruce ?: a.cruce) == a.perfil(perfil.nombre)) "$tipo · En uso" else "$tipo · Aplicar")
+                NotaEstudio(if (a.activo && perfil.copy(bajito = perfil.bajito ?: a.bajito, cruce = perfil.cruce ?: a.cruce,
+                    compresor = perfil.compresor ?: a.compresor.copy(activo = false)) == a.perfil(perfil.nombre)) "$tipo · En uso" else "$tipo · Aplicar")
             }
             if (borrar == perfil.nombre) {
                 BotonEstudio("Cancelar", false, { borrar = null })

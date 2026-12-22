@@ -39,6 +39,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import dev.moros.onix.data.Ecualizador
+import dev.moros.onix.playback.Compresor
+import dev.moros.onix.playback.Nocturno
 import dev.moros.onix.theme.Onix
 import kotlin.math.roundToInt
 
@@ -81,7 +83,7 @@ fun EcualizadorSheet(onDismiss: () -> Unit) {
                     Ecualizador.cambiar(context) { Ecualizador.elegirMotor(it, v, celular) }
                 }
                 OnixText(
-                    if (a.foster) "Foster Audio · Ecualizador y limitador de picos para mono y estéreo PCM de 16 bits. En otros formatos se conserva el audio original."
+                    if (a.foster) "Foster Audio · Ecualizador y limitador de picos para mono y estéreo. El audio de más de dos canales se conserva original."
                     else "Android · Las bandas y los graves dependen de tu dispositivo.",
                     size = o.text(13), color = p.textSecondary, maxLines = 5, align = TextAlign.Start,
                     modifier = Modifier.fillMaxWidth(),
@@ -94,6 +96,15 @@ fun EcualizadorSheet(onDismiss: () -> Unit) {
                     Ecualizador.cambiar(context) { it.copy(volumenParejo = v) }
                 }
                 OnixText("Todas las canciones suenan al mismo volumen, vengan de tus archivos o de internet.",
+                    size = o.text(13), color = p.textSecondary, maxLines = 3, align = TextAlign.Start,
+                    modifier = Modifier.fillMaxWidth())
+            }
+            TituloSeccion("MODO NOCTURNO")
+            Column(Modifier.padding(horizontal = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Opciones(Nocturno.entries.map { it.ordinal to it.titulo }, a.modoNocturno.ordinal) { v ->
+                    Ecualizador.cambiar(context) { it.copy(nocturno = v) }
+                }
+                OnixText("Para escuchar quedito: sube lo que casi no se oye y contiene los golpes. Funciona con cualquier motor.",
                     size = o.text(13), color = p.textSecondary, maxLines = 3, align = TextAlign.Start,
                     modifier = Modifier.fillMaxWidth())
             }
@@ -247,7 +258,7 @@ fun EcualizadorSheet(onDismiss: () -> Unit) {
                         }
                     }
                     Accion("Restablecer todo") {
-                        Ecualizador.cambiar(context) { it.copy(preset = "Normal", tuyo = emptyList(), tuyoFoster = emptyList(), graves = 0f, balance = 0f, previoDb = 0f, amplitud = 1f, compensar = true) }
+                        Ecualizador.cambiar(context) { it.copy(preset = "Normal", tuyo = emptyList(), tuyoFoster = emptyList(), graves = 0f, balance = 0f, previoDb = 0f, amplitud = 1f, compensar = true, compresor = Compresor()) }
                     }
                 }
             }

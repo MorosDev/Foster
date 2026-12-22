@@ -9,6 +9,8 @@ import kotlinx.serialization.json.Json
 import kotlin.math.ln
 import dev.moros.onix.playback.CurvaPro
 import dev.moros.onix.playback.BandaPro
+import dev.moros.onix.playback.Compresor
+import dev.moros.onix.playback.Nocturno
 
 /**
  * El servicio aplica estos ajustes en Android o en el motor propio de Foster.
@@ -29,6 +31,7 @@ data class PerfilFoster(
     val compensar: Boolean,
     val bajito: Boolean? = null,
     val cruce: Boolean? = null,
+    val compresor: Compresor? = null,
 )
 
 @Serializable
@@ -59,6 +62,9 @@ data class AjustesEq(
     val bajito: Boolean = true,
     /** Con audífonos, pasa un poco de los graves de cada lado al otro, como al oír bocinas. */
     val cruce: Boolean = false,
+    val compresor: Compresor = Compresor(),
+    /** Modo nocturno, 0 a 3 (ver [Nocturno]). No va en los perfiles: cambiar de audífonos no debe prenderlo ni quitarlo. */
+    val nocturno: Int = 0,
     /** Salida (clave de [dev.moros.onix.playback.SalidaAudio]) → nombre del perfil que se pone solo. */
     val porSalida: Map<String, String> = emptyMap(),
     /** Solo se guardan las correcciones manuales. Sin entrada se usa la detección de Android. */
@@ -67,6 +73,8 @@ data class AjustesEq(
     /** Lo que tenías antes de que una salida pusiera su perfil; regresa al volver a una salida sin perfil. */
     val respaldoSalida: RespaldoSalida? = null,
 ) {
+    internal val modoNocturno: Nocturno get() = Nocturno.de(nocturno)
+
     /** Al guardar o desconectar se descartan tanto la asignación temporal como el sonido que aplicó. */
     fun sinSalidaTemporal(): AjustesEq {
         val clave = salidaTemporal ?: return this
@@ -83,12 +91,14 @@ data class AjustesEq(
         copy(avanzada = null, preset = Ecualizador.TUYO, tuyoFoster = c.puntos.map { it.db })
     else copy(avanzada = c)
 
-    fun perfil(nombre: String) = PerfilFoster(nombre, curvaFoster(), previoDb, amplitud, graves, balance, compensar, bajito, cruce)
+    fun perfil(nombre: String) = PerfilFoster(nombre, curvaFoster(), previoDb, amplitud, graves, balance, compensar, bajito, cruce, compresor)
 
     fun aplicar(p: PerfilFoster): AjustesEq = conCurva(p.curva).copy(
         foster = true, activo = true, previoDb = p.previoDb, amplitud = p.amplitud,
         graves = p.graves, balance = p.balance, compensar = p.compensar,
         bajito = p.bajito ?: bajito, cruce = p.cruce ?: cruce,
+        // Un perfil de antes del compresor se guardó sin él: aplicarlo lo apaga.
+        compresor = p.compresor ?: compresor.copy(activo = false),
     )
 
     fun respaldo() = RespaldoSalida(perfil("respaldo"), activo, foster, preset, tuyo, tuyoFoster, avanzada)

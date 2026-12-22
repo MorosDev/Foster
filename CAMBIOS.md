@@ -3,6 +3,14 @@
 Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>` se publica sola como descripción de su
 Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
 
+## 4.22.0 — 22 dic 2026
+- **Modo nocturno**, en Ecualizador: Suave, Medio o Fuerte. Dentro de cada canción sube lo que casi no se oye y contiene
+  los golpes, para escuchar quedito sin estar moviendo el volumen. Funciona con cualquier motor y también con el
+  ecualizador apagado.
+- **Compresor** en el estudio de Foster Audio, con umbral, proporción, ataque y recuperación. El volumen se compensa solo
+  y ves cuánto está actuando. Se guarda en tus perfiles y viene apagado.
+- Con el modo nocturno puesto, Volumen bajito realza menos para que los graves no retumben.
+
 ## 4.21.3 — 22 dic 2026
 - Corregimos un cierre en Biblioteca → Artistas → A–Z cuando había nombres que empiezan con número y con signos.
 - Los artistas se encuentran aunque su nombre esté escrito sin acentos ("jose jose"). Regresan sus fotos, sus estrenos
