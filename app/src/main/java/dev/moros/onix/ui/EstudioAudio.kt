@@ -247,8 +247,8 @@ private fun MedidoresEstudio(a: AjustesEq, actualizar: ((AjustesEq) -> AjustesEq
             try {
                 fun cifra(v: Double?) = if (v == null || !v.isFinite()) "—" else ((v * 10).roundToInt() / 10.0).toString()
                 while (true) {
-                    val m = LecturaEstudio.principal?.lectura?.takeIf { it.sesion === sesion }
-                    niveles = "Integrada ${cifra(m?.sonoridad?.lufs())} LUFS · 3 s ${cifra(m?.sonoridad?.corto)} LUFS"
+                    val m = LecturaEstudio.principal?.lectura
+                    niveles = "Integrada ${cifra(m?.sonoridad?.lufs())} LUFS · 3 s ${cifra(m?.takeIf { it.sesion === sesion }?.sonoridad?.corto)} LUFS"
                     val pico = m?.let { 20 * log10(it.pico.toDouble()) }
                     val reduccion = m?.takeIf { it.protegida }?.let { -20 * log10(it.minima.toDouble()) }
                     picos = "Pico máx. ${cifra(pico)} dBTP · Reducción máx. ${cifra(reduccion)} dB"
@@ -268,7 +268,7 @@ private fun MedidoresEstudio(a: AjustesEq, actualizar: ((AjustesEq) -> AjustesEq
     })
     NotaEstudio(niveles)
     NotaEstudio(picos)
-    NotaEstudio("Pista principal desde que abriste el estudio o cambiaste de pista, antes del volumen de salida. Cada pista de Automix se limita por separado.")
+    NotaEstudio("Solo se mide la pista principal mientras ves el Estudio, antes del volumen de salida. Se conservan la sonoridad integrada y los máximos al volver a la misma pista.")
     BotonEstudio("Reiniciar medición", false, { LecturaEstudio.principal?.reiniciarLectura() })
 }
 

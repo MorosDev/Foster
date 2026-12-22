@@ -7,6 +7,16 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AutonomiaTest {
+    @Test fun pausaSoloDejaTerminarLaReservaQueYaEmpezo() {
+        for (estado in listOf(Player.STATE_READY, Player.STATE_BUFFERING)) {
+            assertTrue(conservarReservaEnPausa(estado, true))
+            assertFalse(conservarReservaEnPausa(estado, false))
+            assertFalse(permiteAnticipo(false, estado))
+        }
+        assertFalse(conservarReservaEnPausa(Player.STATE_ENDED, true))
+        assertFalse(conservarReservaEnPausa(Player.STATE_IDLE, true))
+    }
+
     @Test fun seAnticipaSoloSiSeVaAReproducir() {
         for (estado in listOf(Player.STATE_IDLE, Player.STATE_ENDED, Player.STATE_READY, Player.STATE_BUFFERING)) {
             assertFalse(permiteAnticipo(false, estado))

@@ -196,11 +196,13 @@ internal class Balance(private val canal: Int = 0, private val reloj: RelojEspec
         val tp = if (positivo > 0f) anterior ?: LimitadorPicoReal(fs) else null
         limitador = tp
         val sesion = LecturaEstudio.sesion
-        val medida = if (sesion != null && LecturaEstudio.principal === this) {
-            lectura?.takeIf { it.sesion === sesion && it.protegida == (tp != null) }
-                ?: MedidorSalida(fs, sesion, tp != null)
-        } else null
-        lectura = medida
+        // Mantener la lectura no implica procesar PCM mientras el Estudio está oculto.
+        val medida = when {
+            LecturaEstudio.principal !== this -> null
+            sesion == null -> null
+            else -> lectura?.takeIf { it.protegida == (tp != null) }?.also { it.reanudar(sesion) }
+                ?: MedidorSalida(fs, sesion, tp != null).also { lectura = it }
+        }
         val objetivo = recorte
         val graves = filtro?.takeIf { objetivo > 0f || it.activo }
         val ajuste = curva
@@ -248,11 +250,16 @@ internal class Balance(private val canal: Int = 0, private val reloj: RelojEspec
         putShort(d.roundToInt().coerceIn(-32768, 32767).toShort())
     }
 
+    private fun lecturaActiva() = lectura?.takeIf {
+        LecturaEstudio.principal === this && it.sesion === LecturaEstudio.sesion
+    }
+
     private fun vaciar(tp: LimitadorPicoReal, salida: ByteBuffer) {
+        val medida = lecturaActiva()
         while (tp.pendientes > 0) {
             if (tp.procesar(0f, 0f, fin = true)) {
                 salida.escribir(tp.izquierda, tp.derecha)
-                lectura?.registrarGanancia(tp.ganancia)
+                medida?.registrarGanancia(tp.ganancia)
             }
         }
         limitador = null
@@ -263,9 +270,9 @@ internal class Balance(private val canal: Int = 0, private val reloj: RelojEspec
         if (tp != null && tp.pendientes > 0) {
             val salida = replaceOutputBuffer(tp.pendientes * 4)
             vaciar(tp, salida)
-            entregar(salida, lectura)
+            entregar(salida, lecturaActiva())
         }
-        lectura?.terminar()
+        lecturaActiva()?.terminar()
     }
 
     private fun entregar(salida: ByteBuffer, medida: MedidorSalida?) {
