@@ -572,7 +572,8 @@ private fun FinDeCategoria(busqueda: BusquedaExplorar, g: GrupoBusqueda) {
         }
         hayMas -> {
             // Aparecer aquí es haber llegado al final de lo que se ve.
-            LaunchedEffect(busqueda.resultados.cantidad(g)) { busqueda.ampliar(g) }
+            // Si otra categoría aún está cargando, esta espera su turno y lo intenta al desocuparse.
+            LaunchedEffect(busqueda.resultados.cantidad(g), busqueda.cargando == null) { busqueda.ampliar(g) }
             PuntosCargando()
         }
         busqueda.terminada -> {

@@ -111,7 +111,7 @@ fun ArtistaScreen(
         } else {
             val alternativas = if (artista.canal.isBlank()) {
                 YouTubeMusica.cancionesDeArtista(context, artista.nombre)
-                    .filter { it.artista.trim().equals(artista.nombre.trim(), ignoreCase = true) }
+                    .filter { InnerTube.mismoNombre(it.artista, artista.nombre) }
             } else emptyList()
             VistaArtista(null, alternativas)
         }

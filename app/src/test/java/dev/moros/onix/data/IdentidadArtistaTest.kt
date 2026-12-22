@@ -57,6 +57,19 @@ class IdentidadArtistaTest {
         assertNull(InnerTube.artistaPorNombre(fila("""{"items":[$uno,$dos]}"""), "hola!"))
     }
 
+    @Test fun losAcentosNoCambianAlArtista() {
+        fun resultado(id: String, nombre: String) = """{"musicResponsiveListItemRenderer":{
+            "flexColumns":[{"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"$nombre"}]}}}],
+            "navigationEndpoint":${enlace(id)}}}"""
+        val r = fila("""{"items":[${resultado("UCjj", "José José")},${resultado("UCpp", "Peso Pluma")}]}""")
+        assertEquals("UCjj", InnerTube.artistaPorNombre(r, "jose jose")?.canal)
+        assertNull(InnerTube.artistaPorNombre(r, "peso plu"))
+        assertEquals("UCpp", InnerTube.artistaEscrito(r, "peso plu")?.canal)
+        assertNull(InnerTube.artistaEscrito(r, "solitario"))
+        val jj = pagina.copy(nombre = "José José", canal = "UCjj")
+        assertEquals(jj, InnerTube.resolverPerfil(InnerTube.ArtistaYt("Jose Jose", "UCjj", null), { null }) { jj })
+    }
+
     private val pagina = InnerTube.PaginaArtista("HOLA!", "UChola", null, emptyList(), null, emptyList(), emptyList(), emptyList(), null)
 
     @Test fun perfilVacioOFallidoNoCambiaDeCanal() {

@@ -374,6 +374,18 @@ internal fun TramoTodo(texto: String) {
     Box(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 24.dp, bottom = 8.dp)) { EtiquetaBib(texto) }
 }
 
+/** Un nombre para ordenarlo, sin los signos con los que empieza: "¿Téo?" va con la T. */
+private fun claveAZ(nombre: String): String = normalizar(nombre).let { n -> n.trimStart { !it.isLetterOrDigit() }.ifEmpty { n } }
+
+/** La letra bajo la que va un artista en la A–Z; "#" para números y nombres sin letras. */
+internal fun letraAZ(nombre: String): String = claveAZ(nombre).firstOrNull()?.takeIf { it.isLetter() }?.uppercase() ?: "#"
+
+/**
+ * El orden de la A–Z. Va primero por letra para que cada una salga UNA vez: su encabezado es una clave de la lista, y
+ * una clave repetida cierra la app.
+ */
+internal val ORDEN_AZ: Comparator<String> = compareBy({ letraAZ(it) != "#" }, { letraAZ(it) }, { claveAZ(it) })
+
 /** Letra de la A–Z entre artistas. */
 @Composable
 internal fun LetraTodo(letra: String) {

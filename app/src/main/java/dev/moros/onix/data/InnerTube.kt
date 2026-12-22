@@ -551,8 +551,22 @@ object InnerTube {
 
     internal fun artistaPorNombre(r: JsonObject, nombre: String): ArtistaYt? =
         buscarTodas(r, "musicResponsiveListItemRenderer").mapNotNull(::aArtista)
-            .filter { it.nombre.equals(nombre.trim(), ignoreCase = true) }
-            .distinctBy { it.canal }.singleOrNull()
+            .filter { mismoNombre(it.nombre, nombre) }.distinctBy { it.canal }
+            // Dos que solo cambian en acentos: gana el que está escrito igual. Si siguen siendo dos, no se adivina.
+            .let { l -> l.singleOrNull() ?: l.singleOrNull { it.nombre.trim().equals(nombre.trim(), ignoreCase = true) } }
+
+    // Sin acentos ni mayúsculas (los archivos suelen decir "Jose Jose"), pero con sus signos: "HOLA!" no es "hola".
+    internal fun mismoNombre(a: String, b: String) = sinAcentos(a) == sinAcentos(b)
+
+    private fun sinAcentos(t: String) = java.text.Normalizer.normalize(t.trim(), java.text.Normalizer.Form.NFD)
+        .replace(ACENTOS, "").lowercase()
+    private val ACENTOS = Regex("\\p{Mn}+")
+
+    /** Lo que alguien teclea a mano ("peso plu"): el nombre completo o, si no, el primero que tenga todas sus palabras. */
+    internal fun artistaEscrito(r: JsonObject, texto: String): ArtistaYt? {
+        val todos = buscarTodas(r, "musicResponsiveListItemRenderer").mapNotNull(::aArtista)
+        return todos.firstOrNull { mismoNombre(it.nombre, texto) } ?: todos.firstOrNull { coincideBusqueda(it.nombre, texto) }
+    }
 
     // Un fallo de red o un perfil sin canciones no justifican cambiar de canal.
     internal fun resolverPerfil(
@@ -563,7 +577,7 @@ object InnerTube {
         val canal = seleccionado.canal.ifBlank { buscar(seleccionado.nombre)?.canal.orEmpty() }
         if (canal.isBlank()) return null
         return cargar(canal)?.takeIf {
-            it.canal == canal && it.nombre.trim().equals(seleccionado.nombre.trim(), ignoreCase = true)
+            it.canal == canal && mismoNombre(it.nombre, seleccionado.nombre)
         }
     }
 
@@ -744,6 +758,14 @@ object InnerTube {
     fun cancionesTodas(id: String, tope: Int = 2000, alPaso: (List<Recomendacion>) -> Unit = {}): List<Recomendacion>? =
         seguro("cancionesTodas") { cancionesTodasCrudo(id, tope, alPaso) }
     fun buscarArtista(nombre: String): ArtistaYt? = seguro("buscarArtista") { buscarArtistaCrudo(nombre) }
+
+    /** Para una barra de búsqueda: ver [artistaEscrito]. */
+    fun buscarArtistaEscrito(texto: String): ArtistaYt? = seguro("buscarArtistaEscrito") {
+        llamar("search", "buscar artista «$texto»") {
+            put("query", texto)
+            put("params", SOLO_ARTISTAS)
+        }?.let { artistaEscrito(it, texto) }
+    }
 
     /**
      * Como [buscarArtista], pero dice si YouTube contestó: (true, null) = contestó y no hay tal artista; (false, null) =

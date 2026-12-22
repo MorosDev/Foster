@@ -593,7 +593,7 @@ private fun PanelArtistas(e: EstiloBienvenida, generos: List<String>, artistas: 
         buscando = true
         sinResultado = false
         scope.launch {
-            val a = withContext(Dispatchers.IO) { InnerTube.buscarArtista(q) }
+            val a = withContext(Dispatchers.IO) { InnerTube.buscarArtistaEscrito(q) }
             buscando = false
             if (a == null) { sinResultado = true; return@launch }
             withContext(Dispatchers.IO) { runCatching { FotosDelGrimorio.foto(context, a.nombre) } }

@@ -279,9 +279,25 @@ internal data class ConVersiones(val principal: Recomendacion, val versiones: Li
 
 private val entreParentesis = Regex("""\([^)]*\)|\[[^]]*]""")
 
-/** El título sin lo que dice qué versión es: "Ella Baila Sola (En Vivo)" y "Ella Baila Sola - Remix" quedan igual. */
-internal fun tituloBase(titulo: String): String =
-    palabras(titulo.replace(entreParentesis, " ").substringBefore(" - ").substringBefore(" – ")).ifEmpty { palabras(titulo) }
+private val guionDeTitulo = Regex("""\s[-–—|]\s""")
+/** Lo que acompaña a "remix" o "en vivo" sin ser parte del nombre de la canción. */
+private val rellenoDeVersion = setOf("version", "live", "oficial", "official", "video", "audio", "lyrics", "letra", "visualizer")
+
+/**
+ * El título sin lo que dice qué versión es: "Ella Baila Sola (En Vivo)" y "Ella Baila Sola - Remix" quedan igual.
+ * En YouTube muchos títulos son "Artista - Canción": el pedazo que es el [artista] se quita y los demás se conservan.
+ * Quedarse solo con lo de antes del guion juntaba todas las canciones de un artista como si fueran versiones de una.
+ */
+internal fun tituloBase(titulo: String, artista: String): String {
+    val quien = palabras(artistaPrincipal(artista))
+    val partes = titulo.replace(entreParentesis, " ").split(guionDeTitulo).mapNotNull { parte ->
+        if (quien.isNotEmpty() && palabras(artistaPrincipal(parte)) == quien) return@mapNotNull null
+        val limpia = versionesBusqueda.fold(palabras(parte)) { t, (patron, _) -> t.replace(patron, " ") }
+            .split(' ').filter { it.isNotEmpty() }
+        limpia.takeUnless { l -> l.all { it in rellenoDeVersion || it.all(Char::isDigit) } }?.joinToString(" ")
+    }
+    return partes.joinToString(" ").ifEmpty { palabras(titulo) }
+}
 
 /**
  * Junta las versiones de una misma canción. Dos títulos iguales de artistas distintos solo se juntan si una
@@ -290,11 +306,11 @@ internal fun tituloBase(titulo: String): String =
 internal fun agruparVersiones(lista: List<Recomendacion>): List<ConVersiones> {
     val grupos = mutableListOf<Pair<Recomendacion, MutableList<Recomendacion>>>()
     for (c in lista) {
-        val base = tituloBase(c.titulo)
+        val base = tituloBase(c.titulo, c.artista)
         val artista = palabras(artistaPrincipal(c.artista))
         val etiqueta = versionBusqueda(c.titulo) != null
         val grupo = grupos.firstOrNull { (p, _) ->
-            tituloBase(p.titulo) == base &&
+            tituloBase(p.titulo, p.artista) == base &&
                 (palabras(artistaPrincipal(p.artista)) == artista || etiqueta || versionBusqueda(p.titulo) != null)
         }
         if (grupo == null) grupos += c to mutableListOf() else grupo.second += c

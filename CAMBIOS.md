@@ -3,6 +3,21 @@
 Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>` se publica sola como descripción de su
 Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
 
+## 4.21.3 — 22 dic 2026
+- Corregimos un cierre en Biblioteca → Artistas → A–Z cuando había nombres que empiezan con número y con signos.
+- Los artistas se encuentran aunque su nombre esté escrito sin acentos ("jose jose"). Regresan sus fotos, sus estrenos
+  y su página. En la bienvenida basta con escribir parte del nombre.
+- La búsqueda ya no junta canciones distintas de un mismo artista como si fueran versiones de una.
+- Favoritas aparece en los accesos rápidos del Inicio aunque todas tus favoritas sean de internet.
+- La flecha y el atrás del celular hacen lo mismo al salir de Favoritas o Descargas, y ya no te mandan al Inicio
+  cuando no venías de ahí.
+- Agregar una sugerencia a tu playlist ya no cambia las demás ni hace más búsquedas a YouTube.
+- La ruleta de los mixes también se quita, sin cortar la canción.
+- El saludo y la fecha del Inicio se actualizan aunque dejes la app abierta.
+- "Guardar lo que buscas" apagado tampoco guarda lo que abres desde la búsqueda.
+- Menos gasto: los archivos muy largos ya no se vuelven a medir con cada pausa, el disco de las playlists se queda quieto
+  en Modo ligero o cuando algo lo tapa, y el respaldo con fotos se escribe menos veces.
+
 ## 4.21.2 — 22 dic 2026
 - El fondo de Matches cubre la zona de la barra de estado y los botones quedan dentro del área visible.
 - El diagnóstico identifica ambas fuentes y explica si alguna impide el cruce. Los archivos locales se reconocen por su ubicación aunque su identificador no sea numérico.

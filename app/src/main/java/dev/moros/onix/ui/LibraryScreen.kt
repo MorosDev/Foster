@@ -385,7 +385,7 @@ fun LibraryScreen(
             OrdenArtTodo.MAS -> artistasConOido.sortedWith(
                 compareByDescending<Grupo> { oidoArtistas.de(it.nombre) }.thenByDescending { comoPrincipal(it) }.thenByDescending { it.canciones.size },
             )
-            OrdenArtTodo.AZ -> artistasConOido.sortedBy { normalizar(it.nombre) }
+            OrdenArtTodo.AZ -> artistasConOido.sortedWith(compareBy(ORDEN_AZ) { it.nombre })
         }
     }
     val artistasTop = remember(artistasConOido, oidoArtistas) {
@@ -476,10 +476,13 @@ fun LibraryScreen(
             }
             .margenSistema(),
     ) {
-        if (filtro != Filtro.TODO && !seleccionando && !buscando) BackHandler {
+        // La flecha de la barra y el atrás del celular hacen lo mismo.
+        val salirDeSeccion = {
             filtro = Filtro.TODO
+            onExitSelection()
             if (PedidoBiblioteca.volverAlInicio) { PedidoBiblioteca.volverAlInicio = false; onVolverAlInicio() }
         }
+        if (filtro != Filtro.TODO && !seleccionando && !buscando) BackHandler(onBack = salirDeSeccion)
         // Con un filtro de "Todo" puesto, atrás lo quita (antes te sacaba de la Biblioteca).
         if (filtro == Filtro.TODO && filtroTodo != null && !seleccionando && !buscando) BackHandler { filtroTodo = null }
         if (seleccionando) {
@@ -521,7 +524,7 @@ fun LibraryScreen(
                     else -> filtro.nombre
                 },
                 encogida = encogida,
-                onBack = { filtro = Filtro.TODO; onExitSelection() },
+                onBack = salirDeSeccion,
                 onBuscar = { buscando = true },
             )
         }
@@ -664,7 +667,7 @@ fun LibraryScreen(
                                 var letraAntes = ""
                                 artistasFiltro.forEach { g ->
                                     if (ordenArtTodo == OrdenArtTodo.AZ) {
-                                        val letra = normalizar(g.nombre).firstOrNull()?.let { if (it.isLetter()) it.uppercase() else "#" } ?: "#"
+                                        val letra = letraAZ(g.nombre)
                                         if (letra != letraAntes) {
                                             letraAntes = letra
                                             item(key = "letra-$letra") { LetraTodo(letra) }

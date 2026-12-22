@@ -28,7 +28,7 @@ object Estrenos {
     private data class Guardado(
         val cuando: Long = 0,
         val estrenos: List<Estreno> = emptyList(),
-        /** Nombre normalizado → canal "UC…" ("" = no se encontró). */
+        /** Nombre normalizado → canal "UC…" ("" en archivos viejos = no se encontró). */
         val canales: Map<String, String> = emptyMap(),
     )
 
@@ -72,7 +72,9 @@ object Estrenos {
             val nuevos = mutableListOf<Estreno>()
             for (nombre in artistas.take(6)) {
                 val clave = normalTexto(nombre)
-                val canal = canales[clave] ?: YtDlp.deFondo { InnerTube.buscarArtista(nombre)?.canal }.orEmpty().also { canales[clave] = it }
+                // "" = no salió la vez pasada: pudo ser la red, así que se vuelve a buscar (son 6 artistas, una vez al día).
+                val canal = canales[clave]?.ifEmpty { null }
+                    ?: YtDlp.deFondo { InnerTube.buscarArtista(nombre)?.canal }.orEmpty().also { if (it.isNotEmpty()) canales[clave] = it }
                 if (canal.isEmpty()) continue
                 val pagina = YtDlp.deFondo { InnerTube.artista(canal) } ?: continue
                 (pagina.sencillos + pagina.albumes).filter { it.anio == anio }.take(2).forEach { l ->

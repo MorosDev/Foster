@@ -154,6 +154,8 @@ internal fun InicioOnix(
     biblioteca: List<Song>,
     porId: Map<Long, Song>,
     favoritos: Set<Long>,
+    /** Favoritas de internet sin descargar: también cuentan para el acceso rápido de Favoritas. */
+    favoritasRemotas: List<Song>,
     playlists: List<Playlist>,
     perfil: Perfil,
     player: PlayerState,
@@ -251,8 +253,8 @@ internal fun InicioOnix(
 
     // Accesos rápidos: Favoritas (con la portada de la última favorita), Descargas (la última bajada) y lo tuyo.
     LaunchedEffect(Unit) { dev.moros.onix.data.RecientesBib.cargar(context); FijadasPl.cargar(context) }
-    val accesos = remember(tuyo, mixes, playlists, favoritos, porId, dev.moros.onix.data.RecientesBib.ultimaFavorita, dev.moros.onix.data.DescargasOnix.ids, FijadasPl.ids) {
-        val favs = biblioteca.filter { it.id in favoritos }
+    val accesos = remember(tuyo, mixes, playlists, favoritos, favoritasRemotas, porId, dev.moros.onix.data.RecientesBib.ultimaFavorita, dev.moros.onix.data.DescargasOnix.ids, FijadasPl.ids) {
+        val favs = biblioteca.filter { it.id in favoritos } + favoritasRemotas
         val pls = playlists.filter { it.canciones.isNotEmpty() || it.carpeta != null }
             .map { pl -> pl to (pl.canciones.mapNotNull { porId[it] } + if (pl.carpeta != null) biblioteca.filter { it.carpeta == pl.carpeta } else emptyList()).distinctBy { it.id } }
             .filter { it.second.isNotEmpty() }

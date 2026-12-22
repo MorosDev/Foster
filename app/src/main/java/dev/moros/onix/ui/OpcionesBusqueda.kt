@@ -119,7 +119,7 @@ internal fun HojaPersonalizarBusqueda(op: OpcionesBusqueda, cambiar: (OpcionesBu
             Column(Modifier.padding(horizontal = 8.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Interruptor("Tus canciones primero", "Las que ya descargaste salen arriba", op.tuyasPrimero) { cambiar(op.copy(tuyasPrimero = it)) }
                 Interruptor("Sugerencias mientras escribes", "De tu historial y tus canciones", op.sugerir) { cambiar(op.copy(sugerir = it)) }
-                Interruptor("Guardar lo que buscas", "Para el historial y el texto gris que completa", op.historial) { cambiar(op.copy(historial = it)) }
+                Interruptor("Guardar lo que buscas", "Tus búsquedas, lo que abriste y el texto gris que completa", op.historial) { cambiar(op.copy(historial = it)) }
                 Interruptor("Sugerencias de internet", "Manda lo que escribes a YouTube (a partir de 3 letras, tras una pausa)", op.internet) { cambiar(op.copy(internet = it)) }
                 Interruptor("Animaciones", null, op.animar) { cambiar(op.copy(animar = it)) }
             }

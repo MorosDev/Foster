@@ -34,6 +34,18 @@ class BusquedaNuevaTest {
         assertTrue(g.drop(1).all { it.versiones.isEmpty() })
     }
 
+    @Test fun artistaGuionCancionNoSonVersiones() {
+        val g = agruparVersiones(listOf(
+            c("Peso Pluma - LADY GAGA (Video Oficial)", "Peso Pluma"),
+            c("Peso Pluma - Rosa Pastel", "Peso Pluma"),
+            c("Peso Pluma - PRC en vivo", "Otro Canal"),
+            c("Peso Pluma - LADY GAGA Remix", "Otro Canal"),
+            c("LADY GAGA - En Vivo", "Peso Pluma"),
+            c("LADY GAGA - 2024 Remaster", "Peso Pluma"),
+        ))
+        assertEquals(listOf(2, 0, 0, 0), g.map { it.versiones.size })
+    }
+
     @Test fun artistaSoloSiCasiCompleto() {
         val r = ResultadosBusqueda(
             canciones = listOf(c("Lady Gaga", "Peso Pluma")),

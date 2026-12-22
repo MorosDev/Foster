@@ -16,6 +16,15 @@ class OidoDeArtistasTest {
         assertTrue(o.de("Solitario") > o.de("Santiago Vega"))
     }
 
+    @Test fun cadaLetraSaleUnaVez() {
+        val orden = listOf("Zoé", "¿Téo?", "21 Savage", "Ángela Aguilar", "¡!", "Alemán", "Tainy", "…", "ı", "Iza").sortedWith(ORDEN_AZ)
+        val letras = orden.map { letraAZ(it) }
+        val tramos = letras.filterIndexed { i, l -> i == 0 || letras[i - 1] != l }
+        assertEquals(tramos.distinct(), tramos)
+        assertEquals("#", tramos.first())
+        assertEquals("T", letraAZ("¿Téo?"))
+    }
+
     @Test fun cuentaLoDeInternet() {
         // Ids negativos = canciones de internet: antes no contaban.
         val o = oidoDeArtistas(listOf(e("Peso Pluma", 700_000, id = -5)))

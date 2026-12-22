@@ -60,6 +60,12 @@ internal object VolumenParejo {
     private var guardado: Job? = null
     private var lectura: Job? = null
     private val trabajos = mutableMapOf<String, Job>()
+    /**
+     * Archivos que no se pudieron medir (muy largos o dañados). Cada pausa y cada cambio de cola vuelve a pedir la
+     * medida: sin recordarlos, un set de dos horas se decodificaba desde cero una y otra vez. Se olvidan al cerrar la app;
+     * mientras, se miden al sonar.
+     */
+    private val sinMedida: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
     val activo: Boolean get() = Ecualizador.ajustes.value.volumenParejo
 
@@ -146,7 +152,7 @@ internal object VolumenParejo {
     /** Solo se conserva el trabajo que aún corresponde a la cola actual. */
     fun medirArchivos(context: Context, lista: List<Pair<String, Uri>>) {
         val app = context.applicationContext
-        val actuales = if (activo) lista.filterNot { conocida(it.first) }.toMap() else emptyMap()
+        val actuales = if (activo) lista.filterNot { conocida(it.first) || it.first in sinMedida }.toMap() else emptyMap()
         synchronized(trabajos) {
             for (id in trabajos.keys - actuales.keys) trabajos.remove(id)?.cancel()
             for ((id, uri) in actuales) {
@@ -154,14 +160,16 @@ internal object VolumenParejo {
                 val tarea = scope.launch(hilo, start = kotlinx.coroutines.CoroutineStart.LAZY) {
                     try {
                         lectura?.join()
-                        if (!conocida(id)) medirArchivo(app, uri)?.let {
+                        if (!conocida(id)) {
+                            val medida = medirArchivo(app, uri)
                             coroutineContext.ensureActive()
-                            if (activo) anotar(id, it)
+                            if (medida == null) sinMedida += id else if (activo) anotar(id, medida)
                         }
                     } catch (e: CancellationException) {
                         throw e
                     } catch (_: Exception) {
                         // Un archivo inaccesible no debe bloquear los siguientes.
+                        sinMedida += id
                     }
                 }
                 trabajos[id] = tarea

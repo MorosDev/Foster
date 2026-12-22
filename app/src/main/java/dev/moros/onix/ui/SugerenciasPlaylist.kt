@@ -28,6 +28,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,6 +40,8 @@ import androidx.compose.ui.unit.dp
 import dev.moros.onix.data.Recomendacion
 import dev.moros.onix.data.Song
 import dev.moros.onix.data.SugerenciasDePlaylist
+import dev.moros.onix.data.artistaPrincipal
+import dev.moros.onix.data.normalTexto
 import dev.moros.onix.theme.Onix
 
 /**
@@ -62,16 +65,24 @@ internal fun SugerenciasPlaylist(
     val hayRed = dev.moros.onix.data.rememberHayInternet()
     // Cada "ronda" pide con otras semillas; se piden más cuando ya se vieron todas las de la ronda.
     var ronda by remember(playlistId) { mutableIntStateOf(0) }
-    val ids = remember(canciones) { canciones.map { it.id } }
-    val pool by produceState<List<Recomendacion>?>(SugerenciasDePlaylist.enMemoria(playlistId), playlistId, ronda, hayRed, ids) {
+    // Agregar una canción no vuelve a pedir: cada vuelta son varias búsquedas a YouTube y además cambiaba la lista
+    // que estabas viendo. Las semillas nuevas entran en la siguiente ronda.
+    val semillas by rememberUpdatedState(canciones)
+    val traida = remember(playlistId) { intArrayOf(-1) }
+    val pool by produceState<List<Recomendacion>?>(SugerenciasDePlaylist.enMemoria(playlistId), playlistId, ronda, hayRed, canciones.isEmpty()) {
         if (ronda == 0) SugerenciasDePlaylist.enMemoria(playlistId)?.let { value = it; return@produceState }
-        if (!hayRed) return@produceState
-        value = SugerenciasDePlaylist.pedir(context, playlistId, canciones, ronda)
+        if (!hayRed || traida[0] == ronda) return@produceState
+        val nuevas = SugerenciasDePlaylist.pedir(context, playlistId, semillas, ronda)
+        value = nuevas
+        if (nuevas.isNotEmpty()) traida[0] = ronda
     }
     var vuelta by remember(playlistId, pool) { mutableIntStateOf(0) }
     var agregadas by remember(playlistId) { mutableStateOf(emptySet<String>()) }
     var matches by remember { mutableStateOf(false) }
-    val disponibles = remember(pool, agregadas) { pool.orEmpty().filter { it.clave !in agregadas } }
+    val yaEstan = remember(canciones) { canciones.map { normalTexto(it.title) + "|" + normalTexto(artistaPrincipal(it.artist)) }.toSet() }
+    val disponibles = remember(pool, agregadas, yaEstan) {
+        pool.orEmpty().filter { it.clave !in agregadas && normalTexto(it.titulo) + "|" + normalTexto(artistaPrincipal(it.artista)) !in yaEstan }
+    }
     val visibles = remember(disponibles, vuelta) {
         if (disponibles.isEmpty()) emptyList()
         else List(minOf(4, disponibles.size)) { i -> disponibles[(vuelta * 4 + i) % disponibles.size] }

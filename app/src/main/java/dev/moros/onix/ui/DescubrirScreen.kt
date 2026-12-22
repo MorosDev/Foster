@@ -203,10 +203,14 @@ fun DescubrirScreen(
         }
     }
 
+    val prefsBusqueda = remember { context.getSharedPreferences("vista_busqueda", 0) }
+    var opciones by remember { mutableStateOf(OpcionesBusqueda.leer(prefsBusqueda)) }
+    // Con "Guardar lo que buscas" apagado tampoco se anota lo que abres.
+    fun anotarAbierto(ab: AbiertoBusqueda) { if (opciones.historial) AbiertosBusqueda.anotar(context, ab) }
     fun anotarCancion(c: Recomendacion) =
-        AbiertosBusqueda.anotar(context, AbiertoBusqueda("cancion", c.titulo, "Canción · ${c.artista}", c.portada, cancion = c))
+        anotarAbierto(AbiertoBusqueda("cancion", c.titulo, "Canción · ${c.artista}", c.portada, cancion = c))
     fun abrirDeBusqueda(ab: AbiertoBusqueda) {
-        AbiertosBusqueda.anotar(context, ab)
+        anotarAbierto(ab)
         when {
             ab.cancion != null -> escuchar(ab.cancion, onResultadoBusqueda)
             ab.lista != null -> onOpenLista(ab.lista)
@@ -236,8 +240,6 @@ fun DescubrirScreen(
     // El buscador abierto (Explorar nuevo): arriba el campo; sin nada escrito, las formas de buscar y las recientes.
     var buscando by rememberSaveable { mutableStateOf(false) }
     var recientes by remember { mutableStateOf(RecientesExplorar.leer(context)) }
-    val prefsBusqueda = remember { context.getSharedPreferences("vista_busqueda", 0) }
-    var opciones by remember { mutableStateOf(OpcionesBusqueda.leer(prefsBusqueda)) }
     var filtro by rememberSaveable { mutableStateOf<GrupoBusqueda?>(null) }
     var ajustando by rememberSaveable { mutableStateOf(false) }
     if (ajustando) HojaPersonalizarBusqueda(opciones, { opciones = it; it.guardar(prefsBusqueda) }, { ajustando = false })
@@ -729,7 +731,7 @@ fun DescubrirScreen(
                     if (buscada == null && consulta.isBlank()) itemSuave(key = "panel-buscar") {
                         InicioBusqueda(
                             recientes = if (opciones.historial) recientes else emptyList(),
-                            abiertos = abiertos,
+                            abiertos = if (opciones.historial) abiertos else emptyList(),
                             vista = opciones.vista,
                             onBuscar = { buscar(it) },
                             onQuitar = { t -> RecientesExplorar.quitar(context, t); recientes = RecientesExplorar.leer(context) },
@@ -826,7 +828,7 @@ fun DescubrirScreen(
                                 tocarLista = { l, i -> onTocarLista(l, i) },
                                 sonando = sonando, tocando = player.isPlaying, preparando = preparando,
                                 elegir = { filtro = it },
-                                anotar = { ab -> AbiertosBusqueda.anotar(context, ab) },
+                                anotar = { ab -> anotarAbierto(ab) },
                             ),
                         )
                     }

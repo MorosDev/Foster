@@ -76,7 +76,11 @@ import dev.moros.onix.theme.Onix
 import dev.moros.onix.theme.inicio
 import dev.moros.onix.theme.TintasPortada
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -156,6 +160,25 @@ internal fun TocadiscosInicio(
 }
 
 /**
+ * Cambia cada hora mientras se ve (y al volver a la app): con la app abierta de un día para otro, el Inicio seguía
+ * diciendo "Buenas noches" y la fecha de ayer.
+ */
+@Composable
+private fun rememberHoraDelDia(): Long {
+    fun ahora() = Calendar.getInstance().run { get(Calendar.YEAR) * 100_000L + get(Calendar.DAY_OF_YEAR) * 100L + get(Calendar.HOUR_OF_DAY) }
+    val ciclo = LocalLifecycleOwner.current.lifecycle
+    val hora by produceState(ahora(), ciclo) {
+        ciclo.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                value = ahora()
+                delay(60_000L - System.currentTimeMillis() % 60_000L)
+            }
+        }
+    }
+    return hora
+}
+
+/**
  * El logo a la izquierda y tu foto a la derecha; debajo el saludo según la hora y la fecha. Va también cuando aún no
  * hay "Para ti, hoy".
  */
@@ -163,10 +186,11 @@ internal fun TocadiscosInicio(
 internal fun CabezaInicio(perfil: Perfil, onOpenPerfil: () -> Unit) {
     val o = Onix.current
     val e = Onix.inicio
-    val fecha = remember {
+    val hora = rememberHoraDelDia()
+    val fecha = remember(hora) {
         SimpleDateFormat("EEEE d 'de' MMMM", Locale("es", "MX")).format(Date()).replaceFirstChar { it.uppercase() }
     }
-    val saludo = remember {
+    val saludo = remember(hora) {
         when (Calendar.getInstance().get(Calendar.HOUR_OF_DAY)) {
             in 5..11 -> "Buenos días"
             in 12..18 -> "Buenas tardes"

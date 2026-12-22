@@ -127,6 +127,7 @@ internal fun MixPorDentro(
     avanceDescarga: Avance?,
     onBack: () -> Unit,
     onPlay: (lista: List<Song>, indice: Int, aleatorio: Boolean) -> Unit,
+    onQuitarAleatorio: () -> Unit,
     onTogglePlay: () -> Unit,
     onSiguiente: () -> Unit,
     onSongMenu: (Song) -> Unit,
@@ -158,7 +159,11 @@ internal fun MixPorDentro(
             canciones.isNotEmpty() -> onPlay(canciones, 0, false)
         }
     }
-    val aleatorio = { if (canciones.isNotEmpty()) onPlay(canciones, 0, true) }
+    // Puesta, la ruleta se quita sin cortar la canción; quitada, revuelve el mix y empieza.
+    val aleatorio = {
+        if (sonandoAqui && player.shuffle) onQuitarAleatorio()
+        else if (canciones.isNotEmpty()) onPlay(canciones, 0, true)
+    }
     val tocarCancion = { i: Int, s: Song -> if (actual?.id == s.id) onTogglePlay() else onPlay(canciones, i, false) }
     var porQueAbierto by remember(mix.id) { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
@@ -382,7 +387,7 @@ private fun Ruleta(a: AccionesMix) {
     BotonRuletaPlaylist(
         fase = fase, activa = a.ruletaPuesta, habilitada = a.hay, lado = 48.dp,
         onClick = {
-            scope.launch { fase.animateTo(fase.value + 720f, tween(900, easing = FastOutSlowInEasing)) }
+            scope.launch { fase.animateTo(fase.value + if (a.ruletaPuesta) -360f else 720f, tween(900, easing = FastOutSlowInEasing)) }
             a.aleatorio()
         },
     )

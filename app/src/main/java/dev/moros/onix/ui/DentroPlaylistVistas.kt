@@ -557,8 +557,9 @@ internal fun ArribaDisco(
     onTocar: () -> Unit,
 ) {
     val angulo = remember { Animatable(0f) }
-    LaunchedEffect(girando) {
-        if (girando) while (true) angulo.animateTo(angulo.value + 360f, tween(8000, easing = LinearEasing))
+    val gira = girando && !quieto()
+    LaunchedEffect(gira) {
+        if (gira) while (true) angulo.animateTo(angulo.value + 360f, tween(8000, easing = LinearEasing))
     }
     val sale = CubicBezierEasing(.5f, 0f, .9f, .6f)
     val entra = CubicBezierEasing(.15f, .8f, .2f, 1f)

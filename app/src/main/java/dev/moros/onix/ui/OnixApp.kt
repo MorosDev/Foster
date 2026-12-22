@@ -426,7 +426,9 @@ fun OnixApp(
     var guardadas by remember { mutableStateOf(false) }
     LaunchedEffect(todasLasPlaylists, songs, favoritosQuietos) {
         if (songs == null || (todasLasPlaylists.isEmpty() && favoritos.isEmpty())) return@LaunchedEffect
-        delay(1500)
+        // Con fotos propias el archivo pesa varios MB y se escribe entero: tras el primero, se juntan los cambios de
+        // medio minuto en uno. Si la app se cierra antes, se escribe al volver a abrirla.
+        delay(if (guardadas && todasLasPlaylists.any { it.imagenesPropias.isNotEmpty() }) 30_000 else 1_500)
         guardadas = Respaldo.guardarAuto(context, todasLasPlaylists, ::cancionesDe, porId, favoritosQuietos)
     }
 
@@ -469,6 +471,8 @@ fun OnixApp(
      * Tocar la pestaña en la que ya estás: se cierra lo abierto y la lista regresa al principio.
      */
     fun irA(t: Pestana) {
+        // Cambiar de pestaña olvida de dónde venías: si no, un atrás de mucho después te mandaba al Inicio.
+        PedidoBiblioteca.volverAlInicio = false
         // La página de artista no se guarda por pestaña: se cierra al cambiar.
         pilaArtistas = emptyList()
         if (t == pestana) {
@@ -1435,6 +1439,7 @@ fun OnixApp(
                                 biblioteca = songs.orEmpty(),
                                 porId = porId,
                                 favoritos = favoritosQuietos,
+                                favoritasRemotas = favoritasRemotasCanciones,
                                 playlists = playlists,
                                 perfil = perfil,
                                 player = state,
@@ -1452,8 +1457,8 @@ fun OnixApp(
                                 cargando = songs == null,
                                 onAbrirBiblioteca = { f ->
                                     PedidoBiblioteca.filtro = f
-                                    PedidoBiblioteca.volverAlInicio = true
                                     irA(Pestana.BIBLIOTECA)
+                                    PedidoBiblioteca.volverAlInicio = true
                                 },
                                 onAbrirArtista = { n ->
                                     val canal = dev.moros.onix.data.ArtistasSeguidos.lista
@@ -1760,6 +1765,7 @@ fun OnixApp(
                                     avanceDescarga = dev.moros.onix.data.avanceDe(descargas) { it.grupo == "mix:${m.id}" },
                                     onBack = { mixAbierto = null },
                                     onPlay = { lista, i, aleatorio -> reproducir(lista, i, aleatorio, origen = "mix:${m.id}", nombreDesde = m.nombre) },
+                                    onQuitarAleatorio = player::toggleShuffle,
                                     onTogglePlay = player::togglePlay,
                                     onSiguiente = player::next,
                                     onSongMenu = { song -> menuSong = song },
