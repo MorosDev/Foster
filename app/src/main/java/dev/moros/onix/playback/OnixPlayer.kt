@@ -23,6 +23,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
@@ -113,6 +114,7 @@ class OnixPlayer(private val context: Context) {
         ticker?.cancel()
         ticker = scope.launch {
             while (isActive) {
+                if (!_state.value.isPlaying) _state.first { it.isPlaying }
                 controller?.takeIf { it.isPlaying }?.let { _posicion.value = it.currentPosition.coerceAtLeast(0) }
                 delay(500)
             }

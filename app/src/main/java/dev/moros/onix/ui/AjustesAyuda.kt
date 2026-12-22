@@ -275,6 +275,7 @@ internal fun textoDiagnostico(context: android.content.Context): String {
         append("\nReserva: ").append(d.reserva)
         if (BuildConfig.LAB) {
             append("\nModo ligero: ").append(dev.moros.onix.data.ModoLigero.motivo?.texto ?: "apagado")
+            dev.moros.onix.playback.ActividadAudio.actual?.let { append("\nAudio:\n").append(it.texto()) }
             dev.moros.onix.data.Cuadros.texto()?.let { append("\nCuadros trabados:\n").append(it) }
         }
     }
@@ -376,6 +377,18 @@ internal fun ColumnScope.Diagnostico() {
         var vuelta by remember { mutableStateOf(0) }
         val cuadros = remember(vuelta) { dev.moros.onix.data.Cuadros.texto() }
         val ligero = dev.moros.onix.data.ModoLigero.motivo
+        val audio = remember(vuelta) { dev.moros.onix.playback.ActividadAudio.actual?.texto() }
+        Sec("Actividad de audio · esta sesión")
+        Grupo {
+            Plegable("actividadAudio", "CPU y precargas", audio ?: "Reproduce una canción y vuelve", abiertos, ::alternar)
+            Separador(conIcono = false)
+            Renglon(null, "Actualizar lectura", onClick = { vuelta++ })
+            Separador(conIcono = false)
+            Renglon(null, "Reiniciar medición de audio", onClick = {
+                dev.moros.onix.playback.ActividadAudio.actual = dev.moros.onix.playback.ActividadAudio()
+                vuelta++
+            })
+        }
         Sec("Cuadros trabados · esta sesión")
         Grupo {
             Plegable("cuadros", "Por pantalla", cuadros?.let { "Toca para ver cada pantalla\n$it" } ?: "Aún nada: usa la app y vuelve",

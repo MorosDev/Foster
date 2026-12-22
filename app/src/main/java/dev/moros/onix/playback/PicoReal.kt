@@ -7,7 +7,9 @@ import kotlin.math.*
  * usan sinc con ventana Blackman y ganancia unitaria en continua. El historial
  * duplicado evita el módulo en el producto escalar. Las amplitudes están en PCM16.
  */
-internal class DetectorPicoReal {
+internal class DetectorPicoReal(techo: Float = 0f) {
+    private val umbral = techo / margen
+    private var revisar = 0
     private val izq = FloatArray(2 * N)
     private val der = FloatArray(2 * N)
     private var cursor = 0
@@ -20,16 +22,37 @@ internal class DetectorPicoReal {
         der[k + N] = d
         cursor = (k + 1) % N
         var pico = max(abs(i), abs(d))
-        for (fase in fases) {
-            var a = 0f
-            var b = 0f
-            for (j in 0 until N) {
-                val h = fase[j]
-                a += izq[cursor + j] * h
-                b += der[cursor + j] * h
-            }
-            pico = max(pico, max(abs(a), abs(b)))
+        // Si las N muestras de ambos canales son pequeñas, ni la suma de los valores
+        // absolutos de los coeficientes alcanza el techo. El medidor siempre reconstruye.
+        if (umbral > 0f) {
+            if (pico >= umbral) revisar = N
+            if (revisar == 0) return pico
+            revisar--
         }
+        // Las tres fases leen el mismo par de muestras. Acumularlas juntas conserva
+        // el orden de las sumas de cada canal y evita recorrer el historial tres veces.
+        val f1 = fases[0]
+        val f2 = fases[1]
+        val f3 = fases[2]
+        var izq1 = 0f
+        var der1 = 0f
+        var izq2 = 0f
+        var der2 = 0f
+        var izq3 = 0f
+        var der3 = 0f
+        for (j in 0 until N) {
+            val l = izq[cursor + j]
+            val r = der[cursor + j]
+            izq1 += l * f1[j]
+            der1 += r * f1[j]
+            izq2 += l * f2[j]
+            der2 += r * f2[j]
+            izq3 += l * f3[j]
+            der3 += r * f3[j]
+        }
+        pico = max(pico, max(abs(izq1), abs(der1)))
+        pico = max(pico, max(abs(izq2), abs(der2)))
+        pico = max(pico, max(abs(izq3), abs(der3)))
         return pico
     }
 
@@ -44,6 +67,8 @@ internal class DetectorPicoReal {
             val suma = h.sum()
             FloatArray(N) { (h[it] / suma).toFloat() }
         }
+        // Holgura para el redondeo de las 32 multiplicaciones y sumas en Float.
+        private val margen = fases.maxOf { h -> h.sumOf { abs(it.toDouble()) } }.toFloat() * 1.001f
     }
 }
 
@@ -53,7 +78,7 @@ internal class DetectorPicoReal {
  * Retiene el mínimo durante toda la ventana y recupera con una constante de 80 ms.
  */
 internal class LimitadorPicoReal(fs: Int) {
-    private val detector = DetectorPicoReal()
+    private val detector = DetectorPicoReal(TECHO)
     private val ataque = (fs * 0.0015).roundToInt().coerceAtLeast(1)
     val retardo = ataque + DetectorPicoReal.N
     private val izq = FloatArray(retardo)

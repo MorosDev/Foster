@@ -153,8 +153,14 @@ internal class Automix(
 
     /** Acorta la última espera del servicio si la entrada cae entre dos revisiones de 40 ms. */
     fun esperaHastaRevision(player: ExoPlayer): Long {
-        val c = cruce ?: return 40L
-        if (c.inicio != null || c.entrante == null || c.saliente !== player) return 40L
+        val c = cruce
+        if (c == null) {
+            val duracion = player.duration
+            if (duracion <= 0 || player.playbackParameters.speed != 1f) return 500L
+            return esperaLejana(duracion - player.currentPosition - ANTICIPO_ANALISIS_MS, 40L)
+        }
+        if (c.inicio != null || c.saliente !== player) return 40L
+        if (c.entrante == null) return esperaLejana(c.fin - player.currentPosition - 30_000L, 40L)
         val objetivo = anticipada(c, player.currentPosition)?.inicioMs
             ?: c.frase?.inicioMs?.takeIf { usarFrases }
             ?: c.inicioAlPulso?.takeIf { EstadoAutomix.alinear.value } ?: (c.fin - c.fundido.duracionMs)

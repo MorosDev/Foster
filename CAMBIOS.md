@@ -3,6 +3,14 @@
 Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>` se publica sola como descripción de su
 Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
 
+## 4.21.0 — 22 dic 2026
+- En pausa se detienen las revisiones de mezcla, la medición anticipada de archivos y las descargas de reserva.
+  Al volver a reproducir se retoman. Foster evita pedir enlaces anticipados de canciones ya guardadas completas en caché.
+- True Peak necesita menos cálculos y conserva la protección 4×. Al ocultar el Estudio se suspenden el espectro y
+  los medidores. Al volver empieza una medición nueva.
+- En Lab, Ajustes → Ayuda → Diagnóstico muestra una estimación del tiempo de CPU del procesador de audio
+  con y sin True Peak, las revisiones de mezcla y las precargas de la sesión.
+
 ## 4.20.0 — 21 dic 2026
 - Nueva letra para toda la app: Bricolage en los títulos y Figtree en lo demás.
 - Ahora eliges la letra en Ajustes → Apariencia → Letra. Hay combinaciones listas o puedes elegir por partes:
