@@ -16,6 +16,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runInterruptible
 import androidx.compose.runtime.getValue
@@ -94,6 +95,10 @@ internal class Colchon(context: Context, private val motor: () -> Player, privat
      */
     fun revisar() {
         if (!player.puedeAnticipar()) {
+            if (conservarReservaEnPausa(player.playbackState, escritor != null)) {
+                reintento?.cancel()
+                return
+            }
             detener()
             return
         }
@@ -120,12 +125,16 @@ internal class Colchon(context: Context, private val motor: () -> Player, privat
                 val falta = pendientes.firstOrNull { it !in intentadas }
                 listas = quiero.size - pendientes.size
                 EstadoColchon.listas(listas, quiero.size)
-                if (falta == null) break
+                if (falta == null || !player.puedeAnticipar()) break
                 val ok = kotlinx.coroutines.withContext(Dispatchers.IO) { llenar(falta) }
+                if (!player.puedeAnticipar()) {
+                    if (ok) EstadoColchon.listas(listas + 1, quiero.size)
+                    return@launch
+                }
                 if (!ok) intentadas += falta
             }
             // Si alguna no quedó (la estaba leyendo el reproductor o falló), otra vuelta en un minuto.
-            if (intentadas.isNotEmpty() && reintento?.isActive != true) {
+            if (player.puedeAnticipar() && intentadas.isNotEmpty() && reintento?.isActive != true) {
                 reintento = scope.launch {
                     delay(60_000)
                     intentadas.clear()
@@ -139,6 +148,7 @@ internal class Colchon(context: Context, private val motor: () -> Player, privat
     private suspend fun llenar(ytId: String): Boolean {
         // La portada también, para que sin internet no se quede el cuadro vacío.
         Remotas.portadaDe(Remotas.uriDe(ytId))?.let { runCatching { ImagenRemota.guardarParaColchon(it) } }
+        kotlin.coroutines.coroutineContext.ensureActive()
         if (Fuentes.completa(app, ytId)) return true
         ActividadAudio.actual?.reservas?.incrementAndGet()
         val spec = DataSpec.Builder().setUri(Remotas.uriDe(ytId)).build()

@@ -80,6 +80,16 @@ internal class MedidorSonoridad(val fs: Int) {
 
     val segundos: Double get() = muestras.toDouble() / fs
 
+    /** Conserva el histograma integrado, sin unir dos fragmentos separados por una pausa de medición. */
+    fun nuevoTramo() {
+        izq.limpiar()
+        der.limpiar()
+        suma = 0.0
+        enTramo = 0
+        llenos = 0
+        corto = Double.NaN
+    }
+
     /** Una muestra estéreo en escala −1…1. Un archivo mono se mide como suena: igual en los dos canales. */
     fun agregar(l: Float, r: Float) {
         val a = izq.aplicar(l)

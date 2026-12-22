@@ -148,6 +148,47 @@ class PicoRealTest {
         assertArrayEquals(ShortArray(340) { it.toShort() }, salida.toShortArray())
     }
 
+    @Test fun ocultarEstudioConservaAcumuladosSinMedirElIntervaloOculto() {
+        val b = balance()
+        LecturaEstudio.principal = b
+        LecturaEstudio.sesion = Any()
+        try {
+            val tono = ShortArray(9600) { (sin(PI * (it / 2) / 24) * 12000).roundToInt().toShort() }
+            // La primera cresta ya exige limitación. El máximo debe sobrevivir a la pausa.
+            b.procesar(ShortArray(9600) { if (it % 8 < 4) 32000 else -32000 }, fin = false)
+            repeat(32) { b.procesar(tono, fin = false) }
+            val m = b.lectura!!
+            val antes = m.sonoridad.muestras
+            val integrada = m.sonoridad.lufs()!!
+            val pico = m.pico
+            val minima = m.minima
+            assertTrue(m.sonoridad.corto.isFinite())
+            LecturaEstudio.sesion = null
+            b.procesar(ShortArray(9600) { 32767 }, fin = false)
+            b.procesar(ShortArray(9600), fin = false)
+            assertEquals(antes, m.sonoridad.muestras)
+            assertTrue(minima < 1f)
+            assertEquals(minima, m.minima, 0f)
+            assertEquals(pico, m.pico, 0f)
+            LecturaEstudio.sesion = Any()
+            b.procesar(ShortArray(9600), fin = false)
+            assertSame(m, b.lectura)
+            assertEquals(antes + 4800, m.sonoridad.muestras)
+            assertEquals(integrada, m.sonoridad.lufs()!!, 0.0)
+            assertEquals(pico, m.pico, 0f)
+            assertEquals(minima, m.minima, 0f)
+            assertTrue(m.sonoridad.corto.isNaN())
+            LecturaEstudio.sesion = null
+            b.procesar(tono)
+            assertEquals(antes + 4800, m.sonoridad.muestras)
+            b.flush()
+            assertNull(b.lectura)
+        } finally {
+            LecturaEstudio.sesion = null
+            LecturaEstudio.principal = null
+        }
+    }
+
     @Test fun medidorObservaSoloLaSalidaProtegidaDelPrincipal() {
         val a = balance(positivo = 2f)
         val b = balance()

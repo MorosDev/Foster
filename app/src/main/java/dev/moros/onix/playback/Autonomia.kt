@@ -7,6 +7,10 @@ import java.util.concurrent.atomic.AtomicLong
 internal fun permiteAnticipo(reproducir: Boolean, estado: Int) =
     reproducir && (estado == Player.STATE_READY || estado == Player.STATE_BUFFERING)
 
+/** En pausa solo se permite terminar la transferencia que ya empezó. */
+internal fun conservarReservaEnPausa(estado: Int, enCurso: Boolean) =
+    enCurso && (estado == Player.STATE_READY || estado == Player.STATE_BUFFERING)
+
 internal fun Player.puedeAnticipar() = permiteAnticipo(playWhenReady, playbackState)
 
 /** Lejos de una transición basta revisar dos veces por segundo. Al acercarse se usa el reloj fino. */

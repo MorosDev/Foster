@@ -3,6 +3,12 @@
 Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>` se publica sola como descripción de su
 Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
 
+## 4.21.1 — 22 dic 2026
+- Corregimos un cierre inesperado al pasar de una pregunta a otra en la bienvenida.
+- Al pausar, la canción de reserva que ya se está descargando puede terminar. La siguiente espera a que reanudes.
+- Al volver al Estudio en la misma pista se conservan la sonoridad integrada, el pico y la reducción máximos.
+  La lectura de tres segundos empieza de nuevo y el Estudio sigue sin medir mientras está oculto.
+
 ## 4.21.0 — 22 dic 2026
 - En pausa se detienen las revisiones de mezcla, la medición anticipada de archivos y las descargas de reserva.
   Al volver a reproducir se retoman. Foster evita pedir enlaces anticipados de canciones ya guardadas completas en caché.

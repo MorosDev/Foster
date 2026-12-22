@@ -9,13 +9,22 @@ internal object LecturaEstudio {
     @Volatile var sesion: Any? = null
 }
 
-internal class MedidorSalida(fs: Int, val sesion: Any, val protegida: Boolean) {
-    private val detector = DetectorPicoReal()
+internal class MedidorSalida(fs: Int, sesion: Any, val protegida: Boolean) {
+    @Volatile var sesion = sesion
+        private set
+    private var detector = DetectorPicoReal()
     val sonoridad = MedidorSonoridad(fs)
     @Volatile var pico = 0f
         private set
     @Volatile var minima = 1f
         private set
+
+    fun reanudar(nueva: Any) {
+        if (sesion === nueva) return
+        detector = DetectorPicoReal()
+        sonoridad.nuevoTramo()
+        sesion = nueva
+    }
 
     fun registrarGanancia(g: Float) {
         if (g < minima) minima = g
