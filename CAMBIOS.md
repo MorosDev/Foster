@@ -4,6 +4,7 @@ Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>
 Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
 
 ## 4.21.1 — 22 dic 2026
+- Corregimos un cierre inesperado al pasar de una pregunta a otra en la bienvenida.
 - Al pausar, la canción de reserva que ya se está descargando puede terminar. La siguiente espera a que reanudes.
 - Al volver al Estudio en la misma pista se conservan la sonoridad integrada, el pico y la reducción máximos.
   La lectura de tres segundos empieza de nuevo y el Estudio sigue sin medir mientras está oculto.

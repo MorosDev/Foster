@@ -159,7 +159,6 @@ import kotlin.math.sin
 // Medidas en dp pensadas para un teléfono de 360 dp de ancho.
 
 private val ENTRA = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
-private val SALE_RULETA = CubicBezierEasing(0.45f, 0f, 0.75f, 0.4f)
 private val SALE_FOTO = CubicBezierEasing(0.45f, 0f, 0.55f, 1f)
 private val VIAJE = CubicBezierEasing(0.65f, 0f, 0.25f, 1f)
 private val CORTE = CubicBezierEasing(0.65f, 0f, 0.2f, 1f)
