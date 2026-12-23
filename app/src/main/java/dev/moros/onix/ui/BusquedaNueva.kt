@@ -31,7 +31,6 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.outlined.ContentPaste
 import androidx.compose.material.icons.outlined.Download
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Mic
@@ -591,11 +590,10 @@ private fun FinDeCategoria(busqueda: BusquedaExplorar, g: GrupoBusqueda) {
 @Composable
 private fun PuntosCargando() {
     val e = Onix.inicio
-    val latido = androidx.compose.animation.core.rememberInfiniteTransition(label = "puntos")
     Row(Modifier.fillMaxWidth().padding(vertical = 24.dp), horizontalArrangement = Arrangement.Center) {
         repeat(3) { i ->
-            val alfa by latido.animateFloat(0.25f, 1f, androidx.compose.animation.core.infiniteRepeatable(
-                tween(600, delayMillis = i * 150), androidx.compose.animation.core.RepeatMode.Reverse), label = "punto$i")
+            val alfa by cicloInfinito(0.25f, 1f, androidx.compose.animation.core.infiniteRepeatable(
+                tween(600, delayMillis = i * 150), androidx.compose.animation.core.RepeatMode.Reverse), "punto$i", quieto = 0.4f + 0.3f * i)
             Box(Modifier.padding(horizontal = 4.dp).size(8.dp).graphicsLayer { alpha = alfa }.background(e.tenue, CircleShape))
         }
     }

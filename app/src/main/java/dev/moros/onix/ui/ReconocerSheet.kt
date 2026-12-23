@@ -7,9 +7,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -195,13 +193,14 @@ fun ReconocerSheet(onBuscar: (String) -> Unit, onDismiss: () -> Unit) {
 @Composable
 private fun Ondas(modifier: Modifier) {
     val p = Onix.current.palette
-    val t = rememberInfiniteTransition(label = "ondas")
-    val fase by t.animateFloat(0f, 1f, infiniteRepeatable(tween(1800, easing = LinearEasing), RepeatMode.Restart), label = "fase")
+    val fase by cicloInfinito(0f, 1f, infiniteRepeatable(tween(1800, easing = LinearEasing), RepeatMode.Restart), "fase", quieto = 0.25f)
     Box(modifier, contentAlignment = Alignment.Center) {
         repeat(3) { i ->
-            val f = (fase + i / 3f) % 1f
             Box(
-                Modifier.fillMaxSize().graphicsLayer { scaleX = 0.35f + f * 0.65f; scaleY = 0.35f + f * 0.65f; alpha = 1f - f }
+                Modifier.fillMaxSize().graphicsLayer {
+                    val f = (fase + i / 3f) % 1f
+                    scaleX = 0.35f + f * 0.65f; scaleY = scaleX; alpha = 1f - f
+                }
                     .border(1.dp, p.textSecondary, CircleShape),
             )
         }

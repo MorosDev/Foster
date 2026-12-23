@@ -257,16 +257,22 @@ internal fun InicioOnix(
 
     // Accesos rápidos: Favoritas (con la portada de la última favorita), Descargas (la última bajada) y lo tuyo.
     LaunchedEffect(Unit) { dev.moros.onix.data.RecientesBib.cargar(context); FijadasPl.cargar(context) }
-    val accesos = remember(tuyo, mixes, playlists, favoritos, favoritasRemotas, porId, dev.moros.onix.data.RecientesBib.ultimaFavorita, dev.moros.onix.data.DescargasOnix.ids, FijadasPl.ids) {
+    // De fondo: con muchas playlists, ordenarlas por uso era lo más pesado de abrir el Inicio.
+    val ultimaFavorita = dev.moros.onix.data.RecientesBib.ultimaFavorita
+    val descargadas = dev.moros.onix.data.DescargasOnix.ids
+    val fijadas = FijadasPl.ids
+    val accesos = rememberEnFondo("inicio-accesos", listOf(tuyo, top, mixes, playlists, favoritos, favoritasRemotas, porId, ultimaFavorita, descargadas, fijadas), emptyList<Acceso>()) {
         val favs = biblioteca.filter { it.id in favoritos } + favoritasRemotas
         val pls = playlists.filter { it.canciones.isNotEmpty() || it.carpeta != null }
             .map { pl -> pl to (pl.canciones.mapNotNull { porId[it] } + if (pl.carpeta != null) biblioteca.filter { it.carpeta == pl.carpeta } else emptyList()).distinctBy { it.id } }
             .filter { it.second.isNotEmpty() }
-            .sortedWith(compareByDescending<Pair<Playlist, List<Song>>> { it.first.id in FijadasPl.ids }.thenByDescending { (_, l) -> usoDe(l.map { it.id }, tuyo.peso) })
+            .map { it to usoDe(it.second.map { s -> s.id }, tuyo.peso) }
+            .sortedWith(compareByDescending<Pair<Pair<Playlist, List<Song>>, Double>> { it.first.first.id in fijadas }.thenByDescending { it.second })
+            .map { it.first }
         armarAccesos(
             favoritas = favs,
-            ultimaFavorita = dev.moros.onix.data.RecientesBib.ultimaFavorita?.let { porId[it] }?.takeIf { it.id in favoritos },
-            descargas = dev.moros.onix.data.DescargasOnix.ids.mapNotNull { porId[it] },
+            ultimaFavorita = ultimaFavorita?.let { porId[it] }?.takeIf { it.id in favoritos },
+            descargas = descargadas.mapNotNull { porId[it] },
             mixes = mixes, playlists = pls, artistas = tuyo.artistas, albumes = tuyo.albumes,
             canciones = top.filterNot { it.esRemota }.sortedByDescending { tuyo.peso[it.id] ?: 0.0 },
         )

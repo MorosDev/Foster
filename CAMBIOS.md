@@ -3,6 +3,14 @@
 Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>` se publica sola como descripción de su
 Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
 
+## 4.32.2 — 23 dic 2026
+- **Foster se traba menos y gasta menos pila mientras suena la música.** Los discos que giran, las barritas de «sonando» y la rayita de avance hacían que toda la app se redibujara sin parar, en cualquier pantalla. Ahora se mueven a un ritmo más tranquilo y se ven igual.
+- Con Ajustes, tu perfil, las estadísticas o el Grimorio abiertos, lo que queda debajo ya no se mueve ni se dibuja.
+- El reproductor del Grimorio es mucho más ligero y se ve igual.
+- Con cada canción se le hace un pedido menos a YouTube: el video y los comentarios preguntaban lo mismo por separado.
+- El Inicio abre un poco más ligero cuando tienes muchas playlists.
+- En Diagnóstico, lo que tarda en abrir cada pantalla ahora se cuenta aparte de los trabones al usarla, así que los porcentajes no se comparan con los de antes. También dice si Android ya preparó esta versión: recién actualizada, todo va más lento.
+
 ## 4.32.1 — 23 dic 2026
 - **La barra de abajo ahora es la Cápsula:** un solo bloque que flota, del color de la canción, con ella arriba y las pestañas abajo. Al bajar en una lista se encoge a un renglón y al subir se abre; también se abre tocando el círculo de tu pestaña o al llegar al final.
 - Las otras siguen en Ajustes → Apariencia. Si ya habías escogido una, se queda la tuya.

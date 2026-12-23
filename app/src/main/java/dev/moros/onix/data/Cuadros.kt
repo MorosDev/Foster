@@ -19,7 +19,22 @@ object Cuadros {
         var total = 0L
         var trabados = 0L
         var peorMs = 0L
+        /** El peor de los primeros momentos en la pantalla. Aparte: armarla de cero siempre pesa y no es lo que se siente al usarla. */
+        var peorAlEntrarMs = 0L
+
+        fun anotar(ns: Long, limite: Long, alEntrar: Boolean) {
+            val ms = ns / 1_000_000
+            if (alEntrar) { peorAlEntrarMs = maxOf(peorAlEntrarMs, ms); return }
+            total++
+            if (ns > limite) trabados++
+            peorMs = maxOf(peorMs, ms)
+        }
+
+        fun copia() = Cuenta().also { it.total = total; it.trabados = trabados; it.peorMs = peorMs; it.peorAlEntrarMs = peorAlEntrarMs }
     }
+
+    /** Lo que se considera "entrando" a una pantalla (ns). */
+    private const val ENTRANDO = 1_500_000_000L
 
     private val cuentas = LinkedHashMap<String, Cuenta>()
     /** Pantallas abiertas, la de hasta arriba es la que se ve. Solo desde el hilo principal. */
@@ -27,6 +42,9 @@ object Cuadros {
 
     @Volatile
     private var pantalla = "Inicio"
+    /** Cuándo se llegó a la pantalla que se ve ([System.nanoTime], el mismo reloj de los cuadros). */
+    @Volatile
+    private var llego = System.nanoTime()
     private var hilo: HandlerThread? = null
 
     fun escuchar(activity: Activity) {
@@ -40,10 +58,8 @@ object Cuadros {
                 val ns = m.getMetric(FrameMetrics.TOTAL_DURATION)
                 synchronized(cuentas) {
                     val c = cuentas.getOrPut(pantalla) { Cuenta() }
-                    c.total++
                     val limite = if (android.os.Build.VERSION.SDK_INT >= 31) m.getMetric(FrameMetrics.DEADLINE).takeIf { it > 0 } else null
-                    if (ns > (limite ?: (intervalo * 2))) c.trabados++
-                    c.peorMs = maxOf(c.peorMs, ns / 1_000_000)
+                    c.anotar(ns, limite ?: (intervalo * 2), alEntrar = m.getMetric(FrameMetrics.VSYNC_TIMESTAMP) - llego < ENTRANDO)
                 }
             },
             Handler(h.looper),
@@ -54,25 +70,30 @@ object Cuadros {
     fun entrar(nombre: String): Any {
         val ficha = Any()
         pila += ficha to nombre
-        pantalla = nombre
+        llegar(nombre)
         return ficha
     }
 
     fun salir(ficha: Any) {
         pila.removeAll { it.first === ficha }
-        pila.lastOrNull()?.let { pantalla = it.second }
+        pila.lastOrNull()?.let { llegar(it.second) }
+    }
+
+    private fun llegar(nombre: String) {
+        if (nombre != pantalla) llego = System.nanoTime()
+        pantalla = nombre
     }
 
     /** De la que más se traba a la que menos. */
     fun resumen(): List<Pair<String, Cuenta>> = synchronized(cuentas) {
-        cuentas.map { (k, v) -> k to Cuenta().also { it.total = v.total; it.trabados = v.trabados; it.peorMs = v.peorMs } }
+        cuentas.map { (k, v) -> k to v.copia() }
     }.sortedByDescending { (_, c) -> if (c.total == 0L) 0.0 else c.trabados.toDouble() / c.total }
 
     fun reiniciar() = synchronized(cuentas) { cuentas.clear() }
 
     /** Un renglón por pantalla para el diagnóstico; null si todavía no se ha contado nada. */
-    fun texto(): String? = resumen().filter { it.second.total > 0 }.takeIf { it.isNotEmpty() }?.joinToString("\n") { (n, c) ->
-        val pct = c.trabados * 100.0 / c.total
-        "$n: ${c.trabados} de ${c.total} (${String.format(java.util.Locale.US, "%.1f", pct)} %) · peor ${c.peorMs} ms"
+    fun texto(): String? = resumen().filter { it.second.total > 0 || it.second.peorAlEntrarMs > 0 }.takeIf { it.isNotEmpty() }?.joinToString("\n") { (n, c) ->
+        val pct = if (c.total == 0L) 0.0 else c.trabados * 100.0 / c.total
+        "$n: ${c.trabados} de ${c.total} (${String.format(java.util.Locale.US, "%.1f", pct)} %) · peor ${c.peorMs} ms · al entrar ${c.peorAlEntrarMs} ms"
     }
 }

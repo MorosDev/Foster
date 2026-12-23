@@ -7,10 +7,8 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
@@ -71,7 +69,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -748,16 +745,8 @@ private fun ArribaDesfile(mix: Mix, canciones: List<Song>, actual: Song?, tocand
     var corrido by remember { mutableFloatStateOf(0f) }
     val mueve = tocando && !quieto()
     LaunchedEffect(mueve) {
-        if (!mueve) return@LaunchedEffect
-        var antes = 0L
         // 20 dp por segundo: se alcanza a ver cada portada pasar sin que maree.
-        val porSegundo = 20f
-        while (true) {
-            withFrameNanos { t ->
-                if (antes != 0L) corrido += (t - antes) / 1e9f * porSegundo
-                antes = t
-            }
-        }
+        if (mueve) aPasos { ns -> corrido += ns / 1e9f * 20f }
     }
     Column(Modifier.fillMaxWidth().padding(top = 80.dp)) {
         FilaDesfile(ida, actual?.id, { corrido }, haciaLaIzquierda = true, onTocar)

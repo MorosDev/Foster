@@ -77,8 +77,11 @@ workflow la usa como descripción del Release.
 - Un trabajo dentro de `LaunchedEffect(x)` se cancela si `x` cambia: usar `scope.launch` si debe terminar.
 - Un Canvas con `pointerInput` a pantalla completa tapa los toques de lo que está debajo.
 - Cálculos pesados con `rememberEnFondo` (EnFondo.kt).
-- Algo que se mueve sin parar va con `cicloInfinito` (30 cuadros por segundo): a la velocidad de la pantalla, la app
-  redibuja sin descanso mientras está abierta.
+- Algo que se mueve sin parar va con `cicloInfinito`, `rememberGiro` o `aPasos` (30 cuadros por segundo), y el avance de la
+  canción con `rememberAvance`: a la velocidad de la pantalla, la app redibuja sin descanso mientras está abierta.
+  `AnimacionesSinFinTest` busca las que se escapen.
+- Una pantalla opaca que se abre encima de otra va en el orden de `OnixApp` (`yaTapa`) y lo de abajo dentro de `Tapable`: si
+  no, se dibujan las dos.
 - Al reproductor solo se le pregunta desde el hilo principal: leer `player.currentPosition` dentro de
   `withContext(Dispatchers.IO)` cierra la app. `HiloDelReproductorTest` lo busca en el código.
 - Algo que nace en una pantalla pero va encima de todas (mini barra y pestañas incluidas) se pone en `LocalEncima`.

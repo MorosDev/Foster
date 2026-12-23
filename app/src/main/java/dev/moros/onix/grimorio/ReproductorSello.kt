@@ -12,10 +12,8 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -122,7 +120,7 @@ import dev.moros.onix.theme.ImFellEnglish
 import dev.moros.onix.ui.IconosRepro
 import dev.moros.onix.ui.cicloInfinito
 import dev.moros.onix.ui.MedirCuadros
-import dev.moros.onix.data.ModoLigero
+import dev.moros.onix.ui.rememberGiro
 import dev.moros.onix.ui.OnixText
 import dev.moros.onix.ui.PlayerActions
 import dev.moros.onix.ui.clickableSinOnda
@@ -295,12 +293,18 @@ private fun FondoSello(song: Song?) {
                 )
             }
         }
+        // La vela es lo único que se mueve: va en su propia capa y solo cambia su fuerza. Los velos y el grano, quietos en la
+        // suya, no se vuelven a pintar a pantalla completa con cada parpadeo.
+        Box(Modifier.fillMaxSize().background(C.negro.copy(alpha = 0.4f)))
         Box(
-            Modifier.fillMaxSize().drawBehind {
-                drawRect(C.negro.copy(alpha = 0.4f))
+            Modifier.fillMaxSize().graphicsLayer { alpha = luz }.drawBehind {
                 val cv = Offset(size.width / 2, size.height * 0.32f)
                 val rv = size.width * 0.62f
-                drawCircle(Brush.radialGradient(listOf(C.vela.copy(alpha = 0.16f * luz), Color.Transparent), center = cv, radius = rv), rv, cv)
+                drawCircle(Brush.radialGradient(listOf(C.vela.copy(alpha = 0.16f), Color.Transparent), center = cv, radius = rv), rv, cv)
+            },
+        )
+        Box(
+            Modifier.fillMaxSize().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawBehind {
                 drawRect(
                     Brush.radialGradient(
                         0f to Color.Transparent, 0.4f to Color.Transparent, 0.8f to C.veloVino.copy(alpha = 0.8f), 1f to C.baseSello,
@@ -315,7 +319,13 @@ private fun FondoSello(song: Song?) {
 }
 
 /** Grano de papel: 128×128 puntitos grises al azar (siempre los mismos), repetido como mosaico. */
-internal fun granoDePapel(): ImageBitmap {
+internal fun granoDePapel(): ImageBitmap = GRANO
+
+/**
+ * Se hace una sola vez: son miles de números al azar, y cada pantalla que lo usa lo volvía a hacer justo al abrirse. La
+ * app lo pide de fondo al arrancar para que ya esté.
+ */
+private val GRANO: ImageBitmap by lazy {
     val lado = 128
     val azar = java.util.Random(7)
     val px = IntArray(lado * lado) {
@@ -323,7 +333,7 @@ internal fun granoDePapel(): ImageBitmap {
         val a = azar.nextInt(110)
         (a shl 24) or (v shl 16) or (v shl 8) or v
     }
-    return Bitmap.createBitmap(px, lado, lado, Bitmap.Config.ARGB_8888).asImageBitmap()
+    Bitmap.createBitmap(px, lado, lado, Bitmap.Config.ARGB_8888).asImageBitmap()
 }
 
 // ───────────────────────── El sello ─────────────────────────
@@ -331,14 +341,7 @@ internal fun granoDePapel(): ImageBitmap {
 @Composable
 private fun SelloSonando(song: Song?, sonando: Boolean, velada: Boolean, anillo: String, modifier: Modifier) {
     // El anillo gira (48 s por vuelta) y se queda donde iba al pausar (o al prenderse el modo ligero).
-    val giro = remember { Animatable(0f) }
-    val gira = sonando && !ModoLigero.activo
-    LaunchedEffect(gira) {
-        while (gira) {
-            giro.animateTo(giro.value + 360f, tween(48_000, easing = LinearEasing))
-            giro.snapTo(giro.value % 360f)
-        }
-    }
+    val giro = rememberGiro(sonando, 48_000)
     // Estampa al cambiar de canción: baja, rebota y suelta una onda roja.
     val estampa = remember { Animatable(1f) }
     val onda = remember { Animatable(1f) }
@@ -365,7 +368,7 @@ private fun SelloSonando(song: Song?, sonando: Boolean, velada: Boolean, anillo:
 
     BoxWithConstraints(modifier) {
         val margen = maxWidth * (34f / 300f)
-        Canvas(Modifier.fillMaxSize()) {
+        Canvas(Modifier.fillMaxSize().girando(giro)) {
             val c = center
             val r = size.minDimension / 2f * (138f / 150f)
             val circ = (2 * PI * r).toFloat()
@@ -375,17 +378,15 @@ private fun SelloSonando(song: Song?, sonando: Boolean, velada: Boolean, anillo:
             val escala = if (total > circ) circ / total else 1f
             val hueco = if (total >= circ) 0f else (circ - total) / letras.size.coerceAtLeast(1)
             var recorrido = 0f
-            rotate(giro.value, c) {
-                letras.forEachIndexed { k, l ->
-                    val w = anchos[k] * escala
-                    val angulo = (recorrido + w / 2f) / circ * 360f
-                    rotate(angulo, c) {
-                        scale(escala, Offset(c.x, c.y - r)) {
-                            drawText(l, topLeft = Offset(c.x - anchos[k] / 2f, c.y - r - l.size.height / 2f))
-                        }
+            letras.forEachIndexed { k, l ->
+                val w = anchos[k] * escala
+                val angulo = (recorrido + w / 2f) / circ * 360f
+                rotate(angulo, c) {
+                    scale(escala, Offset(c.x, c.y - r)) {
+                        drawText(l, topLeft = Offset(c.x - anchos[k] / 2f, c.y - r - l.size.height / 2f))
                     }
-                    recorrido += w + hueco
                 }
+                recorrido += w + hueco
             }
         }
         Box(Modifier.fillMaxSize().padding(margen).graphicsLayer { scaleX = estampa.value; scaleY = estampa.value }) {

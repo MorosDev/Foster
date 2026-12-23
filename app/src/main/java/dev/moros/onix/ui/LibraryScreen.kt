@@ -7,9 +7,6 @@ import kotlin.math.roundToInt
 import androidx.compose.ui.layout.layout
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.runtime.LaunchedEffect
@@ -21,9 +18,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.text.BasicTextField
@@ -73,7 +68,6 @@ import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.ViewList
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import kotlinx.coroutines.launch
@@ -102,6 +96,9 @@ import dev.moros.onix.theme.FontChoice
 import dev.moros.onix.theme.RellenoMini
 import dev.moros.onix.theme.Onix
 import dev.moros.onix.theme.biblioteca
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.CornerRadius
 
 /**
  * Lo que otra pantalla pide abrir en la Biblioteca (los accesos rápidos del Inicio abren Favoritas y Descargas aquí,
@@ -1066,22 +1063,15 @@ internal fun SongRow(
 @Composable
 internal fun Onda(animada: Boolean, color: Color) {
     val reposo = listOf(0.5f, 0.9f, 0.6f)
-    // Quieta (sin pedir cuadros) si no suena o en modo ligero: una lista larga puede traer varias.
-    val alturas = if (!animada || quieto()) reposo else {
-        val t = rememberInfiniteTransition(label = "onda")
-        List(3) { i ->
-            val v by t.animateFloat(
-                initialValue = 0.35f,
-                targetValue = 1f,
-                animationSpec = infiniteRepeatable(tween(420 + i * 130), RepeatMode.Reverse),
-                label = "barra$i",
-            )
-            v
-        }
+    // Quieta (sin pedir cuadros) si no suena, en modo ligero o tapada: una lista larga puede traer varias.
+    val alturas = if (!animada || quieto()) null else List(3) { i ->
+        cicloInfinito(0.35f, 1f, infiniteRepeatable(tween(420 + i * 130), RepeatMode.Reverse), "barra$i")
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
-        alturas.forEach { h ->
-            Box(Modifier.width(3.dp).height(16.dp * h).background(color, RoundedCornerShape(2.dp)))
+    // Se leen al dibujar: con cajas de alto cambiante, cada paso volvía a acomodar la fila entera.
+    Canvas(Modifier.size(width = 15.dp, height = 16.dp)) {
+        for (i in 0 until 3) {
+            val alto = size.height * (alturas?.get(i)?.value ?: reposo[i])
+            drawRoundRect(color, Offset(i * 6.dp.toPx(), (size.height - alto) / 2f), Size(3.dp.toPx(), alto), CornerRadius(1.5.dp.toPx()))
         }
     }
 }
@@ -1223,19 +1213,13 @@ internal fun MiniPlayer(
     }
 }
 
-/**
- * El relleno que avanza en el mini. Es lo único que lee la posición (cada medio segundo), así que solo esto se
- * redibuja y no el mini entero ni la pantalla de atrás. El ancho se aplica al dibujar, sin recomponer.
- */
+/** El relleno que avanza en el mini. El ancho se aplica al dibujar, sin recomponer. */
 @Composable
 private fun RellenoDelMini(color: androidx.compose.ui.graphics.Color, durationMs: Long) {
-    val posicion by dev.moros.onix.playback.LocalPosicion.current.collectAsState()
-    val objetivo = if (durationMs > 0) (posicion.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
-    // La posición llega cada medio segundo: se anima entre lecturas para que avance fluido.
-    val progreso = androidx.compose.animation.core.animateFloatAsState(objetivo, tween(500, easing = LinearEasing), label = "progreso")
+    val avance = rememberAvance(durationMs)
     Box(
         Modifier.fillMaxSize().drawBehind {
-            drawRect(color, size = size.copy(width = size.width * progreso.value))
+            drawRect(color, size = size.copy(width = size.width * avance.floatValue))
         },
     )
 }
@@ -1249,15 +1233,7 @@ private fun RellenoDelMini(color: androidx.compose.ui.graphics.Color, durationMs
 internal fun Disco(song: Song, girando: Boolean, vueltaMs: Int, size: Dp) {
     val o = Onix.current
     val p = o.palette
-    val angulo = remember { Animatable(0f) }
-    LaunchedEffect(girando, vueltaMs) {
-        while (girando) {
-            // Lo que falta de la vuelta, para que al cambiar la velocidad no dé un salto.
-            val falta = 360f - (angulo.value % 360f)
-            angulo.animateTo(angulo.value + falta, tween((vueltaMs * falta / 360f).toInt(), easing = LinearEasing))
-            angulo.snapTo(angulo.value % 360f)
-        }
-    }
+    val angulo = rememberGiro(girando, vueltaMs)
     val art = rememberArtwork(song.uri, 120.dp)
     Box(
         Modifier.size(size).clip(CircleShape).background(p.background).border(1.dp, p.border, CircleShape),
@@ -1268,12 +1244,12 @@ internal fun Disco(song: Song, girando: Boolean, vueltaMs: Int, size: Dp) {
                 art,
                 null,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize().graphicsLayer { rotationZ = angulo.value },
+                modifier = Modifier.fillMaxSize().graphicsLayer { rotationZ = angulo.floatValue },
             )
             // Centro del disco
             Box(Modifier.size(6.dp).background(p.background, CircleShape).border(1.dp, p.border, CircleShape))
         } else {
-            Canvas(Modifier.fillMaxSize().padding(3.dp).graphicsLayer { rotationZ = angulo.value }) {
+            Canvas(Modifier.fillMaxSize().padding(3.dp).graphicsLayer { rotationZ = angulo.floatValue }) {
                 val trazo = 1.dp.toPx()
                 drawCircle(p.border, style = Stroke(trazo))
                 drawArc(

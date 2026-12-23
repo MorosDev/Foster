@@ -2,18 +2,11 @@ package dev.moros.onix.grimorio
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.togetherWith
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -38,7 +31,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.PlaylistAdd
@@ -56,8 +48,6 @@ import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -77,23 +67,19 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.moros.onix.data.Song
-import dev.moros.onix.data.rememberArtwork
-import dev.moros.onix.playback.LocalPosicion
 import dev.moros.onix.playback.PlayerState
 import dev.moros.onix.theme.ImFellEnglish
 import dev.moros.onix.ui.OnixText
 import dev.moros.onix.ui.PlayerActions
+import dev.moros.onix.ui.cicloInfinito
 import dev.moros.onix.ui.clickableSinOnda
 import dev.moros.onix.ui.tocableHundido
-import kotlin.math.PI
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.sin
@@ -105,105 +91,6 @@ fun romano(n: Int): String {
     val letras = arrayOf("C", "XC", "L", "XL", "X", "IX", "V", "IV", "I")
     var r = n
     return buildString { valores.forEachIndexed { i, v -> while (r >= v) { append(letras[i]); r -= v } } }
-}
-
-private val ROJO = ColoresGrimorio.rojo
-
-/** La portada colgada: pegada arriba, redonda abajo, con las ondas y el título adentro. */
-@Composable
-private fun Portada(song: Song?, sonando: Boolean, ancho: Dp, alto: Dp, i: Int, n: Int, modifier: Modifier) {
-    val forma = RoundedCornerShape(bottomStart = ancho / 2, bottomEnd = ancho / 2)
-    Box(modifier.width(ancho).height(alto).clip(forma).background(Brush.radialGradient(listOf(ColoresGrimorio.vinoBorde, ColoresGrimorio.fondo2)))) {
-        val arte = rememberArtwork(song?.uri, ancho)
-        if (arte != null) Image(arte, song?.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-        Ondas(sonando, Modifier.fillMaxSize())
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.55f to Color.Transparent, 1f to ColoresGrimorio.fondo.copy(alpha = 0.9f))))
-        Column(
-            Modifier.align(Alignment.BottomCenter).padding(start = 24.dp, end = 24.dp, bottom = ancho * 0.16f),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            if (i >= 0) OnixText("${romano(i + 1)} · ${romano(n)}", size = 10.sp, color = ColoresGrimorio.textoSuave, letterSpacing = 4.sp)
-            Spacer(Modifier.height(6.dp))
-            OnixText(song?.title.orEmpty(), size = 20.sp, color = ColoresGrimorio.texto, weight = FontWeight.SemiBold, maxLines = 2)
-            if (!song?.artist.isNullOrBlank()) {
-                Spacer(Modifier.height(2.dp))
-                OnixText(song?.artist.orEmpty(), size = 13.sp, color = ColoresGrimorio.textoCalido)
-            }
-        }
-    }
-}
-
-/** Ondas sonoras sobre la portada: tres líneas que se deslizan y anillos que se abren desde el centro. Pausa = quietas. */
-@Composable
-private fun Ondas(sonando: Boolean, modifier: Modifier) {
-    val fase = remember { Animatable(0f) }
-    LaunchedEffect(sonando) {
-        while (sonando) {
-            fase.animateTo(fase.value + 1f, tween(3600, easing = LinearEasing))
-            fase.snapTo(fase.value % 1f)
-        }
-    }
-    val claro = ColoresGrimorio.texto
-    Canvas(modifier) {
-        val f = fase.value
-        val c = Offset(size.width / 2, size.height * 0.5f)
-        // Anillos (3, desfasados) que crecen y se desvanecen.
-        for (k in 0 until 3) {
-            val t = (f + k / 3f) % 1f
-            val r = size.width * (0.15f + 0.7f * t)
-            val a = (if (t < 0.25f) t / 0.25f else (1f - t) / 0.75f) * 0.35f
-            drawCircle(claro.copy(alpha = a), r, c, style = Stroke(1.dp.toPx()))
-        }
-        // Tres ondas que avanzan a distinto paso.
-        val largo = 140.dp.toPx()
-        listOf(Triple(14.dp.toPx(), 0.35f to claro, 1f), Triple(11.dp.toPx(), 0.22f to claro, -0.7f), Triple(9.dp.toPx(), 0.18f to ColoresGrimorio.progreso, 0.55f))
-            .forEachIndexed { k, (amp, color, vel) ->
-                val y0 = size.height * 0.6f + (k - 1) * 6.dp.toPx()
-                val desfase = f * vel * largo
-                val p = Path()
-                var x = 0f
-                p.moveTo(0f, y0 + amp * sin(((x + desfase) / largo) * 2 * PI).toFloat())
-                while (x <= size.width) {
-                    x += 4f
-                    p.lineTo(x, y0 + amp * sin(((x + desfase) / largo) * 2 * PI).toFloat())
-                }
-                drawPath(p, color.second.copy(alpha = color.first), style = Stroke(1.2.dp.toPx()))
-            }
-    }
-}
-
-@Composable
-private fun Tiempos(duracionMs: Long, ancho: Dp) {
-    val pos by LocalPosicion.current.collectAsState()
-    fun f(ms: Long): String { val s = ms / 1000; return "${s / 60}:${(s % 60).toString().padStart(2, '0')}" }
-    Row(Modifier.width(ancho), horizontalArrangement = Arrangement.SpaceBetween) {
-        OnixText(f(pos), size = 11.sp, color = ColoresGrimorio.tenue)
-        OnixText(if (duracionMs > 0) f(duracionMs) else "", size = 11.sp, color = ColoresGrimorio.tenue)
-    }
-}
-
-/** Botón redondo de la canción, como un sello. [latir] = el corazón late al marcarlo. */
-@Composable
-private fun Sello(icono: ImageVector, etiqueta: String, activo: Boolean, onClick: (() -> Unit)?, latir: Boolean = false) {
-    val escala = remember { Animatable(1f) }
-    LaunchedEffect(activo) {
-        if (latir && activo) {
-            escala.animateTo(1.25f, tween(120))
-            escala.animateTo(1f, spring(dampingRatio = 0.4f, stiffness = Spring.StiffnessMedium))
-        }
-    }
-    val borde = if (activo) ColoresGrimorio.vino else ColoresGrimorio.vinoBorde
-    Box(
-        Modifier.size(44.dp).clip(CircleShape).background(ColoresGrimorio.fondo.copy(alpha = 0.5f)).border(1.dp, borde, CircleShape)
-            .then(if (onClick != null) Modifier.tocableHundido(onClick, 0.88f) else Modifier),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            icono, etiqueta,
-            tint = if (activo) ROJO else if (onClick != null) ColoresGrimorio.icono else ColoresGrimorio.apagado,
-            modifier = Modifier.size(20.dp).graphicsLayer { scaleX = escala.value; scaleY = escala.value },
-        )
-    }
 }
 
 @Composable
@@ -298,8 +185,7 @@ fun ColaGrimorio(
 /** Un rombo por canción: lleno = ya sonó, el que late = la que suena. Se encogen si la página es larga. */
 @Composable
 internal fun Rombos(claves: List<String>, escuchadas: Set<String>, actual: String?, modifier: Modifier) {
-    val latido = rememberInfiniteTransition(label = "rombo")
-    val pulso by latido.animateFloat(0.4f, 1f, infiniteRepeatable(tween(1200), RepeatMode.Reverse), label = "pulso")
+    val pulso by cicloInfinito(0.4f, 1f, infiniteRepeatable(tween(1200), RepeatMode.Reverse), "pulso", quieto = 1f)
     val hechas = claves.count { it in escuchadas }
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         BoxWithConstraints(Modifier.weight(1f).height(12.dp)) {
@@ -335,8 +221,6 @@ private fun Filtro(texto: String, elegido: Boolean, onClick: () -> Unit) {
 
 @Composable
 private fun FilaDeLaPagina(i: Int, s: Song, e: EntradaGrimorio?, escuchada: Boolean, sonando: Boolean, velada: Boolean = false, onClick: () -> Unit) {
-    val latido = rememberInfiniteTransition(label = "sonando")
-    val pulso by latido.animateFloat(0.4f, 1f, infiniteRepeatable(tween(1200), RepeatMode.Reverse), label = "pulso")
     val tipo = when (e?.tipo) { "gusto" -> "te gusta"; "descarga" -> "tuya"; "nueva" -> "por descubrir"; else -> null }
     Row(
         Modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(12.dp))
@@ -361,7 +245,10 @@ private fun FilaDeLaPagina(i: Int, s: Song, e: EntradaGrimorio?, escuchada: Bool
         }
         Spacer(Modifier.width(8.dp))
         when {
-            sonando -> OnixText("SONANDO", size = 10.sp, color = ColoresGrimorio.progreso.copy(alpha = pulso), letterSpacing = 2.sp)
+            sonando -> {
+                val pulso by cicloInfinito(0.4f, 1f, infiniteRepeatable(tween(1200), RepeatMode.Reverse), "pulso", quieto = 1f)
+                OnixText("SONANDO", size = 10.sp, color = ColoresGrimorio.progreso, letterSpacing = 2.sp, modifier = Modifier.graphicsLayer { alpha = pulso })
+            }
             escuchada -> Canvas(Modifier.size(20.dp)) {
                 drawCircle(ColoresGrimorio.vinoBorde, size.minDimension / 2 - 1, style = Stroke(1.2.dp.toPx()))
                 val p = Path().apply { moveTo(size.width * 0.32f, size.height * 0.52f); lineTo(size.width * 0.45f, size.height * 0.64f); lineTo(size.width * 0.68f, size.height * 0.38f) }
@@ -385,8 +272,7 @@ private fun FilaDeLaPagina(i: Int, s: Song, e: EntradaGrimorio?, escuchada: Bool
  */
 @Composable
 fun SelloDelGrimorio(modifier: Modifier) {
-    val giro = rememberInfiniteTransition(label = "sello")
-    val angulo by giro.animateFloat(0f, 360f, infiniteRepeatable(tween(120000, easing = LinearEasing)), label = "angulo")
+    val angulo by cicloInfinito(0f, 360f, infiniteRepeatable(tween(120_000, easing = LinearEasing)), "angulo")
     val claro = ColoresGrimorio.texto
     val vino = ColoresGrimorio.progreso
     Canvas(modifier) {

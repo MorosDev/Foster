@@ -73,6 +73,7 @@ class MainActivity : ComponentActivity() {
         dev.moros.onix.data.Fallos.instalar(applicationContext, dev.moros.onix.ui.VERSION_ONIX)
         // Avisos de fallos: si Foster se cerró solo hace poco, lo dice al abrir.
         dev.moros.onix.data.Avisos.revisarCierre(applicationContext)
+        lifecycleScope.launch(kotlinx.coroutines.Dispatchers.Default) { dev.moros.onix.grimorio.granoDePapel() }
         // Si la persona lo prendió, el reporte del cierre se manda solo (si no hay red, a la siguiente vez).
         lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) { dev.moros.onix.data.Reportes.mandarCierreSiToca(applicationContext) }
         // El Grimorio arma su página cada mañana a las 5:00, aunque no abras Foster.

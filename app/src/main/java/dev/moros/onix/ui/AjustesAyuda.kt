@@ -3,7 +3,6 @@ package dev.moros.onix.ui
 import dev.moros.onix.theme.tarjeta
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -401,6 +400,8 @@ internal fun ColumnScope.Diagnostico() {
             Separador(conIcono = false)
             Renglon(null, "Modo ligero", ligero?.texto ?: "Apagado", onClick = null)
             Separador(conIcono = false)
+            Renglon(null, "Preparada por Android", rememberPreparada(), onClick = null)
+            Separador(conIcono = false)
             Renglon(null, "Leer otra vez", onClick = { vuelta++ })
             Separador(conIcono = false)
             Renglon(null, "Empezar de cero", "Para comparar con el modo ligero prendido y apagado", onClick = {
@@ -493,10 +494,29 @@ private fun Barras(datos: List<Pair<String, Int>>) {
     }
 }
 
+/**
+ * Si Android ya convirtió el código de esta versión en código del celular. Lo hace solo, con el celular cargando y sin
+ * usarse; mientras tanto todo va más lento, y sin este dato una medida recién actualizada parece un problema de la app.
+ */
+@Composable
+private fun rememberPreparada(): String {
+    val texto by androidx.compose.runtime.produceState("Revisando…") {
+        value = withContext(kotlinx.coroutines.Dispatchers.IO) {
+            val estado = runCatching { androidx.profileinstaller.ProfileVerifier.getCompilationStatusAsync().get(20, java.util.concurrent.TimeUnit.SECONDS) }.getOrNull()
+            when {
+                estado == null -> "No se pudo saber"
+                estado.isCompiledWithProfile -> "Sí"
+                estado.hasProfileEnqueuedForCompilation() -> "Todavía no: lo hace solo mientras el celular carga sin usarse"
+                else -> "Todavía no (código ${estado.profileInstallResultCode})"
+            }
+        }
+    }
+    return texto
+}
+
 /** Un bloque gris que late suave mientras se lee lo de verdad. */
 @Composable
 private fun Esqueleto(alto: androidx.compose.ui.unit.Dp) {
-    val pulso = androidx.compose.animation.core.rememberInfiniteTransition(label = "esqueleto")
-    val alfa by pulso.animateFloat(0.5f, 1f, androidx.compose.animation.core.infiniteRepeatable(tween(700), androidx.compose.animation.core.RepeatMode.Reverse), label = "alfa")
-    Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 8.dp).height(alto).alpha(alfa).clip(RoundedCornerShape(16.dp)).background(Onix.inicio.tarjeta))
+    val alfa by cicloInfinito(0.5f, 1f, androidx.compose.animation.core.infiniteRepeatable(tween(700), androidx.compose.animation.core.RepeatMode.Reverse), "alfa", quieto = 0.75f)
+    Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 8.dp).height(alto).graphicsLayer { alpha = alfa }.clip(RoundedCornerShape(16.dp)).background(Onix.inicio.tarjeta))
 }

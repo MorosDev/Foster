@@ -29,7 +29,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import androidx.compose.material.icons.filled.DownloadDone
 import androidx.compose.animation.togetherWith
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.sp
 import androidx.compose.material.icons.outlined.Download
@@ -224,15 +223,14 @@ fun BotonDescarga(
 @Composable
 fun Silueta(modifier: Modifier, forma: androidx.compose.ui.graphics.Shape = RoundedCornerShape(4.dp)) {
     val p = Onix.current.palette
-    val latido = androidx.compose.animation.core.rememberInfiniteTransition(label = "silueta")
-    val alfa by latido.animateFloat(
-        initialValue = 0.45f,
-        targetValue = 1f,
-        animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+    val alfa by cicloInfinito(
+        0.45f, 1f,
+        androidx.compose.animation.core.infiniteRepeatable(
             androidx.compose.animation.core.tween(900),
             androidx.compose.animation.core.RepeatMode.Reverse,
         ),
-        label = "alfa",
+        "alfa",
+        quieto = 0.7f,
     )
     Box(modifier.graphicsLayer { alpha = alfa }.background(p.surface, forma).border(1.dp, p.border, forma))
 }

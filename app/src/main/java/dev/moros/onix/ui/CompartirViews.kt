@@ -3,10 +3,8 @@ package dev.moros.onix.ui
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -179,8 +177,7 @@ fun CancionCompartidaSheet(
 /** Lo que tapa la portada de una oculta: negro con un vino muy tenue al centro y surcos de disco apenas visibles. */
 @Composable
 private fun Velo(modifier: Modifier) {
-    val niebla = rememberInfiniteTransition(label = "niebla")
-    val mueve by niebla.animateFloat(0f, 1f, infiniteRepeatable(tween(9000), RepeatMode.Reverse), label = "mueve")
+    val mueve by cicloInfinito(0f, 1f, infiniteRepeatable(tween(9000), RepeatMode.Reverse), "mueve")
     Canvas(modifier) {
         drawRect(Color(0xFF050505))
         val centro = Offset(size.width * (0.45f + 0.1f * mueve), size.height * (0.5f - 0.06f * mueve))
@@ -197,10 +194,8 @@ private fun Velo(modifier: Modifier) {
 /** El botón de las ocultas: un ojo (gris) con el play (rojo) en medio. Late despacio; si aún carga, más tenue. */
 @Composable
 fun OjoPlay(modifier: Modifier, trazo: Color, play: Color, esperando: Boolean = false) {
-    val latido = rememberInfiniteTransition(label = "ojo")
-    val pulso by latido.animateFloat(0.72f, 1f, infiniteRepeatable(tween(2400), RepeatMode.Reverse), label = "pulso")
-    val alfa = if (esperando) 0.35f + 0.25f * pulso else pulso
-    Canvas(modifier.graphicsLayer { alpha = alfa }) {
+    val pulso by cicloInfinito(0.72f, 1f, infiniteRepeatable(tween(2400), RepeatMode.Reverse), "pulso", quieto = 1f)
+    Canvas(modifier.graphicsLayer { alpha = if (esperando) 0.35f + 0.25f * pulso else pulso }) {
         // Mismas proporciones que el ojo de la página (viewBox 120×80).
         val sx = size.width / 120f
         val sy = size.height / 80f

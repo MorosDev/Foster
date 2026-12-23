@@ -13,16 +13,12 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.StartOffset
 import androidx.compose.animation.core.StartOffsetType
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.keyframes
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -72,7 +68,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.withFrameMillis
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -112,6 +107,7 @@ import dev.moros.onix.theme.SoraLetra
 import dev.moros.onix.theme.colorDe
 import dev.moros.onix.theme.family
 import kotlinx.coroutines.delay
+import androidx.compose.runtime.mutableFloatStateOf
 
 /*
  * Lo que se ve de Rolo, el DJ (beta): las 3 cartas que lo prenden (Inicio, Explorar, Biblioteca), lo que dice (arriba,
@@ -189,18 +185,16 @@ internal fun BarrasVoz(alturas: List<Dp>, ancho: Dp, hueco: Dp, color: Color, ac
 private const val FUNDIDO_PALABRA = 350L
 
 /**
- * El reloj de lo que dice [h]: ms desde que empezó. Avanza cada cuadro mientras se llena y se para al acabar. El primer
- * valor sale de la hora REAL (antes la cuenta empezaba con la de la frase anterior o en 0 y la frase nueva destellaba).
+ * El reloj de lo que dice [h]: ms desde que empezó. Avanza mientras se llena y se para al acabar (o si algo lo tapa). El
+ * primer valor sale de la hora REAL (con la cuenta de la frase anterior o en 0, la frase nueva destellaba).
  */
 @Composable
 private fun relojHabla(h: Dj.Habla): Long {
     var t by remember(h) { mutableLongStateOf(System.currentTimeMillis() - h.cuando) }
-    LaunchedEffect(h) {
+    val tapado = LocalTapado.current
+    LaunchedEffect(h, tapado) {
         val fin = h.alAcabar + FUNDIDO_PALABRA
-        while (t < fin) {
-            withFrameMillis { }
-            t = System.currentTimeMillis() - h.cuando
-        }
+        if (!tapado) aPasos(sigue = { t < fin }) { t = System.currentTimeMillis() - h.cuando }
     }
     return t
 }
@@ -208,16 +202,10 @@ private fun relojHabla(h: Dj.Habla): Long {
 /** Qué tanto lleva dicho [h] (0..1), suave: para las rayitas de avance. */
 @Composable
 internal fun avanceHabla(h: Dj.Habla?): () -> Float {
-    val a = remember(h) { Animatable(0f) }
-    LaunchedEffect(h) {
-        if (h == null) return@LaunchedEffect
-        val total = h.alAcabar.coerceAtLeast(1L)
-        val t = System.currentTimeMillis() - h.cuando
-        a.snapTo((t.toFloat() / total).coerceIn(0f, 1f))
-        val falta = (total - t).coerceAtLeast(0L)
-        if (falta > 0) a.animateTo(1f, tween(falta.toInt(), easing = LinearEasing))
-    }
-    return { a.value }
+    fun parte() = if (h == null) 0f else ((System.currentTimeMillis() - h.cuando).toFloat() / h.alAcabar.coerceAtLeast(1L)).coerceIn(0f, 1f)
+    val a = remember(h) { mutableFloatStateOf(parte()) }
+    LaunchedEffect(h) { if (h != null) aPasos(sigue = { a.floatValue < 1f }) { a.floatValue = parte() } }
+    return { a.floatValue }
 }
 
 /**

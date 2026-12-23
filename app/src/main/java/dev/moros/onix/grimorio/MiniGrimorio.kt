@@ -2,9 +2,6 @@ package dev.moros.onix.grimorio
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -20,7 +17,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -31,9 +27,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -64,14 +57,17 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.moros.onix.data.Song
 import dev.moros.onix.data.rememberArtwork
-import dev.moros.onix.playback.LocalPosicion
 import dev.moros.onix.theme.ImFellEnglish
 import dev.moros.onix.ui.IconosRepro
 import dev.moros.onix.ui.OnixText
+import dev.moros.onix.ui.rememberAvance
+import dev.moros.onix.ui.rememberGiro
 import dev.moros.onix.ui.clickableSinOnda
 import dev.moros.onix.ui.tocableHundido
 import java.time.LocalDate
 import kotlin.math.PI
+import androidx.compose.runtime.FloatState
+import androidx.compose.ui.graphics.CompositingStrategy
 
 private val C = ColoresGrimorio
 
@@ -211,25 +207,13 @@ private fun FondoCapsula(song: Song?) {
 /** El disco: portada redonda (gira mientras suena) dentro de su anillo de letras grabadas, que gira más lento. */
 @Composable
 private fun DiscoGrabado(song: Song?, anillo: String, sonando: Boolean, velada: Boolean, tam: Dp) {
-    val giro = remember { Animatable(0f) }
-    LaunchedEffect(sonando) {
-        while (sonando) {
-            giro.animateTo(giro.value + 360f, tween(24_000, easing = LinearEasing))
-            giro.snapTo(giro.value % 360f)
-        }
-    }
-    val portada = remember { Animatable(0f) }
-    LaunchedEffect(sonando) {
-        while (sonando) {
-            portada.animateTo(portada.value + 360f, tween(12_000, easing = LinearEasing))
-            portada.snapTo(portada.value % 360f)
-        }
-    }
+    val giro = rememberGiro(sonando, 24_000)
+    val portada = rememberGiro(sonando, 12_000)
     val dentro = tam * (10f / 56f)
     Box(Modifier.size(tam), contentAlignment = Alignment.Center) {
-        AnilloDeLetras(anillo, giro.value, if (tam >= 56.dp) 7.5.sp else 6.5.sp, Modifier.fillMaxSize())
+        AnilloDeLetras(anillo, if (tam >= 56.dp) 7.5.sp else 6.5.sp, Modifier.fillMaxSize().girando(giro))
         Box(
-            Modifier.size(tam - dentro * 2).graphicsLayer { rotationZ = portada.value }.clip(CircleShape).background(C.vinoOscuro),
+            Modifier.size(tam - dentro * 2).graphicsLayer { rotationZ = portada.floatValue }.clip(CircleShape).background(C.vinoOscuro),
             contentAlignment = Alignment.Center,
         ) {
             val arte = rememberArtwork(song?.uri, tam)
@@ -246,9 +230,18 @@ private fun DiscoGrabado(song: Song?, anillo: String, sonando: Boolean, velada: 
     }
 }
 
-/** Letras grabadas alrededor de un círculo, dibujadas una por una (como el anillo del Sello grande). */
+/**
+ * Lo gira como una sola imagen ya hecha. Son decenas de letras con sombra: dibujarlas otra vez en cada paso, cada una a un
+ * ángulo nuevo, era lo más caro de la pantalla.
+ */
+internal fun Modifier.girando(giro: FloatState): Modifier = graphicsLayer {
+    rotationZ = giro.floatValue
+    compositingStrategy = CompositingStrategy.Offscreen
+}
+
+/** Letras grabadas alrededor de un círculo, una por una (como el anillo del Sello grande). Para que gire: [girando]. */
 @Composable
-private fun AnilloDeLetras(texto: String, angulo: Float, tamLetra: TextUnit, modifier: Modifier) {
+private fun AnilloDeLetras(texto: String, tamLetra: TextUnit, modifier: Modifier) {
     val medidor = rememberTextMeasurer()
     val letras = remember(texto, medidor, tamLetra) {
         val estilo = TextStyle(
@@ -267,16 +260,14 @@ private fun AnilloDeLetras(texto: String, angulo: Float, tamLetra: TextUnit, mod
         val escala = if (total > circ) circ / total else 1f
         val hueco = if (total >= circ) 0f else (circ - total) / letras.size.coerceAtLeast(1)
         var recorrido = 0f
-        rotate(angulo, c) {
-            letras.forEachIndexed { k, l ->
-                val w = anchos[k] * escala
-                rotate((recorrido + w / 2f) / circ * 360f, c) {
-                    scale(escala, Offset(c.x, c.y - r)) {
-                        drawText(l, topLeft = Offset(c.x - anchos[k] / 2f, c.y - r - l.size.height / 2f))
-                    }
+        letras.forEachIndexed { k, l ->
+            val w = anchos[k] * escala
+            rotate((recorrido + w / 2f) / circ * 360f, c) {
+                scale(escala, Offset(c.x, c.y - r)) {
+                    drawText(l, topLeft = Offset(c.x - anchos[k] / 2f, c.y - r - l.size.height / 2f))
                 }
-                recorrido += w + hueco
             }
+            recorrido += w + hueco
         }
     }
 }
@@ -284,10 +275,11 @@ private fun AnilloDeLetras(texto: String, angulo: Float, tamLetra: TextUnit, mod
 /** El avance: línea roja de 2 dp en la orilla de abajo, sobre un riel tenue. */
 @Composable
 private fun LineaDeAvance(duracionMs: Long, margen: Dp, modifier: Modifier) {
-    val pos by LocalPosicion.current.collectAsState()
-    val objetivo = if (duracionMs > 0) (pos.toFloat() / duracionMs).coerceIn(0f, 1f) else 0f
-    val avance by animateFloatAsState(objetivo, tween(500, easing = LinearEasing), label = "avance")
-    Box(modifier.padding(horizontal = margen).fillMaxWidth().height(2.dp).background(Color.White.copy(alpha = 0.1f))) {
-        Box(Modifier.fillMaxHeight().fillMaxWidth(avance).background(C.rojoVivo))
-    }
+    val avance = rememberAvance(duracionMs)
+    Box(
+        modifier.padding(horizontal = margen).fillMaxWidth().height(2.dp).drawBehind {
+            drawRect(Color.White.copy(alpha = 0.1f))
+            drawRect(C.rojoVivo, size = size.copy(width = size.width * avance.floatValue))
+        },
+    )
 }

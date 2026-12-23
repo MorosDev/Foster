@@ -5,11 +5,7 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -86,7 +82,6 @@ import dev.moros.onix.theme.inicio
 import kotlin.math.abs
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -115,6 +110,8 @@ import dev.moros.onix.data.fundeE
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
+import androidx.compose.runtime.FloatState
+import androidx.compose.runtime.mutableFloatStateOf
 
 /** Lo que se pinta en una imagen de lo de arriba de la playlist. */
 internal sealed interface ImagenArriba {
@@ -195,17 +192,15 @@ internal fun direccionEnCola(viejo: ImagenArriba, nuevo: ImagenArriba, cola: Lis
 
 /** Un valor que va y viene de 0 a 1 mientras [activo]; al pararse se queda donde iba (no brinca al volver). */
 @Composable
-private fun rememberVaiven(activo: Boolean, mitadMs: Int): Animatable<Float, AnimationVector1D> {
-    val v = remember { Animatable(0f) }
-    val subiendo = remember { booleanArrayOf(true) }
+private fun rememberVaiven(activo: Boolean, mitadMs: Int): FloatState {
+    val v = remember { mutableFloatStateOf(0f) }
+    // De 0 a 1 va, de 1 a 2 regresa.
+    val fase = remember { floatArrayOf(0f) }
     val mueve = activo && !quieto()
     LaunchedEffect(mueve) {
-        if (!mueve) return@LaunchedEffect
-        while (true) {
-            val meta = if (subiendo[0]) 1f else 0f
-            val falta = abs(meta - v.value)
-            if (falta > 0.001f) v.animateTo(meta, tween((mitadMs * falta).toInt().coerceAtLeast(16), easing = FastOutSlowInEasing))
-            subiendo[0] = !subiendo[0]
+        if (mueve) aPasos { ns ->
+            fase[0] = (fase[0] + ns / 1e6f / mitadMs) % 2f
+            v.floatValue = FastOutSlowInEasing.transform(if (fase[0] <= 1f) fase[0] else 2f - fase[0])
         }
     }
     return v
@@ -292,7 +287,7 @@ internal fun ArribaSangre(
             Relevo(imagen, 1600) { img, avance, nueva, _ ->
                 CapaSangre(img, funde, alto, derrame, playlist, orden, ancho) {
                     val t = entrada.transform(avance())
-                    val v = vaiven.value
+                    val v = vaiven.floatValue
                     val acerca = if (nueva) 1.08f - .08f * t else 1f
                     val escala = (1.02f + .1f * v) * acerca
                     CapaSangreTransformacion(
@@ -454,7 +449,7 @@ internal fun ArribaPortadaSola(imagen: ImagenArriba, sonando: Boolean, playlist:
                 contentScale = ContentScale.FillBounds,
                 colorFilter = FILTRO_COLORES,
                 modifier = Modifier.size(232.dp).graphicsLayer {
-                    val r = respira.value
+                    val r = respira.floatValue
                     // Más grande que la portada solo lo que ocupa el desvanecido: lo que asoma es luz, no una forma.
                     scaleX = 1.5f + .06f * r
                     scaleY = scaleX
@@ -557,20 +552,7 @@ internal fun ArribaDisco(
     orden: List<Song>,
     onTocar: () -> Unit,
 ) {
-    val angulo = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
-    val gira = girando && !quieto()
-    LaunchedEffect(gira) {
-        if (!gira) return@LaunchedEffect
-        // A 30 por segundo: un disco girando despacio se ve igual y cuesta la tercera parte.
-        var antes = androidx.compose.runtime.withFrameNanos { it }
-        while (true) {
-            androidx.compose.runtime.withFrameNanos { ahora ->
-                angulo.floatValue = (angulo.floatValue + (ahora - antes) / 1e6f * 360f / 8_000f) % 360f
-                antes = ahora
-            }
-            kotlinx.coroutines.delay(33)
-        }
-    }
+    val angulo = rememberGiro(girando, 8_000)
     val sale = CubicBezierEasing(.5f, 0f, .9f, .6f)
     val entra = CubicBezierEasing(.15f, .8f, .2f, 1f)
     Box(Modifier.fillMaxWidth().padding(top = 16.dp).height(232.dp), contentAlignment = Alignment.Center) {

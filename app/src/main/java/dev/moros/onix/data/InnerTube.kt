@@ -714,9 +714,14 @@ object InnerTube {
     /**
      * El video con más vida de una canción, para sus comentarios: si es la versión "de audio" (las de "- Topic", casi
      * siempre sin comentarios), su videoclip ligado (el "Canción | Video" de YouTube Music). Si ya es un video, ella misma.
-     * "" = solo existe la de audio; null = falló.
+     * "" = solo existe la de audio; null = falló. Se pide una vez por canción: lo necesitan a la vez el botón de video y los
+     * comentarios, y cada quien por su lado eran dos pedidos iguales con cada canción.
      */
-    fun videoclipDe(vid: String): String? = seguro("videoclip") {
+    fun videoclipDe(vid: String): String? = videoclips.traer(vid) { pedirVideoclip(vid) }
+
+    private val videoclips = UnaSolaVez<String>()
+
+    private fun pedirVideoclip(vid: String): String? = seguro("videoclip") {
         val r = llamar("next", "videoclip de $vid") {
             put("videoId", vid)
             // Con su radio: así YouTube Music manda la cola, y ahí viene la canción con su contraparte (como ytmusicapi).

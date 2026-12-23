@@ -4,10 +4,8 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -31,7 +29,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -149,16 +146,14 @@ internal fun BarritasSonando(sonando: Boolean, modifier: Modifier = Modifier, al
     }
 }
 
-/** El avance de la canción (0..1). Solo esto lee la posición, así no se redibuja todo el mini cada medio segundo. */
+/** El avance de la canción (0..1), con el relevo de la barra mientras dos se mezclan. */
 @Composable
 private fun progresoAnimado(durationMs: Long, momento: MomentoCruce? = null): () -> Float {
-    val posicion by dev.moros.onix.playback.LocalPosicion.current.collectAsState()
-    val objetivo = if (durationMs > 0) (posicion.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
-    val p = animateFloatAsState(objetivo, tween(500, easing = LinearEasing), label = "progresoMini")
+    val p = rememberAvance(durationMs)
     return {
         val k = momento?.takeIf { it.cruce.duracionMs > 0 }?.relevoBarra ?: 0f
-        if (k <= 0f || momento == null) p.value
-        else p.value + ((momento.posicionNueva / momento.cruce.duracionMs).toFloat().coerceIn(0f, 1f) - p.value) * k
+        if (k <= 0f || momento == null) p.floatValue
+        else p.floatValue + ((momento.posicionNueva / momento.cruce.duracionMs).toFloat().coerceIn(0f, 1f) - p.floatValue) * k
     }
 }
 
@@ -412,7 +407,10 @@ internal fun CapsulaOnix(
             Spacer(Modifier.width(8.dp))
             OnixText(
                 song.title, size = o.text(14), color = e.tinta, weight = FontWeight.Bold, align = TextAlign.Start,
-                modifier = Modifier.weight(1f).basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 1500, repeatDelayMillis = 2000),
+                modifier = Modifier.weight(1f).then(
+                    if (LocalTapado.current) Modifier
+                    else Modifier.basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 1500, repeatDelayMillis = 2000),
+                ),
                 maxLines = 1,
                 numerosFijos = false,
             )

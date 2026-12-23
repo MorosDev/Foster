@@ -1114,6 +1114,21 @@ fun OnixApp(
     /** Lo que se está mostrando (null = nada). [tuAnioK] = el año cumplido (0 = vista previa escondida). */
     var tuAnio by remember { mutableStateOf<dev.moros.onix.aniversario.DatosDelAnio?>(null) }
     var tuAnioK by remember { mutableStateOf(0) }
+    // Las pantallas que se abren encima de todo son opacas y van en este orden, de abajo hacia arriba: la app, el Grimorio,
+    // Estadísticas, Ajustes, el reproductor, el Perfil, sus Estadísticas y "Tu año". Cada una deja quieto lo que tapa.
+    val hayApp = bienvenidaVista == true
+    val anioTapa = yaTapa(hayApp && tuAnio != null)
+    val estadisticasPerfilTapan = yaTapa(hayApp && showEstadisticas && estadisticasSobrePerfil)
+    val perfilTapa = yaTapa(hayApp && showPerfil)
+    val ajustesTapa = yaTapa(hayApp && showAjustes)
+    val estadisticasTapan = yaTapa(hayApp && showEstadisticas && !estadisticasSobrePerfil)
+    val grimorioTapa = yaTapa(hayApp && grimorioAbierto)
+    val sobrePerfil = anioTapa || estadisticasPerfilTapan
+    val sobreReproductor = sobrePerfil || perfilTapa
+    val sobreAjustes = sobreReproductor || reproductorTapa
+    val sobreEstadisticas = sobreAjustes || ajustesTapa
+    val sobreGrimorio = sobreEstadisticas || estadisticasTapan
+    val sobreLaApp = sobreGrimorio || grimorioTapa
     /** Año cumplido que se puede volver a ver (hasta 30 días después); null = ninguno. */
     var anioDisponible by remember { mutableStateOf<Int?>(null) }
     var musicaPausadaPorAnio by remember { mutableStateOf(false) }
@@ -1435,20 +1450,20 @@ fun OnixApp(
             // pestaña (con la barra de abajo visible); el reproductor grande, encima de todo.
             CompositionLocalProvider(
                 LocalEnPestanas provides true, LocalYaLaTengo provides yaLaTengo, LocalIrABiblioteca provides { irA(Pestana.BIBLIOTECA) },
-                LocalTapado provides reproductorTapa,
+                LocalTapado provides sobreLaApp,
                 // Aire al final de las listas: la barra de pestañas flotante + la mini barra (si está) + la barra del sistema.
                 LocalEspacioMini provides (
                     (if (state.song != null && !miniFuera) MedidasMini.espacio else 0.dp) + ALTO_BARRA_PESTANAS +
                         WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
                     ),
             ) {
-                Box(Modifier.fillMaxSize().nestedScroll(encoge).drawWithContent { if (!reproductorTapa) drawContent() }) {
+                Box(Modifier.fillMaxSize().nestedScroll(encoge).drawWithContent { if (!sobreLaApp) drawContent() }) {
                     // Atrás desde Explorar o Biblioteca regresa a Inicio (lo de adentro, como la búsqueda o una
                     // playlist abierta, se cierra primero porque registra su propio "atrás" después).
                     BackHandler(enabled = pestana != Pestana.INICIO && abierta == null && mixAbierto == null) { irA(Pestana.INICIO) }
                     // Una playlist, un mix o un artista abiertos encima tapan la pestaña con fondo sólido desde el primer instante.
                     val capaEncima = abierta != null || mixAbierto != null || pilaArtistas.isNotEmpty()
-                    val pestanaTapada = reproductorTapa || capaEncima
+                    val pestanaTapada = sobreLaApp || capaEncima
                     Box(Modifier.fillMaxSize()) {
                         // Cada pestaña recuerda dónde ibas (scroll, búsqueda) al cambiar y regresar.
                         // Cambio instantáneo: el desvanecido dibujaba las dos pestañas a la vez justo al cambiar,
@@ -1926,31 +1941,33 @@ fun OnixApp(
 
         // El mini reproductor sacado de su lugar: píldora flotante o disco escondido en un costado.
         if (miniFuera && state.song != null && bienvenidaVista == true) {
-            MiniFlotante(
-                state,
-                x = miniX,
-                y = miniY,
-                oculto = miniOculto,
-                onMover = { x, y, lado ->
-                    miniX = x
-                    miniY = y
-                    miniOculto = lado
-                },
-                onAcomodar = { miniCreciendo = true; miniFuera = false; miniOculto = null },
-                onOpen = {
-                    Sesion.reproductorMostrado = true
-                    showPlayer = true
-                },
-                onTogglePlay = player::togglePlay,
-                onNext = player::next,
-                onAbrirPorPellizco = {
-                    transicionSuave = true
-                    Sesion.reproductorMostrado = true
-                    showPlayer = true
-                },
-                grimorio = paginaSonando != null,
-                grimorioInfo = infoMiniGrimorio,
-            )
+            Tapable(sobreLaApp) {
+                MiniFlotante(
+                    state,
+                    x = miniX,
+                    y = miniY,
+                    oculto = miniOculto,
+                    onMover = { x, y, lado ->
+                        miniX = x
+                        miniY = y
+                        miniOculto = lado
+                    },
+                    onAcomodar = { miniCreciendo = true; miniFuera = false; miniOculto = null },
+                    onOpen = {
+                        Sesion.reproductorMostrado = true
+                        showPlayer = true
+                    },
+                    onTogglePlay = player::togglePlay,
+                    onNext = player::next,
+                    onAbrirPorPellizco = {
+                        transicionSuave = true
+                        Sesion.reproductorMostrado = true
+                        showPlayer = true
+                    },
+                    grimorio = paginaSonando != null,
+                    grimorioInfo = infoMiniGrimorio,
+                )
+            }
         }
 
         // Las escuchadas de la página las cuenta el SERVICIO (ver PlaybackService.revisarGrimorio).
@@ -1968,76 +1985,82 @@ fun OnixApp(
             )
         }
         if (grimorioAbierto && bienvenidaVista == true) {
-            dev.moros.onix.grimorio.GrimorioScreen(
-                porId = porId,
-                biblioteca = songs.orEmpty(),
-                player = state,
-                fechaSonando = fechaGrimorio,
-                onReproducir = { p, canciones, desde, aleatorio ->
-                    reproducir(canciones, desde, aleatorio = aleatorio, nombreDesde = "Grimorio · ${p.numero}")
-                    dev.moros.onix.playback.ModoGrimorio.empezar(p.fecha)
-                },
-                onTogglePlay = player::togglePlay,
-                onAbrirCola = { showQueue = true },
-                guardado = guardadoGrimorio,
-                onEstadisticas = { estadisticasDelGrimorio = true; showEstadisticas = true },
-                onPlaySongs = { lista, i -> reproducir(lista, i, nombreDesde = "Grimorio") },
-                onSongMenu = { menuSong = it },
-                onBack = { grimorioAbierto = false },
-                onSecreto = { abrirTuAnio(0) },
-                onAbrirReproductor = { Sesion.reproductorMostrado = true; showPlayer = true },
-            )
+            Tapable(sobreGrimorio) {
+                dev.moros.onix.grimorio.GrimorioScreen(
+                    porId = porId,
+                    biblioteca = songs.orEmpty(),
+                    player = state,
+                    fechaSonando = fechaGrimorio,
+                    onReproducir = { p, canciones, desde, aleatorio ->
+                        reproducir(canciones, desde, aleatorio = aleatorio, nombreDesde = "Grimorio · ${p.numero}")
+                        dev.moros.onix.playback.ModoGrimorio.empezar(p.fecha)
+                    },
+                    onTogglePlay = player::togglePlay,
+                    onAbrirCola = { showQueue = true },
+                    guardado = guardadoGrimorio,
+                    onEstadisticas = { estadisticasDelGrimorio = true; showEstadisticas = true },
+                    onPlaySongs = { lista, i -> reproducir(lista, i, nombreDesde = "Grimorio") },
+                    onSongMenu = { menuSong = it },
+                    onBack = { grimorioAbierto = false },
+                    onSecreto = { abrirTuAnio(0) },
+                    onAbrirReproductor = { Sesion.reproductorMostrado = true; showPlayer = true },
+                )
+            }
         }
         // Abiertas desde el Perfil se pintan encima de él (más abajo): atrás regresa al Perfil y luego a Ajustes.
         if (showEstadisticas && !estadisticasSobrePerfil && bienvenidaVista == true) {
-            val enGrimorio = estadisticasDelGrimorio && grimorioAbierto
-            if (enGrimorio) Box(Modifier.fillMaxSize()) {
-                val hoy = dev.moros.onix.grimorio.Grimorio.hoy()
-                dev.moros.onix.grimorio.PinturaGrimorio(remember(hoy) { dev.moros.onix.grimorio.ArteGrimorio.fondo(hoy, "estadisticas") }, Modifier.fillMaxSize())
-                Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(androidx.compose.ui.graphics.Color(0xD90A0607), androidx.compose.ui.graphics.Color(0xEB0A0607), androidx.compose.ui.graphics.Color(0xF50A0607)))))
-            }
-            dev.moros.onix.theme.ConTemaSi(enGrimorio) {
-                pantallaEstadisticas(enGrimorio)
+            Tapable(sobreEstadisticas) {
+                val enGrimorio = estadisticasDelGrimorio && grimorioAbierto
+                if (enGrimorio) Box(Modifier.fillMaxSize()) {
+                    val hoy = dev.moros.onix.grimorio.Grimorio.hoy()
+                    dev.moros.onix.grimorio.PinturaGrimorio(remember(hoy) { dev.moros.onix.grimorio.ArteGrimorio.fondo(hoy, "estadisticas") }, Modifier.fillMaxSize())
+                    Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(androidx.compose.ui.graphics.Color(0xD90A0607), androidx.compose.ui.graphics.Color(0xEB0A0607), androidx.compose.ui.graphics.Color(0xF50A0607)))))
+                }
+                dev.moros.onix.theme.ConTemaSi(enGrimorio) {
+                    pantallaEstadisticas(enGrimorio)
+                }
             }
         }
         if (showAjustes && bienvenidaVista == true) {
-            AjustesScreen(
-                current = theme,
-                sonando = state.song,
-                acciones = menuAcciones,
-                perfil = perfil,
-                alTerminar = alTerminar,
-                onAlTerminar = { v -> scope.launch { prefs.setAlTerminar(v) } },
-                entre = entreCanciones,
-                onEntre = { v -> scope.launch { prefs.setEntreCanciones(v) } },
-                fundido = segundosFundido,
-                onFundido = { v -> scope.launch { prefs.setFundido(v) } },
-                incluirWhatsApp = incluirWhatsApp,
-                detenerAlCerrar = detenerAlCerrar,
-                respaldoAuto = guardadas,
-                idsMusica = remember(songs) { songs.orEmpty().filter { !it.esRemota }.map { it.id } },
-                onPerfilYRespaldo = { showPerfil = true },
-                onVerBienvenida = { showAjustes = false; scope.launch { prefs.setWelcomeSeen(false) } },
-                onBuscarActualizacion = { revisarActualizacion++ },
-                onReleerMusica = { recargas++ },
-                onDuplicados = { verDuplicados = true },
-                onBack = { showAjustes = false },
-                onIr = { destino ->
-                    when (destino) {
-                        DestinoAjuste.ECUALIZADOR -> showEcualizador = true
-                        DestinoAjuste.VELOCIDAD -> showVelocidad = true
-                        DestinoAjuste.TEMPORIZADOR -> showTemporizador = true
-                        DestinoAjuste.LETRA, DestinoAjuste.ROLO -> {
-                            if (state.song == null) {
-                                aviso = "Pon una canción y ábrelo desde el reproductor"
-                            } else {
-                                showAjustes = false
-                                showPlayer = true
+            Tapable(sobreAjustes) {
+                AjustesScreen(
+                    current = theme,
+                    sonando = state.song,
+                    acciones = menuAcciones,
+                    perfil = perfil,
+                    alTerminar = alTerminar,
+                    onAlTerminar = { v -> scope.launch { prefs.setAlTerminar(v) } },
+                    entre = entreCanciones,
+                    onEntre = { v -> scope.launch { prefs.setEntreCanciones(v) } },
+                    fundido = segundosFundido,
+                    onFundido = { v -> scope.launch { prefs.setFundido(v) } },
+                    incluirWhatsApp = incluirWhatsApp,
+                    detenerAlCerrar = detenerAlCerrar,
+                    respaldoAuto = guardadas,
+                    idsMusica = remember(songs) { songs.orEmpty().filter { !it.esRemota }.map { it.id } },
+                    onPerfilYRespaldo = { showPerfil = true },
+                    onVerBienvenida = { showAjustes = false; scope.launch { prefs.setWelcomeSeen(false) } },
+                    onBuscarActualizacion = { revisarActualizacion++ },
+                    onReleerMusica = { recargas++ },
+                    onDuplicados = { verDuplicados = true },
+                    onBack = { showAjustes = false },
+                    onIr = { destino ->
+                        when (destino) {
+                            DestinoAjuste.ECUALIZADOR -> showEcualizador = true
+                            DestinoAjuste.VELOCIDAD -> showVelocidad = true
+                            DestinoAjuste.TEMPORIZADOR -> showTemporizador = true
+                            DestinoAjuste.LETRA, DestinoAjuste.ROLO -> {
+                                if (state.song == null) {
+                                    aviso = "Pon una canción y ábrelo desde el reproductor"
+                                } else {
+                                    showAjustes = false
+                                    showPlayer = true
+                                }
                             }
                         }
-                    }
-                },
-            )
+                    },
+                )
+            }
         }
 
         // A dónde regresa el grande al cerrarlo con pellizco: la cápsula si está fuera, si no la mini barra.
@@ -2056,105 +2079,107 @@ fun OnixApp(
             }
         }
 
-        AnimatedVisibility(
-            visible = showPlayer && bienvenidaVista == true,
-            // Por pellizco no se desliza: aparece (al abrir, la pantalla ya se expandió; al cerrar, ya se encogió).
-            enter = if (transicionSuave) androidx.compose.animation.fadeIn(tween(120)) else slideInVertically(tween(320)) { it },
-            exit = if (transicionSuave) androidx.compose.animation.fadeOut(tween(160)) else slideOutVertically(tween(260)) { it },
-        ) {
-            // Solo cuando ya quedó quieto y entero: mientras sube o baja todavía se ve lo de abajo.
-            val asentado = transition.currentState == androidx.compose.animation.EnterExitState.Visible &&
-                transition.targetState == androidx.compose.animation.EnterExitState.Visible
-            LaunchedEffect(asentado) { reproductorEncima = asentado }
-            DisposableEffect(Unit) { onDispose { reproductorEncima = false; pellizcoDestapa = false } }
-            if (paginaSonando != null) {
-                dev.moros.onix.grimorio.ReproductorSello(
-                    state = state,
-                    pagina = paginaSonando,
-                    porId = porId,
-                    liked = state.song?.id?.let { it in favoritos } == true,
-                    remota = state.song?.esRemota == true,
-                    descargada = state.song?.let { Remotas.recomendacion(it) }?.let { yaLaTienes(it) } == true,
-                    actions = acciones,
-                    onClose = { showPlayer = false },
-                    onMenu = { showMenu = true },
-                    onAgregarAPlaylist = state.song?.let { s -> { agregarAPlaylist = listOf(s) } },
-                    onCompartir = state.song?.let { s -> { compartir(s) } },
-                    onDescargar = { descargarActual?.invoke() },
-                    onCancion = { s -> player.probar(s) },
-                )
-            } else if (dev.moros.onix.playback.Dj.suena(state.mediaId)) {
-                // Rolo (el DJ): su propio reproductor mientras suena lo que él puso.
-                CerrarConPellizco(state.song, destino = ::destinoMini, onCerrar = { transicionSuave = true; showPlayer = false }, onDestapando = { pellizcoDestapa = it }) {
-                    ReproductorRolo(
+        Tapable(sobreReproductor) {
+            AnimatedVisibility(
+                visible = showPlayer && bienvenidaVista == true,
+                // Por pellizco no se desliza: aparece (al abrir, la pantalla ya se expandió; al cerrar, ya se encogió).
+                enter = if (transicionSuave) androidx.compose.animation.fadeIn(tween(120)) else slideInVertically(tween(320)) { it },
+                exit = if (transicionSuave) androidx.compose.animation.fadeOut(tween(160)) else slideOutVertically(tween(260)) { it },
+            ) {
+                // Solo cuando ya quedó quieto y entero: mientras sube o baja todavía se ve lo de abajo.
+                val asentado = transition.currentState == androidx.compose.animation.EnterExitState.Visible &&
+                    transition.targetState == androidx.compose.animation.EnterExitState.Visible
+                LaunchedEffect(asentado) { reproductorEncima = asentado }
+                DisposableEffect(Unit) { onDispose { reproductorEncima = false; pellizcoDestapa = false } }
+                if (paginaSonando != null) {
+                    dev.moros.onix.grimorio.ReproductorSello(
                         state = state,
+                        pagina = paginaSonando,
+                        porId = porId,
+                        liked = state.song?.id?.let { it in favoritos } == true,
+                        remota = state.song?.esRemota == true,
+                        descargada = state.song?.let { Remotas.recomendacion(it) }?.let { yaLaTienes(it) } == true,
                         actions = acciones,
                         onClose = { showPlayer = false },
-                        onOpcionesCancion = { state.song?.let { menuSong = it } },
+                        onMenu = { showMenu = true },
+                        onAgregarAPlaylist = state.song?.let { s -> { agregarAPlaylist = listOf(s) } },
+                        onCompartir = state.song?.let { s -> { compartir(s) } },
+                        onDescargar = { descargarActual?.invoke() },
+                        onCancion = { s -> player.probar(s) },
                     )
-                }
-            } else CerrarConPellizco(state.song, destino = ::destinoMini, onCerrar = { transicionSuave = true; showPlayer = false }, onDestapando = { pellizcoDestapa = it }) { ReproductorOnix(
-                state = state,
-                liked = state.song?.let { s ->
-                    if (!s.esRemota) s.id in favoritos
-                    else Remotas.recomendacion(s)?.let { rec ->
-                        tuyaDe(rec)?.let { it.id in favoritos }
-                            ?: (rec.clave in favoritasAlBajar || favoritasRemotas.any { it.ytId == rec.ytId })
-                    } == true
-                } == true,
-                actions = acciones,
-                onClose = { showPlayer = false },
-                onOpenMenu = { showMenu = true },
-                onMenuCancion = { state.song?.let { menuSong = it } },
-                alTerminar = alTerminar,
-                onAlTerminar = { m -> scope.launch { prefs.setAlTerminar(m) } },
-                velocidad = player.velocidad(),
-                onVelocidad = { showVelocidad = true },
-                onTemporizador = { showTemporizador = true },
-                onEcualizador = { showEcualizador = true },
-                onJump = { i -> player.jumpTo(i) },
-                onRemove = { i -> player.removeAt(i) },
-                onMove = { de, a -> player.move(de, a) },
-                onReorderShuffled = { orden -> player.reorderShuffled(orden) },
-                onAgregarCancion = { s -> agregarAPlaylist = listOf(s) },
-                aviso = avisoEnPortada,
-                avisoCorto = avisoCortoDeLaActual,
-                onAvisoGuia = { avisoEnPortada?.let { guiaAviso = it.causa to it } },
-                onAvisoCerrar = { avisoEnPortada?.let { dev.moros.onix.data.Avisos.cerrar(it) } },
-                onAvisoReintentar = avisoEnPortada?.let { a -> { dev.moros.onix.data.Avisos.cerrar(a); player.reintentar() } },
-                dobleVelocidad = player.dobleVelocidad,
-                // Sin origen conocido (lo que entró después: parecidas, una búsqueda…): de dónde es la canción.
-                sonandoDesde = (if (dev.moros.onix.playback.Dj.suena(state.mediaId)) "DJ ${dev.moros.onix.playback.Dj.NOMBRE}" else null)
-                    ?: dev.moros.onix.data.OrigenCola.actual?.takeIf { state.song?.id in it.ids }?.nombre ?: state.song?.let {
-                    when {
-                        dev.moros.onix.data.Radios.esRadio(it) -> "Radio"
-                        it.esRemota -> "Internet"
-                        else -> "Tu biblioteca"
+                } else if (dev.moros.onix.playback.Dj.suena(state.mediaId)) {
+                    // Rolo (el DJ): su propio reproductor mientras suena lo que él puso.
+                    CerrarConPellizco(state.song, destino = ::destinoMini, onCerrar = { transicionSuave = true; showPlayer = false }, onDestapando = { pellizcoDestapa = it }) {
+                        ReproductorRolo(
+                            state = state,
+                            actions = acciones,
+                            onClose = { showPlayer = false },
+                            onOpcionesCancion = { state.song?.let { menuSong = it } },
+                        )
                     }
-                },
-                onCompartir = state.song?.takeIf { !dev.moros.onix.data.Radios.esRadio(it) }?.let { s -> { compartir(s) } },
-                onAgregarAPlaylist = state.song?.takeIf { !dev.moros.onix.data.Radios.esRadio(it) }?.let { s -> { agregarAPlaylist = listOf(s) } },
-                onComentarios = state.song?.takeIf { s ->
-                    !dev.moros.onix.data.Radios.esRadio(s) && Remotas.recomendacion(s)?.ytId?.let { Remotas.esSoundCloud(it) } != true
-                }?.let { s -> { comentariosDe = s } },
-                remota = state.song?.let { it.esRemota && !dev.moros.onix.data.Radios.esRadio(it) } == true,
-                enVivo = state.song?.let { dev.moros.onix.data.Radios.esRadio(it) } == true,
-                onDescargar = { descargarActual?.invoke() },
-                avanceDescarga = state.song?.takeIf { it.esRemota }?.let { avancesPorCancion()[it.id] },
-                // Ya se bajó (sigue sonando la de internet en la cola): ✓ en vez de ⬇, para no bajarla otra vez.
-                descargada = state.song?.let { Remotas.recomendacion(it) }?.let { yaLaTienes(it) } == true,
-                onDetenerDescarga = { state.song?.let { detenerCancion(it) } },
-                onArtista = { state.song?.let { irAlArtistaDe(it) } },
-                videoclip = videoActual ?: videoclip?.takeIf { enLinea && it.first == state.song?.id }?.second,
-                enVideo = videoActual != null,
-                onVideo = { ver ->
-                    val clip = videoclip?.takeIf { it.first == state.song?.id }?.second
-                    player.ponerVideo(if (ver) clip else null)
-                },
-                vistaVideo = { m -> VistaVideo(player, m) },
-                esFavorita = ::esFavoritaDe,
-                onAlternarFavorita = ::alternarFavoritaDe,
-            ) }
+                } else CerrarConPellizco(state.song, destino = ::destinoMini, onCerrar = { transicionSuave = true; showPlayer = false }, onDestapando = { pellizcoDestapa = it }) { ReproductorOnix(
+                    state = state,
+                    liked = state.song?.let { s ->
+                        if (!s.esRemota) s.id in favoritos
+                        else Remotas.recomendacion(s)?.let { rec ->
+                            tuyaDe(rec)?.let { it.id in favoritos }
+                                ?: (rec.clave in favoritasAlBajar || favoritasRemotas.any { it.ytId == rec.ytId })
+                        } == true
+                    } == true,
+                    actions = acciones,
+                    onClose = { showPlayer = false },
+                    onOpenMenu = { showMenu = true },
+                    onMenuCancion = { state.song?.let { menuSong = it } },
+                    alTerminar = alTerminar,
+                    onAlTerminar = { m -> scope.launch { prefs.setAlTerminar(m) } },
+                    velocidad = player.velocidad(),
+                    onVelocidad = { showVelocidad = true },
+                    onTemporizador = { showTemporizador = true },
+                    onEcualizador = { showEcualizador = true },
+                    onJump = { i -> player.jumpTo(i) },
+                    onRemove = { i -> player.removeAt(i) },
+                    onMove = { de, a -> player.move(de, a) },
+                    onReorderShuffled = { orden -> player.reorderShuffled(orden) },
+                    onAgregarCancion = { s -> agregarAPlaylist = listOf(s) },
+                    aviso = avisoEnPortada,
+                    avisoCorto = avisoCortoDeLaActual,
+                    onAvisoGuia = { avisoEnPortada?.let { guiaAviso = it.causa to it } },
+                    onAvisoCerrar = { avisoEnPortada?.let { dev.moros.onix.data.Avisos.cerrar(it) } },
+                    onAvisoReintentar = avisoEnPortada?.let { a -> { dev.moros.onix.data.Avisos.cerrar(a); player.reintentar() } },
+                    dobleVelocidad = player.dobleVelocidad,
+                    // Sin origen conocido (lo que entró después: parecidas, una búsqueda…): de dónde es la canción.
+                    sonandoDesde = (if (dev.moros.onix.playback.Dj.suena(state.mediaId)) "DJ ${dev.moros.onix.playback.Dj.NOMBRE}" else null)
+                        ?: dev.moros.onix.data.OrigenCola.actual?.takeIf { state.song?.id in it.ids }?.nombre ?: state.song?.let {
+                        when {
+                            dev.moros.onix.data.Radios.esRadio(it) -> "Radio"
+                            it.esRemota -> "Internet"
+                            else -> "Tu biblioteca"
+                        }
+                    },
+                    onCompartir = state.song?.takeIf { !dev.moros.onix.data.Radios.esRadio(it) }?.let { s -> { compartir(s) } },
+                    onAgregarAPlaylist = state.song?.takeIf { !dev.moros.onix.data.Radios.esRadio(it) }?.let { s -> { agregarAPlaylist = listOf(s) } },
+                    onComentarios = state.song?.takeIf { s ->
+                        !dev.moros.onix.data.Radios.esRadio(s) && Remotas.recomendacion(s)?.ytId?.let { Remotas.esSoundCloud(it) } != true
+                    }?.let { s -> { comentariosDe = s } },
+                    remota = state.song?.let { it.esRemota && !dev.moros.onix.data.Radios.esRadio(it) } == true,
+                    enVivo = state.song?.let { dev.moros.onix.data.Radios.esRadio(it) } == true,
+                    onDescargar = { descargarActual?.invoke() },
+                    avanceDescarga = state.song?.takeIf { it.esRemota }?.let { avancesPorCancion()[it.id] },
+                    // Ya se bajó (sigue sonando la de internet en la cola): ✓ en vez de ⬇, para no bajarla otra vez.
+                    descargada = state.song?.let { Remotas.recomendacion(it) }?.let { yaLaTienes(it) } == true,
+                    onDetenerDescarga = { state.song?.let { detenerCancion(it) } },
+                    onArtista = { state.song?.let { irAlArtistaDe(it) } },
+                    videoclip = videoActual ?: videoclip?.takeIf { enLinea && it.first == state.song?.id }?.second,
+                    enVideo = videoActual != null,
+                    onVideo = { ver ->
+                        val clip = videoclip?.takeIf { it.first == state.song?.id }?.second
+                        player.ponerVideo(if (ver) clip else null)
+                    },
+                    vistaVideo = { m -> VistaVideo(player, m) },
+                    esFavorita = ::esFavoritaDe,
+                    onAlternarFavorita = ::alternarFavoritaDe,
+                ) }
+            }
         }
 
         comentariosDe?.let { s -> ComentariosSheet(s, onDismiss = { comentariosDe = null }) }
@@ -2626,26 +2651,28 @@ fun OnixApp(
             )
         }
         if (showPerfil && bienvenidaVista == true) {
-            val escuchado = rememberEnFondo("perfil-escuchado", listOf(registroApp.size), null as Long?) {
-                registroApp.sumOf { it.escuchadoMs }
+            Tapable(sobrePerfil) {
+                val escuchado = rememberEnFondo("perfil-escuchado", listOf(registroApp.size), null as Long?) {
+                    registroApp.sumOf { it.escuchadoMs }
+                }
+                PerfilPantalla(
+                    perfil = perfil,
+                    cuantasPlaylists = playlists.size,
+                    cuantasCanciones = songs.orEmpty().count { !it.esRemota },
+                    escuchadoMs = escuchado,
+                    onNombre = { n -> scope.launch { perfilStore.setNombre(n) } },
+                    onFoto = { f -> scope.launch { perfilStore.setFoto(f) } },
+                    onDescripcion = { d -> scope.launch { perfilStore.setDescripcion(d) } },
+                    onCompartir = { partes -> exportar(partes, compartir = true) },
+                    onGuardar = { partes -> exportar(partes, compartir = false) },
+                    onImportar = { abrirArchivo.launch(arrayOf("*/*")) },
+                    onBack = { showPerfil = false },
+                    onEstadisticas = { estadisticasSobrePerfil = true; showEstadisticas = true },
+                    // El Grimorio se pinta debajo de Ajustes: si el Perfil se abrió desde ahí, Ajustes se cierra.
+                    onGrimorio = { showPerfil = false; showAjustes = false; grimorioAbierto = true },
+                    onTuAnio = anioDisponible?.let { k -> { showPerfil = false; abrirTuAnio(k) } },
+                )
             }
-            PerfilPantalla(
-                perfil = perfil,
-                cuantasPlaylists = playlists.size,
-                cuantasCanciones = songs.orEmpty().count { !it.esRemota },
-                escuchadoMs = escuchado,
-                onNombre = { n -> scope.launch { perfilStore.setNombre(n) } },
-                onFoto = { f -> scope.launch { perfilStore.setFoto(f) } },
-                onDescripcion = { d -> scope.launch { perfilStore.setDescripcion(d) } },
-                onCompartir = { partes -> exportar(partes, compartir = true) },
-                onGuardar = { partes -> exportar(partes, compartir = false) },
-                onImportar = { abrirArchivo.launch(arrayOf("*/*")) },
-                onBack = { showPerfil = false },
-                onEstadisticas = { estadisticasSobrePerfil = true; showEstadisticas = true },
-                // El Grimorio se pinta debajo de Ajustes: si el Perfil se abrió desde ahí, Ajustes se cierra.
-                onGrimorio = { showPerfil = false; showAjustes = false; grimorioAbierto = true },
-                onTuAnio = anioDisponible?.let { k -> { showPerfil = false; abrirTuAnio(k) } },
-            )
         }
         if (showEstadisticas && estadisticasSobrePerfil && bienvenidaVista == true) {
             pantallaEstadisticas(false)

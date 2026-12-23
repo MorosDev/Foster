@@ -80,7 +80,6 @@ import dev.moros.onix.data.Song
 import dev.moros.onix.data.haceUnAnio
 import dev.moros.onix.data.olvidadas
 import dev.moros.onix.data.rememberArtwork
-import dev.moros.onix.playback.LocalPosicion
 import dev.moros.onix.playback.PlayerState
 import dev.moros.onix.theme.ImFellEnglish
 import dev.moros.onix.ui.ArtThumb
@@ -501,20 +500,14 @@ private fun Paginas(
                 // En medio: el sello del Grimorio = reproducir la página que ves. Gira mientras esa página suena.
                 val vista = paginas.getOrNull(estado.currentPage)
                 val suenaEsta = vista != null && vista.fecha == fechaSonando && sonando
-                val giro = remember { androidx.compose.animation.core.Animatable(0f) }
-                LaunchedEffect(suenaEsta) {
-                    while (suenaEsta) {
-                        giro.animateTo(giro.value + 360f, tween(12000, easing = androidx.compose.animation.core.LinearEasing))
-                        giro.snapTo(giro.value % 360f)
-                    }
-                }
+                val giro = dev.moros.onix.ui.rememberGiro(suenaEsta, 12_000)
                 Box(
                     Modifier.size(56.dp).clip(CircleShape)
                         .border(1.dp, if (suenaEsta) ColoresGrimorio.vino else Color.Transparent, CircleShape)
                         .then(if (vista != null) Modifier.tocableHundido({ onReproducir(vista) }, 0.85f) else Modifier),
                     contentAlignment = Alignment.Center,
                 ) {
-                    SelloDelGrimorio(Modifier.size(44.dp).graphicsLayer { rotationZ = giro.value; alpha = if (vista != null) 1f else 0.4f })
+                    SelloDelGrimorio(Modifier.size(44.dp).graphicsLayer { rotationZ = giro.floatValue; alpha = if (vista != null) 1f else 0.4f })
                 }
                 BotonRedondo(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Página siguiente") {
                     alcance.launch { estado.animateScrollToPage((estado.currentPage + 1).coerceAtMost(total - 1)) }
