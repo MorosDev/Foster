@@ -66,4 +66,6 @@ workflow la usa como descripción del Release.
 - Cálculos pesados con `rememberEnFondo` (EnFondo.kt).
 - Algo que se mueve sin parar va con `cicloInfinito` (30 cuadros por segundo): a la velocidad de la pantalla, la app
   redibuja sin descanso mientras está abierta.
+- Al reproductor solo se le pregunta desde el hilo principal: leer `player.currentPosition` dentro de
+  `withContext(Dispatchers.IO)` cierra la app. `HiloDelReproductorTest` lo busca en el código.
 - Un `pathData` de un vector debe medir menos de 32 767 caracteres: con más, la app se cierra al abrir.

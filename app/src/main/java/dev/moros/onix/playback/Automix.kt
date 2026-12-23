@@ -851,19 +851,29 @@ internal class Automix(
             EstadoAutomix.mezclaDj.value, usarArmonia)
         c.informe = informe.copy(djActivo = c.djActivo, motivoRitmo = "El cruce llegó durante el análisis del final")
         cruce = c
-        c.analisis = scope.launch {
+        // Es un extra: si algo sale mal aquí, queda el cruce de siempre. Sin esto, la falla cerraba la app con la música sonando.
+        val siFalla = kotlinx.coroutines.CoroutineExceptionHandler { _, e ->
+            android.util.Log.w("Automix", "Falló el análisis", e)
+            c.informe = c.informe?.copy(motivoRitmo = "Falló el análisis · ${e.javaClass.simpleName}: ${e.message?.lineSequence()?.firstOrNull().orEmpty()}")
+        }
+        c.analisis = scope.launch(siFalla) {
             val conPlan = c.djActivo && EstadoAutomix.alinear.value
             val extender = c.djActivo && !remota && EstadoAutomix.alinear.value && duracion - player.currentPosition >= 30_000L
             // La letra se pide primero: el compás se mide alrededor de donde cantan. Si tarda, se escucha el audio y ya.
             val vozFinal = if (conPlan) kotlinx.coroutines.withTimeoutOrNull(8_000L) { voz(saliente, duracion) }?.hastaMs else null
             val vozInicio = if (conPlan) kotlinx.coroutines.withTimeoutOrNull(8_000L) { voz(entrante, 0L) }?.desdeMs else null
             if (cruce !== c || !c.vigente(player) || c.inicio != null) return@launch
-            var resultado = withContext(Dispatchers.IO) { medirFinal(uri, duracion, conPlan, c.analizarArmonia, vozFinal?.takeIf { it > player.currentPosition + 20_000L }) }
+            suspend fun oirFinal(): FinalAutomix {
+                // Por dónde va se pregunta antes de cambiar de hilo: el reproductor solo contesta en el principal.
+                val vozUtil = vozFinal?.takeIf { it > player.currentPosition + 20_000L }
+                return withContext(Dispatchers.IO) { medirFinal(uri, duracion, conPlan, c.analizarArmonia, vozUtil) }
+            }
+            var resultado = oirFinal()
             // Una canción de internet termina de bajarse cuando ya casi le toca acabar.
             while (resultado.fallo == AnalisisColaAutomix.SIN_GUARDAR && duracion - player.currentPosition > 30_000L) {
                 kotlinx.coroutines.delay(2_000L)
                 if (cruce !== c || !c.vigente(player) || c.inicio != null) return@launch
-                if (player.isPlaying) resultado = withContext(Dispatchers.IO) { medirFinal(uri, duracion, conPlan, c.analizarArmonia, vozFinal?.takeIf { it > player.currentPosition + 20_000L }) }
+                if (player.isPlaying) resultado = oirFinal()
             }
             if (cruce !== c || !c.vigente(player) || c.inicio != null) return@launch
             val pulsoSalida = resultado.ritmo?.pulso
