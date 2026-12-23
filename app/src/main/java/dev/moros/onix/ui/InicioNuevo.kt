@@ -81,6 +81,8 @@ import dev.moros.onix.data.olvidadas
 import dev.moros.onix.data.rememberImagenRemota
 import dev.moros.onix.data.topArtistas
 import dev.moros.onix.playback.PlayerState
+import dev.moros.onix.theme.Diseno
+import dev.moros.onix.theme.DisenoElegido
 import dev.moros.onix.theme.Onix
 import dev.moros.onix.theme.inicio
 import kotlinx.coroutines.launch
@@ -179,6 +181,11 @@ internal fun InicioOnix(
     onAbrirBiblioteca: (Filtro) -> Unit = {},
     /** La página del artista (la de internet o, sin conexión, la tuya), como desde la Biblioteca. */
     onAbrirArtista: (String) -> Unit = {},
+    /** Pausa o sigue lo que suena. */
+    onAlternar: () -> Unit = {},
+    /** Sigue una lista a medias desde la canción de ese índice. */
+    onSeguirLista: (Continuar, Int) -> Unit = { _, _ -> },
+    onBuscar: () -> Unit = {},
 ) {
     MedirCuadros("Inicio")
     val o = Onix.current
@@ -187,6 +194,9 @@ internal fun InicioOnix(
     val alcance = rememberCoroutineScope()
     val enLinea = dev.moros.onix.data.rememberHayInternet()
     val soloLocal = Conexion.soloLocal
+    val enDisco = DisenoElegido.diseno == Diseno.DISCO
+    // Volver a tocar la que suena la pausa: mandarla otra vez a la cola la empezaba desde el principio.
+    val tocar: (List<Song>, Int) -> Unit = { l, i -> if (player.song != null && player.song.id == l.getOrNull(i)?.id) onAlternar() else onPlay(l, i) }
 
     var registro by remember { mutableStateOf(PlayLog.enMemoria) }
     LaunchedEffect(Unit) { if (registro == null) registro = PlayLog(context).all() }
@@ -261,10 +271,13 @@ internal fun InicioOnix(
     val ultimaFavorita = dev.moros.onix.data.RecientesBib.ultimaFavorita
     val descargadas = dev.moros.onix.data.DescargasOnix.ids
     val fijadas = FijadasPl.ids
+    val cancionesDe = { pl: Playlist ->
+        (pl.canciones.mapNotNull { porId[it] } + if (pl.carpeta != null) biblioteca.filter { it.carpeta == pl.carpeta } else emptyList()).distinctBy { it.id }
+    }
     val accesos = rememberEnFondo("inicio-accesos", listOf(tuyo, top, mixes, playlists, favoritos, favoritasRemotas, porId, ultimaFavorita, descargadas, fijadas), emptyList<Acceso>()) {
         val favs = biblioteca.filter { it.id in favoritos } + favoritasRemotas
         val pls = playlists.filter { it.canciones.isNotEmpty() || it.carpeta != null }
-            .map { pl -> pl to (pl.canciones.mapNotNull { porId[it] } + if (pl.carpeta != null) biblioteca.filter { it.carpeta == pl.carpeta } else emptyList()).distinctBy { it.id } }
+            .map { pl -> pl to cancionesDe(pl) }
             .filter { it.second.isNotEmpty() }
             .map { it to usoDe(it.second.map { s -> s.id }, tuyo.peso) }
             .sortedWith(compareByDescending<Pair<Pair<Playlist, List<Song>>, Double>> { it.first.first.id in fijadas }.thenByDescending { it.second })
@@ -276,6 +289,11 @@ internal fun InicioOnix(
             mixes = mixes, playlists = pls, artistas = tuyo.artistas, albumes = tuyo.albumes,
             canciones = top.filterNot { it.esRemota }.sortedByDescending { tuyo.peso[it.id] ?: 0.0 },
         )
+    }
+    val aMedias = rememberEnFondo("inicio-a-medias", listOf(enDisco, registro, playlists, porId, biblioteca), emptyList<Continuar>()) {
+        val r = registro
+        if (!enDisco || r == null) emptyList()
+        else aMediasDe(sigueDondeTeQuedaste(playlists, cancionesDe, agrupar(biblioteca, false).filter { it.canciones.size >= 2 }, emptySet(), r, maximo = 40), r)
     }
     val abrirAcceso: (Acceso) -> Unit = { a ->
         when (a) {
@@ -335,7 +353,21 @@ internal fun InicioOnix(
                 // siempre es el primero; los de hoy se suman al llegar. Poner otra cosa mientras tanto hacía que el Inicio
                 // cambiara de cara cada vez que se abría la app.
                 item(key = "hoy") {
-                    TocadiscosInicio(hoy, player, perfil, onPlay, onRecomendacionMenu, onOpenPerfil, onAbrirGrimorio)
+                    if (enDisco) FundasParaTi(hoy, player, perfil, tocar, onRecomendacionMenu, onBuscar, onAbrirGrimorio)
+                    else TocadiscosInicio(hoy, player, perfil, tocar, onRecomendacionMenu, onOpenPerfil, onAbrirGrimorio)
+                }
+
+                if (enDisco) {
+                    if (listo && mixes.isNotEmpty()) itemSuave(key = "mixes-45") { EntraAlVer("mixes", vistas) {
+                        TituloInicio("Tus mixes en 45")
+                        MixesEn45(mixes, player, onOpenMix)
+                    } }
+                    if (aMedias.isNotEmpty()) itemSuave(key = "a-medias") { EntraAlVer("a-medias", vistas) {
+                        TituloInicio("A medias")
+                        aMedias.forEach { c ->
+                            FilaAMedias(c, player, onSeguir = { i -> onSeguirLista(c, i) }, onMantener = { c.playlist?.let { onOpenPlaylist(it.id) } })
+                        }
+                    } }
                 }
 
                 // Accesos rápidos: píldoras en páginas que se deslizan.
@@ -351,7 +383,7 @@ internal fun InicioOnix(
                 }
 
                 // Tus mixes, en carta.
-                if (listo && mixes.isNotEmpty()) itemSuave(key = "mixes") { EntraAlVer("mixes", vistas) {
+                if (!enDisco && listo && mixes.isNotEmpty()) itemSuave(key = "mixes") { EntraAlVer("mixes", vistas) {
                     TituloInicio("Tus mixes", "Los arma Foster con lo que escuchas")
                     LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         items(mixes, key = { it.id }) { m -> TarjetaMixCarta(m, onClick = { onOpenMix(m) }) }
@@ -379,7 +411,7 @@ internal fun InicioOnix(
                     itemSuave(key = "porque") { EntraAlVer("porque", vistas) {
                         CabezaPorqueEscuchas(artista, tuyo.artistas.firstOrNull { it.first == artista }?.second?.firstOrNull())
                         LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            itemsIndexed(canciones, key = { _, s -> "pq-" + s.id }) { i, s -> TarjetaCancion(s, onClick = { onPlay(canciones, i) }, onMantener = { onSongMenu(s) }) }
+                            itemsIndexed(canciones, key = { _, s -> "pq-" + s.id }) { i, s -> TarjetaCancion(s, player, onClick = { tocar(canciones, i) }, onMantener = { onSongMenu(s) }) }
                         }
                     } }
                 }
@@ -398,7 +430,7 @@ internal fun InicioOnix(
                     val canciones = tuyo.nuevo.map { it.first }
                     LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         itemsIndexed(tuyo.nuevo, key = { _, n -> "nv-" + n.first.id }) { i, (s, v) ->
-                            TarjetaCancion(s, "$v veces", onClick = { onPlay(canciones, i) }, onMantener = { onSongMenu(s) })
+                            TarjetaCancion(s, player, v, onClick = { tocar(canciones, i) }, onMantener = { onSongMenu(s) })
                         }
                     }
                 } }
@@ -595,6 +627,11 @@ private fun TarjetaEstreno(es: Estrenos.Estreno, onClick: () -> Unit) {
     val e = Onix.inicio
     val forma = RoundedCornerShape(16.dp)
     val portada = rememberImagenRemota(es.lista.portada, grande = true)
+    if (DisenoElegido.diseno == Diseno.DISCO) {
+        FundaChica(portada, es.lista.titulo, listOfNotNull(es.artista, es.lista.anio?.toString()).joinToString(" · "), "NUEVO" to null,
+            sonando = false, puesta = false, onClick = onClick, onMantener = {})
+        return
+    }
     Box(Modifier.size(280.dp, 160.dp).clip(forma).background(e.tarjeta).tocableHundido(onClick, 0.97f)) {
         // El desenfoque solo existe en Android 12+; antes queda la portada oscurecida, que también funciona de fondo.
         ImagenSuave(portada, Modifier.fillMaxSize().graphicsLayer { scaleX = 1.2f; scaleY = 1.2f }.blur(20.dp))

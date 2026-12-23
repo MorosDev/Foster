@@ -3,6 +3,13 @@
 Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>` se publica sola como descripción de su
 Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
 
+## 4.37 — 23 dic 2026
+- **Disco ya tiene su Inicio.** «Para ti, hoy» son fundas de disco: al pasar de una a otra, el vinilo sale siguiendo tu dedo, y gira el que está sonando. El Grimorio va primero, con su funda lacrada.
+- **Tus mixes en 45:** cada mix es un disco chico con su nombre impreso alrededor.
+- **A medias:** las listas que dejaste sin terminar, con «Vas en la 6 de 8». Tócala y sigue desde ahí; déjala presionada para abrirla.
+- Con Disco, el Inicio trae una lupa que abre el buscador; al cerrarlo regresas a donde estabas.
+- Arreglado, con cualquier diseño: el botón de pausa de «Para ti, hoy» empezaba la canción de nuevo en vez de pausarla.
+
 ## 4.36 — 23 dic 2026
 - **Disco ya tiene su barra:** las tres pestañas van en una píldora y, a un lado, el disco de lo que suena con su avance alrededor. Tócalo para abrir el reproductor; déjalo presionado para pausar o seguir.
 - **El disco se despega.** Arrástralo y se queda pegado en la orilla que quieras, y la píldora se ensancha. Para regresarlo, tráelo a su hueco. Se acuerda de dónde lo dejaste.

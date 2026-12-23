@@ -480,6 +480,7 @@ fun OnixApp(
     fun irA(t: Pestana) {
         // Cambiar de pestaña olvida de dónde venías: si no, un atrás de mucho después te mandaba al Inicio.
         PedidoBiblioteca.volverAlInicio = false
+        PedidoExplorar.volverAlInicio = false
         // La página de artista no se guarda por pestaña: se cierra al cambiar.
         pilaArtistas = emptyList()
         if (t == pestana) {
@@ -1505,6 +1506,17 @@ fun OnixApp(
                                     val canal = dev.moros.onix.data.ArtistasSeguidos.lista
                                         .firstOrNull { dev.moros.onix.data.normalTexto(it.nombre) == dev.moros.onix.data.normalTexto(n) }?.canal.orEmpty()
                                     abrirArtistaYt(dev.moros.onix.data.InnerTube.ArtistaYt(n, if (enLinea) canal else ARTISTA_LOCAL, null))
+                                },
+                                onAlternar = player::togglePlay,
+                                onSeguirLista = { c, i ->
+                                    val clave = c.playlist?.let { "pl:${it.id}" }
+                                    if (clave != null && suenaDe(clave)) player.togglePlay()
+                                    else reproducir(c.canciones, i, origen = clave, nombreDesde = c.nombre)
+                                },
+                                onBuscar = {
+                                    PedidoExplorar.buscar = true
+                                    irA(Pestana.EXPLORAR)
+                                    PedidoExplorar.volverAlInicio = true
                                 },
                             ) }
                             Pestana.EXPLORAR -> dev.moros.onix.theme.ConLetraElegida { DescubrirScreen(

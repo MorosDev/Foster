@@ -48,6 +48,9 @@ import dev.moros.onix.data.Playlist
 import dev.moros.onix.data.Song
 import dev.moros.onix.data.artistaPrincipal
 import dev.moros.onix.data.rememberImagenRemota
+import dev.moros.onix.playback.PlayerState
+import dev.moros.onix.theme.Diseno
+import dev.moros.onix.theme.DisenoElegido
 import dev.moros.onix.theme.Onix
 import dev.moros.onix.theme.inicio
 import java.util.Calendar
@@ -324,18 +327,24 @@ internal fun TarjetaMixCarta(m: Mix, onClick: () -> Unit) {
     }
 }
 
-/** Tarjeta cuadrada de 144 con título y artista; [marcador] va en una pastilla arriba a la izquierda ("9 veces"). */
+/** Tarjeta cuadrada de 144 con título y artista; las [veces] que la pusiste van en una pastilla arriba a la izquierda. */
 @Composable
-internal fun TarjetaCancion(s: Song, marcador: String? = null, onClick: () -> Unit, onMantener: () -> Unit) {
+internal fun TarjetaCancion(s: Song, player: PlayerState, veces: Int? = null, onClick: () -> Unit, onMantener: () -> Unit) {
+    if (DisenoElegido.diseno == Diseno.DISCO) {
+        val esta = player.song?.id == s.id
+        FundaChica(dev.moros.onix.data.rememberArtwork(s.uri, 160.dp), s.title, s.artist, veces?.let { "$it" to "veces" },
+            sonando = esta && player.isPlaying, puesta = esta, onClick = onClick, onMantener = onMantener)
+        return
+    }
     val o = Onix.current
     val e = Onix.inicio
     Column(Modifier.width(144.dp).toqueSinOnda(onClick, onMantener)) {
         Box(Modifier.size(144.dp).clip(RoundedCornerShape(8.dp)).background(e.tarjeta)) {
             PortadaPlana(s, 160.dp, Modifier.fillMaxSize())
-            if (marcador != null) {
+            if (veces != null) {
                 Box(Modifier.padding(8.dp).height(24.dp).clip(RoundedCornerShape(12.dp)).background(Color.Black.copy(alpha = 0.6f))
                     .padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
-                    OnixText(marcador, size = o.text(11), color = Color.White, weight = FontWeight.Bold, numerosFijos = false)
+                    OnixText("$veces veces", size = o.text(11), color = Color.White, weight = FontWeight.Bold, numerosFijos = false)
                 }
             }
         }

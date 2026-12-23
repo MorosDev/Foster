@@ -100,7 +100,8 @@ internal fun TocadiscosInicio(
     hoy: List<Descubrimiento>,
     player: PlayerState,
     perfil: Perfil,
-    onPlay: (List<Song>, Int) -> Unit,
+    /** Tocar una: suena o, si ya es la que suena, pausa o sigue. */
+    onTocar: (List<Song>, Int) -> Unit,
     onMenu: (Recomendacion) -> Unit,
     onOpenPerfil: () -> Unit,
     /** Con Grimorio, su disco va PRIMERO. */
@@ -142,10 +143,10 @@ internal fun TocadiscosInicio(
                         estado, p, portada, lacre = false,
                         etiqueta = "Para ti · ${i + 1} de ${hoy.size}", colorEtiqueta = Onix.inicio.sobreFotoTenue,
                         titulo = d.rec.titulo, subtitulo = d.rec.artista,
-                        onTocar = { onPlay(canciones, i) }, onMantener = { onMenu(d.rec) },
+                        onTocar = { onTocar(canciones, i) }, onMantener = { onMenu(d.rec) },
                     ) {
                         Box(
-                            Modifier.size(48.dp).clip(CircleShape).background(Onix.inicio.sobreFoto).tocableHundido({ onPlay(canciones, i) }, 0.9f),
+                            Modifier.size(48.dp).clip(CircleShape).background(Onix.inicio.sobreFoto).tocableHundido({ onTocar(canciones, i) }, 0.9f),
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(if (esta && player.isPlaying) IconosRepro.pausa else IconosRepro.play, if (esta && player.isPlaying) "Pausar" else "Escuchar",
@@ -179,6 +180,31 @@ private fun rememberHoraDelDia(): Long {
     return hora
 }
 
+/** El renglón de arriba: el logo, tu foto y, si el diseño la lleva, la lupa. */
+@Composable
+internal fun FirmaInicio(perfil: Perfil, onBuscar: (() -> Unit)?, margen: Dp = 16.dp) {
+    val e = Onix.inicio
+    Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = margen), verticalAlignment = Alignment.CenterVertically) {
+        Image(
+            painterResource(R.drawable.firma_foster),
+            contentDescription = "Foster",
+            colorFilter = if (e.oscuro) null else ColorFilter.tint(e.texto),
+            // El arranque sube su logo justo aquí: se le dice dónde quedó (y que ya no está al salir).
+            modifier = Modifier.height(32.dp).onGloballyPositioned {
+                Arranque.destino = it.boundsInWindow()
+                Arranque.colorDestino = if (e.oscuro) null else e.texto
+            }.graphicsLayer { alpha = if (Arranque.enCurso) 0f else 1f },
+        )
+        DisposableEffect(Unit) { onDispose { Arranque.destino = null } }
+        Spacer(Modifier.weight(1f))
+        if (onBuscar != null) {
+            ControlSlot(onClick = onBuscar) { Icon(IconosAjustes.lupa, "Buscar", tint = e.texto) }
+            Spacer(Modifier.width(8.dp))
+        }
+        FotoConMenu(perfil, 40.dp)
+    }
+}
+
 /**
  * El logo a la izquierda y tu foto a la derecha; debajo el saludo según la hora y la fecha. Va también cuando aún no
  * hay "Para ti, hoy".
@@ -200,21 +226,7 @@ internal fun CabezaInicio(perfil: Perfil, onOpenPerfil: () -> Unit) {
     }
     val nombre = perfil.nombre.trim().substringBefore(' ')
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-        Row(Modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
-            Image(
-                painterResource(R.drawable.firma_foster),
-                contentDescription = "Foster",
-                colorFilter = if (e.oscuro) null else ColorFilter.tint(e.texto),
-                // El arranque sube su logo justo aquí: se le dice dónde quedó (y que ya no está al salir).
-                modifier = Modifier.height(32.dp).onGloballyPositioned {
-                    Arranque.destino = it.boundsInWindow()
-                    Arranque.colorDestino = if (e.oscuro) null else e.texto
-                }.graphicsLayer { alpha = if (Arranque.enCurso) 0f else 1f },
-            )
-            DisposableEffect(Unit) { onDispose { Arranque.destino = null } }
-            Spacer(Modifier.weight(1f))
-            FotoConMenu(perfil, 40.dp)
-        }
+        FirmaInicio(perfil, onBuscar = null, margen = 0.dp)
         Spacer(Modifier.height(8.dp))
         OnixText(if (nombre.isEmpty()) saludo else "$saludo,\n$nombre", size = o.text(28), color = e.texto, weight = FontWeight.Bold,
             letterSpacing = (-0.5).sp, maxLines = 2, align = TextAlign.Start, numerosFijos = false, modifier = Modifier.fillMaxWidth())

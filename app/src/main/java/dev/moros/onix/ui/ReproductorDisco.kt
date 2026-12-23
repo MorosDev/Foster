@@ -53,7 +53,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -374,22 +373,12 @@ private fun Acetato(m: MedidasDisco) {
         Modifier.fillMaxSize().drawWithCache {
             val c = Offset(m.centro.x.dp.toPx(), m.centro.y.dp.toPx())
             val r = m.radio.dp.toPx()
-            // Un solo degradado que se repite: dibujar cada surco por separado costaba decenas de círculos por cuadro.
-            val surcos = Brush.radialGradient(
-                0f to TintasDisco.surco, 0.5f to TintasDisco.surco, 0.72f to TintasDisco.cresta, 0.92f to TintasDisco.cresta, 1f to TintasDisco.surco,
-                center = c, radius = r * 0.022f, tileMode = TileMode.Repeated,
-            )
-            fun b(alfa: Float) = TintasDisco.brillo.copy(alpha = alfa)
-            val luz = Brush.sweepGradient(
-                0f to b(0f), 0.337f to b(0f), 0.427f to b(0.17f), 0.507f to b(0f), 0.867f to b(0f), 0.927f to b(0.22f), 0.997f to b(0f), 1f to b(0f), center = c,
-            )
+            val dibujo = acetato(c, r, grande = true)
             val sombra = Brush.radialGradient(0.92f to TintasDisco.sombra.copy(alpha = 0.5f), 1f to Color.Transparent, center = c + Offset(0f, 8.dp.toPx()), radius = r + 24.dp.toPx())
             val base = Offset(m.pivote.x.dp.toPx(), m.pivote.y.dp.toPx())
             onDrawBehind {
                 drawCircle(sombra, r + 24.dp.toPx(), c + Offset(0f, 8.dp.toPx()))
-                drawCircle(surcos, r, c)
-                for (raya in listOf(0.467f, 0.617f, 0.777f)) drawCircle(TintasDisco.separador, r * raya, c, style = Stroke(r * 0.008f))
-                drawCircle(luz, r, c)
+                dibujo()
                 drawCircle(TintasDisco.orilla, r - 0.5.dp.toPx(), c, style = Stroke(1.dp.toPx()))
                 drawCircle(TintasDisco.sombra.copy(alpha = 0.4f), 34.dp.toPx() * m.escala, base + Offset(0f, 4.dp.toPx()))
                 drawCircle(TintasDisco.baseBrazo, 32.dp.toPx() * m.escala, base)

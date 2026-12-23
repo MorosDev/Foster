@@ -41,7 +41,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -49,7 +48,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -68,7 +66,6 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import dev.moros.onix.grimorio.ColoresGrimorio
@@ -79,7 +76,6 @@ import dev.moros.onix.theme.DJ
 import dev.moros.onix.theme.DiscoSuelto
 import dev.moros.onix.theme.DisenoElegido
 import dev.moros.onix.theme.Onix
-import dev.moros.onix.theme.TintasDisco
 import dev.moros.onix.theme.colorDe
 import dev.moros.onix.theme.inicio
 import kotlinx.coroutines.launch
@@ -331,32 +327,3 @@ private fun DiscoConAvance(state: PlayerState, velada: Boolean, sonando: Boolean
         }
     }
 }
-
-/** Un vinilo de cualquier tamaño chico: el acetato no se mueve y solo gira su [etiqueta] (recibe cuánto mide). */
-@Composable
-internal fun ViniloChico(lado: Dp, giro: () -> Float, modifier: Modifier = Modifier, hoyo: () -> Float = { 1f }, etiqueta: @Composable (Dp) -> Unit) {
-    Box(
-        modifier.size(lado).drawWithCache {
-            val r = size.minDimension / 2
-            val surcos = Brush.radialGradient(
-                0f to TintasDisco.surco, 0.5f to TintasDisco.surco, 0.8f to TintasDisco.cresta, 1f to TintasDisco.surco,
-                center = center(), radius = (r * 0.07f).coerceAtLeast(2.dp.toPx()), tileMode = TileMode.Repeated,
-            )
-            fun b(alfa: Float) = TintasDisco.brillo.copy(alpha = alfa)
-            val luz = Brush.sweepGradient(
-                0f to b(0f), 0.337f to b(0f), 0.427f to b(0.17f), 0.507f to b(0f), 0.867f to b(0f), 0.927f to b(0.22f), 0.997f to b(0f), 1f to b(0f), center = center(),
-            )
-            onDrawBehind {
-                drawCircle(surcos, r)
-                drawCircle(luz, r)
-            }
-        },
-        contentAlignment = Alignment.Center,
-    ) {
-        val centro = lado * 0.56f
-        Box(Modifier.size(centro).graphicsLayer { rotationZ = giro(); shape = CircleShape; clip = true }, contentAlignment = Alignment.Center) { etiqueta(centro) }
-        Box(Modifier.size((lado * 0.07f).coerceAtLeast(4.dp)).graphicsLayer { alpha = hoyo() }.clip(CircleShape).background(TintasDisco.surco))
-    }
-}
-
-private fun androidx.compose.ui.draw.CacheDrawScope.center() = Offset(size.width / 2, size.height / 2)

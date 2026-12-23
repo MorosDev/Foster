@@ -64,8 +64,10 @@ internal data class Continuar(
     val artista: String,
 ) {
     /** "Ibas en la N de M" solo si quedó a medias (ni en la primera ni en la última). */
-    val aMedias: Boolean get() = desde in 1 until canciones.lastIndex
+    val aMedias: Boolean get() = vaAMedias(desde, canciones.size)
 }
+
+internal fun vaAMedias(desde: Int, cuantas: Int) = desde in 1 until cuantas - 1
 
 /**
  * Las playlists fijadas primero y luego las playlists y álbumes que oíste más recientemente, con la canción

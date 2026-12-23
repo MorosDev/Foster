@@ -28,6 +28,15 @@ object TintasDisco {
     /** Encima del acetato siempre va claro. */
     val sobreDisco = Color(0xFFFFFFFF)
     val sobreDiscoTenue = Color(0xFFD9D4CD)
+    val raya45 = Color(0xFF2A272E)
+    /** Los papeles de los discos de 45, cada uno con la tinta que se lee encima. */
+    val papeles45 = listOf(
+        Color(0xFFD93A2B) to Color.White, Color(0xFFEFE3C8) to Color(0xFF241A14), Color(0xFF1F7A6B) to Color.White,
+        Color(0xFFE9B32C) to Color(0xFF241A14), Color(0xFF22357F) to Color.White, Color(0xFFA3142C) to Color.White,
+    )
+    /** La calcomanía de una funda ("NUEVO"). */
+    val calcomania = Color(0xFFE9B32C)
+    val tintaCalcomania = Color(0xFF241A14)
 }
 
 private val NOCHE = Color(0xFF0D0B0E)

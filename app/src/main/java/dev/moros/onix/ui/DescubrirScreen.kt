@@ -126,6 +126,12 @@ private data class LocalesExplorar(
     val hace: List<Song> = emptyList(),
 )
 
+/** Abrir Explorar ya en su buscador, desde la lupa del Inicio. Con [volverAlInicio], cerrarlo regresa de donde vino. */
+internal object PedidoExplorar {
+    var buscar by mutableStateOf(false)
+    var volverAlInicio = false
+}
+
 /**
  * Descubrir: lo tuyo que Foster nota (cápsulas, tus horas, olvidadas, hace un año) y lo nuevo
  * de internet (radio de YouTube Music de tus canciones más escuchadas; Deezer de respaldo y para el
@@ -238,7 +244,10 @@ fun DescubrirScreen(
     var consulta by rememberSaveable { mutableStateOf("") }
     var buscada by rememberSaveable { mutableStateOf<String?>(null) }
     // El buscador abierto (Explorar nuevo): arriba el campo; sin nada escrito, las formas de buscar y las recientes.
-    var buscando by rememberSaveable { mutableStateOf(false) }
+    var buscando by rememberSaveable { mutableStateOf(enPestanas && PedidoExplorar.buscar) }
+    LaunchedEffect(PedidoExplorar.buscar) {
+        if (enPestanas && PedidoExplorar.buscar) { PedidoExplorar.buscar = false; buscando = true }
+    }
     var recientes by remember { mutableStateOf(RecientesExplorar.leer(context)) }
     var filtro by rememberSaveable { mutableStateOf<GrupoBusqueda?>(null) }
     var ajustando by rememberSaveable { mutableStateOf(false) }
@@ -257,7 +266,13 @@ fun DescubrirScreen(
         if (opciones.historial) RecientesExplorar.anotar(context, t)
         recientes = RecientesExplorar.leer(context)
     }
-    BackHandler(enabled = buscando && buscada == null) { buscando = false; consulta = "" }
+    fun cerrarBuscador() {
+        buscada = null
+        buscando = false
+        consulta = ""
+        if (PedidoExplorar.volverAlInicio) { PedidoExplorar.volverAlInicio = false; onBack() }
+    }
+    BackHandler(enabled = buscando && buscada == null) { cerrarBuscador() }
     var filas by remember { mutableStateOf(Recomendaciones.enMemoria) }
     val radiosDisponibles = filas.orEmpty()
     val momentos = remember(dev.moros.onix.data.Nucleos.version, radiosDisponibles) {
@@ -726,7 +741,7 @@ fun DescubrirScreen(
                                 fantasma = if (opciones.historial && consulta.trim() != buscada) restoFantasma(consulta, recientes) else null,
                                 onBuscar = { buscar(consulta) },
                                 onLimpiar = { consulta = ""; buscada = null },
-                                onAtras = { buscada = null; buscando = false; consulta = "" },
+                                onAtras = ::cerrarBuscador,
                                 onDictar = ::dictarVoz,
                                 onPersonalizar = { ajustando = true },
                                 enfocar = buscada == null,
