@@ -104,9 +104,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 
-/** El rojo de "al aire" y de la aguja del dial: el mismo del corazón. */
-private val ROJO_AIRE = Color(0xFFF0213F)
-
 /**
  * Un mix por dentro: pantalla propia (no la de playlist), porque un mix no se edita ni se ordena a mano; lo arma
  * Foster y cambia. Arriba va el estilo que elegiste en Ajustes → Apariencia; debajo, lo mismo en todos: acciones,
@@ -560,7 +557,7 @@ private fun CartasPorLugar(
                         }
                         .size(lado)
                         .border(if (s.id == actualId) 2.dp else if (encimadas) 3.dp else 0.dp,
-                            if (s.id == actualId) Color.White else borde, forma),
+                            if (s.id == actualId) Onix.inicio.texto else borde, forma),
                 )
             }
         }
@@ -698,18 +695,20 @@ private fun Dial(indice: Int) {
             val alto = when { k % 10 == 0 -> 32.dp; k % 5 == 0 -> 20.dp; else -> 12.dp }.toPx()
             drawLine(e.texto.copy(alpha = .35f * (orilla * 1.6f).coerceAtMost(1f)), Offset(x, size.height - 8.dp.toPx() - alto), Offset(x, size.height - 8.dp.toPx()), 1.dp.toPx())
         }
-        drawLine(ROJO_AIRE, Offset(centro, 4.dp.toPx()), Offset(centro, size.height - 4.dp.toPx()), 2.dp.toPx())
+        drawLine(e.corazon, Offset(centro, 4.dp.toPx()), Offset(centro, size.height - 4.dp.toPx()), 2.dp.toPx())
     }
 }
 
 @Composable
 private fun EnElAire(tocando: Boolean) {
     val o = Onix.current
+    // El rojo de «al aire» y de la aguja del dial es el mismo del corazón.
+    val e = Onix.inicio
     val parpadeo by cicloInfinito(1f, .25f, infiniteRepeatable(tween(800, easing = FastOutSlowInEasing), RepeatMode.Reverse), "luz")
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(8.dp).graphicsLayer { alpha = if (tocando) parpadeo else .5f }.clip(CircleShape).background(ROJO_AIRE))
+        Box(Modifier.size(8.dp).graphicsLayer { alpha = if (tocando) parpadeo else .5f }.clip(CircleShape).background(e.corazon))
         Spacer(Modifier.width(6.dp))
-        OnixText(if (tocando) "AL AIRE" else "LISTA PARA SONAR", size = o.text(11), color = ROJO_AIRE, weight = FontWeight.ExtraBold, letterSpacing = 1.2.sp)
+        OnixText(if (tocando) "AL AIRE" else "LISTA PARA SONAR", size = o.text(11), color = e.corazon, weight = FontWeight.ExtraBold, letterSpacing = 1.2.sp)
     }
 }
 
@@ -795,7 +794,7 @@ private fun FilaDesfile(canciones: List<IndexedValue<Song>>, actualId: Long?, co
             (base + base).forEach { (i, s) ->
                 Box(
                     Modifier.size(lado).clip(forma).clickableSinOnda { onTocar(i) }
-                        .then(if (s.id == actualId) Modifier.border(2.dp, Color.White, forma) else Modifier),
+                        .then(if (s.id == actualId) Modifier.border(2.dp, Onix.inicio.texto, forma) else Modifier),
                 ) { PortadaPlana(s, lado, Modifier.fillMaxSize()) }
             }
         }
@@ -898,7 +897,7 @@ internal fun MiniEstiloMix(estilo: EstiloMix, modifier: Modifier) {
                     val x = w * .1f + k * w * .052f
                     drawLine(gris, Offset(x, h * .1f), Offset(x, h * (if (k % 5 == 0) .2f else .15f)), 1f)
                 }
-                drawLine(ROJO_AIRE, Offset(w / 2, h * .06f), Offset(w / 2, h * .22f), 2f)
+                drawLine(e.corazon, Offset(w / 2, h * .06f), Offset(w / 2, h * .22f), 2f)
                 drawCircle(claro, w * .2f, Offset(w / 2, h * .5f))
                 drawCircle(gris, w * .26f, Offset(w / 2, h * .5f), style = androidx.compose.ui.graphics.drawscope.Stroke(1.5f))
                 drawRoundRect(e.texto, Offset(w * .3f, h * .82f), androidx.compose.ui.geometry.Size(w * .4f, h * .06f))

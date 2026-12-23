@@ -1,5 +1,6 @@
 package dev.moros.onix.ui
 
+import dev.moros.onix.theme.tarjeta
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -66,7 +67,7 @@ fun MenuSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = e.fondo,
+        containerColor = e.hoja,
         scrimColor = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.6f),
         shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
         dragHandle = {
@@ -102,7 +103,7 @@ fun MenuSheet(
                 onOpcionesCancion?.let { abrir ->
                     Spacer(Modifier.height(8.dp))
                     Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(16.dp)).background(e.tarjeta)
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp).tarjeta(RoundedCornerShape(16.dp), e.grupoHoja)
                             .clickableSinOnda(abrir).padding(16.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -126,7 +127,7 @@ private fun CuadroMenu(icono: androidx.compose.ui.graphics.vector.ImageVector, n
     val e = Onix.inicio
     val o = Onix.current
     Column(
-        modifier.height(96.dp).clip(RoundedCornerShape(16.dp)).background(e.tarjeta).clickableSinOnda(onClick).padding(horizontal = 8.dp),
+        modifier.height(96.dp).tarjeta(RoundedCornerShape(16.dp), e.grupoHoja).clickableSinOnda(onClick).padding(horizontal = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {

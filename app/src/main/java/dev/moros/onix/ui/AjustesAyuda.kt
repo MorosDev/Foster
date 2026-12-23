@@ -1,5 +1,6 @@
 package dev.moros.onix.ui
 
+import dev.moros.onix.theme.tarjeta
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.animateFloat
@@ -310,10 +311,10 @@ internal fun ColumnScope.Diagnostico() {
     // Resumen
     val bien = d.bloqueo == null && d.escucharPor != null
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 8.dp).clip(RoundedCornerShape(16.dp)).background(e.tarjeta).padding(16.dp),
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 8.dp).tarjeta(RoundedCornerShape(16.dp)).padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val color = if (bien) VERDE else AVISOS.ambar
+        val color = if (bien) Onix.inicio.bien else AVISOS.ambar
         Box(Modifier.size(40.dp).clip(CircleShape).background(color.copy(alpha = .18f)), contentAlignment = Alignment.Center) {
             Icon(if (bien) IconosAjustes.ok else IconosAjustes.cierre, null, tint = color, modifier = Modifier.size(22.dp))
         }
@@ -444,10 +445,10 @@ private fun Plegable(k: String, nombre: String, texto: String, abiertos: Set<Str
 private fun EstadoChip(estado: EstadoCamino) {
     val e = Onix.inicio
     val color = when (estado) {
-        EstadoCamino.BIEN -> VERDE
+        EstadoCamino.BIEN -> Onix.inicio.bien
         EstadoCamino.FALLO -> AVISOS.ambar
         EstadoCamino.DESCANSA -> AVISOS.rojo
-        EstadoCamino.SIN_USAR -> TENUE_2
+        EstadoCamino.SIN_USAR -> Onix.inicio.apagado
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(8.dp).clip(CircleShape).background(color))
@@ -468,7 +469,7 @@ private fun Dato(nombre: String, valor: String) {
 @Composable
 private fun Cifra(numero: String, etiqueta: String, modifier: Modifier, alto: Boolean = false) {
     val e = Onix.inicio
-    Column(modifier.clip(RoundedCornerShape(16.dp)).background(e.tarjeta).padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(modifier.tarjeta(RoundedCornerShape(16.dp)).padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         OnixText(numero, size = Onix.current.text(22), color = if (alto) AVISOS.ambar else e.texto, weight = FontWeight.ExtraBold)
         OnixText(etiqueta, size = Onix.current.text(11), color = e.tenue)
     }

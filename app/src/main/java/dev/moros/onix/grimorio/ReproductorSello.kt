@@ -164,6 +164,7 @@ fun ReproductorSello(
     onDescargar: () -> Unit,
     onCancion: (Song) -> Unit,
 ) {
+    dev.moros.onix.theme.IconosDelSistemaClaros()
     MedirCuadros("Grimorio")
     var verLetra by remember { mutableStateOf(false) }
     var verCola by remember { mutableStateOf(false) }

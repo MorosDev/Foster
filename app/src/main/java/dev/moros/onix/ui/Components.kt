@@ -57,7 +57,7 @@ fun OnixSheet(
 }
 
 /**
- * Las hojas toman los colores y la letra de las pantallas nuevas (carbón de Explorar y la letra elegida): casi todas salen de
+ * Las hojas toman los colores del tema (aunque se abran desde el reproductor) y la letra elegida: casi todas salen de
  * aquí, así que se ven parejas con lo rediseñado sin rehacer cada una. Las del Grimorio conservan sus colores.
  */
 @Composable
@@ -69,25 +69,11 @@ internal val Onix.hoja: dev.moros.onix.theme.ResolvedTheme
 
 @Composable
 private fun temaNuevo(actual: dev.moros.onix.theme.ResolvedTheme): dev.moros.onix.theme.ResolvedTheme {
-    val ini = Onix.inicio
     val letras = dev.moros.onix.theme.LetraFoster.elegidas
-    return remember(actual, ini, letras) {
-        val p = actual.palette
-        when {
-            // El Grimorio pinta sus hojas con fondo transparente y tinta vino: no se toca.
-            p.background == androidx.compose.ui.graphics.Color.Transparent -> actual
-            ini.oscuro -> dev.moros.onix.theme.conLetras(actual, letras).copy(
-                palette = p.copy(
-                    background = ini.fondo,
-                    surface = ini.tarjeta,
-                    border = ini.linea,
-                    borderStrong = androidx.compose.ui.graphics.Color(0xFF3A393F),
-                    textPrimary = ini.texto,
-                    textSecondary = ini.tenue,
-                ),
-            )
-            else -> dev.moros.onix.theme.conLetras(actual, letras)
-        }
+    return remember(actual, letras) {
+        // El Grimorio pinta sus hojas con fondo transparente y tinta vino: no se toca.
+        if (actual.palette.background == androidx.compose.ui.graphics.Color.Transparent) actual
+        else dev.moros.onix.theme.conLetras(actual, letras).copy(palette = actual.base.colores)
     }
 }
 
@@ -102,7 +88,7 @@ private fun HojaOnix(
     androidx.compose.material3.ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = p.surface,
+        containerColor = Onix.inicio.hoja,
         scrimColor = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.6f),
         shape = RoundedCornerShape(topStart = o.cardRadius * 2, topEnd = o.cardRadius * 2),
         dragHandle = {

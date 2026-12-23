@@ -121,13 +121,13 @@ fun PlayButton(playing: Boolean, size: Int, onClick: () -> Unit) {
     val p = Onix.current.palette
     val interior = (size * 0.84f).dp
     Box(
-        Modifier.size(size.dp).border(1.dp, p.accent, CircleShape).tocableHundido(onClick, hundir = 0.9f),
+        Modifier.size(size.dp).border(1.dp, p.principal, CircleShape).tocableHundido(onClick, hundir = 0.9f),
         contentAlignment = Alignment.Center,
     ) {
         Box(
             Modifier
                 .size(interior)
-                .background(p.accent, CircleShape),
+                .background(p.principal, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             // Play y pausa se transforman uno en otro (giro corto + escala), no cambian de golpe.
@@ -142,7 +142,7 @@ fun PlayButton(playing: Boolean, size: Int, onClick: () -> Unit) {
                 Icon(
                     if (sonando) Icons.Filled.Pause else Icons.Filled.PlayArrow,
                     if (sonando) "Pausar" else "Reproducir",
-                    tint = p.onAccent,
+                    tint = p.onPrincipal,
                     modifier = Modifier.size((size * 0.4f).dp),
                 )
             }

@@ -121,6 +121,7 @@ private const val FIN_SOLO = 2.75f
  */
 @Composable
 fun ArranqueOnix(onTerminar: () -> Unit) {
+    dev.moros.onix.theme.IconosDelSistemaClaros()
     val reloj = rememberRelojParejo()
     // Los vectores se pasan a imagen UNA vez (al tamaño más grande en que salen) y luego solo se mueven y escalan:
     // trazar sus curvas en cada cuadro, y más con tamaños que cambian, era lo que trababa la animación.

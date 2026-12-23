@@ -1,5 +1,6 @@
 package dev.moros.onix.ui
 
+import dev.moros.onix.theme.tarjeta
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -300,10 +301,10 @@ internal fun InicioOnix(
     val pincelGrano = remember(grano) {
         androidx.compose.ui.graphics.ShaderBrush(androidx.compose.ui.graphics.ImageShader(grano, androidx.compose.ui.graphics.TileMode.Repeated, androidx.compose.ui.graphics.TileMode.Repeated))
     }
-    val alfaGrano = if (e.oscuro) 0.06f else 0.035f
+    val alfaGrano = e.caracter.grano
     // Secciones ya vistas: la primera vez que llegan a la pantalla entran subiendo; después ya no.
     val vistas = remember { HashSet<String>() }
-    Box(Modifier.fillMaxSize().background(e.fondo).drawWithContent { drawContent(); drawRect(pincelGrano, alpha = alfaGrano) }) {
+    Box(Modifier.fillMaxSize().background(e.fondo).drawWithContent { drawContent(); if (alfaGrano > 0f) drawRect(pincelGrano, alpha = alfaGrano) }) {
         DeslizarParaRefrescar(
             refrescando = refrescando,
             onRefrescar = {
@@ -535,7 +536,7 @@ private fun TuSemana(s: Semana) {
     val o = Onix.current
     val e = Onix.inicio
     val horas = if (s.horas < 1f) "${(s.horas * 60).toInt()} min" else String.format(Locale("es", "MX"), "%.1f h", s.horas)
-    Column(Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(e.tarjeta).padding(16.dp)) {
+    Column(Modifier.padding(horizontal = 16.dp).fillMaxWidth().tarjeta(RoundedCornerShape(16.dp)).padding(16.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             listOf(horas to "escuchando", "${s.canciones}" to "canciones", "${s.nuevas}" to "nuevas").forEach { (valor, que) ->
                 Column(Modifier.weight(1f)) {
@@ -551,7 +552,7 @@ private fun TuSemana(s: Semana) {
                     val hoy = i == s.dias.lastIndex
                     Column(Modifier.weight(1f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
                         Box(Modifier.fillMaxWidth().height((50f * ms / max).coerceAtLeast(6f).dp).clip(RoundedCornerShape(4.dp))
-                            .background(if (hoy) e.texto else e.linea))
+                            .background(if (hoy) e.acento else e.linea))
                         Spacer(Modifier.height(6.dp))
                         OnixText(inicial, size = o.text(11), color = e.tenue, weight = FontWeight.SemiBold)
                     }
@@ -597,7 +598,7 @@ private fun TarjetaEstreno(es: Estrenos.Estreno, onClick: () -> Unit) {
         }
         Column(Modifier.padding(16.dp).width(116.dp).fillMaxHeight()) {
             Box(Modifier.clip(RoundedCornerShape(6.dp)).background(e.sobreFoto).padding(horizontal = 6.dp, vertical = 2.dp)) {
-                OnixText("NUEVO", size = 10.sp, color = Color(0xFF151417), weight = FontWeight.ExtraBold, letterSpacing = 1.sp)
+                OnixText("NUEVO", size = 10.sp, color = e.sobreBotonFoto, weight = FontWeight.ExtraBold, letterSpacing = 1.sp)
             }
             Spacer(Modifier.height(8.dp))
             OnixText(es.lista.titulo, size = 17.sp, color = e.sobreFoto, weight = FontWeight.Bold, maxLines = 3,

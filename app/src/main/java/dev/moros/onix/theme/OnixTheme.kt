@@ -15,6 +15,7 @@ data class OnixTheme(
     val name: String,
     val dark: Boolean,
     val colors: ThemeColors,
+    val caracter: CaracterTema = CaracterTema(),
     val shape: ThemeShape = ThemeShape(),
     val type: ThemeType = ThemeType(),
     val density: Density = Density.EQUILIBRADA,
@@ -38,21 +39,51 @@ enum class DisenoReproductor(val nombre: String) {
     INMERSIVO("Inmersivo"),
 }
 
+/**
+ * Los diez papeles de color de un tema. Cada pantalla pide un PAPEL ("lo tenue", "la tarjeta"), nunca un color: así un
+ * tema nuevo es solo llenar esta ficha.
+ */
 @Serializable
 data class ThemeColors(
+    /** La pantalla. */
     val background: String,
+    /** Tarjetas y píldoras. */
     val surface: String,
+    /** Lo que va encima de todo: hojas, menús, mini reproductor. */
+    val raised: String,
+    /** Orillas, separadores y rieles. */
     val border: String,
-    val borderStrong: String,
     val textPrimary: String,
     val textSecondary: String,
-    /** Rojo sangre: solo play/pausa, corazón y progreso. */
+    /** Play y lo elegido. */
+    val principal: String,
+    val onPrincipal: String,
+    /** Lo prendido, el avance y "aquí estás". Un tema sin acento repite aquí su texto. */
     val accent: String,
-    val accentDeep: String,
     val onAccent: String,
-    val progressThumb: String,
-    /** Relleno que avanza con la canción en el mini reproductor: vino muy oscuro. */
-    val progressFill: String = "#2A0A0D",
+)
+
+/** Con qué se despega una tarjeta del fondo. */
+@Serializable
+enum class Separacion {
+    /** Una línea en la orilla: en negro puro el relleno no se distingue. */
+    LINEA,
+    /** Solo su color. */
+    RELLENO,
+    /** Metida en el papel, con la sombra por dentro. */
+    HUNDIDO,
+    /** Flotando, con sombra suave. */
+    SOMBRA,
+}
+
+/** Lo que hace a un tema distinto además de sus colores. */
+@Serializable
+data class CaracterTema(
+    val separacion: Separacion = Separacion.RELLENO,
+    /** Qué tanto ilumina la portada la parte de arriba del Inicio (0..1). */
+    val luz: Float = 0.55f,
+    /** Grano de papel encima de la pantalla (0 = liso). */
+    val grano: Float = 0f,
 )
 
 @Serializable
@@ -117,91 +148,93 @@ enum class Density(val factor: Float) {
 @Serializable
 enum class FontChoice { MANROPE, GOTICA, MARCELLUS, IM_FELL, SISTEMA }
 
-/** Temas que vienen con la app. Más adelante se suman los creados por el usuario. */
+/**
+ * Temas que vienen con la app. Los `id` y los nombres de las propiedades son los de siempre aunque el tema cambie de
+ * cara: el elegido se guarda por su id.
+ */
 object BuiltInThemes {
+    /** Negro puro (en pantallas AMOLED el fondo se apaga). Sin acento: solo blanco, y el color lo ponen las portadas. */
     val Negro = OnixTheme(
         id = "onix-negro",
         name = "Ónix",
         dark = true,
         colors = ThemeColors(
-            // Negro puro (AMOLED): sin tinte café.
             background = "#000000",
-            surface = "#0D0D0D",
-            border = "#1F1F1F",
-            borderStrong = "#2E2E2E",
-            // Hueso apagado: no deslumbra sobre el negro puro.
-            // Blanco gris neutro: sin tono crema.
-            textPrimary = "#DEDEDE",
-            textSecondary = "#8A8A8A",
-            accent = "#8A0F14",
-            accentDeep = "#5C0A0E",
-            onAccent = "#DEDEDE",
-            progressThumb = "#DEDEDE",
+            surface = "#0B0B0D",
+            raised = "#17171A",
+            border = "#2A2A2F",
+            textPrimary = "#ECEAEF",
+            textSecondary = "#9B98A1",
+            principal = "#ECEAEF",
+            onPrincipal = "#000000",
+            accent = "#ECEAEF",
+            onAccent = "#000000",
         ),
+        caracter = CaracterTema(Separacion.LINEA, luz = 0.7f),
     )
 
+    /** El de fábrica: entre negro y gris, un tono que no se robe la atención. */
     val Carbon = OnixTheme(
         id = "onix-carbon",
         name = "Carbón",
         dark = true,
         colors = ThemeColors(
-            // Negro neutro, un paso arriba del puro.
-            background = "#111112",
-            surface = "#18181A",
-            border = "#262628",
-            borderStrong = "#363638",
-            textPrimary = "#DCDCDC",
-            textSecondary = "#8C8C8C",
-            accent = "#8A0F14",
-            accentDeep = "#5C0A0E",
-            onAccent = "#DCDCDC",
-            progressThumb = "#DCDCDC",
-            progressFill = "#2E0E11",
+            background = "#151417",
+            surface = "#1D1C20",
+            raised = "#26252A",
+            border = "#2A292E",
+            textPrimary = "#F2F1F4",
+            textSecondary = "#9C99A2",
+            principal = "#EDEBEF",
+            onPrincipal = "#151417",
+            accent = "#EBA53C",
+            onAccent = "#1B1408",
         ),
+        caracter = CaracterTema(Separacion.RELLENO, luz = 0.55f, grano = 0.06f),
     )
 
-    val Hueso = OnixTheme(
-        id = "onix-hueso",
-        name = "Niebla",
-        dark = false,
-        colors = ThemeColors(
-            // Gris claro neutro, no blanco: menos brillo, sin tono crema.
-            background = "#E2E2E0",
-            surface = "#EAEAE8",
-            border = "#C2C2BE",
-            borderStrong = "#A8A8A3",
-            textPrimary = "#1F1F1F",
-            textSecondary = "#5A5A5A",
-            accent = "#8A0F14",
-            accentDeep = "#5C0A0E",
-            onAccent = "#EAEAE8",
-            progressThumb = "#1F1F1F",
-            // Gris con apenas un toque vino (no rosa).
-            progressFill = "#D4CBCB",
-        ),
-    )
-
+    /** Papel gris con tinta negra: claro sin encandilar. */
     val Ceniza = OnixTheme(
         id = "onix-ceniza",
         name = "Ceniza",
         dark = false,
         colors = ThemeColors(
-            // Claro tenue: gris medio que no encandila, con más contraste.
-            background = "#C9C9C5",
-            surface = "#D2D2CE",
-            border = "#ABABA6",
-            borderStrong = "#93938E",
-            textPrimary = "#161616",
-            textSecondary = "#474747",
+            background = "#C7C7C8",
+            surface = "#BBBBBC",
+            raised = "#D7D7D8",
+            border = "#A3A4A5",
+            textPrimary = "#121213",
+            textSecondary = "#414244",
+            principal = "#121213",
+            onPrincipal = "#E9EAEA",
             accent = "#8A0F14",
-            accentDeep = "#5C0A0E",
-            onAccent = "#E2E2E0",
-            progressThumb = "#161616",
-            progressFill = "#BDB1B1",
+            onAccent = "#FFFFFF",
         ),
+        caracter = CaracterTema(Separacion.HUNDIDO, luz = 0.38f, grano = 0.12f),
+    )
+
+    /** Claro y frío, con tarjetas blancas que flotan. */
+    val Hueso = OnixTheme(
+        id = "onix-hueso",
+        name = "Niebla",
+        dark = false,
+        colors = ThemeColors(
+            background = "#EEF0F3",
+            surface = "#FFFFFF",
+            raised = "#FFFFFF",
+            border = "#D5DAE0",
+            textPrimary = "#15181C",
+            textSecondary = "#59606A",
+            principal = "#15181C",
+            onPrincipal = "#FFFFFF",
+            accent = "#1F5C99",
+            onAccent = "#FFFFFF",
+        ),
+        caracter = CaracterTema(Separacion.SOMBRA, luz = 0.42f),
     )
 
     val all: List<OnixTheme> = listOf(Negro, Carbon, Ceniza, Hueso)
 
-    fun byId(id: String?): OnixTheme = all.firstOrNull { it.id == id } ?: Negro
+    /** Quien nunca ha elegido ve Carbón: es el que la app ya mostraba en sus pantallas. */
+    fun byId(id: String?): OnixTheme = all.firstOrNull { it.id == id } ?: Carbon
 }

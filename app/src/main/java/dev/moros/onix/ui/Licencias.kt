@@ -1,5 +1,6 @@
 package dev.moros.onix.ui
 
+import dev.moros.onix.theme.tarjeta
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -143,7 +144,7 @@ internal fun TextoLicencia(clave: String, onBack: () -> Unit) {
     PaginaAjuste(nombre, onAtras = onBack) {
         OnixText("$licencia · texto completo", size = o.text(14), color = e.tenue, align = TextAlign.Start,
             modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp))
-        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(16.dp)).background(e.tarjeta).padding(16.dp)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).tarjeta(RoundedCornerShape(16.dp)).padding(16.dp)) {
             androidx.compose.material3.Text(
                 texto ?: "",
                 style = androidx.compose.ui.text.TextStyle(fontFamily = FontFamily.Monospace, fontSize = 11.sp, lineHeight = 16.sp, color = e.tenue),

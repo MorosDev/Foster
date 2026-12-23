@@ -1,5 +1,6 @@
 package dev.moros.onix.ui
 
+import dev.moros.onix.theme.tarjeta
 import dev.moros.onix.data.tomar
 
 import androidx.activity.compose.BackHandler
@@ -225,7 +226,7 @@ fun PerfilPantalla(
 @Composable
 private fun CifraPerfil(numero: String, etiqueta: String, modifier: Modifier) {
     val e = Onix.inicio
-    Column(modifier.clip(RoundedCornerShape(16.dp)).background(e.tarjeta).padding(vertical = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(modifier.tarjeta(RoundedCornerShape(16.dp)).padding(vertical = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         OnixText(numero, size = Onix.current.text(20), color = e.texto, weight = FontWeight.ExtraBold, maxLines = 1)
         OnixText(etiqueta, size = Onix.current.text(12), color = e.tenue, maxLines = 1)
     }

@@ -132,10 +132,10 @@ internal fun HojaPersonalizarBusqueda(op: OpcionesBusqueda, cambiar: (OpcionesBu
 @Composable
 private fun Palanca(prendido: Boolean, onCambiar: (Boolean) -> Unit) {
     val e = Onix.inicio
-    val fondo = if (prendido) VERDE else androidx.compose.ui.graphics.Color(0xFF3A3940)
+    val fondo = if (prendido) e.acento else e.lineaFuerte
     val x = androidx.compose.animation.core.animateDpAsState(if (prendido) 20.dp else 0.dp, label = "palanca").value
     Box(Modifier.size(width = 48.dp, height = 28.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp))
         .background(fondo).clickableSinOnda { onCambiar(!prendido) }.padding(3.dp)) {
-        Box(Modifier.offset(x = x).size(22.dp).clip(CircleShape).background(e.texto))
+        Box(Modifier.offset(x = x).size(22.dp).clip(CircleShape).background(if (prendido) e.sobreAcento else e.tenue))
     }
 }

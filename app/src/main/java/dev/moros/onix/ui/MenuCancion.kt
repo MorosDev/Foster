@@ -216,7 +216,7 @@ internal fun RuedaCancion(
                         scaleX = s; scaleY = s
                         shadowElevation = 8.dp.toPx(); shape = CircleShape; clip = true
                     }
-                    .background(if (enfocado) e.texto else RUEDA_CIRCULO),
+                    .background(if (enfocado) e.texto else e.alzada),
                 contentAlignment = Alignment.Center,
             ) {
                 val icono = when (accion) {
@@ -227,7 +227,7 @@ internal fun RuedaCancion(
                     AccionRueda.COMPARTIR -> IconosMenu.compartir
                 }
                 val tinta = when {
-                    corazonLleno -> CORAZON_ROJO
+                    corazonLleno -> e.corazon
                     enfocado -> e.fondo
                     else -> e.texto
                 }
@@ -254,5 +254,3 @@ internal fun RuedaCancion(
     }
 }
 
-private val RUEDA_CIRCULO = Color(0xFF26252A)
-internal val CORAZON_ROJO = Color(0xFFF0213F)

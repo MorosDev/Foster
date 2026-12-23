@@ -1,0 +1,70 @@
+package dev.moros.onix.theme
+
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.luminance
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** Que ningún tema deje letras que no se lean: ni en las pantallas ni en el reproductor, suene lo que suene. */
+class TemasSeLeenTest {
+    private fun contraste(encima: Color, abajo: Color): Float {
+        val a = encima.compositeOver(abajo).luminance() + 0.05f
+        val b = abajo.luminance() + 0.05f
+        return if (a > b) a / b else b / a
+    }
+
+    private fun revisa(tema: String, que: String, encima: Color, abajo: Color, minimo: Float) {
+        val c = contraste(encima, abajo)
+        assertTrue("$tema · $que: $c (mínimo $minimo)", c >= minimo)
+    }
+
+    @Test fun lasPantallasSeLeen() = BuiltInThemes.all.forEach { t ->
+        val e = t.base().inicio()
+        listOf("pantalla" to e.fondo, "tarjeta" to e.tarjeta, "alzada" to e.alzada, "hoja" to e.hoja, "grupo de la hoja" to e.grupoHoja).forEach { (donde, fondo) ->
+            revisa(t.name, "texto sobre $donde", e.texto, fondo, 7f)
+            revisa(t.name, "tenue sobre $donde", e.tenue, fondo, 4.5f)
+            revisa(t.name, "acento sobre $donde", e.acento, fondo, 3f)
+            revisa(t.name, "peligro sobre $donde", e.peligro, fondo, 3f)
+        }
+        revisa(t.name, "lo de adentro del botón principal", e.sobrePrincipal, e.principal, 4.5f)
+        revisa(t.name, "lo de adentro del acento", e.sobreAcento, e.acento, 3f)
+    }
+
+    /** Portadas de todos los colores: del negro al blanco y toda la rueda, apagadas y vivas. */
+    private val portadas: List<Color> = buildList {
+        for (gris in 0..10) add(Color(gris / 10f, gris / 10f, gris / 10f))
+        for (tono in 0 until 360 step 15) for (s in listOf(0.3f, 0.7f, 1f)) for (l in listOf(0.1f, 0.3f, 0.5f, 0.7f, 0.9f)) add(Color.hsl(tono.toFloat(), s, l))
+    }
+
+    @Test fun elReproductorClaroSeLeeConCualquierPortada() = BuiltInThemes.all.filter { !it.dark }.forEach { t ->
+        val r = t.base().reproductor()
+        portadas.forEach { p ->
+            val mini = r.miniDe(p)
+            val tono = r.tonoDe(p)
+            listOf("fondo" to r.fondoDe(p), "cola" to tono.cola, "mini" to mini.fondo, "luz del mini" to mini.luz).forEach { (donde, fondo) ->
+                revisa(t.name, "título sobre $donde de $p", r.tinta, fondo.compositeOver(r.base), 4.5f)
+                revisa(t.name, "artista sobre $donde de $p", r.tenue, fondo.compositeOver(r.base), 3f)
+            }
+        }
+    }
+
+    @Test fun elReproductorClaroCambiaConLaCancion() = BuiltInThemes.all.filter { !it.dark }.forEach { t ->
+        val r = t.base().reproductor()
+        val fondos = listOf(Color.Red, Color.Blue, Color(0xFF1B8A3A), Color(0xFFE8A317)).map { r.fondoDe(it) }
+        assertEquals("${t.name}: cada canción da su propio fondo", fondos.size, fondos.distinct().size)
+    }
+
+    @Test fun onixNoLlevaAcento() {
+        val e = BuiltInThemes.Negro.base().inicio()
+        assertEquals(e.texto, e.acento)
+        assertEquals(Color.Black, e.fondo)
+    }
+
+    @Test fun unTemaDesconocidoNoDejaLaAppSinColores() {
+        assertEquals(BuiltInThemes.Carbon, BuiltInThemes.byId("no-existe"))
+        assertEquals(EstiloBarra.FUNDIDA, EstiloBarra.de(null))
+        assertEquals(EstiloBarra.FUNDIDA, EstiloBarra.de("no-existe"))
+    }
+}

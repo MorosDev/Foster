@@ -18,7 +18,6 @@ import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
 import dev.moros.onix.data.LibraryPrefs
 import dev.moros.onix.playback.OnixPlayer
-import dev.moros.onix.theme.BuiltInThemes
 import dev.moros.onix.theme.OnixThemeProvider
 import dev.moros.onix.theme.ThemeStore
 import dev.moros.onix.ui.OnixApp
@@ -66,6 +65,7 @@ class MainActivity : ComponentActivity() {
         dev.moros.onix.data.ModoLigero.iniciar(applicationContext)
         // Antes de dibujar nada: si no, la primera pantalla sale un instante con la letra predeterminada.
         dev.moros.onix.theme.LetraFoster.iniciar(applicationContext)
+        dev.moros.onix.theme.BarraElegida.iniciar(applicationContext)
         // Solo en Lab: cuenta los cuadros trabados por pantalla (Ayuda → Diagnóstico).
         if (BuildConfig.LAB) dev.moros.onix.data.Cuadros.escuchar(this)
         dev.moros.onix.data.ImagenRemota.iniciar(applicationContext)
@@ -85,9 +85,10 @@ class MainActivity : ComponentActivity() {
         leerLink(intent)
 
         setContent {
-            val theme by themes.activeTheme.collectAsState(initial = BuiltInThemes.Negro)
+            val theme by themes.activeTheme.collectAsState(initial = themes.inicial)
 
             // Íconos de la barra de estado claros u oscuros según el tema.
+            LaunchedEffect(theme.id) { themes.recordar(theme.id) }
             LaunchedEffect(theme.dark) {
                 val style = if (theme.dark) {
                     SystemBarStyle.dark(Color.TRANSPARENT)
@@ -95,6 +96,7 @@ class MainActivity : ComponentActivity() {
                     SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
                 }
                 enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+                dev.moros.onix.theme.BarrasDelSistema.alCambiarDeTema(window, claro = !theme.dark)
             }
 
             // Animación de arranque solo la primera vez que se abre (encima de la app, que ya va cargando debajo).

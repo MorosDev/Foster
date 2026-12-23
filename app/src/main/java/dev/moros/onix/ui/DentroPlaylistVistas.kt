@@ -1,5 +1,6 @@
 package dev.moros.onix.ui
 
+import dev.moros.onix.theme.tarjeta
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -702,7 +703,7 @@ internal fun SeccionPorDentro(
             ) {
                 val forma = RoundedCornerShape(10.dp)
                 Box(
-                    Modifier.fillMaxWidth().height(56.dp).clip(forma).background(e.tarjeta)
+                    Modifier.fillMaxWidth().height(56.dp).tarjeta(forma)
                         .border(if (si) 2.dp else 1.dp, if (si) e.texto else e.linea, forma),
                 ) { MiniArriba(a, Modifier.fillMaxSize()) }
                 Spacer(Modifier.height(6.dp))

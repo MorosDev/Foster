@@ -294,9 +294,9 @@ private fun TarjetaComunidadNueva(l: ListaYt, onAbrir: (ListaYt) -> Unit, onToca
                 contentAlignment = Alignment.Center,
             ) {
                 if (ListasYt.abriendo == l.id) {
-                    androidx.compose.material3.CircularProgressIndicator(color = Color(0xFF151417), strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
+                    androidx.compose.material3.CircularProgressIndicator(color = e.sobreBotonFoto, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
                 } else {
-                    Icon(Icons.Filled.PlayArrow, "Reproducir", tint = Color(0xFF151417), modifier = Modifier.size(24.dp))
+                    Icon(Icons.Filled.PlayArrow, "Reproducir", tint = e.sobreBotonFoto, modifier = Modifier.size(24.dp))
                 }
             }
         }

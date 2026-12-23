@@ -1,5 +1,6 @@
 package dev.moros.onix.ui
 
+import dev.moros.onix.theme.tarjeta
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -280,7 +281,7 @@ private fun LuzDeLaPortada(portada: ImageBitmap?, grimorio: Boolean, modifier: M
         Crossfade(borrosa, animationSpec = tween(700), label = "luzInicio") { img ->
             if (img != null) Image(
                 img, null, contentScale = ContentScale.Crop, filterQuality = FilterQuality.High,
-                alpha = if (e.oscuro) 0.55f else 0.35f,
+                alpha = e.caracter.luz,
                 // El Grimorio, más hacia el vino de su papel.
                 colorFilter = if (grimorio) ColorFilter.tint(ColoresGrimorio.vino.copy(alpha = 0.35f), androidx.compose.ui.graphics.BlendMode.SrcAtop) else null,
                 modifier = Modifier.fillMaxSize(),
@@ -383,7 +384,7 @@ private fun CajonDeDiscos(hoy: List<Descubrimiento>, extra: Int, estado: PagerSt
             val forma = RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp)
             Box(
                 Modifier.weight(1f).height(alto).graphicsLayer { alpha = if (elegida) 1f else 0.6f }
-                    .clip(forma).background(e.tarjeta)
+                    .tarjeta(forma)
                     .clickableSinOnda { alcance.launch { estado.animateScrollToPage(p) } },
             ) {
                 if (p < extra) {

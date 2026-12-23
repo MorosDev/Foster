@@ -55,7 +55,7 @@ import dev.moros.onix.playback.PlayerState
 import dev.moros.onix.playback.QueueEntry
 import dev.moros.onix.playback.UnirDj
 import dev.moros.onix.theme.Onix
-import dev.moros.onix.theme.REPRODUCTOR
+import dev.moros.onix.theme.reproductor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -80,7 +80,7 @@ internal fun ColumnScope.ColaRepro(
     /** Con la cola puesta como DJ, apagar el aleatorio la regresa al orden de la playlist. */
     onAleatorio: () -> Unit = {},
 ) {
-    val e = REPRODUCTOR
+    val e = Onix.reproductor
     val o = Onix.current
     val haptico = LocalHapticFeedback.current
 
@@ -198,7 +198,7 @@ private fun rememberColaUnida(sonando: Song?, siguen: List<QueueEntry>): dev.mor
 private fun ModoDjEnCola(
     sonando: Song?, siguen: List<QueueEntry>, unida: dev.moros.onix.playback.ListaUnida<Song>?, onOrden: (List<Int>) -> Unit, onOriginal: () -> Unit,
 ) {
-    val e = REPRODUCTOR
+    val e = Onix.reproductor
     val o = Onix.current
     val alcance = rememberCoroutineScope()
     val automix = LocalAutomixDelDj.current
@@ -242,7 +242,7 @@ private fun claveCola(e: QueueEntry): String = "${e.index}-${e.song.id}"
 
 @Composable
 private fun TituloCola(texto: String, detalle: String? = null) {
-    val e = REPRODUCTOR
+    val e = Onix.reproductor
     val o = Onix.current
     Row(
         Modifier.fillMaxWidth().height(40.dp).padding(horizontal = e.margen.dp),
@@ -275,7 +275,7 @@ private fun FilaCola(
     modifier: Modifier,
     arrastrada: Boolean,
 ) {
-    val e = REPRODUCTOR
+    val e = Onix.reproductor
     val o = Onix.current
     val haptico = LocalHapticFeedback.current
     val alcance = rememberCoroutineScope()
@@ -380,7 +380,7 @@ private fun FilaCola(
 /** Al final de la cola: qué pasa al acabarse. Tres opciones en una fila (repetir UNA canción vive en el botón de repetir). */
 @Composable
 private fun AlTerminarCola(actual: AlTerminar, onPick: (AlTerminar) -> Unit) {
-    val e = REPRODUCTOR
+    val e = Onix.reproductor
     val o = Onix.current
     Column(Modifier.fillMaxWidth().padding(horizontal = e.margen.dp).padding(top = 24.dp)) {
         OnixText("Al terminar", size = o.text(14), color = e.tinta, weight = FontWeight.Bold, align = TextAlign.Start, numerosFijos = false)

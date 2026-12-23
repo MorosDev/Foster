@@ -100,10 +100,10 @@ internal fun TodasSusCanciones(
                     BotonGrisArtista(IconosBib.aleatorio, "Aleatorio", if (lista.isEmpty()) null else ({ onPlay(lista.shuffled(), 0) }))
                     Spacer(Modifier.width(4.dp))
                     Box(
-                        Modifier.size(56.dp).clip(CircleShape).background(if (lista.isNotEmpty()) Color.White else o.biblioteca.lineaSuave)
+                        Modifier.size(56.dp).clip(CircleShape).background(if (lista.isNotEmpty()) o.biblioteca.principal else o.biblioteca.lineaSuave)
                             .then(if (lista.isNotEmpty()) Modifier.tocableHundido({ onPlay(lista, 0) }, 0.9f) else Modifier),
                         contentAlignment = Alignment.Center,
-                    ) { Icon(IconosBib.play, "Reproducir", tint = Color(0xFF151417), modifier = Modifier.size(24.dp)) }
+                    ) { Icon(IconosBib.play, "Reproducir", tint = o.biblioteca.sobrePrincipal, modifier = Modifier.size(24.dp)) }
                 }
             }
             items(vistas, key = { "c-" + it.first.clave }) { (c, _) ->

@@ -454,7 +454,7 @@ internal fun TarjetaDescargadas(ids: List<Long>, canciones: Int, playlistsComple
     val forma = RoundedCornerShape(16.dp)
     Column(
         Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = 24.dp)
-            .background(Brush.verticalGradient(listOf(e.tarjetaArriba, e.tarjetaAbajo)), forma)
+            .background(e.tarjeta, forma)
             .border(1.dp, e.lineaSuave, forma).padding(16.dp),
     ) {
         Row(verticalAlignment = Alignment.Bottom) {
@@ -587,7 +587,7 @@ internal fun FilaCancionBib(
             Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp).height(72.dp)
                 .toqueHundido(onClick, onLongClick, 0.98f)
                 .clip(forma)
-                .background(Brush.verticalGradient(listOf(e.tarjetaArriba, e.tarjetaAbajo)))
+                .background(e.tarjeta)
                 .border(1.dp, if (isCurrent || elegida) e.linea else e.lineaSuave, forma)
                 .padding(start = 12.dp, end = if (conMenu && !seleccionando && derecha == null) 4.dp else 12.dp),
             verticalAlignment = Alignment.CenterVertically,

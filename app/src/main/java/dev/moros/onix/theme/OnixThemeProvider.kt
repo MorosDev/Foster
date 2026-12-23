@@ -9,6 +9,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.font.FontFamily
@@ -20,27 +21,31 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.moros.onix.R
 
-/** Colores del tema ya convertidos para Compose. */
+/** Colores del tema ya convertidos para Compose (los papeles de [ThemeColors]). */
 @Immutable
 data class OnixPalette(
     val background: Color,
     val surface: Color,
+    val raised: Color,
     val border: Color,
+    /** Una línea más marcada (contornos de botones, el asa de una hoja): sale de la línea y lo tenue. */
     val borderStrong: Color,
     val textPrimary: Color,
     val textSecondary: Color,
+    val principal: Color,
+    val onPrincipal: Color,
     val accent: Color,
-    val accentDeep: Color,
     val onAccent: Color,
-    val progressThumb: Color,
-    val progressFill: Color,
 )
 
 /** El tema listo para usarse en pantalla: colores, fuentes y medidas. */
 @Immutable
 data class ResolvedTheme(
     val source: OnixTheme,
+    /** Los colores con los que se dibuja AQUÍ (el reproductor y el Grimorio ponen los suyos). */
     val palette: OnixPalette,
+    /** El tema de la app tal cual, aunque estés dentro del reproductor: de aquí salen las hojas que se abren encima. */
+    val base: BaseDeTema,
     val headingFont: FontFamily,
     val titleFont: FontFamily,
     val bodyFont: FontFamily,
@@ -54,6 +59,30 @@ data class ResolvedTheme(
 
     /** Tamaño de texto ajustado por la escala del tema. */
     fun text(size: Int): TextUnit = (size * textScale).sp
+}
+
+/** Los colores de un tema y su carácter, sin nada encima. */
+@Immutable
+data class BaseDeTema(val oscuro: Boolean, val colores: OnixPalette, val caracter: CaracterTema)
+
+fun OnixTheme.base() = BaseDeTema(dark, colors.resolve(), caracter)
+
+private fun ThemeColors.resolve(): OnixPalette {
+    val linea = border.toColor()
+    val tenue = textSecondary.toColor()
+    return OnixPalette(
+        background = background.toColor(),
+        surface = surface.toColor(),
+        raised = raised.toColor(),
+        border = linea,
+        borderStrong = lerp(linea, tenue, 0.14f),
+        textPrimary = textPrimary.toColor(),
+        textSecondary = tenue,
+        principal = principal.toColor(),
+        onPrincipal = onPrincipal.toColor(),
+        accent = accent.toColor(),
+        onAccent = onAccent.toColor(),
+    )
 }
 
 @OptIn(ExperimentalTextApi::class)
@@ -98,23 +127,16 @@ fun FontChoice.family(): FontFamily = when (this) {
     FontChoice.SISTEMA -> FontFamily.Serif
 }
 
-fun String.toColor(): Color = Color(android.graphics.Color.parseColor(this))
+fun String.toColor(): Color {
+    val hex = removePrefix("#")
+    // Sin transparencia escrita, opaco.
+    return Color((if (hex.length == 6) "FF$hex" else hex).toLong(16))
+}
 
-fun OnixTheme.resolve(): ResolvedTheme = ResolvedTheme(
+fun OnixTheme.resolve(): ResolvedTheme = base().let { b -> ResolvedTheme(
     source = this,
-    palette = OnixPalette(
-        background = colors.background.toColor(),
-        surface = colors.surface.toColor(),
-        border = colors.border.toColor(),
-        borderStrong = colors.borderStrong.toColor(),
-        textPrimary = colors.textPrimary.toColor(),
-        textSecondary = colors.textSecondary.toColor(),
-        accent = colors.accent.toColor(),
-        accentDeep = colors.accentDeep.toColor(),
-        onAccent = colors.onAccent.toColor(),
-        progressThumb = colors.progressThumb.toColor(),
-        progressFill = colors.progressFill.toColor(),
-    ),
+    palette = b.colores,
+    base = b,
     headingFont = type.headingFont.family(),
     titleFont = type.titleFont.family(),
     bodyFont = type.bodyFont.family(),
@@ -122,7 +144,7 @@ fun OnixTheme.resolve(): ResolvedTheme = ResolvedTheme(
     coverRadius = shape.coverRadius.dp,
     unit = 8.dp * density.factor,
     textScale = type.scale,
-)
+) }
 
 private val LocalOnix = staticCompositionLocalOf<ResolvedTheme> {
     error("Foster: falta OnixThemeProvider")
@@ -140,8 +162,8 @@ fun OnixThemeProvider(theme: OnixTheme, content: @Composable () -> Unit) {
     val p = resolved.palette
     val scheme = if (theme.dark) {
         darkColorScheme(
-            primary = p.accent,
-            onPrimary = p.onAccent,
+            primary = p.principal,
+            onPrimary = p.onPrincipal,
             background = p.background,
             onBackground = p.textPrimary,
             surface = p.surface,
@@ -151,8 +173,8 @@ fun OnixThemeProvider(theme: OnixTheme, content: @Composable () -> Unit) {
         )
     } else {
         lightColorScheme(
-            primary = p.accent,
-            onPrimary = p.onAccent,
+            primary = p.principal,
+            onPrimary = p.onPrincipal,
             background = p.background,
             onBackground = p.textPrimary,
             surface = p.surface,
@@ -166,6 +188,9 @@ fun OnixThemeProvider(theme: OnixTheme, content: @Composable () -> Unit) {
     }
 }
 
+/** Carbón ya resuelto: lo que siempre va oscuro (Grimorio, Rolo) se apoya en él. */
+internal val CARBON: BaseDeTema by lazy { BuiltInThemes.Carbon.base() }
+
 /**
  * Pantallas de siempre dibujadas DENTRO del Grimorio (p. ej. Estadísticas): su fondo propio se ve detrás y los colores
  * son los fijos del Grimorio (no los del tema). El rojo se queda solo en lo de siempre.
@@ -175,14 +200,15 @@ fun ConColoresDelGrimorio(content: @Composable () -> Unit) {
     val actual = LocalOnix.current
     val grimorio = remember(actual) {
         actual.copy(
-            palette = actual.palette.copy(
+            // Sus hojas y lo que se abra desde aquí van en carbón, sea cual sea el tema: encima del vino lo claro encandila.
+            base = CARBON,
+            palette = CARBON.colores.copy(
                 background = Color.Transparent,
                 surface = Color(0x99120A0B),
                 border = Color(0xFF2A1517),
                 borderStrong = Color(0xFF4A1A20),
                 textPrimary = Color(0xFFDEDEDE),
                 textSecondary = Color(0xFF8A8A8A),
-                progressFill = Color(0xFF3A1216),
             ),
         )
     }

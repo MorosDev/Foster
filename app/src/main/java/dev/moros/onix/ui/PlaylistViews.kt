@@ -91,6 +91,7 @@ import androidx.compose.ui.draw.drawWithContent
 import dev.moros.onix.theme.inicio
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -351,7 +352,7 @@ fun PlaylistRow(
             Modifier.fillMaxWidth().height(72.dp)
                 .toqueHundido(onClick, onLongClick, 0.98f)
                 .clip(forma)
-                .background(Brush.verticalGradient(listOf(e.tarjetaArriba, e.tarjetaAbajo)))
+                .background(e.tarjeta)
                 .drawBehind {
                     if (fraccion > 0f) {
                         drawRect(tono.copy(alpha = 0.3f), size = androidx.compose.ui.geometry.Size(size.width * fraccion, size.height))
@@ -416,8 +417,8 @@ fun PlaylistTile(
             if (onPlay != null && canciones.isNotEmpty()) {
                 Box(Modifier.align(Alignment.BottomEnd).padding(8.dp)) {
                     ControlSlot(size = 40, onClick = onPlay) {
-                        Box(Modifier.size(36.dp).background(p.accent, CircleShape), contentAlignment = Alignment.Center) {
-                            Icon(if (sonando) Icons.Filled.Pause else Icons.Filled.PlayArrow, if (sonando) "Pausar" else "Reproducir", tint = Color.White, modifier = Modifier.size(20.dp))
+                        Box(Modifier.size(36.dp).background(Onix.inicio.botonFoto, CircleShape), contentAlignment = Alignment.Center) {
+                            Icon(if (sonando) Icons.Filled.Pause else Icons.Filled.PlayArrow, if (sonando) "Pausar" else "Reproducir", tint = Onix.inicio.sobreBotonFoto, modifier = Modifier.size(20.dp))
                         }
                     }
                 }
@@ -474,7 +475,7 @@ internal fun FilaPunteada(
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(48.dp).background(Color.White.copy(alpha = 0.03f), RoundedCornerShape(8.dp)), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(48.dp).background(p.textPrimary.copy(alpha = 0.04f), RoundedCornerShape(8.dp)), contentAlignment = Alignment.Center) {
             Icon(icono, null, tint = p.textSecondary, modifier = Modifier.size(24.dp))
         }
         Spacer(Modifier.width(16.dp))
@@ -868,7 +869,7 @@ fun PlaylistScreen(
             .background(fondoPl)
             .then(
                 if (!redisenada) Modifier else Modifier
-                    .drawWithContent { drawContent(); drawRect(pincelGranoPl, alpha = if (estiloInicio.oscuro) 0.06f else 0.035f) },
+                    .drawWithContent { drawContent(); if (estiloInicio.caracter.grano > 0f) drawRect(pincelGranoPl, alpha = estiloInicio.caracter.grano) },
             )
             .clickableSinOnda {}, // no deja pasar toques a la biblioteca
     ) {
@@ -1573,7 +1574,7 @@ private fun CabeceraSimetrica(
                 if (canciones.isEmpty()) "Vacía" else cuantas(canciones.size),
                 duracionCorta(canciones).takeIf { canciones.isNotEmpty() },
             ).joinToString(" · ")
-            OnixText(texto, size = o.text(13), color = if (arriba == ArribaPlaylist.SANGRE) e.texto.copy(alpha = .8f) else e.tenue,
+            OnixText(texto, size = o.text(13), color = if (arriba == ArribaPlaylist.SANGRE || !e.oscuro) e.texto.copy(alpha = .8f) else e.tenue,
                 weight = FontWeight.Medium, maxLines = 1, numerosFijos = false, align = alineado)
         }
     }
@@ -1708,7 +1709,8 @@ private fun FondoDeAbanico(portada: androidx.compose.ui.graphics.ImageBitmap?, f
         if (img != null) value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { luminanciaMedia(img) }
     }
     val extra by androidx.compose.animation.core.animateFloatAsState(
-        ((claridad - 0.35f) / 0.4f).coerceIn(0f, 1f) * 0.25f, tween(700), label = "veloAbanico",
+        // Más velo si la portada pelea con las letras: una clara en un tema oscuro o una oscura en uno claro.
+        ((if (fondo.luminance() > 0.4f) 0.65f - claridad else claridad - 0.35f) / 0.4f).coerceIn(0f, 1f) * 0.25f, tween(700), label = "veloAbanico",
     )
     val masVivo = remember {
         androidx.compose.ui.graphics.ColorFilter.colorMatrix(androidx.compose.ui.graphics.ColorMatrix().apply { setToSaturation(1.4f) })

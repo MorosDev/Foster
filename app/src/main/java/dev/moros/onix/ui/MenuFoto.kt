@@ -160,7 +160,7 @@ private fun MenuDeFoto(perfil: Perfil, lado: Dp, foto: Rect, onCerrar: () -> Uni
                             transformOrigin = TransformOrigin(if (aLaDerecha) 1f else 0f, 0f)
                         }
                         .shadow(24.dp, RoundedCornerShape(16.dp), clip = false)
-                        .clip(RoundedCornerShape(16.dp)).background(Color(0xFF26252A)).clickableSinOnda {},
+                        .clip(RoundedCornerShape(16.dp)).background(Onix.inicio.alzada).clickableSinOnda {},
                 ) {
                     RenglonFoto(IconosAjustes.artista, "Perfil", perfil.nombre.ifBlank { null }) { cerrar(acciones.onPerfil) }
                     LineaFoto()
@@ -188,4 +188,4 @@ private fun RenglonFoto(icono: ImageVector, texto: String, sub: String?, onClick
 }
 
 @Composable
-private fun LineaFoto() = Box(Modifier.fillMaxWidth().padding(start = 16.dp).height(1.dp).background(Color.White.copy(alpha = 0.06f)))
+private fun LineaFoto() = Box(Modifier.fillMaxWidth().padding(start = 16.dp).height(1.dp).background(Onix.inicio.linea))

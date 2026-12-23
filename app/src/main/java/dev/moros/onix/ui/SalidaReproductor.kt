@@ -46,7 +46,7 @@ import dev.moros.onix.playback.PerfilPorSalida
 import dev.moros.onix.playback.SalidaAudio
 import dev.moros.onix.playback.TipoSalida
 import dev.moros.onix.theme.Onix
-import dev.moros.onix.theme.REPRODUCTOR
+import dev.moros.onix.theme.reproductor
 import dev.moros.onix.theme.TonoReproductor
 import kotlinx.coroutines.delay
 
@@ -114,14 +114,14 @@ internal fun CapsulaSalida(tono: TonoReproductor, conLetra: Boolean = false, sol
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-            Icon(icono(s?.tipo(a), s), null, tint = REPRODUCTOR.tinta, modifier = Modifier.size(24.dp))
+            Icon(icono(s?.tipo(a), s), null, tint = Onix.reproductor.tinta, modifier = Modifier.size(24.dp))
         }
         if (texto) {
             Column(Modifier.weight(1f, fill = aviso)) {
-                if (dosLineas) OnixText("Escuchando en", o.text(11), REPRODUCTOR.tenue)
-                OnixText(s.nombre, o.text(14), REPRODUCTOR.tinta, weight = FontWeight.SemiBold, numerosFijos = false)
+                if (dosLineas) OnixText("Escuchando en", o.text(11), Onix.reproductor.tenue)
+                OnixText(s.nombre, o.text(14), Onix.reproductor.tinta, weight = FontWeight.SemiBold, numerosFijos = false)
             }
-            Icon(Icons.Outlined.KeyboardArrowDown, null, Modifier.padding(start = 8.dp, end = 16.dp).size(16.dp), tint = REPRODUCTOR.tenue)
+            Icon(Icons.Outlined.KeyboardArrowDown, null, Modifier.padding(start = 8.dp, end = 16.dp).size(16.dp), tint = Onix.reproductor.tenue)
         }
     }
 }

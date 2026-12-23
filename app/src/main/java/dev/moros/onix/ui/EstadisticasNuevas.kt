@@ -1,5 +1,6 @@
 package dev.moros.onix.ui
 
+import dev.moros.onix.theme.tarjeta
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
@@ -223,7 +224,7 @@ private fun Contenido(
 @Composable
 private fun Cifra(valor: String, etiqueta: String, modifier: Modifier) {
     val e = Onix.inicio
-    Column(modifier.clip(RoundedCornerShape(16.dp)).background(e.tarjeta).padding(16.dp)) {
+    Column(modifier.tarjeta(RoundedCornerShape(16.dp)).padding(16.dp)) {
         OnixText(valor, size = Onix.current.text(24), color = e.texto, weight = FontWeight.ExtraBold, letterSpacing = (-0.4).sp,
             align = TextAlign.Start, maxLines = 1, modifier = Modifier.fillMaxWidth())
         Spacer(Modifier.height(4.dp))

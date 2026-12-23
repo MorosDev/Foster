@@ -138,12 +138,12 @@ fun SongMenuSheet(
     veces: Int = 0,
 ) {
     val e = Onix.inicio
-    val grupo = if (e.oscuro) Color(0xFF26252A) else e.fondo
+    val grupo = e.grupoHoja
     var masAbierto by remember { mutableStateOf(false) }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = e.tarjeta,
+        containerColor = e.hoja,
         scrimColor = Color.Black.copy(alpha = 0.6f),
         shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
         dragHandle = {
@@ -179,7 +179,7 @@ fun SongMenuSheet(
                         Icon(
                             if (favorita) IconosRepro.corazon else IconosRepro.corazonLinea,
                             if (favorita) "Quitar de favoritas" else "Agregar a favoritas",
-                            tint = if (favorita) CORAZON_ROJO else e.texto,
+                            tint = if (favorita) e.corazon else e.texto,
                             modifier = Modifier.size(26.dp),
                         )
                     }
@@ -238,8 +238,6 @@ fun SongMenuSheet(
 
 private class FilaMenu(val icono: ImageVector, val texto: String, val accion: () -> Unit, val valor: String? = null, val peligro: Boolean = false)
 
-private val ROJO_MENU = Color(0xFFFF6B7F)
-
 private fun veces(n: Int) = if (n == 1) "1 vez" else "$n veces"
 
 @Composable
@@ -263,7 +261,7 @@ private fun GrupoMenu(fondo: Color, filas: List<FilaMenu>, arriba: androidx.comp
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = arriba).clip(RoundedCornerShape(16.dp)).background(fondo)) {
         filas.forEachIndexed { i, f ->
             if (i > 0) Box(Modifier.fillMaxWidth().padding(start = 56.dp).height(1.dp).background(e.linea))
-            val color = if (f.peligro) ROJO_MENU else e.texto
+            val color = if (f.peligro) e.peligro else e.texto
             Row(
                 Modifier.fillMaxWidth().height(48.dp).clickableSinOnda(f.accion).padding(horizontal = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,

@@ -147,6 +147,7 @@ fun PlaylistGrimorioScreen(
     onDescargar: () -> Unit,
     onSongMenu: (Song) -> Unit,
 ) {
+    dev.moros.onix.theme.IconosDelSistemaClaros()
     BackHandler(onBack = onBack)
     val context = LocalContext.current
     val dia = diaDe(pl) ?: LocalDate.now()

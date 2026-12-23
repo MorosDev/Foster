@@ -146,14 +146,13 @@ fun TarjetaSinPermiso(onDar: () -> Unit, modifier: Modifier = Modifier) {
 internal fun BotonPermiso(texto: String, principal: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val o = Onix.current
     val p = o.palette
-    val rojo = BIENVENIDA.rojo
     Box(
         modifier.height(48.dp).clip(CircleShape)
-            .then(if (principal) Modifier.background(rojo) else Modifier.border(1.dp, rojo, CircleShape))
+            .then(if (principal) Modifier.background(p.principal) else Modifier.border(1.dp, p.borderStrong, CircleShape))
             .tocableHundido(onClick, 0.96f)
             .padding(horizontal = 24.dp),
         contentAlignment = Alignment.Center,
     ) {
-        OnixText(texto, size = o.text(14), color = if (principal) Color.White else p.textPrimary, weight = FontWeight.Bold)
+        OnixText(texto, size = o.text(14), color = if (principal) p.onPrincipal else p.textPrimary, weight = FontWeight.Bold)
     }
 }

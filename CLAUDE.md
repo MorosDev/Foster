@@ -36,8 +36,13 @@ Subir `versionName` en `app/build.gradle.kts` y `VERSION_ONIX` en `ui/AjustesScr
 workflow la usa como descripción del Release.
 
 ## Arquitectura
-- `theme/`: motor de temas (`OnixTheme`, `ThemeStore`, `Onix.current`) y estilos por pantalla (`Estilo*.kt`). Las
-  pantallas nuevas leen colores y medidas de aquí, nada escrito a mano.
+- `theme/`: un tema (`OnixTheme`) es una ficha: diez papeles de color y su carácter (cómo separa las tarjetas, cuánta luz y
+  cuánto grano). De ahí salen `Onix.inicio`, `Onix.biblioteca` y `Onix.reproductor` (`Estilo*.kt`): un tema nuevo es llenar
+  la ficha en `BuiltInThemes`. Las pantallas piden un papel, nunca un color (`ColoresAManoTest` los cuenta y `TemasSeLeenTest`
+  mide que las letras se lean); una tarjeta se pinta con `Modifier.tarjeta`. `ResolvedTheme.base` es el tema de la app;
+  Rolo y el Grimorio lo cambian por `CARBON` porque son oscuros siempre (con `IconosDelSistemaClaros`).
+- La barra de abajo (`ui/BarraDeAbajo.kt`, elegida en `BarraElegida`): todos los estilos miden `ALTO_BARRA_PESTANAS`, y de
+  ahí salen el aire de las listas, el lugar de la cápsula y a dónde regresa el reproductor.
 - `data/`: biblioteca (`MusicLibrary`, MediaStore), `LibraryPrefs`, `PlaylistStore`, `PlayLog` (escuchas),
   `Gusto`/`Nucleos`/`Aciertos` (recomendaciones), `Letras` (LRCLIB → InnerTube), `Compartir`, `Descargas`, `Avisos`,
   `Reportes`, `Servicios` (a qué se conecta la app). Lo que la app promete "cada día" se fija con `DelDia` (el día empieza a

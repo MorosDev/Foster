@@ -197,6 +197,7 @@ fun BienvenidaOnix(
     onFoto: (String?) -> Unit,
     onEntrar: () -> Unit,
 ) {
+    dev.moros.onix.theme.IconosDelSistemaClaros()
     val e = BIENVENIDA
     val context = LocalContext.current
     val scope = rememberCoroutineScope()

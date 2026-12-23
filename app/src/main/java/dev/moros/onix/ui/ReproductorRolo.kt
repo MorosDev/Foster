@@ -96,7 +96,8 @@ fun ReproductorRolo(
     onClose: () -> Unit,
     /** El ⋮ de siempre de la canción (playlist, compartir, ir al artista…). */
     onOpcionesCancion: () -> Unit,
-) = ConEstiloDeReproductor {
+) = ConEstiloDeReproductor(siempreOscuro = true) {
+    dev.moros.onix.theme.IconosDelSistemaClaros()
     MedirCuadros("Rolo")
     val song = state.song
     val habla = Dj.habla

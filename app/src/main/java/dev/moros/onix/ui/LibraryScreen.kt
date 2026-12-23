@@ -451,8 +451,8 @@ fun LibraryScreen(
         }
     }
     val estiloBib = Onix.biblioteca
-    val arteSonando = if (filtro == Filtro.TODO && estiloBib.oscuro) rememberArtwork(player.song?.uri, 64.dp) else null
-    val luzSonando = remember(arteSonando) { arteSonando?.let { colorDominante(it) }?.let { luzDe(it, true).copy(alpha = 0.16f) } }
+    val arteSonando = if (filtro == Filtro.TODO) rememberArtwork(player.song?.uri, 64.dp) else null
+    val luzSonando = remember(arteSonando, estiloBib.oscuro) { arteSonando?.let { colorDominante(it) }?.let { luzDe(it, estiloBib.oscuro).copy(alpha = if (estiloBib.oscuro) 0.16f else 0.30f) } }
     val luzBib = remember(luzSonando) { luzSonando?.let { LuzBiblioteca(it, 420.dp) } }
 
     androidx.compose.runtime.CompositionLocalProvider(LocalLuzBiblioteca provides luzBib) {
@@ -1197,7 +1197,7 @@ internal fun MiniPlayer(
         ) {
             // Relleno que avanza (vino, gris o nada, según el ajuste)
             val relleno = when (o.source.mini.relleno) {
-                RellenoMini.VINO -> p.progressFill
+                RellenoMini.VINO -> androidx.compose.ui.graphics.lerp(p.surface, p.accent, 0.2f)
                 RellenoMini.GRIS -> p.borderStrong.copy(alpha = 0.6f)
                 RellenoMini.NINGUNO -> null
             }

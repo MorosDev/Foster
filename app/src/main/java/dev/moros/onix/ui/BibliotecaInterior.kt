@@ -1,5 +1,6 @@
 package dev.moros.onix.ui
 
+import dev.moros.onix.theme.tarjeta
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.runtime.LaunchedEffect
 import android.os.Build
@@ -178,7 +179,7 @@ internal fun UltimaFavorita(song: Song, cuando: Long?, onClick: () -> Unit) {
     val e = o.biblioteca
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 8.dp).padding(top = 16.dp)
-            .clip(RoundedCornerShape(12.dp)).background(p.surface).tocableHundido(onClick, hundir = 0.98f).padding(12.dp),
+            .tarjeta(RoundedCornerShape(12.dp)).tocableHundido(onClick, hundir = 0.98f).padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(96.dp).clip(RoundedCornerShape(8.dp))) { ArtThumb(song, 96.dp) }
@@ -191,7 +192,7 @@ internal fun UltimaFavorita(song: Song, cuando: Long?, onClick: () -> Unit) {
             OnixText(song.artist, size = o.text(14), color = p.textSecondary, maxLines = 1, align = TextAlign.Start, numerosFijos = false)
         }
         Spacer(Modifier.width(8.dp))
-        Icon(IconosBib.corazon, null, tint = e.corazon, modifier = Modifier.size(20.dp))
+        Icon(IconosBib.corazon, null, tint = p.textPrimary, modifier = Modifier.size(20.dp))
     }
 }
 

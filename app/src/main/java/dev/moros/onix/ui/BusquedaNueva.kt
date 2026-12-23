@@ -1,5 +1,6 @@
 package dev.moros.onix.ui
 
+import dev.moros.onix.theme.tarjeta
 import android.content.Context
 import android.os.Build
 import androidx.compose.animation.animateContentSize
@@ -147,7 +148,7 @@ internal fun BarraBusqueda(
             Icon(Icons.AutoMirrored.Filled.ArrowBack, "Volver", tint = e.texto, modifier = Modifier.size(24.dp))
         }
         Row(
-            Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(24.dp)).background(e.tarjeta)
+            Modifier.weight(1f).height(48.dp).tarjeta(RoundedCornerShape(24.dp))
                 .pointerInput(resto != null) {
                     if (resto == null) return@pointerInput
                     // Mira el dedo antes que el campo (para no quitarle el cursor ni la selección a nadie)
@@ -624,7 +625,7 @@ private fun TarjetaMejor(m: MejorResultado, r: ResultadosBusqueda, a: AccionesBu
     val cancion = (m as? MejorResultado.Cancion)?.cancion
     val foto = rememberImagenRemota(artista?.foto ?: cancion?.portada)
     val forma = RoundedCornerShape(16.dp)
-    Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 8.dp).clip(forma).background(e.tarjeta)
+    Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 8.dp).tarjeta(forma)
         .tocableHundido({
             if (artista != null) { a.anotar(abiertoDe(artista)); a.abrirArtista(artista) } else if (cancion != null) a.escuchar(cancion)
         }, 0.98f)) {
@@ -756,7 +757,7 @@ private fun FilaPista(c: Recomendacion, vista: VistaBusqueda, a: AccionesBusqued
         }
         if (versiones > 0) {
             val giro by animateFloatAsState(if (abierta) 180f else 0f, label = "versiones")
-            Row(Modifier.padding(start = 8.dp).height(32.dp).clip(RoundedCornerShape(16.dp)).background(e.tarjeta)
+            Row(Modifier.padding(start = 8.dp).height(32.dp).tarjeta(RoundedCornerShape(16.dp))
                 .clickableSinOnda(onVersiones).padding(start = 12.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 OnixText("+$versiones", size = o.text(12), color = e.texto, weight = FontWeight.SemiBold)
                 Icon(Icons.Filled.KeyboardArrowDown, if (abierta) "Ocultar versiones" else "Ver versiones", tint = e.tenue,
@@ -782,7 +783,7 @@ private fun EtiquetaVersion(texto: String) {
 /** La flechita verde de "ya la tienes descargada". */
 @Composable
 private fun FlechaDescargada() {
-    Icon(Icons.Outlined.Download, "Descargada", tint = VERDE, modifier = Modifier.padding(end = 4.dp).size(14.dp))
+    Icon(Icons.Outlined.Download, "Descargada", tint = Onix.inicio.bien, modifier = Modifier.padding(end = 4.dp).size(14.dp))
 }
 
 @Composable
@@ -937,7 +938,7 @@ internal fun SinResultados(
     }
     VacioBusqueda(Icons.Outlined.SearchOff, "No encontramos «$texto»", "Revisa cómo se escribe o prueba con menos palabras.") {}
     Column(Modifier.fillMaxWidth().offset(y = (-32).dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (quisiste != null) Row(Modifier.height(40.dp).clip(RoundedCornerShape(20.dp)).background(e.tarjeta)
+        if (quisiste != null) Row(Modifier.height(40.dp).tarjeta(RoundedCornerShape(20.dp))
             .clickableSinOnda { onBuscar(quisiste) }.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             OnixText(buildAnnotatedString {
                 append("¿Quisiste decir ")

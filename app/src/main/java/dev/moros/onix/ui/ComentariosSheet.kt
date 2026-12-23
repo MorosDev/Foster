@@ -1,5 +1,6 @@
 package dev.moros.onix.ui
 
+import dev.moros.onix.theme.inicio
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
@@ -258,7 +259,7 @@ private fun FilaComentario(c: Comentario, videoId: String, respuesta: Boolean = 
                 if (c.corazon) {
                     Spacer(Modifier.width(16.dp))
                     // El corazón del canal: único rojo de la hoja (es un corazón).
-                    Icon(Icons.Filled.Favorite, "Le dio corazón el canal", tint = p.accent, modifier = Modifier.size(14.dp))
+                    Icon(Icons.Filled.Favorite, "Le dio corazón el canal", tint = Onix.inicio.corazon, modifier = Modifier.size(14.dp))
                 }
             }
             // Respuestas: se abren debajo, con su propia sangría.

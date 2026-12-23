@@ -1,5 +1,8 @@
 package dev.moros.onix.ui
 
+import dev.moros.onix.theme.resolve
+import dev.moros.onix.theme.base
+import dev.moros.onix.theme.tarjeta
 import dev.moros.onix.playback.EstadoAutomix
 import dev.moros.onix.playback.EstiloAutomix
 import androidx.activity.compose.BackHandler
@@ -134,6 +137,8 @@ fun AjustesScreen(
     /** Volver a leer la música del celular (botón de la guía "Una canción tuya no abre"). */
     onReleerMusica: () -> Unit = {},
     onDuplicados: () -> Unit = {},
+    /** Lo que suena: las muestras de temas y de la barra usan su portada. */
+    sonando: dev.moros.onix.data.Song? = null,
 ) {
     MedirCuadros("Ajustes")
     val e = Onix.inicio
@@ -245,7 +250,7 @@ fun AjustesScreen(
                         when (cat) {
                             Categoria.REPRODUCCION -> Reproduccion(entre, onEntre, fundido, onFundido, alTerminar, onAlTerminar,
                                 detenerAlCerrar, acciones.onDetenerAlCerrar, incluirWhatsApp, acciones.onIncluirWhatsApp)
-                            Categoria.APARIENCIA -> Apariencia(current, onLetra = { ir(PAGINA_LETRA) }) { acciones.onSelectTheme(it) }
+                            Categoria.APARIENCIA -> Apariencia(current, sonando, onLetra = { ir(PAGINA_LETRA) }) { acciones.onSelectTheme(it) }
                             Categoria.LETRAS -> LetrasAjuste { onIr(DestinoAjuste.LETRA) }
                             Categoria.ESPACIO -> Espacio(idsMusica, respaldoAuto, onPerfilYRespaldo, onDuplicados)
                             Categoria.PRIVACIDAD -> Privacidad()
@@ -277,7 +282,7 @@ private const val PAGINA_LICENCIA = "licencia:"
 /** Arranca rápido y se asienta suave: la página "llega" en vez de deslizarse pareja. */
 private val SALIDA = androidx.compose.animation.core.CubicBezierEasing(0.2f, 0f, 0f, 1f)
 
-const val VERSION_ONIX = "v4.31.2 · Foster"
+const val VERSION_ONIX = "v4.32 · Foster"
 
 private fun nombreEntre(m: EntreCanciones) = when (m) {
     EntreCanciones.CORTE -> "Corte"
@@ -314,8 +319,8 @@ private fun Indice(
             letterSpacing = (-0.6).sp, modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp))
         // Buscador
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).height(48.dp).clip(RoundedCornerShape(24.dp))
-                .background(e.tarjeta).padding(horizontal = 16.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).height(48.dp).tarjeta(RoundedCornerShape(24.dp))
+                .padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(IconosAjustes.lupa, null, tint = e.tenue, modifier = Modifier.size(20.dp))
@@ -360,8 +365,8 @@ private fun Indice(
         } else {
             // Perfil
             Row(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 16.dp).clip(RoundedCornerShape(16.dp))
-                    .background(e.tarjeta).clickableSinOnda(onPerfil).padding(16.dp),
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 16.dp).tarjeta(RoundedCornerShape(16.dp))
+                    .clickableSinOnda(onPerfil).padding(16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Avatar(perfil, 48.dp)
@@ -390,7 +395,7 @@ private fun Indice(
                 Separador()
                 Renglon(IconosAjustes.licencia, "Licencias", onClick = onLicencias)
             }
-            OnixText("Foster ${VERSION_ONIX.substringBefore(" ·")} · software libre (GPLv3)", size = o.text(12), color = TENUE_2,
+            OnixText("Foster ${VERSION_ONIX.substringBefore(" ·")} · software libre (GPLv3)", size = o.text(12), color = e.apagado,
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 40.dp))
         }
     }
@@ -407,12 +412,12 @@ private fun iconoDe(c: Categoria) = when (c) {
     Categoria.AYUDA -> IconosAjustes.ayuda
 }
 
-internal val TENUE_2 = Color(0xFF5C5A62)
-internal val VERDE = Color(0xFF4FB477)
+/** Chevrones y lo que apenas se nota. */
+internal val dev.moros.onix.theme.EstiloInicio.apagado: Color get() = tenue.copy(alpha = 0.55f)
 
 @Composable
 internal fun Grupo(content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 16.dp).clip(RoundedCornerShape(16.dp)).background(Onix.inicio.tarjeta), content = content)
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 16.dp).tarjeta(RoundedCornerShape(16.dp)), content = content)
 }
 
 @Composable
@@ -420,7 +425,7 @@ internal fun Grupo(content: @Composable ColumnScope.() -> Unit) {
 internal fun Separador(conIcono: Boolean = true) = Box(Modifier.fillMaxWidth().padding(start = if (conIcono) 64.dp else 16.dp).height(1.dp).background(Onix.inicio.linea))
 
 @Composable
-internal fun Chevron() = Icon(IconosAjustes.chevron, null, tint = TENUE_2, modifier = Modifier.size(16.dp))
+internal fun Chevron() = Icon(IconosAjustes.chevron, null, tint = Onix.inicio.apagado, modifier = Modifier.size(16.dp))
 
 @Composable
 internal fun Renglon(
@@ -513,7 +518,7 @@ internal fun Sec(texto: String) {
 
 @Composable
 internal fun Caja(content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 8.dp).clip(RoundedCornerShape(16.dp)).background(Onix.inicio.tarjeta).padding(16.dp), content = content)
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 8.dp).tarjeta(RoundedCornerShape(16.dp)).padding(16.dp), content = content)
 }
 
 @Composable
@@ -556,10 +561,10 @@ internal fun Interruptor(nombre: String, sub: String?, prendido: Boolean, onCamb
             sub?.let { OnixText(it, size = o.text(13), color = e.tenue, align = TextAlign.Start, maxLines = 3, modifier = Modifier.fillMaxWidth()) }
         }
         Spacer(Modifier.width(16.dp))
-        val fondo by animateColorAsState(if (prendido) VERDE else Color(0xFF3A3940), label = "sw")
+        val fondo by animateColorAsState(if (prendido) e.acento else e.lineaFuerte, label = "sw")
         val x by animateDpAsState(if (prendido) 20.dp else 0.dp, label = "swx")
         Box(Modifier.size(width = 48.dp, height = 28.dp).clip(RoundedCornerShape(14.dp)).background(fondo).padding(3.dp)) {
-            Box(Modifier.offset(x = x).size(22.dp).clip(CircleShape).background(e.texto))
+            Box(Modifier.offset(x = x).size(22.dp).clip(CircleShape).background(if (prendido) e.sobreAcento else e.tenue))
         }
     }
 }
@@ -654,39 +659,40 @@ private fun Reproduccion(
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun Apariencia(current: OnixTheme, onLetra: () -> Unit, onTema: (String) -> Unit) {
+private fun Apariencia(current: OnixTheme, sonando: dev.moros.onix.data.Song?, onLetra: () -> Unit, onTema: (String) -> Unit) {
     val e = Onix.inicio
     val o = Onix.current
     Sec("Tema")
-    Caja {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            BuiltInThemes.all.forEach { t ->
-                val si = t.id == current.id
-                Column(Modifier.weight(1f).clickableSinOnda { onTema(t.id) }, horizontalAlignment = Alignment.CenterHorizontally) {
-                    val fondo = colorHex(t.colors.background)
-                    val texto = colorHex(t.colors.textPrimary)
-                    Box(
-                        Modifier.fillMaxWidth().height(64.dp).clip(RoundedCornerShape(12.dp)).background(fondo)
-                            .border(2.dp, if (si) e.texto else Color.Transparent, RoundedCornerShape(12.dp)),
-                    ) {
-                        Box(Modifier.align(Alignment.BottomCenter).padding(horizontal = 8.dp, vertical = 8.dp).fillMaxWidth().height(8.dp)
-                            .clip(RoundedCornerShape(4.dp)).background(texto.copy(alpha = 0.5f)))
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        BuiltInThemes.all.chunked(2).forEach { par ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                par.forEach { t -> MuestraTema(t, t.id == current.id, sonando, Modifier.weight(1f)) { onTema(t.id) } }
+            }
+        }
+    }
+    Sec("Barra de abajo")
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        val context = LocalContext.current
+        val elegida = dev.moros.onix.theme.BarraElegida.estilo
+        dev.moros.onix.theme.EstiloBarra.entries.chunked(2).forEach { par ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                par.forEach { b ->
+                    val si = b == elegida
+                    val forma = RoundedCornerShape(16.dp)
+                    Column(Modifier.weight(1f)) {
+                        Box(Modifier.fillMaxWidth().height(80.dp).clip(forma).border(if (si) 2.dp else 1.dp, if (si) e.texto else e.linea, forma)) {
+                            MiniaturaBarra(b, sonando, Modifier.matchParentSize())
+                            // Encima de la muestra: sus pestañas no son para tocarse, toda la tarjeta la elige.
+                            Box(Modifier.matchParentSize().clickableSinOnda { dev.moros.onix.theme.BarraElegida.elegir(context, b) })
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        OnixText(b.nombre, size = o.text(13), color = if (si) e.texto else e.tenue,
+                            weight = if (si) FontWeight.Bold else FontWeight.Medium, align = TextAlign.Start, modifier = Modifier.fillMaxWidth())
+                        OnixText(b.corto, size = o.text(11), color = e.tenue, align = TextAlign.Start, maxLines = 2, modifier = Modifier.fillMaxWidth())
                     }
-                    Spacer(Modifier.height(6.dp))
-                    OnixText(t.name, size = o.text(12), color = if (si) e.texto else e.tenue, weight = if (si) FontWeight.SemiBold else FontWeight.Normal)
                 }
             }
         }
-        Spacer(Modifier.height(16.dp))
-        // Lo que llega con los temas (punteado = todavía no).
-        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("Temas completos", "Reproductor").forEach { n ->
-                Box(
-                    Modifier.drawBehindPunteado(e.tenue).padding(horizontal = 12.dp, vertical = 6.dp),
-                ) { OnixText(n, size = o.text(12), color = e.tenue, weight = FontWeight.Medium) }
-            }
-        }
-        NotaA("Lo punteado llega con los temas.")
     }
     Sec("Letra")
     Grupo { Renglon(icono = null, nombre = "Letra de la app", sub = nombreDeLetras(), onClick = onLetra) }
@@ -729,7 +735,41 @@ private fun Apariencia(current: OnixTheme, onLetra: () -> Unit, onTema: (String)
     }
 }
 
-private fun colorHex(h: String): Color = runCatching { Color(android.graphics.Color.parseColor(h)) }.getOrDefault(Color.Gray)
+/** Un tema con sus propios colores: su fondo, una tarjeta con lo que suena y sus tres tonos (play, acento y lo alzado). */
+@Composable
+private fun MuestraTema(t: OnixTheme, elegido: Boolean, song: dev.moros.onix.data.Song?, modifier: Modifier, onElegir: () -> Unit) {
+    val marco = Onix.inicio
+    val o = Onix.current
+    val base = remember(t) { t.base() }
+    val e = remember(base) { base.inicio() }
+    val forma = RoundedCornerShape(16.dp)
+    Column(
+        modifier.clip(forma).background(e.fondo).border(if (elegido) 2.dp else 1.dp, if (elegido) marco.texto else marco.linea, forma)
+            .clickableSinOnda(onElegir).padding(12.dp),
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            OnixText(t.name, size = o.text(15), color = e.texto, weight = FontWeight.Bold, align = TextAlign.Start, modifier = Modifier.weight(1f))
+            if (elegido) Icon(dev.moros.onix.ui.IconosBib.listo, "Elegido", tint = e.acento, modifier = Modifier.size(18.dp))
+        }
+        Spacer(Modifier.height(24.dp))
+        dev.moros.onix.theme.ConTema(remember(t) { t.resolve() }) {
+            Row(Modifier.fillMaxWidth().height(40.dp).tarjeta(RoundedCornerShape(8.dp)).padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(24.dp).clip(RoundedCornerShape(4.dp)).background(e.linea)) { if (song != null) ArtThumb(song, 24.dp) }
+                Spacer(Modifier.width(8.dp))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Box(Modifier.fillMaxWidth(0.8f).height(5.dp).clip(CircleShape).background(e.texto))
+                    Box(Modifier.fillMaxWidth(0.5f).height(4.dp).clip(CircleShape).background(e.tenue))
+                }
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf(e.principal, e.acento, e.alzada).distinct().forEach { c ->
+                Box(Modifier.size(14.dp).clip(CircleShape).background(c).border(1.dp, e.linea, CircleShape))
+            }
+        }
+    }
+}
 
 private fun Modifier.drawBehindPunteado(color: Color): Modifier = this.then(
     Modifier.drawBehind {
@@ -826,7 +866,7 @@ private fun Espacio(idsMusica: List<Long>, respaldoAuto: Boolean, onPerfil: () -
         val partes = listOf(
             Triple("Tu música", musica.coerceAtLeast(0), e.texto),
             Triple("Caché", cache.coerceAtLeast(0), e.tenue),
-            Triple("Letras", letras.coerceAtLeast(0), TENUE_2),
+            Triple("Letras", letras.coerceAtLeast(0), e.apagado),
         )
         val usado = partes.sumOf { it.second }
         val total = (usado + libre).coerceAtLeast(1)
@@ -835,7 +875,7 @@ private fun Espacio(idsMusica: List<Long>, respaldoAuto: Boolean, onPerfil: () -
             OnixText("${tam(context, libre)} libres", size = o.text(13), color = e.tenue)
         }
         Spacer(Modifier.height(8.dp))
-        Row(Modifier.fillMaxWidth().height(12.dp).clip(RoundedCornerShape(6.dp)).background(Color(0xFF3A3940))) {
+        Row(Modifier.fillMaxWidth().height(12.dp).clip(RoundedCornerShape(6.dp)).background(e.lineaFuerte)) {
             partes.forEach { (_, b, c) ->
                 val f = (b.toFloat() / total).let { if (b > 0) it.coerceAtLeast(0.008f) else 0f }
                 if (f > 0f) Box(Modifier.weight(f).fillMaxSize().background(c))

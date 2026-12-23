@@ -41,6 +41,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import dev.moros.onix.data.Actualizaciones
 import dev.moros.onix.theme.BIENVENIDA
 import dev.moros.onix.theme.Onix
+import dev.moros.onix.theme.inicio
 import kotlinx.coroutines.launch
 import java.io.File
 
@@ -213,7 +214,7 @@ private fun BarraBajando(avance: Float) {
     val visto by animateFloatAsState(avance, label = "bajando")
     Column(Modifier.fillMaxWidth()) {
         Box(Modifier.fillMaxWidth().height(8.dp).clip(CircleShape).background(p.borderStrong)) {
-            Box(Modifier.fillMaxWidth(visto).fillMaxHeight().clip(CircleShape).background(BIENVENIDA.rojo))
+            Box(Modifier.fillMaxWidth(visto).fillMaxHeight().clip(CircleShape).background(Onix.inicio.acento))
         }
         Spacer(Modifier.height(8.dp))
         OnixText(

@@ -73,7 +73,7 @@ internal fun FilaHoja(c: Recomendacion, tocar: () -> Unit, menu: () -> Unit,
                 OnixText(c.titulo, o.text(15), e.texto, weight = FontWeight.Medium, numerosFijos = false)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     OnixText(c.artista, o.text(13), e.tenue, Modifier.weight(1f, fill = false), numerosFijos = false)
-                    if (nota != null) OnixText(" · $nota", o.text(13), if (e.oscuro) Color(0xffffbec7) else e.texto,
+                    if (nota != null) OnixText(" · $nota", o.text(13), e.acento,
                         Modifier.widthIn(max = 128.dp), numerosFijos = false)
                 }
             }

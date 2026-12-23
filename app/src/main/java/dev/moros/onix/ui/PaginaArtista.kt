@@ -110,10 +110,10 @@ internal fun AccionesArtista(
         BotonGrisArtista(IconosBib.aleatorio, "Aleatorio", onAleatorio)
         Spacer(Modifier.width(12.dp))
         Box(
-            Modifier.size(56.dp).clip(CircleShape).background(if (onPlay != null) Color.White else e.lineaSuave)
+            Modifier.size(56.dp).clip(CircleShape).background(if (onPlay != null) e.principal else e.lineaSuave)
                 .then(if (onPlay != null) Modifier.tocableHundido(onPlay, 0.9f) else Modifier),
             contentAlignment = Alignment.Center,
-        ) { Icon(IconosBib.play, "Reproducir", tint = Color(0xFF151417), modifier = Modifier.size(24.dp)) }
+        ) { Icon(IconosBib.play, "Reproducir", tint = e.sobrePrincipal, modifier = Modifier.size(24.dp)) }
     }
 }
 

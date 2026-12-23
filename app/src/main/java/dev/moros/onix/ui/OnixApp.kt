@@ -1859,33 +1859,39 @@ fun OnixApp(
                             ) }
                         } }
                     }
-                    // La mini barra y la barra de pestañas flotan ENCIMA del contenido (sin franja detrás); las listas
-                    // dejan LocalEspacioMini de aire al final para que nada quede tapado.
-                    Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
-                        if (state.song != null && !miniFuera) {
-                        MiniArrastrable(
-                            state,
-                            onOpen = {
-                                Sesion.reproductorMostrado = true
-                                showPlayer = true
-                            },
-                            onTogglePlay = player::togglePlay,
-                            onNext = player::next,
-                            onSacar = { donde ->
-                                miniX = donde.x
-                                miniY = donde.y
-                                miniOculto = null
-                                miniFuera = true
-                            },
-                            entrarCreciendo = miniCreciendo,
-                            onEntro = { miniCreciendo = false },
-                            grimorio = miniDeGrimorio,
-                            grimorioTitulo = paginaSonando?.let { "Grimorio · ${it.numero}" } ?: dev.moros.onix.data.OrigenCola.actual?.nombre.orEmpty(),
-                            grimorioInfo = infoMiniGrimorio,
-                        )
-                        }
-                        BarraPestanas(pestana) { t -> irA(t) }
-                    }
+                    // La mini barra y las pestañas van ENCIMA del contenido; las listas dejan LocalEspacioMini de aire al
+                    // final para que nada quede tapado.
+                    val barra = dev.moros.onix.theme.BarraElegida.estilo
+                    val miniAqui = state.song != null && !miniFuera
+                    BarraDeAbajo(
+                        barra, pestana, { t -> irA(t) },
+                        // Una del Grimorio que va velada no adelanta su color.
+                        song = state.song.takeIf { miniAqui && !miniDeGrimorio },
+                        modifier = Modifier.align(Alignment.BottomCenter),
+                        mini = if (!miniAqui) null else ({
+                            MiniArrastrable(
+                                state,
+                                onOpen = {
+                                    Sesion.reproductorMostrado = true
+                                    showPlayer = true
+                                },
+                                onTogglePlay = player::togglePlay,
+                                onNext = player::next,
+                                onSacar = { donde ->
+                                    miniX = donde.x
+                                    miniY = donde.y
+                                    miniOculto = null
+                                    miniFuera = true
+                                },
+                                entrarCreciendo = miniCreciendo,
+                                onEntro = { miniCreciendo = false },
+                                grimorio = miniDeGrimorio,
+                                grimorioTitulo = paginaSonando?.let { "Grimorio · ${it.numero}" } ?: dev.moros.onix.data.OrigenCola.actual?.nombre.orEmpty(),
+                                grimorioInfo = infoMiniGrimorio,
+                                enPieza = barra == dev.moros.onix.theme.EstiloBarra.UNA_PIEZA,
+                            )
+                        }),
+                    )
                 }
             }
         }
@@ -1987,6 +1993,7 @@ fun OnixApp(
         if (showAjustes && bienvenidaVista == true) {
             AjustesScreen(
                 current = theme,
+                sonando = state.song,
                 acciones = menuAcciones,
                 perfil = perfil,
                 alTerminar = alTerminar,
@@ -2357,7 +2364,7 @@ fun OnixApp(
                     Spacer(Modifier.height(12.dp))
                     val avance by androidx.compose.animation.core.animateFloatAsState(if (total > 0) van.toFloat() / total else 0f, label = "avance")
                     Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(o.palette.border)) {
-                        Box(Modifier.fillMaxHeight().fillMaxWidth(avance).background(o.palette.progressThumb))
+                        Box(Modifier.fillMaxHeight().fillMaxWidth(avance).background(o.palette.accent))
                     }
                     Spacer(Modifier.height(8.dp))
                     OnixText("La próxima vez será casi al instante: lo que encuentre se queda guardado.", size = o.text(12), color = o.palette.textSecondary, align = TextAlign.Start, maxLines = 2, modifier = Modifier.fillMaxWidth())

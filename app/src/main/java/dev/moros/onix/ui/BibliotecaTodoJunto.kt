@@ -1,5 +1,7 @@
 package dev.moros.onix.ui
 
+import androidx.compose.ui.graphics.lerp
+import dev.moros.onix.theme.tarjeta
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -123,7 +125,8 @@ internal fun armarTodoJunto(
 internal fun CabezaTodoJunto(perfil: Perfil, onOpenPerfil: () -> Unit, onAjustes: () -> Unit, onBuscar: () -> Unit, conRolo: Boolean) {
     val o = Onix.current
     val p = o.palette
-    Row(Modifier.fillMaxWidth().height(56.dp).padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    // La foto y los íconos traen su propio aire para el toque: con esto lo que se ve cae en el margen de la pantalla.
+    Row(Modifier.aSangre(8.dp).fillMaxWidth().height(56.dp).padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         FotoConMenu(perfil, 32.dp, area = 40.dp)
         Spacer(Modifier.width(8.dp))
         OnixText(
@@ -207,8 +210,8 @@ internal fun FiltrosTodoJunto(
                 ) { Icon(IconosBib.aleatorio, "Aleatorio", tint = p.textPrimary, modifier = Modifier.size(18.dp)) }
                 if (onPlay != null) {
                     Spacer(Modifier.width(8.dp))
-                    Box(Modifier.size(40.dp).clip(CircleShape).background(Color.White).tocableHundido(onPlay, 0.9f), contentAlignment = Alignment.Center) {
-                        Icon(IconosBib.play, "Reproducir todo", tint = Color(0xFF151417), modifier = Modifier.size(20.dp))
+                    Box(Modifier.size(40.dp).clip(CircleShape).background(e.principal).tocableHundido(onPlay, 0.9f), contentAlignment = Alignment.Center) {
+                        Icon(IconosBib.play, "Reproducir todo", tint = e.sobrePrincipal, modifier = Modifier.size(20.dp))
                     }
                 }
             } else {
@@ -234,7 +237,7 @@ private fun CuadroElemento(el: ElementoBib, modifier: Modifier, iconoLado: Dp) {
         is ElementoBib.Favoritas, is ElementoBib.Descargas -> {
             val tinta = if (el is ElementoBib.Favoritas) TINTA_FAVORITAS else TINTA_DESCARGAS
             Box(
-                modifier.clip(forma).background(Brush.linearGradient(listOf(tinta, Color(0xFF151417)), start = Offset.Zero, end = Offset.Infinite)),
+                modifier.clip(forma).background(Brush.linearGradient(listOf(tinta, lerp(tinta, Color.Black, 0.5f)), start = Offset.Zero, end = Offset.Infinite)),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(if (el is ElementoBib.Favoritas) IconosBib.corazon else IconosRepro.descargar, null, tint = Color.White, modifier = Modifier.size(iconoLado))
@@ -275,7 +278,7 @@ internal fun FilaElementoBib(el: ElementoBib, sonando: Boolean, onClick: () -> U
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (fijada) {
-                    Icon(IconosBib.pin, "Fijada", tint = e.verde, modifier = Modifier.size(12.dp))
+                    Icon(IconosBib.pin, "Fijada", tint = e.acento, modifier = Modifier.size(12.dp))
                     Spacer(Modifier.width(4.dp))
                 }
                 OnixText(el.nombre, size = 15.sp, color = p.textPrimary, weight = FontWeight.SemiBold, maxLines = 1,
@@ -318,18 +321,18 @@ internal fun TarjetasSigue(lista: List<Continuar>, onAbrir: (Continuar) -> Unit,
         Spacer(Modifier.height(16.dp))
         OnixText(
             "Sigue donde te quedaste", size = 16.sp, color = p.textPrimary, weight = FontWeight.Bold, align = TextAlign.Start,
-            numerosFijos = false, modifier = Modifier.padding(horizontal = 8.dp),
+            numerosFijos = false,
         )
         Spacer(Modifier.height(12.dp))
         LazyRow(
-            Modifier.aSangre(8.dp),
+            Modifier.aSangre(16.dp),
             contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             items(lista, key = { it.clave }) { c ->
                 val forma = RoundedCornerShape(12.dp)
                 Row(
-                    Modifier.width(272.dp).height(80.dp).clip(forma).background(p.surface)
+                    Modifier.width(272.dp).height(80.dp).tarjeta(forma)
                         .tocableHundido({ onAbrir(c) }, hundir = 0.97f).padding(12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -353,14 +356,14 @@ internal fun TarjetasSigue(lista: List<Continuar>, onAbrir: (Continuar) -> Unit,
                         Spacer(Modifier.height(8.dp))
                         val f = if (c.aMedias) (c.desde + 1f) / c.canciones.size else 0f
                         Box(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)).background(e.lineaSuave)) {
-                            Box(Modifier.fillMaxWidth(f).fillMaxHeight().background(p.textPrimary))
+                            Box(Modifier.fillMaxWidth(f).fillMaxHeight().background(e.acento))
                         }
                     }
                     Spacer(Modifier.width(12.dp))
                     Box(
-                        Modifier.size(40.dp).clip(CircleShape).background(Color.White).tocableHundido({ onPlay(c) }, 0.9f),
+                        Modifier.size(40.dp).clip(CircleShape).background(e.principal).tocableHundido({ onPlay(c) }, 0.9f),
                         contentAlignment = Alignment.Center,
-                    ) { Icon(IconosBib.play, "Reproducir ${c.nombre}", tint = Color(0xFF151417), modifier = Modifier.size(20.dp)) }
+                    ) { Icon(IconosBib.play, "Reproducir ${c.nombre}", tint = e.sobrePrincipal, modifier = Modifier.size(20.dp)) }
                 }
             }
         }

@@ -65,8 +65,9 @@ import dev.moros.onix.playback.Dj
 import dev.moros.onix.playback.PlayerState
 import dev.moros.onix.theme.DJ
 import dev.moros.onix.theme.colorDe
+import dev.moros.onix.theme.ConLetraElegida
 import dev.moros.onix.theme.Onix
-import dev.moros.onix.theme.REPRODUCTOR
+import dev.moros.onix.theme.reproductor
 import dev.moros.onix.theme.TonoMini
 import dev.moros.onix.theme.miniDe
 import kotlinx.coroutines.Dispatchers
@@ -75,7 +76,7 @@ import kotlinx.coroutines.withContext
 /*
  * Reproductores chicos:
  * - Mini barra: flota sin franja detrás, 8 dp a los lados, tono de la portada con luz suave, portada cuadrada con
- *   barritas mientras suena, play blanco sin círculo, ⏭ y barra blanca delgada abajo.
+ *   barritas mientras suena, play sin círculo, ⏭ y barra delgada abajo.
  * - Cápsula (la flotante): 232 × 56, disco que gira con el progreso como anillo, título que corre, play y ⏭.
  */
 
@@ -97,14 +98,14 @@ internal fun tonoMini(song: Song?): TonoMini {
         val img = chica
         value = if (img == null) null else withContext(Dispatchers.Default) { colorDominante(img) }
     }
-    val meta = REPRODUCTOR.miniDe(color)
+    val meta = Onix.reproductor.miniDe(color)
     val fondo by animateColorAsState(meta.fondo, tween(600), label = "fondoMini")
     val luz by animateColorAsState(meta.luz, tween(600), label = "luzMini")
     return TonoMini(fondo, luz)
 }
 
 /** Fondo con luz suave: el tono, y desde la esquina de arriba a la izquierda un brillo del mismo color. */
-private fun Modifier.fondoConLuz(t: TonoMini): Modifier = drawBehind {
+internal fun Modifier.fondoConLuz(t: TonoMini): Modifier = drawBehind {
     drawRect(t.fondo)
     drawRect(
         Brush.radialGradient(
@@ -181,7 +182,7 @@ private fun PortadaMini(song: Song, sonando: Boolean, lado: Dp, radio: Dp, momen
                 translationX = x.x * size.width
                 scaleX = x.escala; scaleY = x.escala
                 alpha = x.alfa
-            }.clip(forma).background(Color(0xFF2A262E)),
+            }.clip(forma).background(Onix.reproductor.hueco),
             contentAlignment = Alignment.BottomCenter,
         ) {
             ArteEntranteAutomix(momento.cruce, 120.dp, alfa = { 1f })
@@ -207,13 +208,13 @@ private fun PortadaMini(song: Song, sonando: Boolean, lado: Dp, radio: Dp, momen
                 scaleX = s; scaleY = s
             }
             .clip(forma)
-            .background(Color(0xFF2A262E)),
+            .background(Onix.reproductor.hueco),
         contentAlignment = Alignment.BottomCenter,
     ) {
         if (art != null) {
             androidx.compose.foundation.Image(art, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
         } else {
-            OnixText(dev.moros.onix.data.inicial(song.title), size = Onix.current.text(16), color = REPRODUCTOR.tenue, modifier = Modifier.align(Alignment.Center))
+            OnixText(dev.moros.onix.data.inicial(song.title), size = Onix.current.text(16), color = Onix.reproductor.tenue, modifier = Modifier.align(Alignment.Center))
         }
         if (momento == null) ArteEntranteAutomix(cruce?.takeIf { it.plan == null || it.mezcla == 1f }, 120.dp)
         PieDeBarritas(sonando, lado)
@@ -228,14 +229,14 @@ private fun androidx.compose.foundation.layout.BoxScope.PieDeBarritas(sonando: B
     BarritasSonando(sonando, Modifier.align(Alignment.BottomCenter).padding(bottom = 6.dp))
 }
 
-/** Play/pausa blanco sin círculo (como el reproductor grande). */
+/** Play/pausa sin círculo (como el reproductor grande). */
 @Composable
 private fun PlayMini(sonando: Boolean, caja: Dp, icono: Dp, onClick: () -> Unit) {
     Box(Modifier.size(caja).tocableHundido(onClick, 0.85f), contentAlignment = Alignment.Center) {
         Icon(
             if (sonando) IconosRepro.pausa else IconosRepro.play,
             if (sonando) "Pausar" else "Reproducir",
-            tint = REPRODUCTOR.tinta,
+            tint = Onix.reproductor.tinta,
             modifier = Modifier.size(icono),
         )
     }
@@ -244,7 +245,7 @@ private fun PlayMini(sonando: Boolean, caja: Dp, icono: Dp, onClick: () -> Unit)
 @Composable
 private fun SiguienteMini(caja: Dp, icono: Dp, onClick: () -> Unit) {
     Box(Modifier.size(caja).tocableHundido(onClick, 0.85f), contentAlignment = Alignment.Center) {
-        Icon(IconosRepro.siguiente, "Siguiente", tint = REPRODUCTOR.tinta, modifier = Modifier.size(icono))
+        Icon(IconosRepro.siguiente, "Siguiente", tint = Onix.reproductor.tinta, modifier = Modifier.size(icono))
     }
 }
 
@@ -260,12 +261,15 @@ internal fun MiniBarraOnix(
     onNext: () -> Unit,
     desplazamiento: (androidx.compose.ui.unit.Density.() -> androidx.compose.ui.unit.IntOffset)? = null,
     encogido: Float = 0f,
-) {
-    val e = REPRODUCTOR
+    /** Va dentro del bloque de «Una sola pieza», que ya tiene su color: su propio fondo solo aparece al jalarla para sacarla. */
+    enPieza: Boolean = false,
+) = ConLetraElegida {
+    val e = Onix.reproductor
     val o = Onix.current
-    val song = state.song ?: return
+    val song = state.song ?: return@ConLetraElegida
     val tono = tonoMini(song)
     val k = encogido.coerceIn(0f, 1f)
+    val suelta = if (enPieza) (k * 4f).coerceAtMost(1f) else 1f
     fun entre(a: Float, b: Float) = a + (b - a) * k
     val forma = RoundedCornerShape(entre(16f, 28f).dp)
     val anchoCapsula = with(androidx.compose.ui.platform.LocalDensity.current) { MedidasMini.capsulaAncho.roundToPx() }
@@ -280,7 +284,8 @@ internal fun MiniBarraOnix(
     if (hablaRolo != null) ultimaRolo = hablaRolo
     val kRolo by animateFloatAsState(if (hablaRolo != null) 1f else 0f, tween(600), label = "miniRolo")
     val avanceRolo = avanceHabla(hablaRolo)
-    val tintaRolo = DJ.colorDe(ultimaRolo?.tema).tinta
+    // La tinta de Rolo es clara (vive en lo oscuro): en un mini claro se usa el color lleno del bloque, más hondo.
+    val tintaRolo = DJ.colorDe(ultimaRolo?.tema).let { if (e.claro) androidx.compose.ui.graphics.lerp(it.color, e.tinta, 0.4f) else it.tinta }
 
     Box(Modifier.fillMaxWidth().height(MedidasMini.espacio).padding(MedidasMini.margen), contentAlignment = Alignment.Center) {
         Box(
@@ -292,9 +297,9 @@ internal fun MiniBarraOnix(
                     layout(restr.maxWidth, colocable.height) { colocable.place((restr.maxWidth - w) / 2, 0) }
                 }
                 .height(entre(64f, 56f).dp)
-                .graphicsLayer { shadowElevation = 8.dp.toPx(); shape = forma; clip = true }
-                .fondoConLuz(tono)
-                .border(1.dp, Color.White.copy(alpha = 0.10f), forma)
+                .graphicsLayer { shadowElevation = 8.dp.toPx() * suelta; shape = forma; clip = true }
+                .then(if (suelta > 0f) Modifier.fondoConLuz(TonoMini(tono.fondo.copy(alpha = suelta), tono.luz.copy(alpha = suelta))) else Modifier)
+                .border(1.dp, e.tinta.copy(alpha = 0.10f * suelta), forma)
                 .clickableSinOnda(onOpen),
         ) {
             Row(
@@ -340,7 +345,7 @@ internal fun MiniBarraOnix(
                 PlayMini(sonando, caja = 40.dp, icono = 28.dp, onClick = onTogglePlay)
                 SiguienteMini(caja = 40.dp, icono = 24.dp, onClick = onNext)
             }
-            // Barra de avance: blanca sobre riel translúcido, 2 dp, abajo.
+            // Barra de avance: la tinta sobre riel translúcido, 2 dp, abajo.
             Box(
                 Modifier
                     .align(Alignment.BottomCenter)
@@ -350,11 +355,11 @@ internal fun MiniBarraOnix(
                     .graphicsLayer { alpha = 1f - k }
                     .drawBehind {
                         val r = androidx.compose.ui.geometry.CornerRadius(size.height / 2)
-                        drawRoundRect(Color.White.copy(alpha = 0.2f), cornerRadius = r)
+                        drawRoundRect(e.tinta.copy(alpha = 0.2f), cornerRadius = r)
                         // Mientras Rolo habla, la raya es lo que lleva dicho (del color del bloque).
                         val p = if (kRolo > 0.5f) avanceRolo() else progreso()
                         drawRoundRect(
-                            androidx.compose.ui.graphics.lerp(Color.White, tintaRolo, kRolo),
+                            androidx.compose.ui.graphics.lerp(e.tinta, tintaRolo, kRolo),
                             size = size.copy(width = size.width * p), cornerRadius = r,
                         )
                     },
@@ -372,10 +377,10 @@ internal fun CapsulaOnix(
     onNext: () -> Unit,
     /** El pellizco ya pasó el umbral: si sueltas, se abre (se marca la orilla). */
     listo: Boolean = false,
-) {
-    val e = REPRODUCTOR
+) = ConLetraElegida {
+    val e = Onix.reproductor
     val o = Onix.current
-    val song = state.song ?: return
+    val song = state.song ?: return@ConLetraElegida
     val tono = tonoMini(song)
     val forma = RoundedCornerShape(28.dp)
     val sonando = state.isPlaying || state.reintentoPendiente
@@ -385,7 +390,7 @@ internal fun CapsulaOnix(
             .size(MedidasMini.capsulaAncho, MedidasMini.capsulaAlto)
             .graphicsLayer { shadowElevation = 8.dp.toPx(); shape = forma; clip = true }
             .fondoConLuz(tono)
-            .border(if (listo) 2.dp else 1.dp, Color.White.copy(alpha = if (listo) 0.8f else 0.14f), forma),
+            .border(if (listo) 2.dp else 1.dp, e.tinta.copy(alpha = if (listo) 0.8f else 0.14f), forma),
     ) {
         Row(Modifier.fillMaxSize().padding(start = 8.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             // Disco de 40 que gira, con el avance como anillo alrededor (radio 22, trazo 2).
@@ -395,8 +400,8 @@ internal fun CapsulaOnix(
                     val trazo = 2.dp.toPx()
                     val inset = trazo / 2
                     val caja = androidx.compose.ui.geometry.Size(size.width - trazo, size.height - trazo)
-                    drawArc(Color.White.copy(alpha = 0.18f), 0f, 360f, false, Offset(inset, inset), caja, style = Stroke(trazo))
-                    drawArc(Color.White, -90f, 360f * progreso(), false, Offset(inset, inset), caja, style = Stroke(trazo, cap = StrokeCap.Round))
+                    drawArc(e.tinta.copy(alpha = 0.18f), 0f, 360f, false, Offset(inset, inset), caja, style = Stroke(trazo))
+                    drawArc(e.tinta, -90f, 360f * progreso(), false, Offset(inset, inset), caja, style = Stroke(trazo, cap = StrokeCap.Round))
                 }
             }
             Spacer(Modifier.width(8.dp))

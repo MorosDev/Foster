@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import dev.moros.onix.playback.PlayerState
 import dev.moros.onix.theme.Onix
+import dev.moros.onix.theme.reproductor
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -89,6 +90,7 @@ fun MiniArrastrable(
     grimorioTitulo: String = "",
     /** Página, verso y si va velada (para el anillo grabado y el lacre). */
     grimorioInfo: dev.moros.onix.grimorio.InfoMiniGrimorio? = null,
+    enPieza: Boolean = false,
 ) {
     val densidad = LocalDensity.current
     val haptico = LocalHapticFeedback.current
@@ -186,6 +188,7 @@ fun MiniArrastrable(
                     state, onOpen = onOpen, onTogglePlay = onTogglePlay, onNext = onNext,
                     desplazamiento = { IntOffset(desplazado.value.x.roundToInt(), desplazado.value.y.roundToInt()) },
                     encogido = encogido.value,
+                    enPieza = enPieza,
                 )
             }
             if (g > 0.001f) {
@@ -479,7 +482,7 @@ internal fun PantallaAbriendose(
             .offset { IntOffset(x.roundToInt(), y.roundToInt()) }
             .size(with(densidad) { w.toDp() }, with(densidad) { h.toDp() })
             .graphicsLayer { alpha = (avance * 2.5f).coerceAtMost(1f); shape = forma; clip = true }
-            .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(tono.luz, tono.fondo, dev.moros.onix.theme.REPRODUCTOR.base))),
+            .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(tono.luz, tono.fondo, Onix.reproductor.base))),
     ) {
         // La portada desenfocada, como el fondo del grande (el desenfoque solo se ve en Android 12+).
         if (arte != null) {

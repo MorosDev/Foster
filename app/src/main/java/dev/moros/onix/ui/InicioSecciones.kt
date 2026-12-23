@@ -1,5 +1,6 @@
 package dev.moros.onix.ui
 
+import dev.moros.onix.theme.tarjeta
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -249,7 +250,7 @@ private fun PildoraAcceso(a: Acceso, modifier: Modifier, onClick: () -> Unit) {
     val o = Onix.current
     val e = Onix.inicio
     Row(
-        modifier.height(56.dp).clip(RoundedCornerShape(28.dp)).background(e.tarjeta).tocableHundido(onClick, 0.96f)
+        modifier.height(56.dp).tarjeta(RoundedCornerShape(28.dp)).tocableHundido(onClick, 0.96f)
             .padding(start = 8.dp, end = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -303,12 +304,11 @@ internal fun TarjetaMixCarta(m: Mix, onClick: () -> Unit) {
     val o = Onix.current
     val e = Onix.inicio
     val forma = RoundedCornerShape(12.dp)
-    val fondo = Color(0xFF0F0F11)
     Column(Modifier.width(160.dp).tocableHundido(onClick, 0.96f)) {
-        Column(Modifier.size(160.dp).clip(forma).background(fondo).border(1.dp, e.linea, forma).padding(12.dp), verticalArrangement = Arrangement.SpaceBetween) {
+        Column(Modifier.size(160.dp).tarjeta(forma).padding(12.dp), verticalArrangement = Arrangement.SpaceBetween) {
             Box(Modifier.height(56.dp).fillMaxWidth()) {
                 m.canciones.distinctBy { it.album.ifBlank { it.title } }.take(3).forEachIndexed { i, s ->
-                    PortadaPlana(s, 64.dp, Modifier.offset(x = (32 * i).dp).size(56.dp).clip(RoundedCornerShape(8.dp)).border(2.dp, fondo, RoundedCornerShape(8.dp)))
+                    PortadaPlana(s, 64.dp, Modifier.offset(x = (32 * i).dp).size(56.dp).clip(RoundedCornerShape(8.dp)).border(2.dp, e.tarjeta, RoundedCornerShape(8.dp)))
                 }
             }
             Column {
@@ -366,7 +366,7 @@ internal fun CabezaPorqueEscuchas(artista: String, cancion: Song?) {
 internal fun TarjetaEpoca(ep: Epoca, onPlay: () -> Unit) {
     val o = Onix.current
     val e = Onix.inicio
-    Column(Modifier.width(240.dp).clip(RoundedCornerShape(16.dp)).background(e.tarjeta).tocableHundido(onPlay, 0.97f)) {
+    Column(Modifier.width(240.dp).tarjeta(RoundedCornerShape(16.dp)).tocableHundido(onPlay, 0.97f)) {
         Row(Modifier.fillMaxWidth().height(60.dp)) {
             ep.canciones.take(4).forEach { s -> PortadaPlana(s, 64.dp, Modifier.weight(1f).fillMaxHeight()) }
         }
@@ -399,7 +399,7 @@ internal fun HaceUnAnioFoto(canciones: List<Song>, onClick: () -> Unit) {
         artistas.size > 2 -> "${artistas[0]}, ${artistas[1]} y ${artistas.size - 2} más"
         else -> artistas.joinToString(" y ")
     }
-    Box(Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(168.dp).clip(RoundedCornerShape(16.dp)).background(e.tarjeta).tocableHundido(onClick, 0.98f)) {
+    Box(Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(168.dp).tarjeta(RoundedCornerShape(16.dp)).tocableHundido(onClick, 0.98f)) {
         PortadaPlana(primera, 64.dp, Modifier.fillMaxSize().graphicsLayer { scaleX = 1.2f; scaleY = 1.2f }.blur(18.dp).enGrises(0.6f))
         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.5f)))
         Column(Modifier.align(Alignment.TopEnd).padding(20.dp).width(112.dp).graphicsLayer { rotationZ = 4f }
@@ -424,7 +424,7 @@ internal fun TarjetaTuMes(m: TuMes, onClick: () -> Unit) {
     val e = Onix.inicio
     val horas = if (m.horas < 1f) "${(m.horas * 60).toInt()} min" else "${m.horas.toInt()} h"
     val contra = m.contraAnterior?.let { if (it >= 0) " · $it % más que ${m.anterior}" else " · ${-it} % menos que ${m.anterior}" }.orEmpty()
-    Column(Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(e.tarjeta).tocableHundido(onClick, 0.98f).padding(16.dp)) {
+    Column(Modifier.padding(horizontal = 16.dp).fillMaxWidth().tarjeta(RoundedCornerShape(16.dp)).tocableHundido(onClick, 0.98f).padding(16.dp)) {
         OnixText(horas, size = 40.sp, color = e.texto, weight = FontWeight.ExtraBold, letterSpacing = (-1.2).sp, align = TextAlign.Start)
         Spacer(Modifier.height(4.dp))
         OnixText("escuchando$contra", size = o.text(13), color = e.tenue, align = TextAlign.Start, numerosFijos = false, modifier = Modifier.fillMaxWidth())

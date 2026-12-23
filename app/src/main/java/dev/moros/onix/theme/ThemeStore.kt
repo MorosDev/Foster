@@ -27,6 +27,18 @@ class ThemeStore(private val context: Context) {
     private val disenoReproductor = stringPreferencesKey("diseno_reproductor_2")  // "_2": todos empiezan en Inmersivo
     private val fondoPortada = booleanPreferencesKey("fondo_portada")
 
+    private val espejo = context.applicationContext.getSharedPreferences("apariencia", Context.MODE_PRIVATE)
+
+    /**
+     * El último tema que se vio, leído al instante. [activeTheme] tarda un momento en llegar y la primera pantalla salía
+     * un instante en oscuro aunque el tema fuera claro.
+     */
+    val inicial: OnixTheme get() = BuiltInThemes.byId(espejo.getString("tema_visto", null))
+
+    fun recordar(id: String) {
+        if (espejo.getString("tema_visto", null) != id) espejo.edit().putString("tema_visto", id).apply()
+    }
+
     /** El tema elegido, con los ajustes propios del usuario encima. */
     val activeTheme: Flow<OnixTheme> =
         context.ajustes.data.map { prefs ->

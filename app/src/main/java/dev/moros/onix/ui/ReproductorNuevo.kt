@@ -1,5 +1,7 @@
 package dev.moros.onix.ui
 
+import dev.moros.onix.theme.fondoDe
+import dev.moros.onix.theme.inicio
 import android.content.Context
 import android.graphics.Bitmap
 import androidx.activity.compose.BackHandler
@@ -126,7 +128,7 @@ import dev.moros.onix.playback.PlayerState
 import dev.moros.onix.theme.ConEstiloDeReproductor
 import dev.moros.onix.theme.ConLetraElegida
 import dev.moros.onix.theme.Onix
-import dev.moros.onix.theme.REPRODUCTOR
+import dev.moros.onix.theme.reproductor
 import dev.moros.onix.theme.tonoDe
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -292,7 +294,7 @@ fun ReproductorOnix(
     onAlternarFavorita: (dev.moros.onix.data.Song) -> Unit = {},
 ) = ConEstiloDeReproductor { ConTonoDeLaPortada(state.song, desfaseLetra(state, enVideo)) {
     MedirCuadros("Reproductor")
-    val e = REPRODUCTOR
+    val e = Onix.reproductor
     val song = state.song
     val context = LocalContext.current
     val alcance = rememberCoroutineScope()
@@ -587,7 +589,7 @@ fun ReproductorOnix(
 } }
 
 /** El tono de la portada para las píldoras y la cola (cambia suave con la canción). */
-private val LocalTonoRepro = androidx.compose.runtime.compositionLocalOf { REPRODUCTOR.tonoDe(null) }
+private val LocalTonoRepro = androidx.compose.runtime.compositionLocalOf<dev.moros.onix.theme.TonoReproductor> { error("Falta ConTonoDeLaPortada") }
 
 /** Cuánto se corre la letra (ms): el desfase del video más el ajuste a mano. */
 private val LocalDesfaseLetra = androidx.compose.runtime.compositionLocalOf { 0L }
@@ -607,7 +609,7 @@ private fun desfaseLetra(state: PlayerState, enVideo: Boolean): Long {
 
 @Composable
 private fun ConTonoDeLaPortada(song: dev.moros.onix.data.Song?, desfase: Long, content: @Composable () -> Unit) {
-    val e = REPRODUCTOR
+    val e = Onix.reproductor
     val chica = rememberArtwork(song?.uri, 48.dp)
     val color by produceState<Color?>(null, chica) {
         val img = chica
@@ -765,7 +767,7 @@ private fun Contenido(
     onAlternarFavorita: (dev.moros.onix.data.Song) -> Unit,
 ) = ConLetraElegida(reproductor = true) {
     // La cola y los bloques de Rolo conservan la tipografía del tema.
-    val e = REPRODUCTOR
+    val e = Onix.reproductor
     val song = state.song
     val densidad = LocalDensity.current
     val d = disposicion()
@@ -951,7 +953,7 @@ private fun Contenido(
 
 @Composable
 private fun Cabeza(sonandoDesde: String?, onClose: () -> Unit, onOpenMenu: () -> Unit) {
-    val e = REPRODUCTOR
+    val e = Onix.reproductor
     val o = Onix.current
     // Los botones de 48 con 4 dp de orilla: el dibujo de 24 queda alineado al margen de 16.
     Row(
@@ -993,7 +995,7 @@ private fun TituloYCorazon(
     esFavorita: (dev.moros.onix.data.Song) -> Boolean = { false },
     onAlternarFavorita: (dev.moros.onix.data.Song) -> Unit = {},
 ) {
-    val e = REPRODUCTOR
+    val e = Onix.reproductor
     val o = Onix.current
     val song = state.song
     val momento = LocalMomentoCruce.current
@@ -1078,7 +1080,7 @@ private fun TituloYCorazon(
  */
 @Composable
 private fun CorazonRepro(liked: Boolean, onClick: () -> Unit) {
-    val e = REPRODUCTOR
+    val e = Onix.reproductor
     val escala = remember { Animatable(1f) }
     val onda = remember { Animatable(1f) }
     var primera by remember { mutableStateOf(true) }
@@ -1123,7 +1125,7 @@ private fun CorazonRepro(liked: Boolean, onClick: () -> Unit) {
 
 @Composable
 private fun Pildora(h: Herramienta) {
-    val e = REPRODUCTOR
+    val e = Onix.reproductor
     val o = Onix.current
     Row(
         Modifier
@@ -1147,7 +1149,7 @@ private fun Pildora(h: Herramienta) {
  */
 @Composable
 private fun IconoDescarga(estado: Int, progreso: Float, tam: Dp) {
-    val e = REPRODUCTOR
+    val e = Onix.reproductor
     AnimatedContent(
         targetState = estado,
         transitionSpec = {
@@ -1178,7 +1180,7 @@ private fun IconoDescarga(estado: Int, progreso: Float, tam: Dp) {
 
 @Composable
 private fun PildoraVerVideo(enVideo: Boolean, clave: Any?, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val e = REPRODUCTOR
+    val e = Onix.reproductor
     val o = Onix.current
     // Al llegar (canción nueva, abrir el reproductor, cambiar a video) sale fuerte y con texto; a los 3 s se
     // encoge al puro ícono y baja un poco, pero sigue a la vista.
@@ -1218,7 +1220,7 @@ private fun PildoraVerVideo(enVideo: Boolean, clave: Any?, onClick: () -> Unit, 
 
 @Composable
 private fun Controles(state: PlayerState, actions: PlayerActions, alTerminar: AlTerminar, onAlTerminar: (AlTerminar) -> Unit) {
-    val e = REPRODUCTOR
+    val e = Onix.reproductor
     Row(
         Modifier.fillMaxWidth().height(e.play.dp).padding(horizontal = (e.margen - 12).dp),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -1263,8 +1265,8 @@ private fun Controles(state: PlayerState, actions: PlayerActions, alTerminar: Al
  * arrastrar en cualquier punto la mueve; los tiempos van pegados abajo.
  */
 @Composable
-internal fun BarraRepro(durationMs: Long, onSeek: (Float) -> Unit, normal: Int = REPRODUCTOR.barra, arrastrando: Int = REPRODUCTOR.barraArrastre) {
-    val e = REPRODUCTOR
+internal fun BarraRepro(durationMs: Long, onSeek: (Float) -> Unit, normal: Int = Onix.reproductor.barra, arrastrando: Int = Onix.reproductor.barraArrastre) {
+    val e = Onix.reproductor
     val o = Onix.current
     val posicion by dev.moros.onix.playback.LocalPosicion.current.collectAsState()
     var arrastre by remember { mutableStateOf<Float?>(null) }
@@ -1322,7 +1324,7 @@ internal fun BarraRepro(durationMs: Long, onSeek: (Float) -> Unit, normal: Int =
 /** Play/pausa: el ícono blanco, grande y sin círculo; cambia con un desvanecido corto (no de golpe). */
 @Composable
 private fun BotonPlay(playing: Boolean, onClick: () -> Unit) {
-    val e = REPRODUCTOR
+    val e = Onix.reproductor
     Box(
         // Sin círculo (como Apple Music): el color lo pone la portada; el play manda por tamaño.
         Modifier.size(e.play.dp).tocableHundido(onClick, 0.88f),
@@ -1367,7 +1369,7 @@ private fun PortadaConGestos(
     onSoltar: (Float, Float) -> Unit,
     desde: () -> Float,
 ) {
-    val e = REPRODUCTOR
+    val e = Onix.reproductor
     val o = Onix.current
     val song = state.song
     val forma = RoundedCornerShape(e.radioPortada.dp)
@@ -1646,7 +1648,7 @@ private fun AsaCola(
     onSoltar: (distanciaPx: Float, velocidadPxMs: Float, base: Float) -> Unit,
     desde: () -> Float,
 ) {
-    val e = REPRODUCTOR
+    val e = Onix.reproductor
     val o = Onix.current
     val siguiente = state.upNext.firstOrNull()?.song
     val onJalarAhora by rememberUpdatedState(onJalar)
@@ -1715,7 +1717,7 @@ private fun AsaCola(
                     Box(Modifier.size(40.dp).clip(RoundedCornerShape(8.dp)), contentAlignment = Alignment.Center) {
                         ArtThumb(actual, 40.dp)
                         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.5f)), contentAlignment = Alignment.Center) {
-                            Onda(animada = state.isPlaying, color = e.tinta)
+                            Onda(animada = state.isPlaying, color = Onix.inicio.sobreFoto)
                         }
                     }
                     Spacer(Modifier.width(12.dp))
@@ -1744,21 +1746,31 @@ private fun AsaCola(
 
 
 /**
- * El fondo: la portada estirada a toda la pantalla y muy borrosa, con un velo que va de ligero arriba a más oscuro
- * abajo (para que se lean los controles). Con portadas claras el velo se oscurece más (si no, "Sonando desde" y los
- * tiempos se pierden). Al cambiar de canción, una se funde en la otra. En Android 11 o menos no hay desenfoque real:
+ * El fondo: la portada estirada a toda la pantalla y muy borrosa, con un velo que va de ligero arriba a más tupido
+ * abajo (para que se lean los controles). En un tema oscuro la portada se hunde bajo negro; en uno claro se deja ver
+ * apenas sobre el papel teñido con su color, así que sigue cambiando con la canción. La portada que pelea con la tinta
+ * (clara en oscuro, oscura en claro) lleva más velo: si no, "Sonando desde" y los tiempos se pierden. Al cambiar de canción, una se funde en la otra. En Android 11 o menos no hay desenfoque real:
  * la portada chiquita estirada ya se ve borrosa.
  */
 @Composable
 private fun FondoDeLaPortada(song: dev.moros.onix.data.Song?) {
-    val e = REPRODUCTOR
+    val e = Onix.reproductor
     val chica = rememberArtwork(song?.uri, 48.dp)
     val claridad by produceState(0f, chica) {
         val img = chica
         if (img != null) value = withContext(Dispatchers.Default) { luminanciaMedia(img) }
     }
-    // De 0.35 de claridad para arriba, el velo sube hasta un 30 % más.
-    val extra by animateFloatAsState(((claridad - 0.35f) / 0.4f).coerceIn(0f, 1f) * 0.3f, tween(700), label = "velo")
+    val pelea = if (e.claro) (0.5f - claridad) / 0.4f else (claridad - 0.35f) / 0.4f
+    val extra by animateFloatAsState(if (chica == null) 0f else pelea.coerceIn(0f, 1f) * 0.3f, tween(700), label = "velo")
+    val propio by produceState<Color?>(null, chica) {
+        val img = chica
+        value = if (img == null) null else withContext(Dispatchers.Default) { colorDominante(img) }
+    }
+    val papel by animateColorAsState(e.fondoDe(propio), tween(700), label = "papel")
+    val fuerza = if (e.claro) 0.46f else 1f
+    val filtro = remember(e.claro) {
+        if (e.claro) androidx.compose.ui.graphics.ColorFilter.colorMatrix(androidx.compose.ui.graphics.ColorMatrix().apply { setToSaturation(1.5f) }) else null
+    }
     val momento = LocalMomentoCruce.current
     val vistaMezcla = vistaCrucePara(song)?.mezcla ?: 0f
     val arteNueva = rememberArtwork(momento?.cruce?.uri, 48.dp)
@@ -1766,15 +1778,16 @@ private fun FondoDeLaPortada(song: dev.moros.onix.data.Song?) {
         val img = arteNueva
         value = if (img == null) null else withContext(Dispatchers.Default) { colorDominante(img) }
     }
-    Box(Modifier.fillMaxSize().background(e.base).luzDeCruce(momento) { luz }) {
+    Box(Modifier.fillMaxSize().background(papel).luzDeCruce(momento) { luz }) {
         androidx.compose.animation.Crossfade(targetState = chica, animationSpec = tween(700), label = "fondo") { img ->
             if (img != null) {
                 Image(
                     img, null,
                     contentScale = ContentScale.Crop,
                     filterQuality = androidx.compose.ui.graphics.FilterQuality.High,
+                    colorFilter = filtro,
                     modifier = Modifier.fillMaxSize()
-                        .graphicsLayer { scaleX = 1.2f; scaleY = 1.2f }
+                        .graphicsLayer { scaleX = 1.2f; scaleY = 1.2f; alpha = fuerza }
                         .blur(e.desenfoque.dp, androidx.compose.ui.draw.BlurredEdgeTreatment.Rectangle),
                 )
             }
@@ -1783,7 +1796,7 @@ private fun FondoDeLaPortada(song: dev.moros.onix.data.Song?) {
         ArteEntranteAutomix(enCurso?.cruce ?: vistaCrucePara(song), 48.dp, Modifier.fillMaxSize()
             .graphicsLayer { scaleX = 1.2f; scaleY = 1.2f }
             .blur(e.desenfoque.dp, androidx.compose.ui.draw.BlurredEdgeTreatment.Rectangle),
-            alfa = { enCurso?.escena(carrusel = true)?.fondo ?: vistaMezcla })
+            alfa = { (enCurso?.escena(carrusel = true)?.fondo ?: vistaMezcla) * fuerza })
         Box(
             Modifier.fillMaxSize().drawBehind {
                 fun velo(c: Color) = c.copy(alpha = (c.alpha + extra).coerceAtMost(0.9f))
@@ -1814,7 +1827,7 @@ internal fun luminanciaMedia(img: ImageBitmap): Float = runCatching {
  */
 @Composable
 private fun LineaBajoPortada(lineas: List<Letras.Linea>, onTocar: () -> Unit) {
-    val e = REPRODUCTOR
+    val e = Onix.reproductor
     val o = Onix.current
     val posicion by dev.moros.onix.playback.LocalPosicion.current.collectAsState()
     // Un poquito adelantada, como la letra completa: se enciende justo cuando empieza a cantarse.
@@ -1885,7 +1898,7 @@ private fun LetraCaja(
     completa: Boolean = false,
     asa: (@Composable () -> Unit)? = null,
 ) {
-    val e = REPRODUCTOR
+    val e = Onix.reproductor
     val o = Onix.current
     val letra = traduccion.letra
     val song = state.song
@@ -1968,7 +1981,7 @@ private fun LetraCaja(
 /** Cuando no hay letra que mostrar: qué pasó, una línea tenue y, si sirve de algo, un botón. Nada de rojo: no es urgente. */
 @Composable
 private fun MensajeLetra(titulo: String, linea: String, boton: String? = null, onBoton: () -> Unit = {}) {
-    val e = REPRODUCTOR
+    val e = Onix.reproductor
     val o = Onix.current
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
         OnixText(titulo, size = o.text(15), color = e.tinta, weight = FontWeight.SemiBold, numerosFijos = false)
@@ -1984,7 +1997,7 @@ private fun MensajeLetra(titulo: String, linea: String, boton: String? = null, o
 /** Botoncito de la caja de la letra ("Portada", "Seguir letra"). */
 @Composable
 private fun BotonLetra(texto: String, onClick: () -> Unit) {
-    val e = REPRODUCTOR
+    val e = Onix.reproductor
     val o = Onix.current
     Box(
         Modifier
@@ -2002,7 +2015,7 @@ private fun BotonLetra(texto: String, onClick: () -> Unit) {
 /** Pantalla completa: miniatura (vuelve al reproductor), título y artista, y ⏮ ⏯ ⏭. */
 @Composable
 private fun BarraLetraCompleta(state: PlayerState, actions: PlayerActions, onPortada: () -> Unit) {
-    val e = REPRODUCTOR
+    val e = Onix.reproductor
     val o = Onix.current
     val song = state.song
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -2039,7 +2052,7 @@ private fun LetraLista(
     onSiguiendo: (Boolean) -> Unit,
     onIrA: (Long) -> Unit,
 ) {
-    val e = REPRODUCTOR
+    val e = Onix.reproductor
     val o = Onix.current
     when (letra) {
         null -> Column(Modifier.fillMaxWidth().padding(top = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -2076,7 +2089,7 @@ private fun VersosSincronizados(
     onSiguiendo: (Boolean) -> Unit,
     onIrA: (Long) -> Unit,
 ) {
-    val e = REPRODUCTOR
+    val e = Onix.reproductor
     val posicion by dev.moros.onix.playback.LocalPosicion.current.collectAsState()
     val desfase = LocalDesfaseLetra.current
     val actual by remember(lineas, desfase) { derivedStateOf { lineas.indexOfLast { it.ms + desfase <= posicion + 300 }.coerceAtLeast(0) } }
@@ -2161,7 +2174,7 @@ private fun AsaLetra(
     onJalar: (dyPx: Float, base: Float) -> Unit,
     onSoltar: (excursionPx: Float, velocidadPxMs: Float, base: Float) -> Unit,
 ) {
-    val e = REPRODUCTOR
+    val e = Onix.reproductor
     val o = Onix.current
     val onJalarAhora by rememberUpdatedState(onJalar)
     val onSoltarAhora by rememberUpdatedState(onSoltar)

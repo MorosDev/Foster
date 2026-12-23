@@ -3,6 +3,15 @@
 Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>` se publica sola como descripción de su
 Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
 
+## 4.32 — 23 dic 2026
+- Los cuatro temas ahora sí cambian toda la app, no solo unas partes. **Ónix** es negro de verdad, con líneas finitas y sin color; **Carbón** es el de siempre, con detalles en ámbar; **Ceniza** es gris papel con rojo oscuro; **Niebla** es claro, con tarjetas que flotan y azul.
+- En los temas claros el reproductor, la cola y el mini también son claros, y siguen tomando el color de cada canción.
+- La barra de abajo es nueva: los íconos van directo sobre la pantalla, sin caja. En Ajustes → Apariencia puedes cambiarla por «Una sola pieza», «Palabras» o «Carpeta».
+- En Ajustes escoges el tema y la barra viendo cómo quedan, con la portada de lo que suena.
+- La mini barra y las pestañas usan la letra que elegiste para la app.
+- Arreglado: en temas claros había letras que casi no se veían («Deshacer», el menú de tu foto, las opciones al mantener presionada una canción) y la hora se perdía sobre Rolo y el Grimorio.
+- Arreglado: arriba de la Biblioteca había cosas unos milímetros más adentro que el resto.
+
 ## 4.31.2 — 23 dic 2026
 - **Arreglado: la música se detenía sola** después de algunas mezclas de Automix. Si algo parecido vuelve a pasar, Foster retoma
   la canción por su cuenta.

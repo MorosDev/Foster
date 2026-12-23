@@ -46,6 +46,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import dev.moros.onix.theme.Onix
+import dev.moros.onix.theme.inicio
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -168,6 +169,7 @@ internal class AvisoDeshacer(val texto: String, val deshacer: () -> Unit)
 
 @Composable
 internal fun BarraDeshacer(aviso: AvisoDeshacer?, onCerrar: () -> Unit, modifier: Modifier = Modifier) {
+    val e = Onix.inicio
     val o = Onix.current
     val p = o.palette
     LaunchedEffect(aviso) {
@@ -188,23 +190,22 @@ internal fun BarraDeshacer(aviso: AvisoDeshacer?, onCerrar: () -> Unit, modifier
                 .height(48.dp)
                 .shadow(8.dp, forma)
                 .clip(forma)
-                .background(Color(0xFF26222B))
-                .border(1.dp, Color.White.copy(alpha = 0.1f), forma)
+                .background(e.alzada)
+                .border(1.dp, e.linea, forma)
                 .padding(start = 16.dp, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             OnixText(
-                a.texto, size = o.text(14), color = p.textPrimary, align = androidx.compose.ui.text.style.TextAlign.Start,
+                a.texto, size = o.text(14), color = e.texto, align = androidx.compose.ui.text.style.TextAlign.Start,
                 numerosFijos = false, modifier = Modifier.weight(1f),
             )
             Box(
                 Modifier.height(40.dp).clip(RoundedCornerShape(20.dp)).clickableSinOnda { a.deshacer(); onCerrar() }.padding(horizontal = 12.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                OnixText("Deshacer", size = o.text(14), color = ROJO_DESLIZAR_CLARO, weight = FontWeight.Bold, numerosFijos = false)
+                OnixText("Deshacer", size = o.text(14), color = e.corazon, weight = FontWeight.Bold, numerosFijos = false)
             }
         }
     }
 }
 
-private val ROJO_DESLIZAR_CLARO = Color(0xFFF0213F)

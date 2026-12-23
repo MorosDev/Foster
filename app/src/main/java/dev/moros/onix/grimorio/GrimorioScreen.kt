@@ -163,6 +163,7 @@ fun GrimorioScreen(
     /** Tocar su reproductor mientras suena: el reproductor GRANDE del Grimorio. */
     onAbrirReproductor: () -> Unit = onAbrirCola,
 ) {
+    dev.moros.onix.theme.IconosDelSistemaClaros()
     val context = LocalContext.current
     LaunchedEffect(Unit) { Grimorio.asegurar(context) }
     val meta by Grimorio.meta.collectAsState()

@@ -1,5 +1,6 @@
 package dev.moros.onix.ui
 
+import dev.moros.onix.theme.tarjeta
 import android.content.ContentUris
 import android.provider.MediaStore
 import androidx.activity.compose.BackHandler
@@ -81,6 +82,7 @@ import dev.moros.onix.theme.LetraFoster
 import dev.moros.onix.theme.LetrasElegidas
 import dev.moros.onix.theme.Onix
 import dev.moros.onix.theme.inicio
+import dev.moros.onix.theme.reproductor
 import dev.moros.onix.theme.letraDeCanciones
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -171,7 +173,7 @@ internal fun PaginaLetra(nombre: String, idsMusica: List<Long>, onAtras: () -> U
                         .padding(horizontal = 16.dp).padding(bottom = 8.dp),
                 ) {
                     Box(
-                        Modifier.fillMaxWidth().height(224.dp).clip(RoundedCornerShape(16.dp)).background(e.tarjeta)
+                        Modifier.fillMaxWidth().height(224.dp).tarjeta(RoundedCornerShape(16.dp))
                             .graphicsLayer { alpha = destello.value },
                     ) {
                         Crossfade(vista, animationSpec = tween(250), label = "vista") { v ->
@@ -213,7 +215,7 @@ internal fun PaginaLetra(nombre: String, idsMusica: List<Long>, onAtras: () -> U
                                 abierta = if (abierta == parte) null else parte
                                 if (abierta != null) vista = parte.vista
                             },
-                            final = { Icon(IconosAjustes.chevron, null, tint = TENUE_2, modifier = Modifier.size(16.dp).graphicsLayer { rotationZ = giro }) },
+                            final = { Icon(IconosAjustes.chevron, null, tint = Onix.inicio.apagado, modifier = Modifier.size(16.dp).graphicsLayer { rotationZ = giro }) },
                         )
                         AnimatedVisibility(abierta == parte, enter = expandVertically(tween(250)) + fadeIn(), exit = shrinkVertically(tween(200)) + fadeOut()) {
                             OpcionesDeParte(parte, elegidas) { nuevas, texto -> elegir(nuevas, texto) }
@@ -277,7 +279,7 @@ private fun TarjetaCombinacion(c: CombinacionLetra, elegida: Boolean, onClick: (
     val o = Onix.current
     val borde by animateColorAsState(if (elegida) e.texto else Color.Transparent, tween(200), label = "borde")
     Column(
-        Modifier.width(136.dp).height(104.dp).clip(RoundedCornerShape(12.dp)).background(e.tarjeta)
+        Modifier.width(136.dp).height(104.dp).tarjeta(RoundedCornerShape(12.dp))
             .border(2.dp, borde, RoundedCornerShape(12.dp)).clickableSinOnda(onClick).padding(12.dp),
     ) {
         Row(verticalAlignment = Alignment.Bottom) {
@@ -457,24 +459,25 @@ private fun PreviaReproductor(ids: List<Long>) = ConLetraElegida(reproductor = t
     val luz by produceState<ImageBitmap?>(null, portada) {
         value = portada?.let { b -> withContext(Dispatchers.Default) { runCatching { luzDesenfocada(b.asAndroidBitmap()).asImageBitmap() }.getOrNull() } }
     }
-    val blanco = Color(0xFFF2F1F4)
-    Box(Modifier.fillMaxSize().background(Color(0xFF151417))) {
+    val e = Onix.reproductor
+    val tinta = e.tinta
+    Box(Modifier.fillMaxSize().background(e.base)) {
         luz?.let { Image(it, null, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize().graphicsLayer { alpha = 0.55f }) }
-        Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.15f), Color.Black.copy(alpha = 0.55f)))))
+        Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(e.base.copy(alpha = 0.15f), e.base.copy(alpha = 0.55f)))))
         Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.Bottom) {
             PortadaMuestra(uris, 0, 72.dp, 8.dp)
             Spacer(Modifier.height(16.dp))
-            OnixText("Luz de pasillo", size = o.text(26), color = blanco, weight = FontWeight.Bold, align = TextAlign.Start, modifier = Modifier.fillMaxWidth())
-            OnixText("Bruma Norte", size = o.text(16), color = blanco.copy(alpha = 0.7f), weight = FontWeight.Medium, align = TextAlign.Start, modifier = Modifier.fillMaxWidth())
+            OnixText("Luz de pasillo", size = o.text(26), color = tinta, weight = FontWeight.Bold, align = TextAlign.Start, modifier = Modifier.fillMaxWidth())
+            OnixText("Bruma Norte", size = o.text(16), color = tinta.copy(alpha = 0.7f), weight = FontWeight.Medium, align = TextAlign.Start, modifier = Modifier.fillMaxWidth())
             Spacer(Modifier.height(12.dp))
-            Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(blanco.copy(alpha = 0.25f)).drawBehind {
-                drawRect(blanco, size = size.copy(width = size.width * 0.38f))
+            Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(tinta.copy(alpha = 0.25f)).drawBehind {
+                drawRect(tinta, size = size.copy(width = size.width * 0.38f))
             })
             Spacer(Modifier.height(4.dp))
             Row {
-                OnixText("1:24", size = o.text(11), color = blanco.copy(alpha = 0.6f))
+                OnixText("1:24", size = o.text(11), color = tinta.copy(alpha = 0.6f))
                 Spacer(Modifier.weight(1f))
-                OnixText("3:42", size = o.text(11), color = blanco.copy(alpha = 0.6f))
+                OnixText("3:42", size = o.text(11), color = tinta.copy(alpha = 0.6f))
             }
         }
     }
