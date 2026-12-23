@@ -101,7 +101,7 @@ class AnalistaDj(context: Context, params: WorkerParameters) : CoroutineWorker(c
         internal fun leFalta(s: Song): Boolean {
             if (s.id <= 0 || s.durationMs < MIN_MS) return false
             val f = FichasDj.de(s.uri.toString()) ?: return true
-            return !f.completa && f.fallas < 2
+            return !f.aFondo && f.fallas < 2
         }
 
         /** Que se aprenda esta playlist en cuanto el celular esté cargando (o ya, si lo está). */

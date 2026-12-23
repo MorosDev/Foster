@@ -95,6 +95,7 @@ import androidx.compose.ui.zIndex
 import dev.moros.onix.data.EtiquetasMb
 import dev.moros.onix.data.Song
 import dev.moros.onix.data.rememberArtwork
+import dev.moros.onix.playback.AprendizDj
 import dev.moros.onix.playback.FichasDj
 import dev.moros.onix.playback.ListaUnida
 import dev.moros.onix.playback.UnirDj
@@ -173,7 +174,7 @@ private fun rememberColorDePortada(song: Song, sinColor: Color): Color {
 
 /**
  * Lo que va entre dos canciones de 64 dp: el color de una portada se vuelve el de la otra, como en la mezcla. Punteada = no
- * se mezclan, solo se funden. [retraso] = para que se dibujen una tras otra al unir la lista.
+ * se mezclan, solo se funden; punteada y apagada = Foster todavía no las conoce. [retraso] = para que se dibujen una tras otra al unir la lista.
  */
 @Composable
 internal fun UnionDj(a: Song, b: Song, margen: Dp = 16.dp, retraso: Int = 0) {
@@ -196,8 +197,9 @@ internal fun UnionDj(a: Song, b: Song, margen: Dp = 16.dp, retraso: Int = 0) {
                     drawRect(Brush.verticalGradient(listOf(arriba, abajo), -aire, size.height + aire),
                         Offset((size.width - ancho) / 2, -aire), Size(ancho, alto))
                 } else {
-                    drawLine(e.tenue, Offset(size.width / 2, -aire), Offset(size.width / 2, -aire + alto), 2.dp.toPx(),
-                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 5.dp.toPx())))
+                    // La que no se conoce va más apagada: todavía puede volverse de color.
+                    drawLine(e.tenue.copy(alpha = if (union.porConocer) .45f else 1f), Offset(size.width / 2, -aire), Offset(size.width / 2, -aire + alto),
+                        2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 5.dp.toPx())))
                 }
             },
         )
@@ -250,6 +252,8 @@ private val CURVA = CubicBezierEasing(.3f, .9f, .3f, 1f)
  */
 @Composable
 internal fun EscenaModoDj(
+    /** El id de la playlist: para saber si lo que se está aprendiendo es de aquí. */
+    lista: String,
     boton: Rect,
     canciones: List<Song>,
     enCola: List<Song>?,
@@ -292,6 +296,29 @@ internal fun EscenaModoDj(
         delay(80)
         while (unida == null) delay(40)
         if (!unidas) { scroll.requestScrollToItem(0); unidas = true }
+    }
+    // Lo que va aprendiendo se ve al momento en las uniones; el orden se acomoda hasta que acaba, para que la lista no brinque.
+    val version by FichasDj.version.collectAsState()
+    val avance by AprendizDj.avance.collectAsState()
+    val aprendiendo = avance?.takeIf { it.lista == lista }
+    var falta by remember { mutableStateOf<AprendizDj.Falta?>(null) }
+    LaunchedEffect(version, aprendiendo == null) {
+        val u = unida ?: return@LaunchedEffect
+        val alDia = withContext(Dispatchers.Default) { UnirDj.leer(u.canciones, UnirDj::cancion) }
+        // Si mientras tanto ya se acomodó otro orden, ese manda.
+        if (unida === u) unida = alDia
+        if (aprendiendo == null) falta = withContext(Dispatchers.IO) { AprendizDj.falta(context, canciones) }
+    }
+    LaunchedEffect(unida == null) { if (unida != null) falta = withContext(Dispatchers.IO) { AprendizDj.falta(context, canciones) } }
+    var aprendia by remember { mutableStateOf(false) }
+    LaunchedEffect(aprendiendo == null) {
+        if (aprendiendo != null) { aprendia = true; return@LaunchedEffect }
+        if (!aprendia) return@LaunchedEffect
+        aprendia = false
+        val nueva = acomodar(null)
+        scroll.requestScrollToItem(0)
+        unida = nueva
+        cambio = true
     }
     fun cerrar(luego: () -> Unit = {}) {
         if (cerrando) return
@@ -375,6 +402,8 @@ internal fun EscenaModoDj(
                         canciones = if (unidas) unida?.canciones ?: canciones else canciones,
                         unida = unida.takeIf { unidas }, sonando = sonando, scroll = scroll, yaSuena = activo && !cambio, pensando = pensando,
                         abajo = barraAbajo, onCerrar = { cerrar() },
+                        falta = falta, aprendiendo = aprendiendo,
+                        onAprender = { falta?.let { AprendizDj.empezar(context, lista, it.ya) } },
                         onOtro = {
                             if (pensando) return@ListaDj
                             if (!unidas) { scroll.requestScrollToItem(0); unidas = true; return@ListaDj }
@@ -420,8 +449,8 @@ private fun ContenidoBurbuja(canciones: List<Song>, unida: ListaUnida<Song>?, ac
             if (unida != null && unida.conocidas < unida.canciones.size) {
                 Spacer(Modifier.height(12.dp))
                 OnixText(
-                    if (unida.conocidas == 0) "Todavía no conoce estas canciones: se las aprende al oírlas con Automix o mientras cargas."
-                    else "Ya conoce ${unida.conocidas} de ${unida.canciones.size}. Las demás se las aprende al oírlas o mientras cargas.",
+                    if (unida.conocidas == 0) "Todavía no conoce estas canciones. Únelas y ahí mismo puedes pedirle que se las aprenda."
+                    else "Ya conoce ${unida.conocidas} de ${unida.canciones.size}. Únelas y ahí mismo puedes pedirle que se aprenda las demás.",
                     size = o.text(13), color = e.tenue, maxLines = 3, numerosFijos = false, modifier = Modifier.fillMaxWidth(),
                 )
             }
@@ -452,6 +481,40 @@ private fun CarasQueSeUnen(canciones: List<Song>) {
     }
 }
 
+/** Arriba de la lista mientras haya canciones guardadas que no conoce: aprendérselas ya, y cómo va. */
+@Composable
+private fun Aprender(unida: ListaUnida<Song>, falta: AprendizDj.Falta?, avance: AprendizDj.Avance?, onAprender: () -> Unit, modifier: Modifier) {
+    val e = Onix.modoDj
+    val o = Onix.current
+    Column(modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).clip(RoundedCornerShape(16.dp)).background(e.boton).padding(16.dp)) {
+        OnixText(if (avance != null) "Oyendo ${minOf(avance.hechas + 1, avance.total)} de ${avance.total}" else "Conoce ${unida.conocidas} de ${unida.canciones.size}",
+            size = o.text(16), color = e.texto, weight = FontWeight.Bold, align = TextAlign.Start, numerosFijos = false)
+        Spacer(Modifier.height(4.dp))
+        val guardadas = falta?.ya?.size ?: 0
+        OnixText(
+            when {
+                avance != null -> "Las líneas van tomando color. Al terminar se acomoda el orden; puedes cerrar y sigue."
+                else -> "Puede oír ${if (guardadas == 1) "la que falta" else "$guardadas ahora mismo"}, en pedazos. Tarda unos minutos y gasta algo de batería." +
+                    when (val n = falta?.alSonar ?: 0) {
+                        0 -> ""
+                        1 -> " Otra es de internet: se la aprende cuando suena."
+                        else -> " Otras $n son de internet: se las aprende cuando suenan."
+                    }
+            },
+            size = o.text(13), color = e.tenue, align = TextAlign.Start, maxLines = 4, numerosFijos = false, modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(12.dp))
+        if (avance != null) {
+            val parte by animateFloatAsState(avance.hechas.toFloat() / avance.total.coerceAtLeast(1), tween(400), label = "aprende")
+            Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(e.linea)) {
+                Box(Modifier.fillMaxSize().graphicsLayer { scaleX = parte; transformOrigin = TransformOrigin(0f, .5f) }.background(e.principal))
+            }
+            Spacer(Modifier.height(12.dp))
+            PildoraDj("Parar", Modifier.fillMaxWidth(), onClick = AprendizDj::parar)
+        } else PildoraDj("Aprenderlas ahora", Modifier.fillMaxWidth(), onClick = onAprender)
+    }
+}
+
 @Composable
 private fun androidx.compose.foundation.layout.ColumnScope.ListaDj(
     canciones: List<Song>,
@@ -463,6 +526,9 @@ private fun androidx.compose.foundation.layout.ColumnScope.ListaDj(
     pensando: Boolean,
     abajo: Dp,
     onCerrar: () -> Unit,
+    falta: AprendizDj.Falta?,
+    aprendiendo: AprendizDj.Avance?,
+    onAprender: () -> Unit,
     onOtro: () -> Unit,
     onOriginal: () -> Unit,
     onListo: () -> Unit,
@@ -482,18 +548,22 @@ private fun androidx.compose.foundation.layout.ColumnScope.ListaDj(
         }
     }
     // Las uniones se dibujan una tras otra solo al acomodarse; al deslizar la lista ya están puestas.
-    var recien by remember(unida) { mutableStateOf(true) }
-    LaunchedEffect(unida) { delay(1_300); recien = false }
+    var recien by remember(unida?.canciones) { mutableStateOf(true) }
+    LaunchedEffect(unida?.canciones) { delay(1_300); recien = false }
     LazyColumn(Modifier.fillMaxWidth().weight(1f), state = scroll, contentPadding = PaddingValues(bottom = 16.dp)) {
+        if (unida != null && (aprendiendo != null || !falta?.ya.isNullOrEmpty())) item(key = "aprender") {
+            Aprender(unida, falta, aprendiendo, onAprender, Modifier.animateItem())
+        }
         itemsIndexed(canciones, key = { _, s -> s.id }) { i, s ->
             Column(Modifier.animateItem(placementSpec = tween(620, easing = CURVA))) {
-                if (unida != null && i in 1 until unida.corte) {
+                if (unida != null && i > 0 && i != unida.corte) {
                     // La unión es de esta pareja: con otra arriba, se dibuja de nuevo.
                     androidx.compose.runtime.key(canciones[i - 1].id) { UnionDj(canciones[i - 1], s, retraso = if (recien) 420 + minOf(i, 9) * 70 else 0) }
                 }
                 if (unida != null && i == unida.corte) Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 8.dp)) {
                     OnixText("Todavía no las conoce", size = o.text(14), color = e.texto, weight = FontWeight.Bold, align = TextAlign.Start, numerosFijos = false)
-                    OnixText("Van al final. Foster se las aprende al oírlas o mientras cargas el celular.", size = o.text(13), color = e.tenue,
+                    OnixText(
+                        "Van al final. Las que tienes guardadas se las aprende mientras cargas el celular; las de internet, cuando suenan con Automix.", size = o.text(13), color = e.tenue,
                         align = TextAlign.Start, maxLines = 3, numerosFijos = false, modifier = Modifier.fillMaxWidth())
                 }
                 Row(Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {

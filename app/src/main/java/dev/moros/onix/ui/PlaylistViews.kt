@@ -681,7 +681,7 @@ fun PlaylistScreen(
         val listaAlAbrir = remember { orden }
         val escena by androidx.compose.runtime.rememberUpdatedState<@Composable () -> Unit> {
             EscenaModoDj(
-                lugarDj, listaAlAbrir, enCola, sonandoAlAbrir,
+                playlist.id, lugarDj, listaAlAbrir, enCola, sonandoAlAbrir,
                 onEscuchar = { nueva ->
                     MezclasPlaylist.poner(playlist.id, nueva.map { it.id }.toLongArray(), dj = true)
                     if (sigueSonandoAqui && playerActual.song != null) onOrdenDj(nueva)

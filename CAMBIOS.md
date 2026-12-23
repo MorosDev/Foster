@@ -3,6 +3,12 @@
 Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>` se publica sola como descripción de su
 Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
 
+## 4.30.0 — 23 dic 2026
+- **Modo DJ: «Aprenderlas ahora».** Ya no hay que esperar a cargar el celular: Foster oye dos pedazos de cada canción guardada,
+  las líneas van tomando color y al final acomoda el orden. Lo puedes parar cuando quieras.
+- La lista siempre se ve unida: entre las canciones que Foster todavía no conoce va una línea punteada.
+- Se aclara cuáles se aprende cargando (las guardadas) y cuáles al sonar (las de internet).
+
 ## 4.29.0 — 23 dic 2026
 - **Automix ahora alarga las canciones como lo hace un DJ:** cuando una no deja espacio para mezclar, repite un compás con puro
   ritmo.

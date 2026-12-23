@@ -150,7 +150,7 @@ internal fun ColumnScope.ColaRepro(
                     TituloCola(en.bloque, "Lo arma ${dev.moros.onix.playback.Dj.NOMBRE}")
                 }
                 val antes = if (pos == 0) state.song else orden[pos - 1].song
-                if (unida != null && antes != null && pos + (if (state.song != null) 1 else 0) < unida.corte) UnionDj(antes, en.song, e.margen.dp)
+                if (unida != null && antes != null && pos < tuyas) UnionDj(antes, en.song, e.margen.dp)
                 val key = claveCola(en)
                 val arrastrada = reorden.arrastrando == key
                 FilaCola(

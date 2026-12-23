@@ -54,4 +54,30 @@ class UnirDjTest {
         assertFalse(UnirDj.union(c(90.0, 2, -10.0), c(120.0, 2, -10.0)).juntas)
         assertFalse(UnirDj.union(dj(100), c(120.0, 2, -10.0)).juntas)
     }
+
+    @Test fun laOidaRapidaNuncaSeSaleDeLaCancion() {
+        for (dura in listOf(40_000L, 61_000L, 95_000L, 180_000L, 600_000L)) {
+            val (a, b) = AprendizDj.pedazos(dura)
+            for (r in listOf(a, b)) assertTrue("$dura $r", r.first >= 0 && r.last <= dura && r.last - r.first == 18_000L)
+            assertTrue(a.first <= b.first)
+        }
+        // En una canción normal: pasada la intro y antes del final.
+        assertEquals(8_000L..26_000L, AprendizDj.pedazos(200_000).first)
+        assertEquals(160_000L..178_000L, AprendizDj.pedazos(200_000).second)
+    }
+
+    @Test fun loMedidoConCalmaManda() {
+        val calma = lado(90.0)
+        val rapida = lado(91.0).copy(rapida = true)
+        assertEquals(calma, FichasDj.mejor(calma, rapida))
+        assertEquals(calma, FichasDj.mejor(rapida, calma))
+        assertEquals(rapida, FichasDj.mejor(null, rapida))
+        assertEquals(calma, FichasDj.mejor(calma, null))
+        assertTrue(FichaDj(calma, calma).aFondo && !FichaDj(calma, rapida).aFondo && FichaDj(calma, rapida).completa)
+    }
+
+    @Test fun loQueNoSeConoceNoDiceNada() {
+        assertTrue(UnirDj.union(dj(100), dj(1)).porConocer)
+        assertFalse(UnirDj.union(dj(0), dj(1)).porConocer)
+    }
 }

@@ -24,6 +24,8 @@ internal data class LadoDj(
     val tonica: Int? = null, val menor: Boolean = false,
     /** Qué tan llena suena, en dB. */
     val fuerzaDb: Double? = null,
+    /** De una oída rápida ([AprendizDj]): alcanza para ordenar, y se cambia por la completa en cuanto se pueda. */
+    val rapida: Boolean = false,
 ) {
     val tono get() = tonica?.let { TonalidadAutomix(it, menor) }
     /** El tempo, solo si se puede confiar en él para mezclar. */
@@ -37,6 +39,8 @@ internal data class LadoDj(
 @Serializable
 internal data class FichaDj(val entra: LadoDj? = null, val sale: LadoDj? = null, val fallas: Int = 0) {
     val completa get() = entra != null && sale != null
+    /** Ya se oyó con calma por los dos lados. */
+    val aFondo get() = entra?.rapida == false && sale?.rapida == false
 }
 
 private fun fuerza(e: EnergiaAutomix?, desdeMs: Long, hastaMs: Long): Double? {
@@ -46,8 +50,11 @@ private fun fuerza(e: EnergiaAutomix?, desdeMs: Long, hastaMs: Long): Double? {
     return if (x.size < 16) null else 10 * log10(x[x.size * 3 / 4] + 1e-7)
 }
 
-private fun lado(r: RejillaAutomix.Resultado?, tono: TonalidadAutomix?, fuerza: Double?) =
-    LadoDj(r?.pulso?.periodoMs, r?.pulso?.confianza ?: 0.0, tono?.tonica, tono?.menor ?: false, fuerza)
+private fun lado(r: RejillaAutomix.Resultado?, tono: TonalidadAutomix?, fuerza: Double?, rapida: Boolean = false) =
+    LadoDj(r?.pulso?.periodoMs, r?.pulso?.confianza ?: 0.0, tono?.tonica, tono?.menor ?: false, fuerza, rapida)
+
+internal fun ladoRapido(r: RejillaAutomix.Resultado?, tono: TonalidadAutomix?, e: EnergiaAutomix, desdeMs: Long, hastaMs: Long) =
+    lado(r, tono, fuerza(e, desdeMs, hastaMs), rapida = true)
 
 internal fun FinalAutomix.comoLado(duracionMs: Long) =
     lado(rejilla, tono, fuerza(energia, (duracionMs - PuntosDj.VENTANA_FINAL_MS).coerceAtLeast(0), finAudibleMs ?: duracionMs))
@@ -80,13 +87,16 @@ internal object FichasDj {
     }
 
     fun de(uri: String): FichaDj? = fichas[uri]
+
+    /** Lo que se midió con calma no se cambia por una oída rápida, aunque llegue después. */
+    internal fun mejor(antes: LadoDj?, nuevo: LadoDj?) = if (nuevo == null || (nuevo.rapida && antes?.rapida == false)) antes else nuevo
     val completas get() = fichas.values.count { it.completa }
 
     fun anotar(c: Context, uri: String, entra: LadoDj? = null, sale: LadoDj? = null, fallo: Boolean = false) {
         iniciar(c)
         val antes = fichas[uri]
         val nueva = (antes ?: FichaDj()).let {
-            it.copy(entra = entra ?: it.entra, sale = sale ?: it.sale, fallas = if (fallo) it.fallas + 1 else it.fallas)
+            it.copy(entra = mejor(it.entra, entra), sale = mejor(it.sale, sale), fallas = if (fallo) it.fallas + 1 else it.fallas)
         }
         if (nueva == antes) return
         fichas[uri] = nueva

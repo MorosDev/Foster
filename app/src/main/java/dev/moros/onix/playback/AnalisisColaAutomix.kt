@@ -125,6 +125,20 @@ internal object AnalisisColaAutomix {
             })
     }
 
+    /** Una oída rápida de un pedazo: tempo, tono y qué tan llena suena. null si no se pudo leer casi todo. */
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+    suspend fun oir(context: Context, uri: Uri, desdeMs: Long, hastaMs: Long): LadoDj? {
+        val pulso = DetectorPulsoAutomix(desdeMs, hastaMs)
+        val energia = EnergiaAutomix(desdeMs, hastaMs)
+        val tonal = DetectorTonalAutomix(desdeMs, hastaMs)
+        val muestra = Muestra(desdeMs * 1_000L, hastaMs * 1_000L, pulso, energia, tonal = tonal, plazoMs = 30_000L)
+        val fallo = if (uri.scheme != dev.moros.onix.data.Remotas.ESQUEMA) decodificar(context, uri, muestra, hastaMs * 1_000L)
+            else (Fuentes.cacheParaAutomix(context, uri, completo = true) ?: return null)
+                .use { decodificar(context, uri, muestra, hastaMs * 1_000L, fuente = it) }
+        if (fallo != null || muestra.cobertura.leidosUs < (hastaMs - desdeMs) * 800) return null
+        return ladoRapido(pulso.rejilla(desdeMs..hastaMs), tonal.estimar(desdeMs, entrada = true), energia, desdeMs, hastaMs)
+    }
+
     /** El audio de un pedacito, tal cual. null si no se pudo leer completo. Lo que cae antes del principio queda en silencio. */
     @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     suspend fun leerPcm(context: Context, uri: Uri, desdeMs: Double, hastaMs: Double): PcmDj? {
@@ -317,6 +331,7 @@ internal object AnalisisColaAutomix {
         val apoyo: DetectorPulsoAutomix? = null,
         /** Nadie lo está esperando: que ceda el paso a todo lo demás y se tome su tiempo. */
         val fondo: Boolean = false,
+        val plazoMs: Long? = null,
     ) {
         val cobertura = CoberturaPcm(desdeUs, hastaUs)
         var resumen: String? = null
@@ -332,7 +347,7 @@ internal object AnalisisColaAutomix {
         val extractor = MediaExtractor()
         var decoder: MediaCodec? = null
         val inicioMs = SystemClock.elapsedRealtime()
-        val vence = inicioMs + if (muestra.fondo) 150_000L else if (muestra.hastaUs - muestra.desdeUs > 32_000_000L) 40_000L else if (muestra.hastaUs - muestra.desdeUs > 24_000_000L) 12_000L else PLAZO_MS
+        val vence = inicioMs + if (muestra.plazoMs != null) muestra.plazoMs else if (muestra.fondo) 150_000L else if (muestra.hastaUs - muestra.desdeUs > 32_000_000L) 40_000L else if (muestra.hastaUs - muestra.desdeUs > 24_000_000L) 12_000L else PLAZO_MS
         var inicioCodecMs: Long? = null
         var inicioPcmMs: Long? = null
         var etapa = "abrir el archivo"

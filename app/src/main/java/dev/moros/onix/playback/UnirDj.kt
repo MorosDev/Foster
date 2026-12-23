@@ -4,8 +4,10 @@ import dev.moros.onix.data.EtiquetasMb
 import dev.moros.onix.data.Song
 import dev.moros.onix.data.artistaPrincipal
 
-/** Cómo pasa una canción a la siguiente: lo que se lee en la unión y si de verdad se van a mezclar. */
-internal data class Union(val texto: String, val juntas: Boolean)
+/** Cómo pasa una canción a la siguiente: lo que se lee en la unión y si de verdad se van a mezclar. Sin [texto] = no se sabe. */
+internal data class Union(val texto: String, val juntas: Boolean) {
+    val porConocer get() = texto.isEmpty()
+}
 
 /**
  * Las canciones en el orden en que sonarían. De [corte] en adelante van las que Foster todavía no ha oído: no se sabe con
@@ -47,7 +49,7 @@ internal object UnirDj {
     }
 
     fun union(a: CancionDj, b: CancionDj): Union {
-        if (a.ficha?.sale == null || b.ficha?.entra == null) return Union("Por conocer", false)
+        if (a.ficha?.sale == null || b.ficha?.entra == null) return Union("", false)
         if (!OrdenDj.alCompas(a, b)) return Union("Fundido suave", false)
         val afines = ArmoniaAutomix(a.ficha.sale.tono, b.ficha.entra.tono).afinidad.afin
         val sube = (b.ficha.entra.fuerzaDb ?: 0.0) - (a.ficha.sale.fuerzaDb ?: b.ficha.entra.fuerzaDb ?: 0.0)

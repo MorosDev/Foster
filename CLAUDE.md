@@ -53,7 +53,8 @@ workflow la usa como descripción del Release.
   DENTRO del audio de la otra canción (no en su reproductor: la barra, la letra y la cola no se enteran). En pantalla: `EscenaCruce` (ui) calcula las portadas, la luz y el brillo
   a partir del plan y de `EstadoAutomix.reloj`. `AnalisisGuardado` evita analizar dos veces la misma canción: subir su
   `VERSION` al cambiar lo que se mide. De ahí sale la `FichaDj` de cada canción (tempo, tono y fuerza de sus dos orillas),
-  `OrdenDj` acomoda una lista con ellas y `AnalistaDj` las completa mientras el celular carga. El Modo DJ (`UnirDj`, `ui/ModoDjPlaylist.kt`) entra por la puerta de la
+  `OrdenDj` acomoda una lista con ellas y `AnalistaDj` las completa mientras el celular carga (`AprendizDj` hace una
+  oída rápida cuando la piden). El Modo DJ (`UnirDj`, `ui/ModoDjPlaylist.kt`) entra por la puerta de la
   ruleta (`MezclasPlaylist` y `ORDEN_RULETA`): cambia la cola, nunca la playlist. Si no hay plan, queda el fundido de `FundidoAutomix`/`MezclaDjAutomix`.
 - `grimorio/` y `aniversario/`: secciones con estilo propio.
 - `ui/`: `OnixApp` (raíz: estado global, navegación, diálogos) y una pantalla por archivo.
