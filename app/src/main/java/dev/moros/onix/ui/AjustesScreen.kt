@@ -1,7 +1,5 @@
 package dev.moros.onix.ui
 
-import dev.moros.onix.theme.resolve
-import dev.moros.onix.theme.base
 import dev.moros.onix.theme.tarjeta
 import dev.moros.onix.playback.EstadoAutomix
 import dev.moros.onix.playback.EstiloAutomix
@@ -27,7 +25,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -79,7 +76,6 @@ import dev.moros.onix.data.EntreCanciones
 import dev.moros.onix.data.Letras
 import dev.moros.onix.data.Perfil
 import dev.moros.onix.playback.Fuentes
-import dev.moros.onix.theme.BuiltInThemes
 import dev.moros.onix.theme.ConLetraElegida
 import dev.moros.onix.theme.Onix
 import dev.moros.onix.theme.OnixTheme
@@ -105,7 +101,7 @@ private enum class Categoria(val nombre: String) {
     AYUDA("Ayuda"),
 }
 
-/** Un renglón del buscador: abre su sección, hace algo, o dice dónde vive. */
+/** Un renglón del buscador: abre su sección, hace algo ([accion] manda: lleva a una página de esa sección), o dice dónde vive. */
 private class Buscable(val texto: String, val categoria: Categoria? = null, val destino: DestinoAjuste? = null, val accion: (() -> Unit)? = null)
 
 /**
@@ -138,7 +134,7 @@ fun AjustesScreen(
     /** Volver a leer la música del celular (botón de la guía "Una canción tuya no abre"). */
     onReleerMusica: () -> Unit = {},
     onDuplicados: () -> Unit = {},
-    /** Lo que suena: las muestras de temas y de la barra usan su portada. */
+    /** Lo que suena: las muestras de la barra usan su portada. */
     sonando: dev.moros.onix.data.Song? = null,
 ) {
     MedirCuadros("Ajustes")
@@ -148,8 +144,9 @@ fun AjustesScreen(
     // Las páginas abiertas, una encima de otra (Ayuda → Diagnóstico…). Se guarda como texto para sobrevivir al girar.
     var pilaTexto by rememberSaveable { mutableStateOf("") }
     val pila = if (pilaTexto.isEmpty()) emptyList() else pilaTexto.split('\n')
-    fun ir(pagina: String) { pilaTexto = (pila + pagina).joinToString("\n") }
-    fun atras() { pilaTexto = pila.dropLast(1).joinToString("\n") }
+    // Leen el texto y no `pila`: el buscador guarda estas funciones y se quedaría con las páginas de cuando se abrió Ajustes.
+    fun ir(pagina: String) { pilaTexto = if (pilaTexto.isEmpty()) pagina else "$pilaTexto\n$pagina" }
+    fun atras() { pilaTexto = pilaTexto.substringBeforeLast('\n', "") }
     var consulta by rememberSaveable { mutableStateOf("") }
     BackHandler {
         when {
@@ -161,10 +158,13 @@ fun AjustesScreen(
 
     val buscables = remember {
         listOf(
-            Buscable("Tema", Categoria.APARIENCIA),
-            Buscable("Modo ligero", Categoria.APARIENCIA),
-            Buscable("Letra de la app", accion = { ir(PAGINA_LETRA) }),
-            Buscable("Tipografía", accion = { ir(PAGINA_LETRA) }),
+            Buscable("Tema y color", Categoria.APARIENCIA),
+            Buscable("Barra de abajo", Categoria.APARIENCIA) { ir(PAGINA_BARRA) },
+            Buscable("Letra de la app", Categoria.APARIENCIA) { ir(PAGINA_LETRA) },
+            Buscable("Tipografía", Categoria.APARIENCIA) { ir(PAGINA_LETRA) },
+            Buscable("Mixes por dentro", Categoria.APARIENCIA) { ir(PAGINA_MIXES) },
+            Buscable("Modo ligero", Categoria.APARIENCIA) { ir(PAGINA_LIGERO) },
+            Buscable("Menos animaciones", Categoria.APARIENCIA) { ir(PAGINA_LIGERO) },
             Buscable("Fundido entre canciones", Categoria.REPRODUCCION),
             Buscable("Automix", Categoria.REPRODUCCION),
             Buscable("Animación al mezclar", Categoria.REPRODUCCION),
@@ -251,7 +251,8 @@ fun AjustesScreen(
                         when (cat) {
                             Categoria.REPRODUCCION -> Reproduccion(entre, onEntre, fundido, onFundido, alTerminar, onAlTerminar,
                                 detenerAlCerrar, acciones.onDetenerAlCerrar, incluirWhatsApp, acciones.onIncluirWhatsApp)
-                            Categoria.APARIENCIA -> Apariencia(current, sonando, onLetra = { ir(PAGINA_LETRA) }) { acciones.onSelectTheme(it) }
+                            Categoria.APARIENCIA -> Apariencia(current, acciones.onSelectTheme, onBarra = { ir(PAGINA_BARRA) },
+                                onLetra = { ir(PAGINA_LETRA) }, onMixes = { ir(PAGINA_MIXES) }, onLigero = { ir(PAGINA_LIGERO) })
                             Categoria.LETRAS -> LetrasAjuste { onIr(DestinoAjuste.LETRA) }
                             Categoria.ESPACIO -> Espacio(idsMusica, respaldoAuto, onPerfilYRespaldo, onDuplicados)
                             Categoria.PRIVACIDAD -> Privacidad()
@@ -262,6 +263,9 @@ fun AjustesScreen(
                             )
                         }
                     }
+                    arriba == PAGINA_BARRA -> PaginaAjuste("Barra de abajo", onAtras = ::atras) { PaginaBarra(sonando) }
+                    arriba == PAGINA_MIXES -> PaginaAjuste("Mixes por dentro", onAtras = ::atras) { PaginaMixes() }
+                    arriba == PAGINA_LIGERO -> PaginaAjuste("Modo ligero", onAtras = ::atras) { PaginaModoLigero() }
                     arriba == PAGINA_LETRA -> PaginaLetra(perfil.nombre, idsMusica, onAtras = ::atras)
                     arriba == PAGINA_PROBLEMAS -> ProblemasComunes(onBack = ::atras, alReleer = onReleerMusica, alActualizar = onBuscarActualizacion)
                     arriba == PAGINA_DIAGNOSTICO -> PaginaAjuste("Diagnóstico", onAtras = ::atras) { Diagnostico() }
@@ -276,6 +280,9 @@ fun AjustesScreen(
 
 private const val PAGINA_PROBLEMAS = "problemas"
 private const val PAGINA_LETRA = "letra_app"
+private const val PAGINA_BARRA = "barra"
+private const val PAGINA_MIXES = "mixes"
+private const val PAGINA_LIGERO = "modo_ligero"
 private const val PAGINA_DIAGNOSTICO = "diagnostico"
 private const val PAGINA_LICENCIAS = "licencias"
 private const val PAGINA_LICENCIA = "licencia:"
@@ -283,7 +290,7 @@ private const val PAGINA_LICENCIA = "licencia:"
 /** Arranca rápido y se asienta suave: la página "llega" en vez de deslizarse pareja. */
 private val SALIDA = androidx.compose.animation.core.CubicBezierEasing(0.2f, 0f, 0f, 1f)
 
-const val VERSION_ONIX = "v4.33 · Foster"
+const val VERSION_ONIX = "v4.34 · Foster"
 
 private fun nombreEntre(m: EntreCanciones) = when (m) {
     EntreCanciones.CORTE -> "Corte"
@@ -359,7 +366,7 @@ private fun Indice(
                     } else {
                         val cat = b.categoria
                         Renglon(cat?.let { iconoDe(it) } ?: IconosAjustes.acerca, b.texto, cat?.nombre ?: "Ajustes",
-                            onClick = { if (cat != null) onAbrir(cat) else b.accion?.invoke() })
+                            onClick = { if (b.accion != null) b.accion.invoke() else cat?.let(onAbrir) })
                     }
                 }
             }
@@ -459,7 +466,7 @@ internal fun Renglon(
             Spacer(Modifier.width(16.dp))
         }
         Column(Modifier.weight(1f)) {
-            OnixText(nombre, size = o.text(15), color = e.texto, weight = FontWeight.SemiBold, align = TextAlign.Start, modifier = Modifier.fillMaxWidth())
+            OnixText(nombre, size = o.text(15), color = e.texto, weight = FontWeight.SemiBold, align = TextAlign.Start, maxLines = 2, modifier = Modifier.fillMaxWidth())
             sub?.let { OnixText(it, size = o.text(13), color = e.tenue, align = TextAlign.Start, maxLines = 2, modifier = Modifier.fillMaxWidth()) }
         }
         if (valor.isNotBlank()) {
@@ -655,125 +662,6 @@ private fun Reproduccion(
     Caja {
         Seg(listOf(false to "Ocultar", true to "Mostrar"), whatsapp) { onWhatsapp(it) }
         NotaA("Si los muestras, salen en tu Biblioteca como canciones.")
-    }
-}
-
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-@Composable
-private fun Apariencia(current: OnixTheme, sonando: dev.moros.onix.data.Song?, onLetra: () -> Unit, onTema: (String) -> Unit) {
-    val e = Onix.inicio
-    val o = Onix.current
-    Sec("Tema")
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        BuiltInThemes.all.chunked(2).forEach { par ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                par.forEach { t -> MuestraTema(t, t.id == current.id, sonando, Modifier.weight(1f)) { onTema(t.id) } }
-            }
-        }
-    }
-    Sec("Barra de abajo")
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        val context = LocalContext.current
-        val elegida = dev.moros.onix.theme.BarraElegida.estilo
-        // La cápsula va sola y a lo ancho porque se enseña de las dos formas: completa y encogida.
-        val renglones = listOf(listOf(dev.moros.onix.theme.EstiloBarra.CAPSULA)) + (dev.moros.onix.theme.EstiloBarra.entries - dev.moros.onix.theme.EstiloBarra.CAPSULA).chunked(2)
-        renglones.forEach { par ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                par.forEach { b ->
-                    val si = b == elegida
-                    val forma = RoundedCornerShape(16.dp)
-                    Column(Modifier.weight(1f)) {
-                        Box(Modifier.fillMaxWidth().height(80.dp).clip(forma).border(if (si) 2.dp else 1.dp, if (si) e.texto else e.linea, forma)) {
-                            Row(Modifier.matchParentSize(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                MiniaturaBarra(b, sonando, Modifier.weight(1f).fillMaxHeight())
-                                if (b == dev.moros.onix.theme.EstiloBarra.CAPSULA) MiniaturaBarra(b, sonando, Modifier.weight(1f).fillMaxHeight(), encogida = true)
-                            }
-                            // Encima de la muestra: sus pestañas no son para tocarse, toda la tarjeta la elige.
-                            Box(Modifier.matchParentSize().clickableSinOnda { dev.moros.onix.theme.BarraElegida.elegir(context, b) })
-                        }
-                        Spacer(Modifier.height(8.dp))
-                        OnixText(b.nombre, size = o.text(13), color = if (si) e.texto else e.tenue,
-                            weight = if (si) FontWeight.Bold else FontWeight.Medium, align = TextAlign.Start, modifier = Modifier.fillMaxWidth())
-                        OnixText(b.corto, size = o.text(11), color = e.tenue, align = TextAlign.Start, maxLines = 2, modifier = Modifier.fillMaxWidth())
-                    }
-                }
-            }
-        }
-    }
-    Sec("Letra")
-    Grupo { Renglon(icono = null, nombre = "Letra de la app", sub = nombreDeLetras(), onClick = onLetra) }
-    Sec("Mixes por dentro")
-    Caja {
-        val elegido = dev.moros.onix.data.AparienciaMix.estilo
-        val context = LocalContext.current
-        // Dos por renglón; el quinto queda solo a la izquierda con un hueco del mismo ancho para no estirarse.
-        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            dev.moros.onix.data.EstiloMix.entries.chunked(2).forEach { par ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    par.forEach { est ->
-                        val si = est == elegido
-                        Column(Modifier.weight(1f).clickableSinOnda { dev.moros.onix.data.AparienciaMix.elegir(context, est) }) {
-                            Box(
-                                Modifier.fillMaxWidth().height(96.dp).clip(RoundedCornerShape(12.dp)).background(e.tarjeta)
-                                    .border(2.dp, if (si) e.texto else Color.Transparent, RoundedCornerShape(12.dp)),
-                            ) { MiniEstiloMix(est, Modifier.matchParentSize()) }
-                            Spacer(Modifier.height(8.dp))
-                            OnixText(est.nombre, size = o.text(13), color = if (si) e.texto else e.tenue,
-                                weight = if (si) FontWeight.SemiBold else FontWeight.Medium, align = TextAlign.Start, modifier = Modifier.fillMaxWidth())
-                            OnixText(if (est == dev.moros.onix.data.EstiloMix.CARTA) "Predeterminada" else est.corto,
-                                size = o.text(11), color = e.tenue, align = TextAlign.Start, maxLines = 2, modifier = Modifier.fillMaxWidth())
-                        }
-                    }
-                    if (par.size == 1) Spacer(Modifier.weight(1f))
-                }
-            }
-        }
-    }
-    Sec("Modo ligero")
-    Caja {
-        val context = LocalContext.current
-        val ligero = dev.moros.onix.data.ModoLigero
-        Seg(dev.moros.onix.data.ModoLigero.Preferencia.entries.map { it to it.nombre }, ligero.preferencia) { ligero.elegir(context, it) }
-        NotaA("Deja quietas las animaciones que nunca paran (discos que giran, barritas, luces que respiran) y aligera " +
-            "las más pesadas. Lo que cambia al tocar algo sigue animado. Automático se prende con el ahorro de batería, " +
-            "si quitaste las animaciones de Android o si el celular tiene poca memoria.")
-        NotaA(ligero.motivo?.texto ?: "Ahora está apagado.")
-    }
-}
-
-/** Un tema con sus propios colores: su fondo, una tarjeta con lo que suena y sus tres tonos (play, acento y lo alzado). */
-@Composable
-private fun MuestraTema(t: OnixTheme, elegido: Boolean, song: dev.moros.onix.data.Song?, modifier: Modifier, onElegir: () -> Unit) {
-    val marco = Onix.inicio
-    val o = Onix.current
-    val base = remember(t) { t.base() }
-    val e = remember(base) { base.inicio() }
-    val forma = RoundedCornerShape(16.dp)
-    Column(
-        modifier.clip(forma).background(e.fondo).border(if (elegido) 2.dp else 1.dp, if (elegido) marco.texto else marco.linea, forma)
-            .clickableSinOnda(onElegir).padding(12.dp),
-    ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            OnixText(t.name, size = o.text(15), color = e.texto, weight = FontWeight.Bold, align = TextAlign.Start, modifier = Modifier.weight(1f))
-            if (elegido) Icon(dev.moros.onix.ui.IconosBib.listo, "Elegido", tint = e.acento, modifier = Modifier.size(18.dp))
-        }
-        Spacer(Modifier.height(24.dp))
-        dev.moros.onix.theme.ConTema(remember(t) { t.resolve() }) {
-            Row(Modifier.fillMaxWidth().height(40.dp).tarjeta(RoundedCornerShape(8.dp)).padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(24.dp).clip(RoundedCornerShape(4.dp)).background(e.linea)) { if (song != null) ArtThumb(song, 24.dp) }
-                Spacer(Modifier.width(8.dp))
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Box(Modifier.fillMaxWidth(0.8f).height(5.dp).clip(CircleShape).background(e.texto))
-                    Box(Modifier.fillMaxWidth(0.5f).height(4.dp).clip(CircleShape).background(e.tenue))
-                }
-            }
-        }
-        Spacer(Modifier.height(12.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            listOf(e.principal, e.acento, e.alzada).distinct().forEach { c ->
-                Box(Modifier.size(14.dp).clip(CircleShape).background(c).border(1.dp, e.linea, CircleShape))
-            }
-        }
     }
 }
 
@@ -1004,6 +892,10 @@ internal object IconosAjustes {
     val claude = linea("M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6L5.6 18.4")
     val codigo = linea("M8.5 8L4.5 12l4 4M15.5 8l4 4-4 4M13.5 5.5l-3 13")
     val letra = linea("M5 19L11 5h2l6 14M7.5 14h9")
+    val barra = linea("M3.5 5.5h17v13h-17z M3.5 13.5h17M8 16h.01M12 16h.01M16 16h.01")
+    val tipos = linea("M4 18.5L9 6l5 12.5M5.8 14.5h6.4M20 18.5v-6M20 15.5a2.5 2.5 0 1 1-5 0a2.5 2.5 0 1 1 5 0")
+    val mixes = linea("M4 8h11v11H4z M8 8V5h12v11h-5")
+    val pluma = linea("M19.5 4.5c-7 0-12 4-12 10v3M7.5 14.5c6 0 9-2 10-6M5 20l2.5-3")
     val datos = linea("M3.5 12a8.5 8.5 0 1 0 17 0a8.5 8.5 0 1 0 -17 0 M3.5 12h17M12 3.5c2.4 2.4 3.5 5.2 3.5 8.5s-1.1 6.1-3.5 8.5c-2.4-2.4-3.5-5.2-3.5-8.5s1.1-6.1 3.5-8.5z")
     val licencia = linea("M7 3.5h7l4 4V20a.5.5 0 0 1-.5.5h-10.5A.5.5 0 0 1 6.5 20V4a.5.5 0 0 1 .5-.5z M13.5 3.5V8h4.5M9.5 12h5M9.5 15.5h5")
     val ok = linea("M5 12.5l4.5 4.5L19 7.5")

@@ -3,6 +3,11 @@
 Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>` se publica sola como descripción de su
 Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
 
+## 4.34 — 23 dic 2026
+- **Apariencia ya no está amontonada.** Los cuatro colores van juntos en un renglón, y la barra de abajo, la letra, los mixes y el modo ligero tienen cada uno su página. Desde afuera ves cuál traes puesto.
+- **La barra de abajo se escoge en grande:** cada estilo se ve a lo ancho de la pantalla, y la Cápsula también encogida.
+- El buscador de Ajustes te lleva directo a la barra de abajo, a los mixes por dentro y al modo ligero.
+
 ## 4.33 — 23 dic 2026
 - **El Grimorio es nuevo por dentro: ahora es una rueda.** El mes es un aro que giras con el dedo, con el artista del día en medio. Cada punto te dice cómo te fue: lleno = la oíste completa, a la mitad = te faltó, hueco = sin escuchar.
 - **La página del día:** el aro se acerca y cada tramo es una canción; se pinta de rojo cuando la oyes. Las que faltan siguen tachadas y con su lacre.

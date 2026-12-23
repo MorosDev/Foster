@@ -70,7 +70,8 @@ workflow la usa como descripción del Release.
   pantallas, y `PiezasGrimorio` lo que comparten (lacre, tachón, aros). Los aros se dibujan en una caja de 344 unidades y, para girar, solo gira
   su capa. `Grabados` convierte las fotos en grabado una vez y las guarda en caché. Colores: `TintasGrimorio` (pantallas) y `ColoresGrimorio`
   (su reproductor y la página guardada en la Biblioteca).
-- `ui/`: `OnixApp` (raíz: estado global, navegación, diálogos) y una pantalla por archivo.
+- `ui/`: `OnixApp` (raíz: estado global, navegación, diálogos) y una pantalla por archivo. En Ajustes, algo que se escoge entre varias
+  muestras va en su propia página (`PAGINA_*`), con un renglón que dice lo elegido y su entrada en el buscador (`Buscable`).
 - Texto siempre con `OnixText`; toques con `clickableSinOnda` / `toqueSinOnda`; hojas con `OnixSheet`.
 
 ## Trampas aprendidas

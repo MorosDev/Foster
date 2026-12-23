@@ -106,13 +106,9 @@ private enum class VistaLetra(val nombre: String) { INICIO("Inicio"), PLAYLIST("
 
 private class AvisoLetra(val texto: String, val anterior: LetrasElegidas, val id: Int)
 
-/** Cómo se llama lo elegido en el renglón de Apariencia. */
-internal fun nombreDeLetras(l: LetrasElegidas = LetraFoster.elegidas): String {
-    val combinacion = CombinacionLetra.entries.firstOrNull { l.es(it) }
-    val par = if (l.titulos == l.texto) l.titulos.nombre else "${l.titulos.nombre} + ${l.texto.nombre}"
-    return if (combinacion != null && combinacion != CombinacionLetra.PREDETERMINADA) "${combinacion.nombre} · $par"
-    else if (combinacion == CombinacionLetra.PREDETERMINADA) "$par · Predeterminada" else "$par · A tu gusto"
-}
+/** Cómo se llama lo elegido en el renglón de Apariencia (corto: cabe junto al nombre del renglón). */
+internal fun nombreDeLetras(l: LetrasElegidas = LetraFoster.elegidas): String =
+    CombinacionLetra.entries.firstOrNull { l.es(it) }?.nombre ?: "A tu gusto"
 
 /**
  * Ajustes → Apariencia → Letra. La vista previa se queda pegada arriba mientras bajas: así ves el cambio sin
