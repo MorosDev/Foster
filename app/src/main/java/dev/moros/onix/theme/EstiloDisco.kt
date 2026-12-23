@@ -40,6 +40,8 @@ object TintasDisco {
     /** El papel crema de los separadores y de la etiqueta de la caja, y su tinta. */
     val etiqueta = Color(0xFFF3EDE0)
     val tintaEtiqueta = Color(0xFF1B1719)
+    /** La portada de sus capturas en Ajustes: su muestra se pinta con ella. */
+    val muestra = Color(0xFF8E2433)
 }
 
 private val NOCHE = Color(0xFF0D0B0E)

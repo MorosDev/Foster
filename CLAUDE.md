@@ -56,6 +56,12 @@ workflow la usa como descripción del Release.
   Su barra es `PildoraDisco` + `DiscoDeAbajo` (`ui/BarraDisco.kt`), que reemplaza a la mini y a `BarraDeAbajo`: el disco vive en una capa de toda la
   pantalla aunque esté en su lugar (`LugarDelDisco`, `DisenoElegido.discoSuelto`). `FundidoDeTema` cambia el color de toda la app con una foto que
   se desvanece, no animando los colores.
+- Escoger tema: `ui/Temas.kt` (la tarjeta, la lista y la página de cada uno, vestidas del tema que enseñan). Un tema nuevo necesita su `presentacion`, sus
+  capturas (`capturasDe`) y entrar en `Diseno.disponibles`. Las capturas son `res/drawable-nodpi/tema_*.webp`: la app de verdad con canciones y portadas
+  inventadas, porque el repo es público; si cambia mucho una pantalla, hay que rehacerlas.
+- Probar un tema: `DisenoElegido.prueba` se ve en lugar de `puesto` y no se guarda. `ConTiraDePrueba` pone la tira de arriba y baja toda la app: por eso la
+  altura de la hora se pide a `altoDeLaHora` y un lugar en la pantalla a `rememberLugarEnLaApp`, no a `WindowInsets` ni a `boundsInRoot`
+  (`ProbarUnTemaTest`). El cambio va dentro de `CambioDeTema.deGolpe`, que toma la foto antes de cambiar.
 - La barra de abajo (`ui/BarraDeAbajo.kt`, elegida en `BarraElegida`): abiertos, todos los estilos dejan la mini en el mismo
   lugar (`ALTO_BARRA_PESTANAS`), y de ahí salen el aire de las listas, el lugar de la mini suelta y a dónde regresa el
   reproductor. La Cápsula además se encoge al bajar (`EncogeBarra`, que escucha el scroll de todo lo que está en las pestañas) y

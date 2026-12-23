@@ -42,7 +42,6 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -110,6 +109,7 @@ fun MiniArrastrable(
     var crudo by remember { mutableStateOf(Offset.Zero) }
     var origen by remember { mutableStateOf(Offset.Zero) }
     var anchoCaja by remember { mutableStateOf(0f) }
+    val enLaApp = rememberLugarEnLaApp()
     var avisado by remember { mutableStateOf(false) }
     val resorte = spring<Float>(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow)
 
@@ -133,7 +133,7 @@ fun MiniArrastrable(
 
     Box(
         Modifier
-            .onGloballyPositioned { origen = it.positionInRoot(); anchoCaja = it.size.width.toFloat() }
+            .onGloballyPositioned { origen = enLaApp(it).topLeft; anchoCaja = it.size.width.toFloat() }
             .pointerInput(Unit) {
                 detectDragGestures(
                     onDragStart = { crudo = Offset.Zero; avisado = false },

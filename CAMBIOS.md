@@ -3,6 +3,13 @@
 Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>` se publica sola como descripción de su
 Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
 
+## 4.40 — 23 dic 2026
+- **Los temas ya tienen su lugar en Ajustes.** En Apariencia, toca la tarjeta de arriba y los ves todos, cada uno con sus colores y su letra.
+- **Cada tema tiene su página:** capturas de sus pantallas que pasas con el dedo, qué cambia y qué se queda igual.
+- **Pruébalo antes de quedártelo.** «Probar» te lleva al Inicio con el tema puesto y arriba queda una tira para regresar o quedártelo. Si cierras la app a media prueba, vuelves al que traías.
+- Al cambiar de tema, la app entera se desvanece de uno a otro en vez de brincar.
+- Con Disco puesto, el color, la barra y la letra salen apagados y dicen quién los pone. Lo que tenías escogido vuelve cuando regresas a Foster de siempre.
+
 ## 4.39 — 23 dic 2026
 - **Disco ya tiene su Explorar.** Abre con «Recién llegados»: una pared de fundas con su disco asomado arriba. Al tocar una, el disco se levanta y se abre el lanzamiento.
 - **Los géneros en 45:** cada uno es un disco chico con su nombre impreso, y abajo dice a quién vas a oír ahí.

@@ -20,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.selected
@@ -49,31 +50,31 @@ import dev.moros.onix.theme.tarjeta
  * traes y abre su página, donde las muestras caben en grande.
  */
 @Composable
-internal fun Apariencia(current: OnixTheme, onTema: (String) -> Unit, onBarra: () -> Unit, onLetra: () -> Unit, onMixes: () -> Unit, onLigero: () -> Unit) {
-    // Mientras se termina, solo en Foster Lab.
-    if (dev.moros.onix.BuildConfig.LAB) {
-        val context = LocalContext.current
-        Sec("Tema (en obra)")
-        Box(Modifier.padding(horizontal = 16.dp)) {
-            Seg(Diseno.entries.map { it to it.nombre }, DisenoElegido.diseno) { DisenoElegido.elegir(context, it) }
-        }
+internal fun Apariencia(
+    current: OnixTheme, onTema: (String) -> Unit, onTemas: () -> Unit, onBarra: () -> Unit, onLetra: () -> Unit, onMixes: () -> Unit, onLigero: () -> Unit,
+) {
+    val puesto = DisenoElegido.diseno
+    // Un tema que trae su color, su barra y su letra no deja nada que escoger ahí: se ven apagados y dicen quién los pone.
+    val suyo = puesto == Diseno.FOSTER
+    if (Diseno.disponibles.size > 1) {
+        Sec("Tema", "${Diseno.disponibles.size} para escoger")
+        VitrinaDeTema(puesto, current, corta = true, onClick = onTemas)
     }
-    // Un diseño que trae su color, su barra y su letra no deja nada que escoger ahí.
-    val suyo = DisenoElegido.diseno == Diseno.FOSTER
-    if (suyo) {
-        Sec("Color")
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            BuiltInThemes.all.forEach { t -> MuestraColor(t, t.id == current.id, Modifier.weight(1f)) { onTema(t.id) } }
-        }
+    Sec("Color")
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).alpha(if (suyo) 1f else 0.4f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        BuiltInThemes.all.forEach { t -> MuestraColor(t, suyo && t.id == current.id, Modifier.weight(1f), if (suyo) ({ onTema(t.id) }) else null) }
+    }
+    if (!suyo) {
+        OnixText("${puesto.presentacion.deDondeSaleElColor} ${current.name} vuelve cuando regreses a ${Diseno.FOSTER.nombre}.", size = Onix.current.text(13),
+            color = Onix.inicio.tenue, align = TextAlign.Start, maxLines = 4, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 12.dp))
     }
     Spacer(Modifier.height(24.dp))
     Grupo {
-        if (suyo) {
-            Renglon(IconosAjustes.barra, "Barra de abajo", valor = BarraElegida.estilo.nombre, onClick = onBarra)
-            Separador()
-            Renglon(IconosAjustes.tipos, "Letra de la app", valor = nombreDeLetras(), onClick = onLetra)
-            Separador()
-        }
+        val loPone = "La pone ${puesto.nombre}"
+        Renglon(IconosAjustes.barra, "Barra de abajo", valor = if (suyo) BarraElegida.estilo.nombre else loPone, onClick = onBarra.takeIf { suyo }, apagado = !suyo)
+        Separador()
+        Renglon(IconosAjustes.tipos, "Letra de la app", valor = if (suyo) nombreDeLetras() else loPone, onClick = onLetra.takeIf { suyo }, apagado = !suyo)
+        Separador()
         Renglon(IconosAjustes.mixes, "Mixes por dentro", valor = AparienciaMix.estilo.nombre, onClick = onMixes)
     }
     Grupo { Renglon(IconosAjustes.pluma, "Modo ligero", "Menos animaciones", valor = ModoLigero.preferencia.nombre, onClick = onLigero) }
@@ -81,13 +82,13 @@ internal fun Apariencia(current: OnixTheme, onTema: (String) -> Unit, onBarra: (
 
 /** Un color de la app en chiquito: su fondo, una tarjeta separada a su manera y sus tonos (el de los botones y su acento). */
 @Composable
-private fun MuestraColor(t: OnixTheme, elegido: Boolean, modifier: Modifier, onElegir: () -> Unit) {
+private fun MuestraColor(t: OnixTheme, elegido: Boolean, modifier: Modifier, onElegir: (() -> Unit)?) {
     val marco = Onix.inicio
     val e = remember(t) { t.base().inicio() }
     val forma = RoundedCornerShape(16.dp)
     // Entre la raya y el color queda un hueco del fondo: sin él, la raya clara se pierde en los colores claros.
     val raya = if (elegido) Modifier.border(2.dp, marco.texto, forma).border(4.dp, marco.fondo, forma) else Modifier.border(1.dp, marco.linea, forma)
-    Column(modifier.semantics { selected = elegido }.clickableSinOnda(onElegir), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(modifier.semantics { selected = elegido }.then(if (onElegir != null) Modifier.clickableSinOnda(onElegir) else Modifier), horizontalAlignment = Alignment.CenterHorizontally) {
         Column(Modifier.fillMaxWidth().height(96.dp).clip(forma).then(raya).background(e.fondo).padding(horizontal = 12.dp).padding(top = 16.dp)) {
             ConTema(remember(t) { t.resolve() }) {
                 Column(

@@ -27,7 +27,6 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -72,7 +71,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
@@ -135,11 +133,12 @@ internal fun DosCirculos(unidos: Boolean, color: Color, lado: Dp, modifier: Modi
 internal fun BotonModoDj(activo: Boolean, abierto: Boolean, onLugar: (Rect) -> Unit, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val e = Onix.modoDj
     val fondo by animateColorAsState(if (activo) e.principal else if (abierto) e.burbuja else e.boton, tween(250), label = "dj")
+    val enLaApp = rememberLugarEnLaApp()
     Box(
         modifier.size(48.dp).clickableSinOnda(onClick).semantics { contentDescription = "Modo DJ"; selected = activo },
         contentAlignment = Alignment.Center,
     ) {
-        Box(Modifier.size(40.dp).onGloballyPositioned { onLugar(it.boundsInRoot()) }.clip(CircleShape).background(fondo), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(40.dp).onGloballyPositioned { onLugar(enLaApp(it)) }.clip(CircleShape).background(fondo), contentAlignment = Alignment.Center) {
             DosCirculos(activo || abierto, if (activo) e.sobrePrincipal else e.texto, 26.dp)
         }
     }
@@ -335,7 +334,7 @@ internal fun EscenaModoDj(
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val ancho = constraints.maxWidth.toFloat()
         val alto = constraints.maxHeight.toFloat()
-        val barraArriba = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+        val barraArriba = altoDeLaHora()
         val barraAbajo = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         Box(Modifier.fillMaxSize().graphicsLayer { alpha = velo.value }.background(e.velo).clickableSinOnda { cerrar() })
 

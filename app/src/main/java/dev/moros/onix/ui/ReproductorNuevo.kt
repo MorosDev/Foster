@@ -48,7 +48,6 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -147,7 +146,6 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.unit.Constraints
@@ -421,7 +419,7 @@ fun ReproductorOnix(
     ) {
         if (fondoDisco != null) Box(Modifier.fillMaxSize().drawBehind { drawRect(fondoDisco.value) }) else FondoDeLaPortada(song)
         val alto = maxHeight
-        val arribaInset = with(densidad) { WindowInsets.statusBars.getTop(this).toDp() }
+        val arribaInset = altoDeLaHora()
         val abajoInset = with(densidad) { WindowInsets.navigationBars.getBottom(this).toDp() }
 
         // ── El reproductor (detrás de la cola) ──
@@ -902,12 +900,13 @@ private fun Contenido(
             }
         } else {
             // Ancha / Enfoque: la portada se transforma en la caja de la letra, de orilla a orilla.
+            val enLaApp = rememberLugarEnLaApp()
             Box(
                 Modifier
                     .padding(horizontal = e.margen.dp)
                     .width(lerp(lado, ancho, ap))
                     .height(lerp(region, cajaFinal, ap))
-                    .onGloballyPositioned { onCaja(it.boundsInWindow()) }
+                    .onGloballyPositioned { onCaja(enLaApp(it)) }
                     .graphicsLayer { alpha = if (ocultarCaja()) 0f else 1f },
             ) {
                 LetraCaja(

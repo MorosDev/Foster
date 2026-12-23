@@ -1,5 +1,7 @@
 package dev.moros.onix.ui
 
+import dev.moros.onix.theme.Diseno
+import dev.moros.onix.theme.DisenoElegido
 import dev.moros.onix.theme.tarjeta
 import dev.moros.onix.playback.EstadoAutomix
 import dev.moros.onix.playback.EstiloAutomix
@@ -54,6 +56,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
@@ -136,17 +139,23 @@ fun AjustesScreen(
     onDuplicados: () -> Unit = {},
     /** Lo que suena: las muestras de la barra usan su portada. */
     sonando: dev.moros.onix.data.Song? = null,
+    /** Con qué páginas empieza (ver [paginasHasta]); vacío = desde el índice. */
+    abrirEn: String = "",
+    onProbarTema: (Diseno) -> Unit = {},
+    onUsarTema: (Diseno) -> Unit = {},
 ) {
     MedirCuadros("Ajustes")
     val e = Onix.inicio
     val context = LocalContext.current
     val densidad = LocalDensity.current
     // Las páginas abiertas, una encima de otra (Ayuda → Diagnóstico…). Se guarda como texto para sobrevivir al girar.
-    var pilaTexto by rememberSaveable { mutableStateOf("") }
+    var pilaTexto by rememberSaveable(abrirEn) { mutableStateOf(abrirEn) }
     val pila = if (pilaTexto.isEmpty()) emptyList() else pilaTexto.split('\n')
     // Leen el texto y no `pila`: el buscador guarda estas funciones y se quedaría con las páginas de cuando se abrió Ajustes.
     fun ir(pagina: String) { pilaTexto = if (pilaTexto.isEmpty()) pagina else "$pilaTexto\n$pagina" }
     fun atras() { pilaTexto = pilaTexto.substringBeforeLast('\n', "") }
+    /** Con un tema que trae su barra y su letra no hay nada que escoger ahí: se llega a donde lo dice. */
+    fun irSiEsTuya(pagina: String) = ir(if (DisenoElegido.diseno == Diseno.FOSTER) pagina else Categoria.APARIENCIA.name)
     var consulta by rememberSaveable { mutableStateOf("") }
     BackHandler {
         when {
@@ -158,10 +167,12 @@ fun AjustesScreen(
 
     val buscables = remember {
         listOf(
-            Buscable("Tema y color", Categoria.APARIENCIA),
-            Buscable("Barra de abajo", Categoria.APARIENCIA) { ir(PAGINA_BARRA) },
-            Buscable("Letra de la app", Categoria.APARIENCIA) { ir(PAGINA_LETRA) },
-            Buscable("Tipografía", Categoria.APARIENCIA) { ir(PAGINA_LETRA) },
+            *(if (Diseno.disponibles.size > 1) arrayOf(Buscable("Temas", Categoria.APARIENCIA) { ir(PAGINA_TEMAS) }, Buscable("Color de la app", Categoria.APARIENCIA))
+                else arrayOf(Buscable("Tema y color", Categoria.APARIENCIA))),
+            *Diseno.disponibles.drop(1).map { d -> Buscable("Tema ${d.nombre}", Categoria.APARIENCIA) { ir(PAGINA_TEMA + d.clave) } }.toTypedArray(),
+            Buscable("Barra de abajo", Categoria.APARIENCIA) { irSiEsTuya(PAGINA_BARRA) },
+            Buscable("Letra de la app", Categoria.APARIENCIA) { irSiEsTuya(PAGINA_LETRA) },
+            Buscable("Tipografía", Categoria.APARIENCIA) { irSiEsTuya(PAGINA_LETRA) },
             Buscable("Mixes por dentro", Categoria.APARIENCIA) { ir(PAGINA_MIXES) },
             Buscable("Modo ligero", Categoria.APARIENCIA) { ir(PAGINA_LIGERO) },
             Buscable("Menos animaciones", Categoria.APARIENCIA) { ir(PAGINA_LIGERO) },
@@ -235,7 +246,7 @@ fun AjustesScreen(
                         resumen = { c ->
                             when (c) {
                                 Categoria.REPRODUCCION -> if (entre == EntreCanciones.FUNDIDO) "Fundido $fundido s" else nombreEntre(entre)
-                                Categoria.APARIENCIA -> current.name
+                                Categoria.APARIENCIA -> DisenoElegido.diseno.let { if (it == Diseno.FOSTER) current.name else it.nombre }
                                 Categoria.LETRAS -> if (Letras.guardarLocal(context)) "Se guardan" else "Solo en línea"
                                 else -> ""
                             }
@@ -251,7 +262,7 @@ fun AjustesScreen(
                         when (cat) {
                             Categoria.REPRODUCCION -> Reproduccion(entre, onEntre, fundido, onFundido, alTerminar, onAlTerminar,
                                 detenerAlCerrar, acciones.onDetenerAlCerrar, incluirWhatsApp, acciones.onIncluirWhatsApp)
-                            Categoria.APARIENCIA -> Apariencia(current, acciones.onSelectTheme, onBarra = { ir(PAGINA_BARRA) },
+                            Categoria.APARIENCIA -> Apariencia(current, acciones.onSelectTheme, onTemas = { ir(PAGINA_TEMAS) }, onBarra = { ir(PAGINA_BARRA) },
                                 onLetra = { ir(PAGINA_LETRA) }, onMixes = { ir(PAGINA_MIXES) }, onLigero = { ir(PAGINA_LIGERO) })
                             Categoria.LETRAS -> LetrasAjuste { onIr(DestinoAjuste.LETRA) }
                             Categoria.ESPACIO -> Espacio(idsMusica, respaldoAuto, onPerfilYRespaldo, onDuplicados)
@@ -262,6 +273,10 @@ fun AjustesScreen(
                                 onVerBienvenida = onVerBienvenida,
                             )
                         }
+                    }
+                    arriba == PAGINA_TEMAS -> PaginaAjuste("Temas", onAtras = ::atras) { PaginaTemas(current) { ir(PAGINA_TEMA + it.clave) } }
+                    arriba.startsWith(PAGINA_TEMA) -> Diseno.de(arriba.removePrefix(PAGINA_TEMA)).let { d ->
+                        PaginaTema(d, current, onAtras = ::atras, onProbar = { onProbarTema(d) }, onUsar = { onUsarTema(d) })
                     }
                     arriba == PAGINA_BARRA -> PaginaAjuste("Barra de abajo", onAtras = ::atras) { PaginaBarra(sonando) }
                     arriba == PAGINA_MIXES -> PaginaAjuste("Mixes por dentro", onAtras = ::atras) { PaginaMixes() }
@@ -286,11 +301,16 @@ private const val PAGINA_LIGERO = "modo_ligero"
 private const val PAGINA_DIAGNOSTICO = "diagnostico"
 private const val PAGINA_LICENCIAS = "licencias"
 private const val PAGINA_LICENCIA = "licencia:"
+private const val PAGINA_TEMAS = "temas"
+private const val PAGINA_TEMA = "tema:"
+
+/** Las páginas que hay que pasar para llegar a la de [d]: al dejar de probarlo se regresa ahí, y atrás funciona como siempre. */
+internal fun paginasHasta(d: Diseno) = listOf(Categoria.APARIENCIA.name, PAGINA_TEMAS, PAGINA_TEMA + d.clave).joinToString("\n")
 
 /** Arranca rápido y se asienta suave: la página "llega" en vez de deslizarse pareja. */
 private val SALIDA = androidx.compose.animation.core.CubicBezierEasing(0.2f, 0f, 0f, 1f)
 
-const val VERSION_ONIX = "v4.39 · Foster"
+const val VERSION_ONIX = "v4.40 · Foster"
 
 private fun nombreEntre(m: EntreCanciones) = when (m) {
     EntreCanciones.CORTE -> "Corte"
@@ -444,17 +464,20 @@ internal fun Renglon(
     onClick: (() -> Unit)?,
     /** Puntito de color en la esquina del ícono (lo reciente). */
     punto: Color? = null,
+    /** Ahorita no se puede cambiar: se apaga el nombre, pero [valor], que dice por qué, se sigue leyendo. */
+    apagado: Boolean = false,
     final: (@Composable () -> Unit)? = null,
 ) {
     val e = Onix.inicio
     val o = Onix.current
+    val fuerza = if (apagado) Modifier.alpha(0.45f) else Modifier
     Row(
         Modifier.fillMaxWidth().heightIn(min = 56.dp).then(if (onClick != null) Modifier.clickableSinOnda(onClick) else Modifier)
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icono != null) {
-            Box(Modifier.size(32.dp)) {
+            Box(fuerza.size(32.dp)) {
                 Box(Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp)).background(e.linea), contentAlignment = Alignment.Center) {
                     Icon(icono, null, tint = e.texto, modifier = Modifier.size(18.dp))
                 }
@@ -465,7 +488,7 @@ internal fun Renglon(
             }
             Spacer(Modifier.width(16.dp))
         }
-        Column(Modifier.weight(1f)) {
+        Column(Modifier.weight(1f).then(fuerza)) {
             OnixText(nombre, size = o.text(15), color = e.texto, weight = FontWeight.SemiBold, align = TextAlign.Start, maxLines = 2, modifier = Modifier.fillMaxWidth())
             sub?.let { OnixText(it, size = o.text(13), color = e.tenue, align = TextAlign.Start, maxLines = 2, modifier = Modifier.fillMaxWidth()) }
         }
@@ -519,9 +542,12 @@ internal fun PaginaAjuste(
 }
 
 @Composable
-internal fun Sec(texto: String) {
-    OnixText(texto.uppercase(), size = Onix.current.text(11), color = Onix.inicio.tenue, weight = FontWeight.SemiBold, letterSpacing = 0.9.sp,
-        align = TextAlign.Start, modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp))
+internal fun Sec(texto: String, aLaDerecha: String? = null) {
+    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        OnixText(texto.uppercase(), size = Onix.current.text(11), color = Onix.inicio.tenue, weight = FontWeight.SemiBold, letterSpacing = 0.9.sp,
+            align = TextAlign.Start, modifier = Modifier.weight(1f))
+        aLaDerecha?.let { OnixText(it, size = Onix.current.text(13), color = Onix.inicio.tenue) }
+    }
 }
 
 @Composable

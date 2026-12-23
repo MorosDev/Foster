@@ -580,12 +580,19 @@ fun OnixApp(
     var miniCreciendo by remember { mutableStateOf(false) }
     var showMenu by remember { mutableStateOf(false) }
     var showAjustes by rememberSaveable { mutableStateOf(false) }
+    /** Las páginas con que se abre Ajustes al dejar de probar un tema; vacío = desde su índice, como siempre. */
+    var ajustesEn by remember { mutableStateOf("") }
+    LaunchedEffect(showAjustes) { if (!showAjustes) ajustesEn = "" }
     var showEstadisticas by rememberSaveable { mutableStateOf(false) }
     var estadisticasSobrePerfil by rememberSaveable { mutableStateOf(false) }
     var estadisticasSong by remember { mutableStateOf<Song?>(null) }
     var showEcualizador by remember { mutableStateOf(false) }
     // El Grimorio (pantalla completa aparte) y la página suya que está sonando.
     var grimorioAbierto by rememberSaveable { mutableStateOf(false) }
+    /** Cierra lo que se abre encima de las pestañas (al empezar o dejar de probar un tema). */
+    fun soloLaApp() {
+        showAjustes = false; showPlayer = false; showPerfil = false; showEstadisticas = false; estadisticasSobrePerfil = false; grimorioAbierto = false
+    }
     /** Fecha de la página del Grimorio que suena (la apaga el servicio al acabarse, o `reproducir` al poner otra cosa). */
     val grimorioSonando by dev.moros.onix.playback.ModoGrimorio.fecha.collectAsState()
     /**
@@ -1437,6 +1444,25 @@ fun OnixApp(
             )
         },
     ) {
+    ConTiraDePrueba(
+        // De vuelta a la página del tema, por si quieres ver otro o ponerte este al final.
+        onRegresar = {
+            dev.moros.onix.theme.DisenoElegido.prueba?.let { d ->
+                CambioDeTema.deGolpe {
+                    dev.moros.onix.theme.DisenoElegido.dejarPrueba()
+                    soloLaApp()
+                    ajustesEn = paginasHasta(d)
+                    showAjustes = true
+                }
+            }
+        },
+        onQuedarse = {
+            dev.moros.onix.theme.DisenoElegido.prueba?.let { d ->
+                dev.moros.onix.theme.DisenoElegido.elegir(context, d)
+                aviso = "${d.nombre} quedó puesto. Lo cambias en Ajustes, en Apariencia."
+            }
+        },
+    ) {
     Box(Modifier.fillMaxSize().background(Onix.current.palette.background).observarDedo()) {
         if (bienvenidaVista == null) {
             // Leyendo ajustes: pantalla vacía del color del tema.
@@ -2064,6 +2090,20 @@ fun OnixApp(
                     onBuscarActualizacion = { revisarActualizacion++ },
                     onReleerMusica = { recargas++ },
                     onDuplicados = { verDuplicados = true },
+                    abrirEn = ajustesEn,
+                    onProbarTema = { d ->
+                        CambioDeTema.deGolpe {
+                            dev.moros.onix.theme.DisenoElegido.probar(d)
+                            soloLaApp()
+                            // Dos veces: la primera llega al Inicio y la segunda cierra lo que tuviera abierto.
+                            if (pestana != Pestana.INICIO) irA(Pestana.INICIO)
+                            irA(Pestana.INICIO)
+                        }
+                    },
+                    onUsarTema = { d ->
+                        CambioDeTema.deGolpe { dev.moros.onix.theme.DisenoElegido.elegir(context, d) }
+                        aviso = "${d.nombre} quedó puesto"
+                    },
                     onBack = { showAjustes = false },
                     onIr = { destino ->
                         when (destino) {
@@ -2087,7 +2127,7 @@ fun OnixApp(
         // A dónde regresa el grande al cerrarlo con pellizco: la cápsula si está fuera, si no la mini barra.
         val densidadApp = androidx.compose.ui.platform.LocalDensity.current
         val barraSistemaPx = WindowInsets.navigationBars.getBottom(densidadApp).toFloat()
-        val barraEstadoPx = WindowInsets.statusBars.getTop(densidadApp).toFloat()
+        val barraEstadoPx = with(densidadApp) { altoDeLaHora().toPx() }
         fun destinoMini(w: Float, h: Float): androidx.compose.ui.geometry.Rect = with(densidadApp) {
             if (enDisco) {
                 LugarDelDisco(w, h, barraEstadoPx, barraSistemaPx, density).caja(dev.moros.onix.theme.DisenoElegido.discoSuelto)
@@ -2819,6 +2859,7 @@ fun OnixApp(
                 onOpcionesCancion = state.song?.takeIf { infoMiniGrimorio?.velada != true }?.let { s -> { showMenu = false; menuSong = s } },
             )
         }
+    }
     }
     }
 }

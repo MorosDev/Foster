@@ -65,7 +65,7 @@ class MainActivity : ComponentActivity() {
         dev.moros.onix.data.ModoLigero.iniciar(applicationContext)
         // Antes de dibujar nada: si no, la primera pantalla sale un instante con la letra predeterminada.
         dev.moros.onix.theme.LetraFoster.iniciar(applicationContext)
-        dev.moros.onix.theme.DisenoElegido.iniciar(applicationContext)
+        dev.moros.onix.theme.DisenoElegido.iniciar(applicationContext, abriendo = savedInstanceState == null)
         dev.moros.onix.theme.BarraElegida.iniciar(applicationContext)
         // Solo en Lab: cuenta los cuadros trabados por pantalla (Ayuda → Diagnóstico).
         if (BuildConfig.LAB) dev.moros.onix.data.Cuadros.escuchar(this)
