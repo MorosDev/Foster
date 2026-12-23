@@ -31,4 +31,13 @@ class DiagnosticoAutomixTest {
         assertEquals(listOf(repetida, sin), historial.informes.value.filter { it.pareja == pareja })
         assertEquals(inversa, historial.informes.value[1])
     }
+
+    @Test fun elResumenDiceQueSeEscogioYPorQue() {
+        val i = InformeAutomix(pareja = ParejaAutomix("1", "2"), titulos = "Uno → Dos", alineacionActiva = true, resultado = "Mezcla al compás · completada",
+            mezclaDj = "Mezcla al compás · 16 tiempos juntas\nElección · se parecen 25 de 100 · discreta porque suenan muy distinto")
+        val t = resumenDeMezclas(List(12) { i })
+        assertEquals(8, t.lines().size)
+        assertEquals("Uno → Dos · Mezcla al compás · 16 tiempos juntas · Elección · se parecen 25 de 100 · discreta porque suenan muy distinto · Mezcla al compás · completada", t.lines().first())
+        assertEquals("", resumenDeMezclas(emptyList()))
+    }
 }

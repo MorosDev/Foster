@@ -51,6 +51,13 @@ internal data class InformeAutomix(
 )
 
 /** Última escucha de cada variante y pareja. Vive en memoria durante la prueba. */
+/** Las últimas mezclas en pocas líneas: qué pareja, qué se hizo, por qué se escogió eso y cómo acabó. */
+internal fun resumenDeMezclas(informes: List<InformeAutomix>, cuantas: Int = 8): String =
+    informes.take(cuantas).joinToString("\n") { i ->
+        listOfNotNull(i.titulos, i.mezclaDj ?: i.bloqueoFuente ?: i.motivoRitmo, i.desfaseMs?.let { "desfase $it ms" }, i.resultado)
+            .joinToString(" · ").replace("\n", " · ")
+    }
+
 internal class HistorialAutomix {
     private val _informes = MutableStateFlow<List<InformeAutomix>>(emptyList())
     val informes = _informes.asStateFlow()

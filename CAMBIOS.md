@@ -3,6 +3,9 @@
 Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>` se publica sola como descripción de su
 Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
 
+## 4.31.1 — 23 dic 2026
+- «Copiar todo para Claude» ahora trae las últimas mezclas de Automix: cuánto se parecían las canciones y por qué escogió esa.
+
 ## 4.31.0 — 23 dic 2026
 - **Automix ya escoge cómo mezclar cada pareja.** Compara cómo suenan las dos (instrumentos, voz, ritmo, energía y el estilo de
   sus artistas) y decide:
