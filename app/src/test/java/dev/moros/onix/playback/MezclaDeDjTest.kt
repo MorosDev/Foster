@@ -364,8 +364,8 @@ class MezclaDeDjTest {
             assertTrue("$p", p.posicionB in 9_200L..10_800L)
             // Tiene varios segundos para subir antes de que la otra suelte los graves…
             assertTrue("$p", p.cambioMs - p.inicioMs >= 3_000)
-            // …y no se le encima a la voz de la que sale.
-            assertTrue("$p", p.inicioMs >= 46_000 - 3_500)
+            // …y empieza con la que sale todavía cantando: el golpe es donde ella acaba.
+            assertTrue("$p", p.inicioMs < 43_500 && p.cambioMs in 43_000L..47_000L)
             assertTrue(p.finMs <= 69_800)
         }
     }

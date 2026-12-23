@@ -3,6 +3,10 @@
 Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>` se publica sola como descripción de su
 Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
 
+## 4.25.5 — 23 dic 2026
+- **La mezcla empieza mientras la que sale todavía canta** y el golpe cae donde termina su última frase. Antes esperaba
+  al puro ritmo del final y la energía se caía.
+
 ## 4.25.4 — 23 dic 2026
 - **La canción que entra ya no aparece de golpe.** Si su intro casi no se oye, Automix se la salta y la hace entrar
   bajita desde donde ya suena, varios segundos antes de quitarle el bajo a la otra.

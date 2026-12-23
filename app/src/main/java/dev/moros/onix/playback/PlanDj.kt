@@ -143,8 +143,9 @@ private fun relevo(
     val largo = (periodo * 12).coerceIn(5_500.0, 7_500.0)
     fun enGolpe(ms: Double) = if (pa == null) ms else pa.referenciaMs + floor((ms - pa.referenciaMs) / pa.periodoMs) * pa.periodoMs
     val desdeB = (puntoB - (largo * 0.52).roundToLong()).coerceIn(suena, maxOf(suena, posicionB + PuntosDj.CORTE_INICIO_MS))
-    // La frase de una termina cuando empieza la de la otra. Si la nueva canta desde que se oye, entra cuando ya acabó.
-    val hasta = minOf(fin.toDouble(), puntoA - (puntoB - desdeB).coerceIn(0L, largo.toLong()) + largo)
+    // A media mezcla las dos suenan igual de fuerte: ahí termina la frase de la que sale. Empezar después, ya en el puro
+    // ritmo, dejaba caer la energía.
+    val hasta = minOf(fin.toDouble(), puntoA + largo * 0.5)
     val inicio = enGolpe(hasta - largo).roundToLong()
     val cambio = enGolpe(inicio + (hasta - inicio) * 0.52).roundToLong()
     val plan = PlanDj(PaseDj.RELEVO, inicio, cambio, hasta.roundToLong(), desdeB, desdeB + cambio - inicio, periodo,
@@ -173,7 +174,7 @@ private fun mezclaAlCompas(
     val giros = if (octava == 1.0) 0..3 else 0..0
     var mejor: PlanDj? = null
     // Con tonalidades lejanas, mucho rato juntas suena desafinado aunque el ritmo cuadre.
-    for (tiempos in if (afinidad == AfinidadAutomix.DISTANTE) listOf(16, 8) else listOf(if (pa.periodoMs > 620) 24 else 32, 16, 8)) {
+    for (tiempos in if (afinidad == AfinidadAutomix.DISTANTE) listOf(16, 8) else listOf(32, 16, 8)) {
         val mitad = tiempos / 2
         // Su golpe es donde agarra fuerza, pero antes tiene que presentarse [mitad] tiempos que sí se oigan.
         val minimo = maxOf(suena + (mitad - 0.75) * periodoB,
@@ -183,9 +184,11 @@ private fun mezclaAlCompas(
         val cambioB = pb.referenciaMs + kb * periodoB
         val desdeB = maxOf(posicionB.toDouble(), cambioB - mitad * periodoB).roundToLong()
         val espera = (cambioB - desdeB) / velocidad
-        // Cuánto antes del golpe empieza a cantar la nueva. Se espera a que la otra acabe, si le queda música para eso.
+        // Cuánto antes del golpe empieza a cantar la nueva.
         val canta = ((cambioB - maxOf(puntoB, desdeB)) / velocidad).coerceAtLeast(0.0)
-        val tope = minOf(ultimoTiempo - mitad * pa.periodoMs, puntoA + maxOf(pa.periodoMs * 0.5, canta))
+        // El golpe cae al terminar la última frase: la mezcla arranca con la que sale todavía cantando con todo. Esperar a
+        // que acabara para no encimar voces dejaba varios segundos de puro ritmo, y ahí ya no hay nada que mezclar.
+        val tope = minOf(ultimoTiempo - mitad * pa.periodoMs, puntoA + pa.periodoMs * 0.5)
         val ultimo = floor((tope - pa.referenciaMs) / pa.periodoMs + 0.02)
         fun nota(k: Double): Double {
             if (octava != 1.0) return 0.0
@@ -205,11 +208,19 @@ private fun mezclaAlCompas(
         if (inicio < desdeMs || plan.duracionMs !in 3_000L..24_000L) continue
         mejor = plan
         if (tiempos == 8) break
-        if (tiempos > 16 && minOf(pa.confianza, pb.confianza) < 0.75) continue
+        if (tiempos == 32 && (minOf(pa.confianza, pb.confianza) < 0.75 || pa.periodoMs > 620)) continue
         // Dos voces peleando se oyen peor que una mezcla corta.
         val voces = if (conVoces) (puntoA - (cambio - canta)).coerceAtLeast(0.0) / plan.duracionMs
             else if (ea != null && eb != null) encimadas(ea, eb, plan) else null
-        if (voces == null || voces <= (if (tiempos > 16) 0.25 else if (afinidad == AfinidadAutomix.DISTANTE) 0.30 else 0.55)) break
+        // La nueva va sin graves y más bajita hasta el golpe, así que en una mezcla normal las voces se turnan bien. En una
+        // larga ya cansa, y con tonalidades lejanas desafina.
+        val tolera = when {
+            tiempos == 32 -> 0.25
+            afinidad == AfinidadAutomix.DISTANTE -> 0.30
+            conVoces -> 1.0
+            else -> 0.55
+        }
+        if (voces == null || voces <= tolera) break
     }
     return mejor
 }
