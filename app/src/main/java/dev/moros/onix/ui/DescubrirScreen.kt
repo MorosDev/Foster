@@ -291,11 +291,20 @@ fun DescubrirScreen(
     val mixMomento = rememberEnFondo<MixMomento?>("explorar-mix-" + momento.clave,
         listOf(listasMomento, listasTuyas, gusto, relacionados, momento, descubrir, if (propia) radiosDisponibles else null,
             dev.moros.onix.data.Nucleos.version, dev.moros.onix.data.Aciertos.version), null) {
-        val material = if (propia) listOf(dev.moros.onix.data.ListaYt(momento.clave, momento.titulo,
-            canciones = candidatasPropias(momento.semillas, radiosDisponibles)))
-            else listasTuyas.orEmpty() + listasMomento.orEmpty()
-        armarMixMomento(gusto, material, relacionados, momento.clave,
-            if (momento.clave == "ahorita") franja else null, semillas = momento.semillas, descubrimiento = descubrir)
+        val ahorita = momento.clave == "ahorita"
+        // El mismo todo el día (el de "Ahorita", toda la mañana, la tarde o la noche). Se fija cuando ya llegó su material.
+        val hayMaterial = if (propia) radiosDisponibles.isNotEmpty() else !listasMomento.isNullOrEmpty()
+        val delDia = dev.moros.onix.data.DelDia.deHoy(context, "momento:${momento.clave}:${if (ahorita) franja.name else ""}:$descubrir",
+            firme = { hayMaterial && it.size >= 15 }) {
+            val material = if (propia) listOf(dev.moros.onix.data.ListaYt(momento.clave, momento.titulo,
+                canciones = candidatasPropias(momento.semillas, radiosDisponibles)))
+                else listasTuyas.orEmpty() + listasMomento.orEmpty()
+            armarMixMomento(gusto, material, relacionados, momento.clave,
+                if (ahorita) franja else null, semillas = momento.semillas, descubrimiento = descubrir)?.canciones.orEmpty()
+        }
+        // Las de tu celular se vuelven a ligar con su archivo; lo que marcaste "No me interesa" sale en ese momento.
+        delDia.forEach { r -> if (r.ytId == null) r.clave.removePrefix("local:").toLongOrNull()?.let { porId[it] }?.let(dev.moros.onix.data.CancionesLocalesMix::anotar) }
+        MixMomento(delDia.filterNot { gusto.noTeGusta(it.titulo, it.artista) })
     }?.takeIf { it.canciones.isNotEmpty() }
     // "¿Le atina?": lo nuevo del mix del momento cuenta como recomendado (lo que ya es tuyo no se anota).
     LaunchedEffect(mixMomento) {
@@ -547,7 +556,7 @@ fun DescubrirScreen(
     // Si Inicio trajo filas nuevas mientras tanto, se usan aquí también.
     val compartidas = Recomendaciones.enMemoria
     LaunchedEffect(compartidas) { if (compartidas != null && filas.isNullOrEmpty()) filas = compartidas }
-    val diarios = rememberEnFondo<List<dev.moros.onix.data.Descubrimiento>>("explorar-diarios", listOf(filas), emptyList()) { dev.moros.onix.data.descubrimientosDiarios(filas.orEmpty(), 10) }
+    val diarios = rememberEnFondo<List<dev.moros.onix.data.Descubrimiento>>("explorar-diarios", listOf(filas, Recomendaciones.cuandoLlegaron), emptyList()) { dev.moros.onix.data.paraTiHoy(context, filas.orEmpty()) }
     val clavesDiarias = remember(diarios) { diarios.map { it.rec.clave }.toSet() }
     // Todos los artistas que ya conoces (en el celular o escuchados alguna vez), para "Fuera de tu radar".
     val conocidos = rememberEnFondo("explorar-conocidos", listOf(registroLeido, biblioteca.size), emptySet<String>()) {
@@ -556,11 +565,13 @@ fun DescubrirScreen(
     }
     // Solo de las radios de tus 5 artistas más escuchados (antes de TODAS las filas: salía de todo revuelto).
     val radar = rememberEnFondo("explorar-radar", listOf(filas, conocidos, registroLeido, dev.moros.onix.data.Nucleos.version, dev.moros.onix.data.Aciertos.version), emptyList<dev.moros.onix.data.Recomendacion>()) {
-        val top = dev.moros.onix.data.topArtistas(registroLeido.orEmpty(), biblioteca, 5).map { dev.moros.onix.data.normalTexto(it) }.toSet()
-        val deTusTop = filas.orEmpty().filter { f -> !f.delMismo && f.artistaSemilla?.let { dev.moros.onix.data.normalTexto(it) in top } == true }
-        val principales = fueraDeTuRadar(deTusTop, conocidos)
-        if (principales.size >= 4) principales else (principales + fueraDeTuRadar(filas.orEmpty().filterNot { it.delMismo }, conocidos))
-            .distinctBy { normalTextoUi(artistaPrincipal(it.artista)) }.take(12)
+        dev.moros.onix.data.DelDia.deHoy(context, "radar", firme = { Recomendaciones.vigentes() && registroLeido != null && it.size >= 4 }) {
+            val top = dev.moros.onix.data.topArtistas(registroLeido.orEmpty(), biblioteca, 5).map { dev.moros.onix.data.normalTexto(it) }.toSet()
+            val deTusTop = filas.orEmpty().filter { f -> !f.delMismo && f.artistaSemilla?.let { dev.moros.onix.data.normalTexto(it) in top } == true }
+            val principales = fueraDeTuRadar(deTusTop, conocidos)
+            if (principales.size >= 4) principales else (principales + fueraDeTuRadar(filas.orEmpty().filterNot { it.delMismo }, conocidos))
+                .distinctBy { normalTextoUi(artistaPrincipal(it.artista)) }.take(12)
+        }
     }
     LaunchedEffect(radar) { dev.moros.onix.data.Aciertos.anotar(context, dev.moros.onix.data.Aciertos.RADAR, radar.map { it.titulo to it.artista }, deRadio = true) }
     // Se comparte el material ya disponible. Abrir Matches no busca música ni solicita audio.

@@ -40,9 +40,23 @@ fun mezclaDeFilas(filas: List<FilaDescubrir>, soloYouTube: Boolean = false): Lis
 }
 
 /**
- * "Tus descubrimientos diarios": unas cuantas recomendaciones con su razón. Cambian una vez al día
- * (o cuando llegan filas nuevas, al refrescar Explorar).
+ * "Para ti, hoy": las mismas todo el día, en el Inicio y en Explorar. Mientras no llegan las de hoy se ven las de ayer, y
+ * las de ayer no se repiten hoy si hay de dónde. Lee disco: llamarla fuera del hilo de la pantalla.
  */
+fun paraTiHoy(context: android.content.Context, filas: List<FilaDescubrir>, cuantos: Int = 10): List<Descubrimiento> {
+    fun DelDia.Guardado.lista() = canciones.mapIndexed { i, r -> Descubrimiento(r, razones.getOrElse(i) { "Para ti" }) }
+        .filterNot { Gusto.fuera(it.rec.titulo, it.rec.artista) }
+    DelDia.leer(context, "para-ti")?.let { return it.lista() }
+    val ayer = DelDia.anterior(context, "para-ti")
+    if (filas.isEmpty() || !Recomendaciones.vigentes()) return ayer?.lista() ?: descubrimientosDiarios(filas, cuantos)
+    val vistas = ayer?.canciones.orEmpty().map { it.clave }.toSet()
+    val todas = descubrimientosDiarios(filas, cuantos * 3).filter { it.rec.ytId != null }
+    val hoy = (todas.filterNot { it.rec.clave in vistas } + todas.filter { it.rec.clave in vistas }).take(cuantos)
+    if (hoy.size >= minOf(cuantos, 6)) DelDia.guardar(context, "para-ti", hoy.map { it.rec }, hoy.map { it.razon })
+    return hoy
+}
+
+/** Unas cuantas recomendaciones con su razón, de lo que traen las filas en este momento. */
 fun descubrimientosDiarios(filas: List<FilaDescubrir>, cuantos: Int = 8): List<Descubrimiento> {
     val azar = java.util.Random(semillaDelDia())
     val vistas = HashSet<String>()

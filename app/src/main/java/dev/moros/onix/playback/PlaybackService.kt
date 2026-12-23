@@ -233,9 +233,10 @@ class PlaybackService : MediaSessionService() {
                 atributosAudio,
                 /* handleAudioFocus = */ principal,
             )
-            // Con la pantalla apagada o fuera de la app, Android puede dormir el procesador o el Wi-Fi: la música seguía con lo
-            // ya cargado, pero la mezcla (que corre en la app) llegaba tarde. Solo se pide mientras suena.
-            .setWakeMode(C.WAKE_MODE_NETWORK)
+            // Con la pantalla apagada o fuera de la app, Android puede dormir el procesador: la música seguía con lo ya
+            // cargado, pero la mezcla (que corre en la app) llegaba tarde. Solo se pide mientras suena. El Wi-Fi despierto
+            // gasta más: se pide aparte, y solo con canciones de internet.
+            .setWakeMode(C.WAKE_MODE_LOCAL)
             // Pausa sola si se desconectan los audífonos.
             .setHandleAudioBecomingNoisy(principal)
             .build()
@@ -259,6 +260,7 @@ class PlaybackService : MediaSessionService() {
                 }
                 motor.addListener(object : Player.Listener {
                     override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                        motor.setWakeMode(if (mediaItem?.mediaId?.toLongOrNull() != null) C.WAKE_MODE_LOCAL else C.WAKE_MODE_NETWORK)
                         if (motor !== player) aplicarGanancia(motor)
                     }
                     override fun onVolumeChanged(volume: Float) { salida.volumen = volume }

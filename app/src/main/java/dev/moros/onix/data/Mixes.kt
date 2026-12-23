@@ -53,8 +53,7 @@ fun recientes(registro: List<Escucha>, porId: Map<Long, Song>, cuantas: Int = 20
 
 /**
  * Los mixes. Cambian de verdad cada día (no solo el orden): cada uno toma una parte de sus candidatas que rota,
- * y los mixes de artista rotan entre tus 8 artistas más escuchados. [vuelta] > 0 = el usuario deslizó para
- * refrescar: se arma otra combinación sin esperar al día siguiente.
+ * y los mixes de artista rotan entre tus 8 artistas más escuchados.
  * Incluyen lo que escuchaste por internet (suena con internet; sin internet se brinca).
  */
 fun armarMixes(
@@ -90,7 +89,7 @@ fun armarMixes(
             Franja.TARDE -> "Tu tarde"
             Franja.NOCHE -> "Tu noche"
         }
-        mixes += Mix("hora", nombre, "Lo que sueles escuchar ${franja.nombre}", hora.parte(25))
+        mixes += Mix(MIX_HORA, nombre, "Lo que sueles escuchar ${franja.nombre}", hora.parte(25))
     }
 
     // Tu semana: lo que más ha sonado en los últimos 7 días.
@@ -150,6 +149,9 @@ fun armarMixes(
         else m.copy(canciones = if (lista.size > m.canciones.size) lista.values.toList().shuffled(azar) else lista.values.toList())
     }
 }
+
+/** "Tu mañana", "Tu noche"…: el único mix que cambia a media jornada. */
+const val MIX_HORA = "hora"
 
 /** Lo que se presenta como playlist o mix va de [MIN_MIX] a [MAX_MIX] canciones (menos no es una playlist). */
 const val MIN_MIX = 20

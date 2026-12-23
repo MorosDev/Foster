@@ -73,7 +73,6 @@ import dev.moros.onix.data.Remotas
 import dev.moros.onix.data.Song
 import dev.moros.onix.data.artistaPrincipal
 import dev.moros.onix.data.conInternet
-import dev.moros.onix.data.descubrimientosDiarios
 import dev.moros.onix.data.esRemota
 import dev.moros.onix.data.haceUnAnio
 import dev.moros.onix.data.masEscuchadas
@@ -103,6 +102,8 @@ private class TuyoNuevo(
     val artistas: List<Pair<String, List<Song>>> = emptyList(),
     val albumes: List<Pair<String, List<Song>>> = emptyList(),
     val ultima: Map<Long, Long> = emptyMap(),
+    /** Cuánto pesa hoy cada canción: ver [pesoDeUso]. */
+    val peso: Map<Long, Double> = emptyMap(),
 )
 
 /**
@@ -193,12 +194,13 @@ internal fun InicioOnix(
         val todas = conInternet(r, porId)
         val ultima = r.groupBy { it.id }.mapValues { (_, l) -> l.maxOf { it.inicio } }
         val veces = r.groupingBy { it.id }.eachCount()
+        val peso = pesoDeUso(r)
         val artistas = topArtistas(r, biblioteca, 8).map { n ->
             n to todas.values.filter { artistaPrincipal(it.artist) == n }.sortedByDescending { veces[it.id] ?: 0 }
         }.filter { it.second.isNotEmpty() }
-        // Álbumes con 2 o más canciones tuyas, el más reciente primero (un sencillo bajado trae su propio "álbum" de 1).
+        // Álbumes con 2 o más canciones tuyas, los que más usas primero (un sencillo bajado trae su propio "álbum" de 1).
         val albumes = biblioteca.filter { it.album.isNotBlank() && !it.album.equals("Download", true) }.groupBy { it.album }
-            .filterValues { it.size >= 2 }.entries.sortedByDescending { (_, l) -> l.maxOf { ultima[it.id] ?: 0L } }
+            .filterValues { it.size >= 2 }.entries.sortedByDescending { (_, l) -> usoDe(l.map { it.id }, peso) }
             .take(8).map { (n, l) -> n to l.sortedByDescending { veces[it.id] ?: 0 } }
         TuyoNuevo(
             top = masEscuchadas(r, todas),
@@ -212,6 +214,7 @@ internal fun InicioOnix(
             artistas = artistas,
             albumes = albumes,
             ultima = ultima,
+            peso = peso,
         )
     }
     val top = if (soloLocal) tuyo.top.filterNot { it.esRemota } else tuyo.top
@@ -236,8 +239,8 @@ internal fun InicioOnix(
 
     // "Para ti, hoy": las 10 de hoy (los descubrimientos diarios).
     val filas = rememberAlEntrar(Recomendaciones.enMemoria) { it != null }
-    val hoy = rememberEnFondo<List<Descubrimiento>>("inicio-hoy", listOf(filas), emptyList()) {
-        descubrimientosDiarios(filas.orEmpty(), 10).filter { it.rec.ytId != null }
+    val hoy = rememberEnFondo<List<Descubrimiento>>("inicio-hoy", listOf(filas, Recomendaciones.cuandoLlegaron, dev.moros.onix.data.DelDia.hoy()), emptyList()) {
+        dev.moros.onix.data.paraTiHoy(context, filas.orEmpty()).filter { it.rec.ytId != null }
     }.takeUnless { soloLocal }.orEmpty()
     // "¿Le atina?": las 10 de hoy cuentan como recomendadas (lo que hagas con ellas los próximos días dice si le atinó).
     LaunchedEffect(hoy) { dev.moros.onix.data.Aciertos.anotar(context, dev.moros.onix.data.Aciertos.INICIO, hoy.map { it.rec.titulo to it.rec.artista }, deRadio = true) }
@@ -258,13 +261,13 @@ internal fun InicioOnix(
         val pls = playlists.filter { it.canciones.isNotEmpty() || it.carpeta != null }
             .map { pl -> pl to (pl.canciones.mapNotNull { porId[it] } + if (pl.carpeta != null) biblioteca.filter { it.carpeta == pl.carpeta } else emptyList()).distinctBy { it.id } }
             .filter { it.second.isNotEmpty() }
-            .sortedWith(compareByDescending<Pair<Playlist, List<Song>>> { it.first.id in FijadasPl.ids }.thenByDescending { (_, l) -> l.maxOf { tuyo.ultima[it.id] ?: 0L } })
+            .sortedWith(compareByDescending<Pair<Playlist, List<Song>>> { it.first.id in FijadasPl.ids }.thenByDescending { (_, l) -> usoDe(l.map { it.id }, tuyo.peso) })
         armarAccesos(
             favoritas = favs,
             ultimaFavorita = dev.moros.onix.data.RecientesBib.ultimaFavorita?.let { porId[it] }?.takeIf { it.id in favoritos },
             descargas = dev.moros.onix.data.DescargasOnix.ids.mapNotNull { porId[it] },
             mixes = mixes, playlists = pls, artistas = tuyo.artistas, albumes = tuyo.albumes,
-            canciones = top.filterNot { it.esRemota },
+            canciones = top.filterNot { it.esRemota }.sortedByDescending { tuyo.peso[it.id] ?: 0.0 },
         )
     }
     val abrirAcceso: (Acceso) -> Unit = { a ->
@@ -314,7 +317,6 @@ internal fun InicioOnix(
                             filas = Recomendaciones.enMemoria, comunidad = dev.moros.onix.data.ListasYt.estado["comunidad"],
                             comunidadCargando = dev.moros.onix.data.ListasYt.cargando("comunidad"), enLinea = enLinea,
                         ),
-                        refrescar = true,
                     )
                     refrescando = false
                 }

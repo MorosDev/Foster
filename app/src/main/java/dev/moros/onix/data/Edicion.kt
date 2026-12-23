@@ -13,13 +13,13 @@ import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.io.File
-import java.util.Calendar
 
 /**
  * La "edición" de Inicio: mixes, accesos rápidos, recomendadas, artistas y comunidad armados UNA vez y guardados.
  * No se mueve mientras usas la app (agregar a una playlist, dar like o que llegue algo de internet ya no reacomoda
- * nada). Se arma de nuevo cuando cambia la franja del día (madrugada, mañana, tarde, noche) o cuando deslizas para
- * refrescar. Lo de internet que no estaba listo al armarla se agrega después, en su lugar, sin revolver lo demás.
+ * nada). Se arma de nuevo una vez al día. Lo único que cambia a media jornada es el mix de tu hora, porque de eso se
+ * trata. El mix que estás oyendo no se toca hasta que pongas otra cosa.
+ * Lo de internet que no estaba listo al armarla se agrega después, en su lugar, sin revolver lo demás.
  * Todo vive en el celular (`filesDir/inicio.json`).
  */
 @Serializable
@@ -30,9 +30,11 @@ data class ArtistaGuardado(val nombre: String, val canal: String? = null, val ca
 
 @Serializable
 data class EdicionInicio(
-    /** Día + franja ("2026-329|TARDE"): si cambia, toca edición nueva. */
+    /** El día (ver [DelDia]): si cambia, toca edición nueva. */
     val base: String,
     val creada: Long,
+    /** La parte del día con la que se armó el mix de tu hora. */
+    val franja: String = "",
     /** Cuántas veces se refrescó a mano en esta franja (cambia el azar). */
     val vuelta: Int = 0,
     val mixes: List<MixGuardado> = emptyList(),
@@ -71,16 +73,15 @@ object Ediciones {
     var actual by mutableStateOf<EdicionInicio?>(null)
         private set
 
-    fun baseAhora(): String {
-        val c = Calendar.getInstance()
-        return "${c.get(Calendar.YEAR)}-${c.get(Calendar.DAY_OF_YEAR)}|${franjaDe(c.timeInMillis).name}"
-    }
+    fun baseAhora(): String = DelDia.hoy()
+
+    private fun franjaAhora() = franjaDe(System.currentTimeMillis()).name
 
     /**
-     * Deja lista la edición: la lee del archivo si hace falta; si es de otra franja (o [refrescar]), arma otra;
-     * si le falta lo de internet y ya llegó, solo agrega eso.
+     * Deja lista la edición: la lee del archivo si hace falta; si es de otro día, arma otra; si cambió la parte del día,
+     * solo rehace el mix de tu hora; si le falta lo de internet y ya llegó, solo agrega eso.
      */
-    suspend fun asegurar(context: Context, insumos: InsumosEdicion, refrescar: Boolean = false): EdicionInicio =
+    suspend fun asegurar(context: Context, insumos: InsumosEdicion): EdicionInicio =
         candado.withLock {
             withContext(Dispatchers.Default) {
                 if (actual == null) actual = leer(context)
@@ -89,8 +90,8 @@ object Ediciones {
                 // Si algo sale mal al armarla, se queda la que había (nunca tumba la app).
                 val nueva = runCatching {
                     when {
-                        refrescar -> armar(insumos, base, (previa?.takeIf { it.base == base }?.vuelta ?: 0) + 1)
-                        previa == null || previa.base != base -> armar(insumos, base, 0)
+                        previa == null || previa.base != base -> armar(insumos, base, 0).conElQueSuena(previa)
+                        previa.franja != franjaAhora() -> completar(previa.conOtraHora(insumos), insumos)
                         else -> completar(previa, insumos)
                     }
                 }.onFailure { android.util.Log.e("Foster", "No se pudo armar la edición de Inicio", it) }.getOrNull()
@@ -158,6 +159,7 @@ object Ediciones {
         return EdicionInicio(
             base = base,
             creada = ahora,
+            franja = franjaAhora(),
             vuelta = vuelta,
             mixes = mixes.map { MixGuardado(it.id, it.nombre, it.descripcion, it.canciones.map { s -> s.id }) },
             accesos = accesos,
@@ -167,6 +169,29 @@ object Ediciones {
             remotas = remotas,
             conFilas = filas != null,
             conComunidad = comunidad != null,
+        )
+    }
+
+    /** Al cambiar de día, el mix que estás oyendo se queda como estaba. */
+    private fun EdicionInicio.conElQueSuena(previa: EdicionInicio?): EdicionInicio {
+        val id = OrigenCola.mix ?: return this
+        val suyo = previa?.mixes?.firstOrNull { it.id == id } ?: return this
+        return copy(
+            mixes = if (mixes.any { it.id == id }) mixes.map { if (it.id == id) suyo else it } else mixes + suyo,
+            remotas = (remotas + previa.remotas.filter { it.id in suyo.ids }).distinctBy { it.ytId },
+        )
+    }
+
+    private fun EdicionInicio.conOtraHora(i: InsumosEdicion): EdicionInicio {
+        if (OrigenCola.mix == MIX_HORA) return this
+        val nuevo = armarMixes(i.registro, i.biblioteca, i.porId, i.favoritos).firstOrNull { it.id == MIX_HORA }
+            ?.let { MixGuardado(it.id, it.nombre, it.descripcion, it.canciones.map { s -> s.id }) to it.canciones }
+        val resto = mixes.filterNot { it.id == MIX_HORA }
+        val lugar = mixes.indexOfFirst { it.id == MIX_HORA }.takeIf { it >= 0 } ?: minOf(2, resto.size)
+        return copy(
+            franja = franjaAhora(),
+            mixes = if (nuevo == null) resto else resto.take(lugar) + nuevo.first + resto.drop(lugar),
+            remotas = (remotas + nuevo?.second.orEmpty().mapNotNull { Remotas.guardada(it) }).distinctBy { it.ytId },
         )
     }
 

@@ -21,7 +21,9 @@ internal data class FinalAutomix(val finAudibleMs: Long?, val ritmo: LecturaPuls
     val puntoMs: Long? = null)
 internal data class InicioAutomix(val posicionMs: Long, val ritmo: LecturaPulso?, val fallo: String? = null, val energia: EnergiaAutomix? = null, val lectura: String? = null, val tono: TonalidadAutomix? = null, val rejilla: RejillaAutomix.Resultado? = null,
     /** Ver [PuntosDj]. */
-    val puntoMs: Long? = null)
+    val puntoMs: Long? = null,
+    /** Se leyó toda la ventana, no solo lo que ya había bajado. */
+    val completo: Boolean = true)
 
 /** Cobertura del PCM en orden de reproducción, limitada a la ventana musical solicitada. */
 internal class CoberturaPcm(private val desdeUs: Long, private val hastaUs: Long) {
@@ -60,9 +62,19 @@ internal object AnalisisColaAutomix {
     private const val ESPERA_US = 5_000L
     /** Apenas debajo de la pantalla (0) y muy por encima de segundo plano (10). */
     private const val PRIORIDAD = 4
+    private const val YA_OIDA = "Ya la había analizado\n"
 
     @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     suspend fun medirFinal(context: Context, uri: Uri, duracionMs: Long, ampliar: Boolean, armonia: Boolean, vozMs: Long? = null): FinalAutomix {
+        val clave = AnalisisGuardado.clave(true, uri.toString(), duracionMs, armonia, vozMs)
+        if (ampliar) AnalisisGuardado.final(context, clave)?.let { return it.copy(lectura = YA_OIDA + it.lectura.orEmpty()) }
+        val r = leerFinal(context, uri, duracionMs, ampliar, armonia, vozMs)
+        if (ampliar && r.fallo == null && r.energia != null) AnalisisGuardado.guardar(context, clave, AnalisisGuardado.escribir(r))
+        return r
+    }
+
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+    private suspend fun leerFinal(context: Context, uri: Uri, duracionMs: Long, ampliar: Boolean, armonia: Boolean, vozMs: Long?): FinalAutomix {
         val ventana = if (ampliar) PuntosDj.VENTANA_FINAL_MS else FINAL_MS
         // Si la letra dice hasta cuándo cantan, eso manda, y basta con leer alrededor: es la mitad del trabajo.
         val punto = vozMs?.takeIf { ampliar }?.coerceIn(duracionMs - PuntosDj.corteFinal(duracionMs), duracionMs)
@@ -121,6 +133,16 @@ internal object AnalisisColaAutomix {
     /** null indica que aún se está preparando el audio de YouTube. */
     @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     suspend fun medirInicio(context: Context, uri: Uri, ampliar: Boolean, armonia: Boolean, vozMs: Long? = null): InicioAutomix? {
+        val clave = AnalisisGuardado.clave(false, uri.toString(), 0L, armonia, vozMs)
+        if (ampliar) AnalisisGuardado.inicio(context, clave)?.let { return it.copy(lectura = YA_OIDA + it.lectura.orEmpty()) }
+        val r = leerInicio(context, uri, ampliar, armonia, vozMs)
+        // A medio bajar solo se oyó un pedazo: sirve para esta vez, pero no para siempre.
+        if (ampliar && r != null && r.fallo == null && r.energia != null && r.completo) AnalisisGuardado.guardar(context, clave, AnalisisGuardado.escribir(r))
+        return r
+    }
+
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+    private suspend fun leerInicio(context: Context, uri: Uri, ampliar: Boolean, armonia: Boolean, vozMs: Long?): InicioAutomix? {
         if (uri.scheme != dev.moros.onix.data.Remotas.ESQUEMA) return analizarInicio(context, uri, null, ampliar, armonia, vozMs)
         return try {
             val fuente = Fuentes.cacheParaAutomix(context, uri, completo = false) ?: return null
@@ -164,7 +186,7 @@ internal object AnalisisColaAutomix {
                 "\nPunto de entrada · " + (punto?.let { "segundo ${it / 1000}" + if (it == vozMs) " (por la letra)" else "" } ?: "empieza llena") +
                 "\nSe oye desde el segundo ${PuntosDj.audible(muestra.energia, entrada) / 1000}" +
                 "\nVoz al inicio · " + PuntosDj.perfil(muestra.energia, entrada, hasta),
-            tono = tono, puntoMs = punto,
+            tono = tono, puntoMs = punto, completo = muestra.cobertura.leidosUs >= (ventana - 500) * 1_000L,
             rejilla = muestra.apoyo?.let {
                 rejilla(it, desde..minOf(desde + 18_000, hasta), minOf(desde + 8_000, hasta)..minOf(desde + 26_000, hasta))
             })

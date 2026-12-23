@@ -30,6 +30,9 @@ object Artwork {
     private val listas = object : LruCache<String, ImageBitmap>(Rendimiento.kbParaImagenes()) {
         override fun sizeOf(key: String, value: ImageBitmap) = (value.width * value.height * 4 / 1024).coerceAtLeast(1)
     }
+
+    /** Suelta lo menos usado y deja [parte] de lo que cabe. Lo que está en pantalla no se pierde: lo sostiene ella. */
+    fun aflojar(parte: Float) = listas.trimToSize((listas.maxSize() * parte).toInt())
     private val sinPortada = java.util.Collections.synchronizedSet(HashSet<String>())
 
     /** Las de internet: la grande solo si se dibuja grande (reproductor). */

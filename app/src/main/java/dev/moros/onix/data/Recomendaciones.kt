@@ -411,6 +411,12 @@ object Recomendaciones {
     var enMemoria by androidx.compose.runtime.mutableStateOf<List<FilaDescubrir>?>(null)
         private set
 
+    /** De cuándo son las filas de [enMemoria]. Estado de Compose: al llegar otras, lo que espera filas frescas se entera. */
+    var cuandoLlegaron by androidx.compose.runtime.mutableStateOf(0L)
+        private set
+
+    fun vigentes(ahora: Long = System.currentTimeMillis()) = ahora - cuandoLlegaron < VIGENCIA
+
     /** De qué semillas y cuándo son las filas de [enMemoria] (para no releer el archivo si siguen vigentes). */
     @Volatile private var memClaves: List<String>? = null
     @Volatile private var memCuando = 0L
@@ -431,8 +437,11 @@ object Recomendaciones {
      */
     suspend fun cargarGuardadas(context: Context) = withContext(Dispatchers.IO) {
         if (enMemoria != null) return@withContext
-        runCatching { json.decodeFromString<CacheDescubrir>(archivo(context).readText()) }.getOrNull()
-            ?.filas?.let(::sinDeezer)?.takeIf { it.isNotEmpty() }?.let { enMemoria = it }
+        val c = runCatching { json.decodeFromString<CacheDescubrir>(archivo(context).readText()) }.getOrNull() ?: return@withContext
+        sinDeezer(c.filas).takeIf { it.isNotEmpty() }?.let {
+            cuandoLlegaron = c.cuando
+            enMemoria = it
+        }
     }
 
     /**
@@ -465,6 +474,7 @@ object Recomendaciones {
                 runCatching { json.decodeFromString<CacheDescubrir>(archivo(context).readText()) }.getOrNull()?.let { c ->
                     val guardadas = sinDeezer(c.filas)
                     if (System.currentTimeMillis() - c.cuando < VIGENCIA && guardadas.isNotEmpty()) {
+                        cuandoLlegaron = c.cuando
                         enMemoria = guardadas
                         memClaves = c.semillas
                         memCuando = c.cuando
@@ -493,6 +503,7 @@ object Recomendaciones {
             val resultado = deYouTube
             resultado.forEach { f -> f.canciones.forEach { yaMostradas += normalTexto(it.titulo) } }
             if (resultado.isNotEmpty()) {
+                cuandoLlegaron = System.currentTimeMillis()
                 enMemoria = resultado
                 memClaves = claves
                 memCuando = System.currentTimeMillis()

@@ -1,7 +1,7 @@
 package dev.moros.onix.playback
 
 /** Energía media de ventanas de 250 ms. Los huecos de lectura se mantienen como datos desconocidos. */
-internal class EnergiaAutomix(desdeMs: Long, hastaMs: Long) {
+internal class EnergiaAutomix(private val desdeMs: Long, private val hastaMs: Long) {
     private val origenUs = desdeMs * 1000
     private val pasoUs = 250_000L
     private val suma = DoubleArray(((hastaMs - desdeMs + 249) / 250).toInt())
@@ -10,6 +10,36 @@ internal class EnergiaAutomix(desdeMs: Long, hastaMs: Long) {
     private val graves = DoubleArray(suma.size)
     private val medios = DoubleArray(suma.size)
     private val picos = FloatArray(suma.size)
+
+    fun escribir(o: java.io.DataOutputStream) {
+        o.writeLong(desdeMs)
+        o.writeLong(hastaMs)
+        // En coma flotante corta alcanza de sobra: son promedios de un cuarto de segundo.
+        for (i in suma.indices) {
+            o.writeInt(coberturaUs[i].toInt())
+            o.writeFloat(suma[i].toFloat())
+            o.writeFloat(graves[i].toFloat())
+            o.writeFloat(medios[i].toFloat())
+            o.writeFloat(picos[i])
+        }
+    }
+
+    companion object {
+        fun leer(d: java.io.DataInputStream): EnergiaAutomix {
+            val desde = d.readLong()
+            val hasta = d.readLong()
+            require(hasta - desde in 0L..600_000L)
+            return EnergiaAutomix(desde, hasta).apply {
+                for (i in suma.indices) {
+                    coberturaUs[i] = d.readInt().toLong()
+                    suma[i] = d.readFloat().toDouble()
+                    graves[i] = d.readFloat().toDouble()
+                    medios[i] = d.readFloat().toDouble()
+                    picos[i] = d.readFloat()
+                }
+            }
+        }
+    }
 
     fun medir(
         desdeUs: Long, hastaUs: Long, potencia: Double, potenciaGrave: Double = 0.0,

@@ -3,6 +3,16 @@
 Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>` se publica sola como descripción de su
 Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
 
+## 4.26.0 — 23 dic 2026
+- **Lo que cambia cada día, ahora sí cambia una vez al día** (a las 5 de la mañana): tus mixes, «Para ti, hoy», los mixes de
+  momentos y «Fuera de tu radar». Solo «Tu mañana», «Tu tarde» y «Tu noche» cambian con la hora.
+- **El mix que estás oyendo no cambia mientras suena**, y Foster ya no olvida de qué mix o playlist viene tu música
+  aunque salgas o cierres la app.
+- Los accesos rápidos se ordenan por lo que de verdad usas en estos días, no por lo último que sonó.
+- **Menos batería:** Automix analiza cada canción una sola vez y lo recuerda, las animaciones pequeñas gastan menos y
+  Foster revisa menos cosas cuando no hay nada que hacer.
+- **Menos memoria:** al salir de la app se sueltan las portadas que ya no se ven.
+
 ## 4.25.5 — 23 dic 2026
 - **La mezcla empieza mientras la que sale todavía canta** y el golpe cae donde termina su última frase. Antes esperaba
   al puro ritmo del final y la energía se caía.

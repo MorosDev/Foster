@@ -556,10 +556,19 @@ internal fun ArribaDisco(
     orden: List<Song>,
     onTocar: () -> Unit,
 ) {
-    val angulo = remember { Animatable(0f) }
+    val angulo = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
     val gira = girando && !quieto()
     LaunchedEffect(gira) {
-        if (gira) while (true) angulo.animateTo(angulo.value + 360f, tween(8000, easing = LinearEasing))
+        if (!gira) return@LaunchedEffect
+        // A 30 por segundo: un disco girando despacio se ve igual y cuesta la tercera parte.
+        var antes = androidx.compose.runtime.withFrameNanos { it }
+        while (true) {
+            androidx.compose.runtime.withFrameNanos { ahora ->
+                angulo.floatValue = (angulo.floatValue + (ahora - antes) / 1e6f * 360f / 8_000f) % 360f
+                antes = ahora
+            }
+            kotlinx.coroutines.delay(33)
+        }
     }
     val sale = CubicBezierEasing(.5f, 0f, .9f, .6f)
     val entra = CubicBezierEasing(.15f, .8f, .2f, 1f)
@@ -580,7 +589,7 @@ internal fun ArribaDisco(
                         alpha = 1f - .6f * s
                     }
                 }.clickableSinOnda(onTocar),
-            ) { Disco(etiqueta, lacre = false, lado = 232.dp) { angulo.value } }
+            ) { Disco(etiqueta, lacre = false, lado = 232.dp) { angulo.floatValue } }
         }
     }
 }

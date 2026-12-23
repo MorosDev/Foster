@@ -343,7 +343,12 @@ fun OnixApp(
         val candidatos = dev.moros.onix.data.Recomendaciones.enMemoria.orEmpty().flatMap { f -> f.canciones.map { it.artista } }
             .groupingBy { dev.moros.onix.data.artistaPrincipal(it) }.eachCount().entries
             .filter { perfil.deArtista(it.key) == null }.sortedByDescending { it.value }.map { it.key }
-        if (candidatos.isNotEmpty()) dev.moros.onix.data.EtiquetasMb.llenar(context, candidatos, dev.moros.onix.data.GustosArranque.generos(context), maximo = 25)
+        // Una vez al día: son hasta 25 consultas con pausas, casi un minuto de red despierta, y antes era en cada apertura.
+        val turno = context.getSharedPreferences("etiquetas", android.content.Context.MODE_PRIVATE)
+        if (candidatos.isNotEmpty() && turno.getString("candidatos", null) != dev.moros.onix.data.DelDia.hoy()) {
+            turno.edit().putString("candidatos", dev.moros.onix.data.DelDia.hoy()).apply()
+            dev.moros.onix.data.EtiquetasMb.llenar(context, candidatos, dev.moros.onix.data.GustosArranque.generos(context), maximo = 25)
+        }
         val etiquetas = dev.moros.onix.data.EtiquetasMb.cargar(context)
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
             dev.moros.onix.data.Nucleos.calcular(dev.moros.onix.data.Gusto.enMemoria ?: perfil, etiquetas)
@@ -363,7 +368,7 @@ fun OnixApp(
     val playlists = remember(todasLasPlaylists, enLinea) {
         if (enLinea) todasLasPlaylists else todasLasPlaylists.filterNot { pl -> pl.carpeta == null && pl.canciones.isNotEmpty() && pl.canciones.all { it < 0 } }
     }
-    // ── La edición de Inicio (ver data/Edicion.kt): se arma por franja del día y no se mueve mientras usas la app ──
+    // ── La edición de Inicio (ver data/Edicion.kt): se arma una vez al día y no se mueve mientras usas la app ──
     val filasInternet = dev.moros.onix.data.Recomendaciones.enMemoria
     val comunidadViva = dev.moros.onix.data.ListasYt.estado["comunidad"]
     fun insumosEdicion() = dev.moros.onix.data.InsumosEdicion(
@@ -371,11 +376,11 @@ fun OnixApp(
         playlists = todasLasPlaylists, filas = filasInternet, comunidad = comunidadViva,
         comunidadCargando = dev.moros.onix.data.ListasYt.cargando("comunidad"), enLinea = enLinea,
     )
-    // Al tener la biblioteca, al regresar a la app (por si cambió la franja) y cuando llega lo de internet que le
+    // Al tener la biblioteca, al regresar a la app (por si cambió el día o la parte del día) y cuando llega lo de internet que le
     // faltaba. Si nada de eso aplica, no hace nada.
     LaunchedEffect(songs, registroApp, filasInternet, comunidadViva, enLinea) {
         if (songs == null) return@LaunchedEffect
-        // La primera vez (sin edición de esta franja) se arma ya: Inicio la está esperando con siluetas.
+        // La primera vez (sin edición de hoy) se arma ya: Inicio la está esperando con siluetas.
         if (dev.moros.onix.data.Ediciones.actual?.base == dev.moros.onix.data.Ediciones.baseAhora()) delay(300)
         dev.moros.onix.data.Ediciones.asegurar(context, insumosEdicion())
     }
@@ -515,16 +520,16 @@ fun OnixApp(
         }
     }
 
-    /** De dónde salió la cola ("pl:<id>", "mix:<id>" o null) y la reproducción que falta contar. */
-    var origenCola by rememberSaveable { mutableStateOf<String?>(null) }
-    /** De dónde se puso a sonar la cola (nombre que se ve) y qué canciones eran de ahí. */
-    var sonandoDesde by remember { mutableStateOf<Pair<String, Set<Long>>?>(null) }
+    // De dónde salió la cola (ver OrigenCola) y la reproducción que falta contar.
+    remember { dev.moros.onix.data.OrigenCola.cargar(context) }
+    val origenCola = dev.moros.onix.data.OrigenCola.actual?.clave
+    fun suenaDe(clave: String) = dev.moros.onix.data.OrigenCola.suena(clave, state.song?.id)
     var reproduccionPendiente by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(reproduccionPendiente, state.isPlaying) {
         val pendiente = reproduccionPendiente ?: return@LaunchedEffect
         if (!state.isPlaying) return@LaunchedEffect
         delay(30_000)
-        if (origenCola == pendiente) store.sumarReproduccion(pendiente.removePrefix("pl:"))
+        if (dev.moros.onix.data.OrigenCola.actual?.clave == pendiente) store.sumarReproduccion(pendiente.removePrefix("pl:"))
         reproduccionPendiente = null
     }
     var showPlayer by rememberSaveable { mutableStateOf(false) }
@@ -710,12 +715,12 @@ fun OnixApp(
         dev.moros.onix.data.ContextoEscucha.poner(dev.moros.onix.data.ContextoEscucha.tipoDe(origen, nombreDesde), cola.map { it.id },
             if (aleatorio == true && ordenRuleta == null) null else cola.getOrNull(desde)?.id)
         player.playAll(cola, desde, aleatorio, ordenRuleta)
-        // "Sonando desde": vale mientras suene algo de esta cola (lo que entre después, p. ej. de una búsqueda, no).
-        sonandoDesde = nombreDesde?.let { it to cola.map { s -> s.id }.toSet() }
         // De dónde salió la cola. Una playlist cuenta UNA reproducción cuando empiezas a escucharla (tras 30 s sonando);
         // volver a darle play mientras sigue siendo la que suena no suma.
-        if (origen != origenCola) {
-            origenCola = origen
+        val otra = origen != dev.moros.onix.data.OrigenCola.actual?.clave
+        // "Sonando desde": vale mientras suene algo de esta cola (lo que entre después, p. ej. de una búsqueda, no).
+        dev.moros.onix.data.OrigenCola.poner(context, origen, nombreDesde, cola.map { it.id })
+        if (otra) {
             reproduccionPendiente = origen?.takeIf { it.startsWith("pl:") }
         }
         if (!Sesion.reproductorMostrado) {
@@ -1516,8 +1521,7 @@ fun OnixApp(
                                         player.probar(s)
                                     } else {
                                         dev.moros.onix.playback.ModoGrimorio.terminar()
-                                        sonandoDesde = null
-                                        origenCola = null
+                                        dev.moros.onix.data.OrigenCola.olvidar(context)
                                         reproduccionPendiente = null
                                         player.playAll(listOf(s), 0, shuffle = false)
                                     }
@@ -1586,9 +1590,9 @@ fun OnixApp(
                                 cancionesDe = ::cancionesDe,
                                 onOpenPlaylist = { abierta = it.id },
                                 onPlaylistLongPress = { menuPlaylist = it },
-                                sonandoPlaylistId = origenCola?.takeIf { it.startsWith("pl:") && state.song != null }?.removePrefix("pl:"),
+                                sonandoPlaylistId = origenCola?.takeIf { it.startsWith("pl:") && suenaDe(it) }?.removePrefix("pl:"),
                                 onTogglePlaylist = { pl ->
-                                    if (origenCola == "pl:${pl.id}" && state.song != null) {
+                                    if (suenaDe("pl:${pl.id}")) {
                                         player.togglePlay()
                                     } else {
                                         val lista = cancionesDe(pl).filter { enLinea || !it.esRemota }
@@ -1635,7 +1639,7 @@ fun OnixApp(
                                     pl = pl,
                                     canciones = cancionesGr,
                                     player = state,
-                                    sonandoAqui = origenCola == "pl:${pl.id}" && state.song != null,
+                                    sonandoAqui = suenaDe("pl:${pl.id}"),
                                     faltan = faltantesGr.size,
                                     onBack = { abierta = null },
                                     onMenu = { menuPlaylist = pl },
@@ -1657,7 +1661,7 @@ fun OnixApp(
                                     guardada = guardadas,
                                     onBack = { abierta = null },
                                     onPlay = { lista, i, aleatorio -> reproducir(lista, i, aleatorio, origen = "pl:${pl.id}", nombreDesde = pl.nombre) },
-                                    sonandoAqui = origenCola == "pl:${pl.id}" && state.song != null,
+                                    sonandoAqui = suenaDe("pl:${pl.id}"),
                                     onSongMenu = { song -> menuDesde = pl; menuSong = song },
                                     onReorder = { ids -> store.reordenar(pl.id, ids) },
                                     onPlayDesdeRuleta = { lista, i, mezcla ->
@@ -1665,7 +1669,7 @@ fun OnixApp(
                                     },
                                     onSaltarEnCola = { i -> player.jumpTo(i) },
                                     onCambiarRuleta = { mezcla ->
-                                        if (origenCola == "pl:${pl.id}" && player.state.value.song != null) {
+                                        if (suenaDe("pl:${pl.id}")) {
                                             player.ordenarRuletaPlaylist(mezcla)
                                         }
                                     },
@@ -1757,7 +1761,7 @@ fun OnixApp(
                                     canciones = m.canciones.filter { enLinea || !it.esRemota },
                                     estilo = dev.moros.onix.data.AparienciaMix.estilo,
                                     player = state,
-                                    sonandoAqui = origenCola == "mix:${m.id}" && state.song != null,
+                                    sonandoAqui = suenaDe("mix:${m.id}"),
                                     porQue = porQue,
                                     nuevas = nuevasMix,
                                     otros = mixesHoy.filter { it.id != m.id },
@@ -1788,7 +1792,7 @@ fun OnixApp(
                                     todasLasPlaylists.any { it.ytLista == m.id.removePrefix("ytpl:") },
                                 onBack = { mixAbierto = null },
                                 onPlay = { lista, i, aleatorio -> reproducir(lista, i, aleatorio, origen = "mix:${m.id}", nombreDesde = m.nombre) },
-                                sonandoAqui = origenCola == "mix:${m.id}" && state.song != null,
+                                sonandoAqui = suenaDe("mix:${m.id}"),
                                 onSongMenu = { song -> menuSong = song },
                                 onReorder = {},
                                 onOpenMenu = {},
@@ -1810,7 +1814,7 @@ fun OnixApp(
                                     reproducir(lista, i, true, origen = "mix:${m.id}", nombreDesde = m.nombre, ordenRuleta = mezcla)
                                 },
                                 onCambiarRuleta = { mezcla ->
-                                    if (origenCola == "mix:${m.id}" && player.state.value.song != null) {
+                                    if (suenaDe("mix:${m.id}")) {
                                         player.ordenarRuletaPlaylist(mezcla)
                                     }
                                 },
@@ -1860,7 +1864,7 @@ fun OnixApp(
                             entrarCreciendo = miniCreciendo,
                             onEntro = { miniCreciendo = false },
                             grimorio = miniDeGrimorio,
-                            grimorioTitulo = paginaSonando?.let { "Grimorio · ${it.numero}" } ?: sonandoDesde?.first.orEmpty(),
+                            grimorioTitulo = paginaSonando?.let { "Grimorio · ${it.numero}" } ?: dev.moros.onix.data.OrigenCola.actual?.nombre.orEmpty(),
                             grimorioInfo = infoMiniGrimorio,
                         )
                         }
@@ -2088,7 +2092,7 @@ fun OnixApp(
                 dobleVelocidad = player.dobleVelocidad,
                 // Sin origen conocido (lo que entró después: parecidas, una búsqueda…): de dónde es la canción.
                 sonandoDesde = (if (dev.moros.onix.playback.Dj.suena(state.mediaId)) "DJ ${dev.moros.onix.playback.Dj.NOMBRE}" else null)
-                    ?: sonandoDesde?.takeIf { state.song?.id in it.second }?.first ?: state.song?.let {
+                    ?: dev.moros.onix.data.OrigenCola.actual?.takeIf { state.song?.id in it.ids }?.nombre ?: state.song?.let {
                     when {
                         dev.moros.onix.data.Radios.esRadio(it) -> "Radio"
                         it.esRemota -> "Internet"

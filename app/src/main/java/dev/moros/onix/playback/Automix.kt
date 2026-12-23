@@ -235,18 +235,26 @@ internal class Automix(
         if (c == null) {
             val duracion = player.duration
             if (duracion <= 0 || player.playbackParameters.speed != 1f) return 500L
+            // Ya se intentó con esta y no hay nada que mezclar: no hay por qué revisar a cada rato hasta que acabe.
+            if (intento === player.currentTimeline && indiceIntentado == player.currentMediaItemIndex) return 500L
+            if (player.nextMediaItemIndex == C.INDEX_UNSET || player.repeatMode == Player.REPEAT_MODE_ONE) return 500L
             return esperaLejana(duracion - player.currentPosition - ANTICIPO_ANALISIS_MS, 40L)
         }
-        if (c.inicio != null || c.saliente !== player) return 40L
+        // Con plan, el sonido va por su cuenta dentro del audio: aquí solo se vigila el ritmo y el final.
+        if (c.inicio != null || c.saliente !== player) return if (c.plan != null) 80L else 40L
         if (c.entrante == null) return esperaLejana((c.plan?.let { preparaDesde(c, it) } ?: (c.fin - 30_000L)) - player.currentPosition, 40L)
         c.plan?.let { p ->
-            return esperaParaEntradaAutomix(p.inicioMs - anticipo(c) - player.currentPosition)
+            return esperaFina(p.inicioMs - anticipo(c) - player.currentPosition)
         }
         val objetivo = anticipada(c, player.currentPosition)?.inicioMs
             ?: c.frase?.inicioMs?.takeIf { usarFrases }
             ?: c.inicioAlPulso?.takeIf { EstadoAutomix.alinear.value } ?: (c.fin - c.fundido.duracionMs)
-        return esperaParaEntradaAutomix(objetivo - anticipo(c) - player.currentPosition)
+        return esperaFina(objetivo - anticipo(c) - player.currentPosition)
     }
+
+    /** Lejos de la entrada basta con dos vueltas por segundo; el reloj fino es para los últimos segundos. */
+    private fun esperaFina(restanteMs: Long) =
+        if (restanteMs > 3_000L) minOf(500L, restanteMs - 2_500L) else esperaParaEntradaAutomix(restanteMs)
 
     fun avanzar(player: ExoPlayer, disponible: Boolean): Boolean {
         if (!disponible) {

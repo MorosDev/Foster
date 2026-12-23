@@ -127,6 +127,7 @@ internal fun BarritasSonando(sonando: Boolean, modifier: Modifier = Modifier, al
             infiniteRepeatable(tween(ms, delayMillis = i * 90, easing = LinearEasing), RepeatMode.Reverse),
             label = "barra$i",
             quieto = quietas[i],
+            cuadros = 20,
         )
     }
     val fuerza by animateFloatAsState(if (sonando) 1f else 0f, tween(300), label = "fuerza")

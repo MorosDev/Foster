@@ -172,6 +172,24 @@ internal sealed class Acceso(val nombre: String) {
 private const val POR_PAGINA = 10
 private const val PAGINAS = 3
 
+/**
+ * Cuánto usas cada canción en estos días. Lo de hace dos semanas vale la mitad, y repetirla muchas veces el mismo día suma
+ * cada vez menos: haber puesto algo hace un rato no basta para que se cuele en los accesos.
+ */
+internal fun pesoDeUso(registro: List<dev.moros.onix.data.Escucha>, ahora: Long = System.currentTimeMillis()): Map<Long, Double> {
+    val dia = 24 * 60 * 60 * 1000L
+    return registro.asSequence().filter { (it.completa || it.escuchadoMs >= 30_000) && ahora - it.inicio < 120 * dia }
+        .groupBy { it.id }.mapValues { (_, l) ->
+            l.groupBy { (ahora - it.inicio) / dia }.entries.sumOf { (hace, veces) ->
+                Math.pow(0.5, hace / 14.0) * (1 + Math.log(veces.size.toDouble()) * 0.5)
+            }
+        }
+}
+
+/** Cuánto usas una lista: lo suyo que más pones. Cuentan sus 10 mejores, para que una enorme no gane solo por tamaño. */
+internal fun usoDe(ids: List<Long>, peso: Map<Long, Double>): Double =
+    ids.map { peso[it] ?: 0.0 }.sortedDescending().take(10).sum()
+
 /** Arma los accesos turnándose entre tipos, sin repetir nombres, hasta llenar las 3 páginas. */
 internal fun armarAccesos(
     favoritas: List<Song>, ultimaFavorita: Song?, descargas: List<Song>,
