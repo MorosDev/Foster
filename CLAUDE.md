@@ -49,7 +49,8 @@ workflow la usa como descripción del Release.
 - Automix: `RejillaAutomix` (tempo, fase y dibujo del compás) y `PuntosDj` (dónde salir y dónde entrar: por la letra con tiempos o, si no
   hay, por el audio) → `planearDj` (`PlanDj`: qué pase y en qué golpe) →
   `Automix.mezclar` (arranque y `CorrectorDj`) y `MezcladorDj` (volumen, graves y filtro dentro del audio, con la
-  hora que da `SalidaConReloj`). En pantalla: `EscenaCruce` (ui) calcula las portadas, la luz y el brillo
+  hora que da `SalidaConReloj`). Para alargar, `LazosDj` escoge un compás sin voz y `TejedorDj` lo cose; suena como `CapaDj`
+  DENTRO del audio de la otra canción (no en su reproductor: la barra, la letra y la cola no se enteran). En pantalla: `EscenaCruce` (ui) calcula las portadas, la luz y el brillo
   a partir del plan y de `EstadoAutomix.reloj`. `AnalisisGuardado` evita analizar dos veces la misma canción: subir su
   `VERSION` al cambiar lo que se mide. De ahí sale la `FichaDj` de cada canción (tempo, tono y fuerza de sus dos orillas),
   `OrdenDj` acomoda una lista con ellas y `AnalistaDj` las completa mientras el celular carga. El Modo DJ (`UnirDj`, `ui/ModoDjPlaylist.kt`) entra por la puerta de la

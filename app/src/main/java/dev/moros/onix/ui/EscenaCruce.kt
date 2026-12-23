@@ -90,7 +90,8 @@ private fun resorte(x: Double) = if (x <= 0) 0.0 else 1 - exp(-7.5 * x) * (cos(8
 internal fun escenaDe(p: PlanDj, ms: Double, carrusel: Boolean, chica: Boolean = false): EscenaCruce {
     val inicio = p.inicioMs.toDouble()
     val cambio = p.cambioMs.toDouble()
-    val fin = p.finMs.toDouble()
+    // Hasta que se suelta la que sale: su compás puede seguir sonando, pero en la pantalla ya no hay nada suyo.
+    val fin = p.entregaMs.toDouble()
     val antes = (cambio - inicio).coerceAtLeast(1.0)
     val sube = s((ms - inicio) / antes)
     val llena = s((ms - cambio + 100) / 500)
@@ -186,9 +187,9 @@ internal fun rememberMomentoCruce(song: Song?): MomentoCruce? {
             if (cruceAhora?.mezcla == 1f) {
                 // Ya se entregó. Si fue antes de tiempo (adelantaste o saltaste), las portadas acaban de acomodarse rápido y
                 // la barra ya es la del reproductor; si no, todo sigue de corrido hasta que la app muestre la nueva.
-                if (m.ms < plan.finMs - 400) m.adelantada = true
+                if (m.ms < plan.entregaMs - 400) m.adelantada = true
                 val paso = if (previo != 0L) (cuadro - previo) / 1e6 else 0.0
-                m.ms += if (m.adelantada && m.ms < plan.finMs) paso * 14 else paso
+                m.ms += if (m.adelantada && m.ms < plan.entregaMs) paso * 14 else paso
             } else {
                 // El reproductor da su posición a brincos: el reloj de cuadros avanza parejo y se va corrigiendo.
                 val reloj = EstadoAutomix.reloj
@@ -202,7 +203,7 @@ internal fun rememberMomentoCruce(song: Song?): MomentoCruce? {
     return momento
 }
 
-private fun plan(m: MomentoCruce) = m.plan.finMs
+private fun plan(m: MomentoCruce) = m.plan.entregaMs
 
 /** Una franja de luz que cruza en diagonal. Las orillas oscuras son para que también se vea sobre portadas blancas. */
 internal fun Modifier.brillo(avance: () -> Float): Modifier = drawWithContent {

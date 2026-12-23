@@ -331,6 +331,7 @@ class PlaybackService : MediaSessionService() {
             acentosPrevios = { uri, duracion, desde ->
                 AnalisisColaAutomix.acentosPrevios(applicationContext, uri, duracion, desde)
             },
+            tejer = { uri, lazo, dura, destino, instante -> AnalisisColaAutomix.tejerCompas(applicationContext, uri, lazo, dura, destino, instante) },
             medirInicio = { uri, ampliar, armonia, voz -> AnalisisColaAutomix.medirInicio(applicationContext, uri, ampliar, armonia, voz) },
             auxiliar = { reserva ?: crearMotor(principal = false).also { reserva = it } },
             etiquetas = { artista -> dev.moros.onix.data.EtiquetasMb.de(artista) },
@@ -367,6 +368,7 @@ class PlaybackService : MediaSessionService() {
             }
 
             override fun onPositionDiscontinuity(anterior: Player.PositionInfo, nueva: Player.PositionInfo, reason: Int) {
+                automix.soltarCola()
                 automix.reiniciar()
                 revisarMezcla.trySend(Unit)
             }

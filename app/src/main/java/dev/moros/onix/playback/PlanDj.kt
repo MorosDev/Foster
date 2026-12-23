@@ -33,8 +33,41 @@ internal data class PlanDj(
     val periodoMs: Double,
     val velocidadB: Double = 1.0,
     val motivo: String = "",
+    /**
+     * La nueva canta casi desde que empieza: antes de ella suena su primer compás repetido, y ella arranca hasta aquí.
+     * Entonces [posicionB] es donde iría de haber empezado a tiempo, y puede ser negativo.
+     */
+    val retrasoMs: Long = 0,
+    /** El compás de la que sale que la sigue cuando se acaba (ver [LazosDj]), y desde cuándo la releva. */
+    val lazoA: LazoDj? = null,
+    val relevaMs: Long = finMs,
+    /** Hasta dónde se necesita a la que sale. Con [lazoA], su reproductor se suelta antes de que termine la mezcla. */
+    val entregaMs: Long = finMs,
 ) {
     val duracionMs get() = finMs - inicioMs
+    /** Cuándo se le da play de verdad a la nueva, y en qué instante de su archivo. */
+    val arranqueMs get() = inicioMs + retrasoMs
+    val arranqueB get() = posicionB + (retrasoMs * velocidadB).roundToLong()
+    /** El primer compás de la nueva, el que se repite mientras llega. */
+    val lazoB get() = if (retrasoMs > 0) LazoDj(arranqueB.toDouble(), periodoMs * velocidadB * LazosDj.TIEMPOS) else null
+
+    /** De un instante de la que sale a su lugar en el archivo de la nueva. */
+    fun enB(ms: Double) = posicionB + (ms - inicioMs) * velocidadB
+
+    /** El compás de la nueva, puesto encima de la que sale hasta que ella arranque. */
+    fun capaNueva(pcm: PcmDj?, nivel: Float): CapaDj? =
+        if (pcm == null || retrasoMs <= 0) null
+        else CapaDj(pcm, arranqueMs.toDouble(), inicioMs.toDouble(), arranqueMs.toDouble(), nivel)
+
+    /** El compás de la que sale, puesto encima de la nueva desde que se acaba. Sigue en el tiempo del compás en que iba. */
+    fun capaQueSigue(pcm: PcmDj?, nivel: Float): CapaDj? {
+        val lazo = lazoA ?: return null
+        val van = Math.floorMod(((relevaMs - lazo.desdeMs) / periodoMs).roundToLong(), LazosDj.TIEMPOS.toLong())
+        return CapaDj(pcm ?: return null, enB(relevaMs - van * periodoMs), enB(relevaMs.toDouble()), enB(finMs.toDouble()), nivel)
+    }
+
+    /** ¿Todavía cabe antes de que se acabe la que sale? */
+    fun cabe(fin: Long) = if (lazoA == null) finMs <= fin else cambioMs + periodoMs <= relevaMs
 
     private fun suave(x: Double): Double = x.coerceIn(0.0, 1.0).let { it * it * (3 - 2 * it) }
 
@@ -65,7 +98,12 @@ internal data class PlanDj(
     /** La misma mezcla, tantos tiempos más tarde. */
     fun corrida(tiempos: Int): PlanDj {
         val d = (tiempos * periodoMs).roundToLong()
-        return copy(inicioMs = inicioMs + d, cambioMs = cambioMs + d, finMs = finMs + d)
+        // Su compás ya está sonando: sigue dando vueltas mientras llega, en vez de callarse y volver a empezar.
+        if (retrasoMs > 0) return copy(cambioMs = cambioMs + d, finMs = finMs + d, retrasoMs = retrasoMs + d,
+            posicionB = posicionB - (d * velocidadB).roundToLong(), relevaMs = if (lazoA != null) relevaMs else finMs + d,
+            entregaMs = if (lazoA != null) entregaMs else finMs + d)
+        if (lazoA != null) return copy(inicioMs = inicioMs + d, cambioMs = cambioMs + d, finMs = finMs + d)
+        return copy(relevaMs = finMs + d, entregaMs = finMs + d, inicioMs = inicioMs + d, cambioMs = cambioMs + d, finMs = finMs + d)
     }
 }
 
@@ -113,6 +151,8 @@ internal fun planearDj(
     energiaA: EnergiaAutomix?, energiaB: EnergiaAutomix?,
     fin: Long, posicionB: Long, desdeMs: Long, afinidad: AfinidadAutomix = AfinidadAutomix.INCIERTA,
     salidaMs: Long? = null, entradaMs: Long? = null,
+    /** Se vale repetir un compás para hacer espacio. */
+    alargar: Boolean = false,
 ): PlanDj? {
     val pa = a?.pulso?.takeIf { it.confianza >= CONFIANZA_DJ }
     val pb = b?.pulso?.takeIf { it.confianza >= CONFIANZA_DJ }
@@ -126,7 +166,7 @@ internal fun planearDj(
     for (puntoA in listOfNotNull(salidaMs?.coerceAtMost(callada), callada).distinct()) {
         if (pa != null && pb != null) {
             mezclaAlCompas(a, b, energiaA, energiaB, fin, callada, puntoA, posicionB, suena, puntoB, desdeMs, afinidad,
-                conVoces = salidaMs != null && entradaMs != null)?.let { return it }
+                conVoces = salidaMs != null && entradaMs != null, alargar = alargar)?.let { return it }
         }
         // Dos sin ritmo se funden sin más.
         if (pa == null && pb == null) return null
@@ -158,6 +198,7 @@ private fun mezclaAlCompas(
     fin: Long, callada: Long, puntoA: Long, posicionB: Long, suena: Long, puntoB: Long, desdeMs: Long, afinidad: AfinidadAutomix,
     /** Los dos puntos son donde acaba y donde empieza la voz: con ellos se sabe cuánto se encimarían. */
     conVoces: Boolean,
+    alargar: Boolean,
 ): PlanDj? {
     val pa = a.pulso
     val pb = b.pulso
@@ -173,6 +214,9 @@ private fun mezclaAlCompas(
     val ultimoTiempo = (pa.ultimoGolpeMs + pa.periodoMs).coerceIn(minOf(callada, puntoA + 24_000).toDouble(), fin.toDouble())
     val giros = if (octava == 1.0) 0..3 else 0..0
     var mejor: PlanDj? = null
+    // Repetir un compás solo suena bien si el ritmo está clarísimo en las dos.
+    val repetir = alargar && octava == 1.0 && minOf(pa.confianza, pb.confianza) >= 0.75 && afinidad != AfinidadAutomix.DISTANTE
+    val lazoA = if (repetir) LazosDj.deSalida(ea, pa, puntoA, callada) else null
     // Con tonalidades lejanas, mucho rato juntas suena desafinado aunque el ritmo cuadre.
     for (tiempos in if (afinidad == AfinidadAutomix.DISTANTE) listOf(16, 8) else listOf(32, 16, 8)) {
         val mitad = tiempos / 2
@@ -180,15 +224,23 @@ private fun mezclaAlCompas(
         val minimo = maxOf(suena + (mitad - 0.75) * periodoB,
             minOf(puntoB - periodoB * 0.4, posicionB + PuntosDj.CORTE_INICIO_MS + mitad * periodoB))
         val primero = kotlin.math.ceil((minimo - pb.referenciaMs) / periodoB)
-        val kb = if (pb.referenciaMs + primero * periodoB - mitad * periodoB < posicionB - 20) primero + 1 else primero
+        val normal = if (pb.referenciaMs + primero * periodoB - mitad * periodoB < posicionB - 20) primero + 1 else primero
+        // ¿Canta antes de que alcance a presentarse? Si trae al menos un compás limpio, se repite para completar.
+        val pegada = kotlin.math.ceil((puntoB - periodoB * 0.4 - pb.referenciaMs) / periodoB)
+        val limpios = floor((pb.referenciaMs + pegada * periodoB - maxOf(suena, posicionB)) / periodoB + 0.2).toInt()
+        val faltan = if (repetir && tiempos == 16 && pegada < normal && limpios in LazosDj.TIEMPOS until mitad &&
+            LazosDj.sirveDeEntrada(eb, pb, pb.referenciaMs + (pegada - limpios) * periodoB, periodoB)) mitad - limpios else 0
+        val kb = if (faltan > 0) pegada else normal
         val cambioB = pb.referenciaMs + kb * periodoB
-        val desdeB = maxOf(posicionB.toDouble(), cambioB - mitad * periodoB).roundToLong()
+        val desdeB = (if (faltan > 0) cambioB - mitad * periodoB else maxOf(posicionB.toDouble(), cambioB - mitad * periodoB)).roundToLong()
         val espera = (cambioB - desdeB) / velocidad
         // Cuánto antes del golpe empieza a cantar la nueva.
         val canta = ((cambioB - maxOf(puntoB, desdeB)) / velocidad).coerceAtLeast(0.0)
         // El golpe cae al terminar la última frase: la mezcla arranca con la que sale todavía cantando con todo. Esperar a
         // que acabara para no encimar voces dejaba varios segundos de puro ritmo, y ahí ya no hay nada que mezclar.
-        val tope = minOf(ultimoTiempo - mitad * pa.periodoMs, puntoA + pa.periodoMs * 0.5)
+        // Si después ya casi no queda canción, un compás suyo la sigue: así su última frase se oye completa.
+        val sigue = lazoA != null && tiempos == 16 && ultimoTiempo - mitad * pa.periodoMs < puntoA - pa.periodoMs * 0.5
+        val tope = minOf(ultimoTiempo - (if (sigue) 2 else mitad) * pa.periodoMs, puntoA + pa.periodoMs * 0.5)
         val ultimo = floor((tope - pa.referenciaMs) / pa.periodoMs + 0.02)
         fun nota(k: Double): Double {
             if (octava != 1.0) return 0.0
@@ -202,9 +254,17 @@ private fun mezclaAlCompas(
         val (k, _) = candidatos.maxBy { it.second }
         val cambio = pa.referenciaMs + k * pa.periodoMs
         val inicio = (cambio - espera).roundToLong()
-        val plan = PlanDj(PaseDj.MEZCLA, inicio, cambio.roundToLong(), minOf((cambio + mitad * pa.periodoMs).roundToLong(), fin),
+        val completo = (cambio + mitad * pa.periodoMs).roundToLong()
+        val finMezcla = if (sigue) completo else minOf(completo, fin)
+        val quedan = floor((minOf(ultimoTiempo, fin - 300.0) - cambio) / pa.periodoMs + 0.05)
+        val plan = PlanDj(PaseDj.MEZCLA, inicio, cambio.roundToLong(), finMezcla,
             desdeB, cambioB.roundToLong(), pa.periodoMs, velocidad,
-            "$tiempos tiempos juntas" + if (abs(velocidad - 1) > 0.002) " · tempo ${"%+.1f".format((velocidad - 1) * 100)} %" else "")
+            "$tiempos tiempos juntas" + (if (abs(velocidad - 1) > 0.002) " · tempo ${"%+.1f".format((velocidad - 1) * 100)} %" else "") +
+                (if (faltan > 0) " · repite $faltan tiempos de la nueva" else "") + if (sigue) " · alarga la que sale" else "",
+            retrasoMs = (faltan * pa.periodoMs).roundToLong(),
+            lazoA = lazoA.takeIf { sigue },
+            relevaMs = if (sigue) (cambio + quedan * pa.periodoMs).roundToLong() else finMezcla,
+            entregaMs = if (sigue) minOf(completo, fin) else finMezcla)
         if (inicio < desdeMs || plan.duracionMs !in 3_000L..24_000L) continue
         mejor = plan
         if (tiempos == 8) break

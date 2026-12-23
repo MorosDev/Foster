@@ -108,6 +108,11 @@ private fun AjustesFinosAutomix(dj: Boolean) {
         OpcionAutomix("Mezclar por frases", "Busca cambios cada 4, 8 o 16 compases",
             frases, EstadoAutomix::cambiarFrases)
     }
+    if (dj && alinear) {
+        val alargar by EstadoAutomix.alargar.collectAsState()
+        OpcionAutomix("Alargar con compases", "Repite un compás sin voz cuando una canción no deja espacio para mezclar",
+            alargar, EstadoAutomix::cambiarAlargar)
+    }
     val compensar by EstadoAutomix.compensar.collectAsState()
     OpcionAutomix("Compensar retraso", "Tras 3 cruces estables por fuente y salida",
         compensar, EstadoAutomix::cambiarCompensacion)

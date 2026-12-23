@@ -3,6 +3,13 @@
 Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>` se publica sola como descripción de su
 Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
 
+## 4.29.0 — 23 dic 2026
+- **Automix ahora alarga las canciones como lo hace un DJ:** cuando una no deja espacio para mezclar, repite un compás con puro
+  ritmo.
+  - Si la nueva canta casi desde el principio, su ritmo entra antes y sus primeras palabras ya no se tapan.
+  - Si la que suena se acaba de golpe, su ritmo la sigue unos segundos para que termine su última frase.
+- Solo lo hace si el ritmo está clarísimo y hay un compás sin voz. Si no, mezcla como antes.
+
 ## 4.28.0 — 23 dic 2026
 - **Modo DJ en tus playlists y mixes.** Junto a «CANCIONES» hay un botón nuevo, el de los dos círculos. Foster busca qué canción
   se une mejor con cuál y te enseña cómo sonaría, con el color de una portada volviéndose el de la siguiente.

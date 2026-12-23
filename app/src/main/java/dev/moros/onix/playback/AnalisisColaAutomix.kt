@@ -125,6 +125,108 @@ internal object AnalisisColaAutomix {
             })
     }
 
+    /** El audio de un pedacito, tal cual. null si no se pudo leer completo. Lo que cae antes del principio queda en silencio. */
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+    suspend fun leerPcm(context: Context, uri: Uri, desdeMs: Double, hastaMs: Double): PcmDj? {
+        if (uri.scheme != dev.moros.onix.data.Remotas.ESQUEMA) return copiar(context, uri, desdeMs, hastaMs, null)
+        return Fuentes.cacheParaAutomix(context, uri, completo = false)?.use { copiar(context, uri, desdeMs, hastaMs, it) }
+    }
+
+    private suspend fun copiar(context: Context, uri: Uri, desdeMs: Double, hastaMs: Double, fuente: MediaDataSource?): PcmDj? {
+        val extractor = MediaExtractor()
+        var decoder: MediaCodec? = null
+        val vence = SystemClock.elapsedRealtime() + PLAZO_MS
+        try {
+            if (fuente == null) extractor.setDataSource(context, uri, null) else extractor.setDataSource(fuente)
+            val pista = (0 until extractor.trackCount).firstOrNull { i ->
+                extractor.getTrackFormat(i).getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true
+            } ?: return null
+            val formato = extractor.getTrackFormat(pista)
+            extractor.selectTrack(pista)
+            // Un poco antes: algunos decodificadores entregan mudo o sucio lo primero después de un salto.
+            if (desdeMs > 200) extractor.seekTo(((desdeMs - 200) * 1000).toLong(), MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+            val ajusteUs = -minOf(0L, extractor.sampleTime)
+            val codec = MediaCodec.createDecoderByType(formato.getString(MediaFormat.KEY_MIME) ?: return null).also { decoder = it }
+            codec.configure(formato, null, null, 0)
+            codec.start()
+            val info = MediaCodec.BufferInfo()
+            var formatoPcm: MediaFormat? = null
+            var salida: ShortArray? = null
+            var fs = 0
+            var sigue = Long.MIN_VALUE
+            var primero = Long.MAX_VALUE
+            var acabo = false
+            while (SystemClock.elapsedRealtime() < vence) {
+                coroutineContext.ensureActive()
+                if (!acabo) {
+                    val i = codec.dequeueInputBuffer(ESPERA_US)
+                    if (i >= 0) {
+                        val n = extractor.readSampleData(codec.getInputBuffer(i) ?: return null, 0)
+                        acabo = n < 0
+                        if (acabo) codec.queueInputBuffer(i, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+                        else {
+                            codec.queueInputBuffer(i, 0, n, extractor.sampleTime + ajusteUs, 0)
+                            extractor.advance()
+                        }
+                    }
+                }
+                val o = codec.dequeueOutputBuffer(info, ESPERA_US)
+                if (o == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) formatoPcm = codec.outputFormat
+                if (o < 0) continue
+                if (info.size > 0 && (info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0) {
+                    val f = formatoPcm ?: codec.outputFormat
+                    val canales = f.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
+                    if (codificacionPcm(f) != AudioFormat.ENCODING_PCM_16BIT || canales !in 1..2) return null
+                    if (fs == 0) fs = f.getInteger(MediaFormat.KEY_SAMPLE_RATE) else if (fs != f.getInteger(MediaFormat.KEY_SAMPLE_RATE)) return null
+                    val total = ((hastaMs - desdeMs) * fs / 1000).toInt()
+                    val s = salida ?: ShortArray(total * 2).also { salida = it }
+                    val pcm = codec.getOutputBuffer(o) ?: return null
+                    pcm.position(info.offset)
+                    pcm.limit(info.offset + info.size)
+                    val cortas = pcm.order(ByteOrder.nativeOrder()).asShortBuffer()
+                    val marcos = cortas.remaining() / canales
+                    // La hora de cada bloque viene redondeada: se cuenta de corrido y solo se le hace caso si hubo un hueco.
+                    val dicho = Math.round(((info.presentationTimeUs - ajusteUs) / 1000.0 - desdeMs) * fs / 1000)
+                    val van = if (sigue != Long.MIN_VALUE && abs(dicho - sigue) < fs / 200) sigue else dicho
+                    primero = minOf(primero, van)
+                    for (k in 0 until marcos) {
+                        val d = van + k
+                        if (d < 0 || d >= total) continue
+                        s[(d * 2).toInt()] = cortas.get(k * canales)
+                        s[(d * 2 + 1).toInt()] = cortas.get(k * canales + canales - 1)
+                    }
+                    sigue = van + marcos
+                    if (sigue >= total) {
+                        codec.releaseOutputBuffer(o, false)
+                        return if (primero <= maxOf(0L, Math.round(-desdeMs * fs / 1000)) + fs / 50) PcmDj(s, fs) else null
+                    }
+                }
+                codec.releaseOutputBuffer(o, false)
+                if ((info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) return null
+            }
+            return null
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            return null
+        } finally {
+            runCatching { decoder?.stop() }
+            runCatching { decoder?.release() }
+            runCatching { extractor.release() }
+        }
+    }
+
+    /**
+     * El compás [lazo] de [uri], listo para dar vueltas encima de [destino]: que dure [duraMs] y venga con la frecuencia
+     * con la que se decodifica la otra. null = no se pudo; entonces no se repite nada.
+     */
+    suspend fun tejerCompas(context: Context, uri: Uri, lazo: LazoDj, duraMs: Double, destino: Uri, instanteMs: Long): PcmDj? {
+        val crudo = leerPcm(context, uri, lazo.desdeMs - TejedorDj.MARGEN_MS, lazo.desdeMs + lazo.duraMs + TejedorDj.MARGEN_MS) ?: return null
+        val fs = leerPcm(context, destino, instanteMs.toDouble(), instanteMs + 60.0)?.fs ?: return null
+        coroutineContext.ensureActive()
+        return TejedorDj.tejer(crudo, lazo, duraMs, fs)
+    }
+
     /** Amplía solo la saliente local, para buscar acentos anteriores a la ventana de pulso. */
     suspend fun acentosPrevios(context: Context, uri: Uri, duracionMs: Long, desdeMs: Long): List<AcentoAutomix> {
         val hasta = duracionMs - FINAL_MS
