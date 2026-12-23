@@ -100,7 +100,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
@@ -116,6 +118,7 @@ import dev.moros.onix.data.Song
 import dev.moros.onix.data.rememberArtwork
 import dev.moros.onix.playback.LocalPosicion
 import dev.moros.onix.playback.PlayerState
+import dev.moros.onix.theme.Gotica
 import dev.moros.onix.theme.ImFellEnglish
 import dev.moros.onix.ui.IconosRepro
 import dev.moros.onix.ui.cicloInfinito
@@ -441,8 +444,7 @@ private fun LacreSobre(clave: Any?, velada: Boolean, modifier: Modifier) {
         }
     }
     if (!visible) return
-    val medidor = rememberTextMeasurer()
-    val o = remember(medidor) { medidor.measure("Ó", TextStyle(fontFamily = ImFellEnglish, fontSize = 96.sp, color = C.lacreHundido)) }
+    val letra = letraDelLacre(108.dp)
     val chispas = remember(clave) { List(10) { k -> (k / 10f) * 2f * PI.toFloat() + (Math.random() * 0.4).toFloat() to (0.55f + Math.random().toFloat() * 0.3f) } }
     Box(modifier) {
         Canvas(Modifier.fillMaxSize().graphicsLayer { val f = fuera.value; alpha = 1f - f; scaleX = 1f + 0.18f * f; scaleY = 1f + 0.18f * f }) {
@@ -452,7 +454,7 @@ private fun LacreSobre(clave: Any?, velada: Boolean, modifier: Modifier) {
             drawCircle(C.lacreHundido.copy(alpha = 0.8f), r * 0.62f, c, style = Stroke(2.dp.toPx()))
             drawCircle(C.tinta.copy(alpha = 0.13f), r * 0.62f, Offset(c.x, c.y + 1.5.dp.toPx()), style = Stroke(1.dp.toPx()))
             val k = size.minDimension / 232.dp.toPx()
-            scale(k, c) { drawText(o, topLeft = Offset(c.x - o.size.width / 2f, c.y - o.size.height / 2f)) }
+            scale(k, c) { drawText(letra, topLeft = Offset(c.x - letra.size.width / 2f, c.y - letra.size.height / 2f)) }
             val g = grieta.value
             if (g > 0f) {
                 val u = size.minDimension / 232f
@@ -481,11 +483,18 @@ private fun LacreSobre(clave: Any?, velada: Boolean, modifier: Modifier) {
     }
 }
 
+/** La F de Foster grabada en el lacre. En dp y no en sp: con la letra del celular muy grande se saldría de su aro. */
+@Composable
+private fun letraDelLacre(tam: Dp): TextLayoutResult {
+    val medidor = rememberTextMeasurer(1)
+    val sp = with(LocalDensity.current) { tam.toSp() }
+    return remember(medidor, sp) { medidor.measure("F", TextStyle(fontFamily = Gotica, fontSize = sp, color = C.lacreHundido)) }
+}
+
 /** El sellito de lacre: marca una canción que aún no se revela (en la página y en su cola). */
 @Composable
 fun SellitoLacre(modifier: Modifier) {
-    val medidor = rememberTextMeasurer()
-    val o = remember(medidor) { medidor.measure("Ó", TextStyle(fontFamily = ImFellEnglish, fontSize = 14.sp, color = C.lacreHundido)) }
+    val letra = letraDelLacre(13.dp)
     Canvas(modifier) {
         val u = size.minDimension / 32f
         val c = center
@@ -503,7 +512,7 @@ fun SellitoLacre(modifier: Modifier) {
         drawCircle(C.lacreHundido.copy(alpha = 0.8f), 8.6f * u, c, style = Stroke(1.2f * u))
         drawCircle(C.tinta.copy(alpha = 0.13f), 8.6f * u, Offset(c.x, c.y + 0.6f * u), style = Stroke(0.8f * u))
         val k = size.minDimension / 32.dp.toPx()
-        scale(k, c) { drawText(o, topLeft = Offset(c.x - o.size.width / 2f, c.y - o.size.height / 2f)) }
+        scale(k, c) { drawText(letra, topLeft = Offset(c.x - letra.size.width / 2f, c.y - letra.size.height / 2f)) }
     }
 }
 

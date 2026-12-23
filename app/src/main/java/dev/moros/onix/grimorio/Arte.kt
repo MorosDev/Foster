@@ -148,7 +148,7 @@ object ColoresGrimorio {
     val superficie5 = Color(0xFF1A0A0C)
 
     // ── Reproductor "Sello" ──
-    /** Lacre: brillo, cuerpo y sombra; [lacreHundido] = lo grabado (la Ó, el aro). */
+    /** Lacre: brillo, cuerpo y sombra; [lacreHundido] = lo grabado (la F, el aro). */
     val lacreClaro = Color(0xFFB3283C)
     val lacre = Color(0xFF8B1A2B)
     val lacreOscuro = Color(0xFF4E0A15)

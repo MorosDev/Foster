@@ -13,7 +13,7 @@ Release en GitHub (el workflow la recorta por el número de versión), así que 
 - **Recuerdos:** en rojo sobre negro, con lo que sonaba hace un año y tus olvidadas.
 - **Números:** un reloj de 24 horas con lo que escuchas en cada una, y tus cuentas del mes.
 - En Navidad, tu aniversario y otras fechas especiales, el fondo sigue siendo la pintura de ese día.
-- Su reproductor no cambió.
+- Su reproductor es el de siempre, pero todos los lacres ya llevan la F de Foster en vez de la Ó de Ónix.
 
 ## 4.32.2 — 23 dic 2026
 - **Foster se traba menos y gasta menos pila mientras suena la música.** Los discos que giran, las barritas de «sonando» y la rayita de avance hacían que toda la app se redibujara sin parar, en cualquier pantalla. Ahora se mueven a un ritmo más tranquilo y se ven igual.
