@@ -176,15 +176,7 @@ class PlaybackService : MediaSessionService() {
     /** Cuándo empiezan y cuándo dejan de cantar, según su letra con tiempos. */
     private suspend fun vozDe(item: MediaItem, duracionMs: Long): PuntosDj.Voz? = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
         val song = item.toSong() ?: return@withContext null
-        val dura = duracionMs.takeIf { it > 0 } ?: song.durationMs.takeIf { it > 0 } ?: runCatching {
-            android.media.MediaMetadataRetriever().run {
-                try {
-                    setDataSource(applicationContext, song.uri)
-                    extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
-                } finally { release() }
-            }
-        }.getOrNull() ?: return@withContext null
-        dev.moros.onix.data.Letras.conTiempos(applicationContext, song.copy(durationMs = dura))?.let { PuntosDj.vozDe(it, dura) }
+        vozDeCancion(applicationContext, song, duracionMs)
     }
 
     private fun atenuacion(db: Float) = if (db < 0) Math.pow(10.0, db / 20.0).toFloat() else 1f

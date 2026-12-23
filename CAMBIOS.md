@@ -3,6 +3,10 @@
 Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>` se publica sola como descripción de su
 Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
 
+## 4.27.0 — 23 dic 2026
+- **Foster empieza a conocer tus canciones por dentro:** con Automix prendido se va aprendiendo el ritmo, el tono y la
+  energía de lo que oyes. Todavía no se ve: es la base del Modo DJ que viene.
+
 ## 4.26.1 — 23 dic 2026
 - **Arreglado: Foster se cerraba sola con Automix** cuando la canción que sonaba tenía letra con tiempos.
 - Si algo falla al preparar una mezcla, ahora queda un fundido normal y la música sigue.

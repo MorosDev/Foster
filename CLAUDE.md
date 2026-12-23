@@ -51,7 +51,8 @@ workflow la usa como descripción del Release.
   `Automix.mezclar` (arranque y `CorrectorDj`) y `MezcladorDj` (volumen, graves y filtro dentro del audio, con la
   hora que da `SalidaConReloj`). En pantalla: `EscenaCruce` (ui) calcula las portadas, la luz y el brillo
   a partir del plan y de `EstadoAutomix.reloj`. `AnalisisGuardado` evita analizar dos veces la misma canción: subir su
-  `VERSION` al cambiar lo que se mide. Si no hay plan, queda el fundido de `FundidoAutomix`/`MezclaDjAutomix`.
+  `VERSION` al cambiar lo que se mide. De ahí sale la `FichaDj` de cada canción (tempo, tono y fuerza de sus dos orillas),
+  `OrdenDj` acomoda una lista con ellas y `AnalistaDj` las completa mientras el celular carga. Si no hay plan, queda el fundido de `FundidoAutomix`/`MezclaDjAutomix`.
 - `grimorio/` y `aniversario/`: secciones con estilo propio.
 - `ui/`: `OnixApp` (raíz: estado global, navegación, diálogos) y una pantalla por archivo.
 - Texto siempre con `OnixText`; toques con `clickableSinOnda` / `toqueSinOnda`; hojas con `OnixSheet`.

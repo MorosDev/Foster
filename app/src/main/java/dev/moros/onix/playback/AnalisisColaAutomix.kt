@@ -65,16 +65,22 @@ internal object AnalisisColaAutomix {
     private const val YA_OIDA = "Ya la había analizado\n"
 
     @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
-    suspend fun medirFinal(context: Context, uri: Uri, duracionMs: Long, ampliar: Boolean, armonia: Boolean, vozMs: Long? = null): FinalAutomix {
-        val clave = AnalisisGuardado.clave(true, uri.toString(), duracionMs, armonia, vozMs)
-        if (ampliar) AnalisisGuardado.final(context, clave)?.let { return it.copy(lectura = YA_OIDA + it.lectura.orEmpty()) }
-        val r = leerFinal(context, uri, duracionMs, ampliar, armonia, vozMs)
-        if (ampliar && r.fallo == null && r.energia != null) AnalisisGuardado.guardar(context, clave, AnalisisGuardado.escribir(r))
+    suspend fun medirFinal(context: Context, uri: Uri, duracionMs: Long, ampliar: Boolean, armonia: Boolean, vozMs: Long? = null, fondo: Boolean = false): FinalAutomix {
+        val clave = AnalisisGuardado.clave(true, uri.toString(), armonia, vozMs)
+        if (ampliar) AnalisisGuardado.final(context, clave, duracionMs)?.let {
+            if (armonia) FichasDj.anotar(context, uri.toString(), sale = it.comoLado(duracionMs))
+            return it.copy(lectura = YA_OIDA + it.lectura.orEmpty())
+        }
+        val r = leerFinal(context, uri, duracionMs, ampliar, armonia, vozMs, fondo)
+        if (ampliar && r.fallo == null && r.energia != null) {
+            AnalisisGuardado.guardar(context, clave, AnalisisGuardado.escribir(r, duracionMs))
+            if (armonia) FichasDj.anotar(context, uri.toString(), sale = r.comoLado(duracionMs))
+        }
         return r
     }
 
     @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
-    private suspend fun leerFinal(context: Context, uri: Uri, duracionMs: Long, ampliar: Boolean, armonia: Boolean, vozMs: Long?): FinalAutomix {
+    private suspend fun leerFinal(context: Context, uri: Uri, duracionMs: Long, ampliar: Boolean, armonia: Boolean, vozMs: Long?, fondo: Boolean): FinalAutomix {
         val ventana = if (ampliar) PuntosDj.VENTANA_FINAL_MS else FINAL_MS
         // Si la letra dice hasta cuándo cantan, eso manda, y basta con leer alrededor: es la mitad del trabajo.
         val punto = vozMs?.takeIf { ampliar }?.coerceIn(duracionMs - PuntosDj.corteFinal(duracionMs), duracionMs)
@@ -86,7 +92,7 @@ internal object AnalisisColaAutomix {
         val pulso = DetectorPulsoAutomix((duracionMs - FINAL_MS).coerceAtLeast(0L), duracionMs)
         val muestra = Muestra(desdeMs * 1_000L, hastaMs * 1_000L, pulso, EnergiaAutomix(desdeMs, hastaMs), silencioFinal = silencio,
             apoyo = if (ampliar) DetectorPulsoAutomix(desdeMs, hastaMs) else null,
-            tonal = if (armonia) DetectorTonalAutomix(desdeMs, hastaMs) else null)
+            tonal = if (armonia) DetectorTonalAutomix(desdeMs, hastaMs) else null, fondo = fondo)
         val fallo = if (uri.scheme != dev.moros.onix.data.Remotas.ESQUEMA) {
             decodificar(context, uri, muestra, hastaUs)
         } else try {
@@ -132,22 +138,28 @@ internal object AnalisisColaAutomix {
 
     /** null indica que aún se está preparando el audio de YouTube. */
     @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
-    suspend fun medirInicio(context: Context, uri: Uri, ampliar: Boolean, armonia: Boolean, vozMs: Long? = null): InicioAutomix? {
-        val clave = AnalisisGuardado.clave(false, uri.toString(), 0L, armonia, vozMs)
-        if (ampliar) AnalisisGuardado.inicio(context, clave)?.let { return it.copy(lectura = YA_OIDA + it.lectura.orEmpty()) }
-        val r = leerInicio(context, uri, ampliar, armonia, vozMs)
+    suspend fun medirInicio(context: Context, uri: Uri, ampliar: Boolean, armonia: Boolean, vozMs: Long? = null, fondo: Boolean = false): InicioAutomix? {
+        val clave = AnalisisGuardado.clave(false, uri.toString(), armonia, vozMs)
+        if (ampliar) AnalisisGuardado.inicio(context, clave)?.let {
+            if (armonia) FichasDj.anotar(context, uri.toString(), entra = it.comoLado())
+            return it.copy(lectura = YA_OIDA + it.lectura.orEmpty())
+        }
+        val r = leerInicio(context, uri, ampliar, armonia, vozMs, fondo)
         // A medio bajar solo se oyó un pedazo: sirve para esta vez, pero no para siempre.
-        if (ampliar && r != null && r.fallo == null && r.energia != null && r.completo) AnalisisGuardado.guardar(context, clave, AnalisisGuardado.escribir(r))
+        if (ampliar && r != null && r.fallo == null && r.energia != null && r.completo) {
+            AnalisisGuardado.guardar(context, clave, AnalisisGuardado.escribir(r))
+            if (armonia) FichasDj.anotar(context, uri.toString(), entra = r.comoLado())
+        }
         return r
     }
 
     @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
-    private suspend fun leerInicio(context: Context, uri: Uri, ampliar: Boolean, armonia: Boolean, vozMs: Long?): InicioAutomix? {
-        if (uri.scheme != dev.moros.onix.data.Remotas.ESQUEMA) return analizarInicio(context, uri, null, ampliar, armonia, vozMs)
+    private suspend fun leerInicio(context: Context, uri: Uri, ampliar: Boolean, armonia: Boolean, vozMs: Long?, fondo: Boolean): InicioAutomix? {
+        if (uri.scheme != dev.moros.onix.data.Remotas.ESQUEMA) return analizarInicio(context, uri, null, ampliar, armonia, vozMs, fondo)
         return try {
             val fuente = Fuentes.cacheParaAutomix(context, uri, completo = false) ?: return null
             fuente.use {
-                val resultado = analizarInicio(context, uri, it, ampliar, armonia, vozMs)
+                val resultado = analizarInicio(context, uri, it, ampliar, armonia, vozMs, fondo)
                 resultado.copy(lectura = "Internet · caché · " + resultado.lectura.orEmpty())
             }
         } catch (e: CancellationException) {
@@ -158,7 +170,7 @@ internal object AnalisisColaAutomix {
     }
 
     private suspend fun analizarInicio(
-        context: Context, uri: Uri, fuente: MediaDataSource?, ampliar: Boolean, armonia: Boolean, vozMs: Long?,
+        context: Context, uri: Uri, fuente: MediaDataSource?, ampliar: Boolean, armonia: Boolean, vozMs: Long?, fondo: Boolean,
     ): InicioAutomix {
         val ventanaPulso = if (fuente == null) INICIO_LOCAL_MS else INICIO_CACHE_MS
         // De internet se lee lo que ya esté guardado; con 10 s basta para seguir.
@@ -168,7 +180,7 @@ internal object AnalisisColaAutomix {
         val silencio = DetectorInicioSilencioso()
         val muestra = Muestra(0L, ventana * 1_000L, pulso, EnergiaAutomix(0, ventana), silencioInicial = silencio,
             apoyo = if (ampliar) DetectorPulsoAutomix(0, ventana) else null,
-            tonal = if (armonia) DetectorTonalAutomix(0, ventana) else null)
+            tonal = if (armonia) DetectorTonalAutomix(0, ventana) else null, fondo = fondo)
         val fallo = decodificar(context, uri, muestra, hastaUs = ventana * 1_000L, fuente = fuente)
         if (fuente != null && fallo == null && muestra.cobertura.leidosUs < 9_500_000L) {
             return InicioAutomix(0L, null, "Inicio incompleto en caché", lectura = muestra.resumen)
@@ -201,6 +213,8 @@ internal object AnalisisColaAutomix {
         val silencioInicial: DetectorInicioSilencioso? = null,
         val tonal: DetectorTonalAutomix? = null,
         val apoyo: DetectorPulsoAutomix? = null,
+        /** Nadie lo está esperando: que ceda el paso a todo lo demás y se tome su tiempo. */
+        val fondo: Boolean = false,
     ) {
         val cobertura = CoberturaPcm(desdeUs, hastaUs)
         var resumen: String? = null
@@ -216,7 +230,7 @@ internal object AnalisisColaAutomix {
         val extractor = MediaExtractor()
         var decoder: MediaCodec? = null
         val inicioMs = SystemClock.elapsedRealtime()
-        val vence = inicioMs + if (muestra.hastaUs - muestra.desdeUs > 32_000_000L) 40_000L else if (muestra.hastaUs - muestra.desdeUs > 24_000_000L) 12_000L else PLAZO_MS
+        val vence = inicioMs + if (muestra.fondo) 150_000L else if (muestra.hastaUs - muestra.desdeUs > 32_000_000L) 40_000L else if (muestra.hastaUs - muestra.desdeUs > 24_000_000L) 12_000L else PLAZO_MS
         var inicioCodecMs: Long? = null
         var inicioPcmMs: Long? = null
         var etapa = "abrir el archivo"
@@ -247,7 +261,7 @@ internal object AnalisisColaAutomix {
             val hilo = android.os.Process.myTid()
             val antes = runCatching { android.os.Process.getThreadPriority(hilo) }.getOrDefault(0)
             try {
-                runCatching { android.os.Process.setThreadPriority(PRIORIDAD) }
+                runCatching { android.os.Process.setThreadPriority(if (muestra.fondo) android.os.Process.THREAD_PRIORITY_BACKGROUND else PRIORIDAD) }
                 leerMuestra(extractor, codec, muestra, hastaUs, vence, ajustePtsUs)
             } finally {
                 runCatching { android.os.Process.setThreadPriority(hilo, antes) }

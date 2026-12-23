@@ -16,10 +16,11 @@ class AnalisisGuardadoTest {
 
     @Test fun loGuardadoDaLaMismaMezcla() {
         val r = FinalAutomix(198_000, ritmo, energia = energia, lectura = "Voz al final · 1 2 3", tono = TonalidadAutomix(3, true), rejilla = rejilla, puntoMs = 175_000)
-        val b = AnalisisGuardado.escribir(r)
+        val b = AnalisisGuardado.escribir(r, 200_000)
         assertTrue("${b.size}", b.size < 8_000)
-        val l = AnalisisGuardado.leerFinal(b)!!
+        val l = AnalisisGuardado.leerFinal(b, 200_026)!!
         assertEquals(r.finAudibleMs, l.finAudibleMs)
+        assertNull(AnalisisGuardado.leerFinal(b, 203_000))
         assertEquals(r.puntoMs, l.puntoMs)
         assertEquals(r.tono, l.tono)
         assertEquals(r.ritmo, l.ritmo)
@@ -53,7 +54,7 @@ class AnalisisGuardadoTest {
     }
 
     @Test fun laLetraCambiaLaClave() {
-        fun k(final: Boolean, voz: Long?) = AnalisisGuardado.clave(final, "onixyt://abc", 200_000, true, voz)
+        fun k(final: Boolean, voz: Long?) = AnalisisGuardado.clave(final, "onixyt://abc", true, voz)
         assertNotEquals(k(true, null), k(true, 170_000))
         assertNotEquals(k(true, null), k(false, null))
         assertEquals(k(true, 5), k(true, 5))

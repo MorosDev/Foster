@@ -15,19 +15,19 @@ import java.io.File
  */
 internal object AnalisisGuardado {
     /** Subirla cuando cambie lo que se mide o cómo. */
-    private const val VERSION = 1
-    private const val MAXIMO = 400
+    private const val VERSION = 2
+    private const val MAXIMO = 1_000
 
     private fun carpeta(c: Context) = File(c.filesDir, "automix")
 
     /** Todo lo que cambia el resultado va en la clave. */
-    fun clave(final: Boolean, uri: String, duracionMs: Long, armonia: Boolean, vozMs: Long?) =
-        listOf(if (final) "f" else "i", uri, duracionMs, armonia, vozMs ?: -1).joinToString("|")
+    fun clave(final: Boolean, uri: String, armonia: Boolean, vozMs: Long?) =
+        listOf(if (final) "f" else "i", uri, armonia, vozMs ?: -1).joinToString("|")
 
     private fun archivo(c: Context, clave: String) =
         File(carpeta(c), java.util.UUID.nameUUIDFromBytes(clave.toByteArray()).toString())
 
-    fun final(c: Context, clave: String): FinalAutomix? = leer(c, clave) { leerFinal(it) }
+    fun final(c: Context, clave: String, duracionMs: Long): FinalAutomix? = leer(c, clave) { leerFinal(it, duracionMs) }
     fun inicio(c: Context, clave: String): InicioAutomix? = leer(c, clave) { leerInicio(it) }
 
     private fun <T> leer(c: Context, clave: String, como: (ByteArray) -> T?): T? {
@@ -51,7 +51,8 @@ internal object AnalisisGuardado {
         }
     }
 
-    fun escribir(r: FinalAutomix): ByteArray = bytes {
+    fun escribir(r: FinalAutomix, duracionMs: Long): ByteArray = bytes {
+        writeLong(duracionMs)
         largo(r.finAudibleMs)
         comun(r.ritmo, r.energia, r.lectura, r.tono, r.rejilla, r.puntoMs)
     }
@@ -61,7 +62,9 @@ internal object AnalisisGuardado {
         comun(r.ritmo, r.energia, r.lectura, r.tono, r.rejilla, r.puntoMs)
     }
 
-    internal fun leerFinal(b: ByteArray): FinalAutomix? = abrir(b)?.run {
+    internal fun leerFinal(b: ByteArray, duracionMs: Long): FinalAutomix? = abrir(b)?.run {
+        // Android y el reproductor no siempre dicen lo mismo de un archivo, pero difieren en milésimas. Más que eso, es otro audio.
+        if (kotlin.math.abs(readLong() - duracionMs) > 500) return null
         val fin = largo()
         val x = comun()
         FinalAutomix(fin, x.ritmo, energia = x.energia, lectura = x.lectura, tono = x.tono, rejilla = x.rejilla, puntoMs = x.punto)

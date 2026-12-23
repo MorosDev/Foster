@@ -274,6 +274,8 @@ internal fun textoDiagnostico(context: android.content.Context): String {
         d.bloqueo?.let { append("\nBloqueo: ").append(it) }
         append("\nReserva: ").append(d.reserva)
         if (BuildConfig.LAB) {
+            dev.moros.onix.playback.FichasDj.iniciar(context)
+            append("\nCanciones que ya conoce para el Modo DJ: ").append(dev.moros.onix.playback.FichasDj.completas)
             append("\nModo ligero: ").append(dev.moros.onix.data.ModoLigero.motivo?.texto ?: "apagado")
             dev.moros.onix.playback.ActividadAudio.actual?.let { append("\nAudio:\n").append(it.texto()) }
             dev.moros.onix.data.Cuadros.texto()?.let { append("\nCuadros trabados:\n").append(it) }
