@@ -47,7 +47,8 @@ workflow la usa como descripción del Release.
 - `playback/`: `PlaybackService` (MediaSessionService), `OnixPlayer` (controlador para la UI), `Continuacion`, `Dj`.
 - Automix: `RejillaAutomix` (tempo, fase y dibujo del compás) y `PuntosDj` (dónde salir y dónde entrar) → `planearDj` (`PlanDj`: qué pase y en qué golpe) →
   `Automix.mezclar` (arranque, volúmenes y `CorrectorDj`) y `MezcladorDj` (graves y filtro dentro del audio, con la
-  hora que da `SalidaConReloj`). Si no hay plan, queda el fundido de `FundidoAutomix`/`MezclaDjAutomix`.
+  hora que da `SalidaConReloj`). En pantalla: `EscenaCruce` (ui) calcula las portadas, la luz y el brillo
+  a partir del plan y de `EstadoAutomix.reloj`. Si no hay plan, queda el fundido de `FundidoAutomix`/`MezclaDjAutomix`.
 - `grimorio/` y `aniversario/`: secciones con estilo propio.
 - `ui/`: `OnixApp` (raíz: estado global, navegación, diálogos) y una pantalla por archivo.
 - Texto siempre con `OnixText`; toques con `clickableSinOnda` / `toqueSinOnda`; hojas con `OnixSheet`.

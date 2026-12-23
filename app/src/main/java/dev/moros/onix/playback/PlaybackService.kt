@@ -342,7 +342,7 @@ class PlaybackService : MediaSessionService() {
 
         session = MediaSession.Builder(this, player)
             .setSessionActivity(abrirApp)
-            .setCallback(Callback({ player }, ::cambiarAutomix) { accion -> botones?.atender(accion) == true })
+            .setCallback(Callback({ player }, ::cambiarAutomix, { automix.entregarSiYaManda() }) { accion -> botones?.atender(accion) == true })
             // Portadas de internet en grande y cuadradas para la notificación y la pantalla de bloqueo.
             .setBitmapLoader(androidx.media3.session.CacheBitmapLoader(CargadorPortadas(this, scope)))
             .build()
@@ -1114,6 +1114,7 @@ class PlaybackService : MediaSessionService() {
     private class Callback(
         private val motor: () -> ExoPlayer,
         private val cambiarAutomix: (Boolean) -> Unit,
+        private val antesDeMover: () -> Unit,
         private val boton: (String) -> Boolean,
     ) : MediaSession.Callback {
         override fun onConnect(
@@ -1130,6 +1131,17 @@ class PlaybackService : MediaSessionService() {
             return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
                 .setAvailableSessionCommands(comandos)
                 .build()
+        }
+
+        override fun onPlayerCommandRequest(session: MediaSession, controller: MediaSession.ControllerInfo, playerCommand: Int): Int {
+            when (playerCommand) {
+                Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM, Player.COMMAND_SEEK_BACK, Player.COMMAND_SEEK_FORWARD,
+                Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM, Player.COMMAND_SEEK_TO_PREVIOUS,
+                Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM, Player.COMMAND_SEEK_TO_MEDIA_ITEM,
+                Player.COMMAND_SEEK_TO_DEFAULT_POSITION, Player.COMMAND_CHANGE_MEDIA_ITEMS,
+                Player.COMMAND_SET_SHUFFLE_MODE, Player.COMMAND_SET_REPEAT_MODE, Player.COMMAND_SET_SPEED_AND_PITCH -> antesDeMover()
+            }
+            return super.onPlayerCommandRequest(session, controller, playerCommand)
         }
 
         override fun onCustomCommand(

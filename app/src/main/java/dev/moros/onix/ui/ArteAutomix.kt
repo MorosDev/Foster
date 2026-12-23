@@ -28,10 +28,10 @@ internal fun vistaCrucePara(song: Song?): VistaCruce? {
 }
 
 @Composable
-internal fun ArteEntranteAutomix(cruce: VistaCruce?, lado: Dp, modifier: Modifier = Modifier.fillMaxSize()) {
+internal fun ArteEntranteAutomix(cruce: VistaCruce?, lado: Dp, modifier: Modifier = Modifier.fillMaxSize(), alfa: () -> Float = { cruce?.mezcla ?: 0f }) {
     if (cruce == null) return
     val arte = rememberArtwork(cruce.uri, lado)
-    val capa = modifier.graphicsLayer { alpha = cruce.mezcla }
+    val capa = modifier.graphicsLayer { alpha = alfa() }
     if (arte != null) {
         Image(arte, null, contentScale = ContentScale.Crop, modifier = capa)
     } else {

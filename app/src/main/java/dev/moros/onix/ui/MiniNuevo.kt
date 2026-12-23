@@ -58,6 +58,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import dev.moros.onix.data.Song
 import dev.moros.onix.data.rememberArtwork
 import dev.moros.onix.playback.Dj
@@ -147,16 +148,20 @@ internal fun BarritasSonando(sonando: Boolean, modifier: Modifier = Modifier, al
 
 /** El avance de la canción (0..1). Solo esto lee la posición, así no se redibuja todo el mini cada medio segundo. */
 @Composable
-private fun progresoAnimado(durationMs: Long): () -> Float {
+private fun progresoAnimado(durationMs: Long, momento: MomentoCruce? = null): () -> Float {
     val posicion by dev.moros.onix.playback.LocalPosicion.current.collectAsState()
     val objetivo = if (durationMs > 0) (posicion.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
     val p = animateFloatAsState(objetivo, tween(500, easing = LinearEasing), label = "progresoMini")
-    return { p.value }
+    return {
+        val k = momento?.takeIf { it.cruce.duracionMs > 0 }?.relevoBarra ?: 0f
+        if (k <= 0f || momento == null) p.value
+        else p.value + ((momento.posicionNueva / momento.cruce.duracionMs).toFloat().coerceIn(0f, 1f) - p.value) * k
+    }
 }
 
 /** Portada cuadrada (radio 8) con las barritas abajo mientras suena; al cambiar de canción entra deslizándose. */
 @Composable
-private fun PortadaMini(song: Song, sonando: Boolean, lado: Dp, radio: Dp) {
+private fun PortadaMini(song: Song, sonando: Boolean, lado: Dp, radio: Dp, momento: MomentoCruce? = null) {
     val cruce = vistaCrucePara(song)
     val art = rememberArtwork(song.uri, 120.dp)
     val entrada = remember { Animatable(1f) }
@@ -165,10 +170,35 @@ private fun PortadaMini(song: Song, sonando: Boolean, lado: Dp, radio: Dp) {
         entrada.animateTo(1f, tween(450, easing = androidx.compose.animation.core.FastOutSlowInEasing))
     }
     val forma = RoundedCornerShape(radio)
+    val carrusel = !cruceQuieto
+    // Las dos encimadas mientras se mezclan: la nueva se asoma por detrás y en el golpe pasa enfrente.
+    Box(Modifier.size(lado)) {
+    if (momento != null) {
+        Box(
+            Modifier.fillMaxSize().zIndex(if (momento.cambiada || !carrusel) 2f else 0f).graphicsLayer {
+                val x = momento.escena(carrusel, chica = true).entra
+                translationX = x.x * size.width
+                scaleX = x.escala; scaleY = x.escala
+                alpha = x.alfa
+            }.clip(forma).background(Color(0xFF2A262E)),
+            contentAlignment = Alignment.BottomCenter,
+        ) {
+            ArteEntranteAutomix(momento.cruce, 120.dp, alfa = { 1f })
+            PieDeBarritas(sonando, lado)
+        }
+    }
     Box(
         Modifier
             .size(lado)
+            .zIndex(1f)
             .graphicsLayer {
+                val x = momento?.escena(carrusel, chica = true)?.sale
+                if (x != null) {
+                    translationX = x.x * size.width
+                    scaleX = x.escala; scaleY = x.escala
+                    alpha = x.alfa
+                    return@graphicsLayer
+                }
                 val fase = if (cruce != null) 1f else entrada.value
                 alpha = fase
                 translationX = (1f - fase) * 16.dp.toPx()
@@ -184,11 +214,17 @@ private fun PortadaMini(song: Song, sonando: Boolean, lado: Dp, radio: Dp) {
         } else {
             OnixText(dev.moros.onix.data.inicial(song.title), size = Onix.current.text(16), color = REPRODUCTOR.tenue, modifier = Modifier.align(Alignment.Center))
         }
-        ArteEntranteAutomix(cruce, 120.dp)
-        // Sombra abajo para que las barritas se vean en cualquier portada.
-        Box(Modifier.fillMaxWidth().height(lado / 2).background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xAA000000)))))
-        BarritasSonando(sonando, Modifier.padding(bottom = 6.dp))
+        if (momento == null) ArteEntranteAutomix(cruce?.takeIf { it.plan == null || it.mezcla == 1f }, 120.dp)
+        PieDeBarritas(sonando, lado)
     }
+    }
+}
+
+/** Sombra abajo para que las barritas se vean en cualquier portada. */
+@Composable
+private fun androidx.compose.foundation.layout.BoxScope.PieDeBarritas(sonando: Boolean, lado: Dp) {
+    Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(lado / 2).background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xAA000000)))))
+    BarritasSonando(sonando, Modifier.align(Alignment.BottomCenter).padding(bottom = 6.dp))
 }
 
 /** Play/pausa blanco sin círculo (como el reproductor grande). */
@@ -233,7 +269,10 @@ internal fun MiniBarraOnix(
     val forma = RoundedCornerShape(entre(16f, 28f).dp)
     val anchoCapsula = with(androidx.compose.ui.platform.LocalDensity.current) { MedidasMini.capsulaAncho.roundToPx() }
     val sonando = state.isPlaying || state.reintentoPendiente
-    val progreso = progresoAnimado(state.durationMs)
+    val momento = rememberMomentoCruce(song)
+    val progreso = progresoAnimado(state.durationMs, momento)
+    val nueva = momento?.takeIf { it.cambiada && it.cruce.saliente == state.mediaId }?.cruce
+    val porEntrar = momento?.takeIf { it.avisa && !it.cambiada }?.cruce?.titulo?.takeIf { it.isNotBlank() }
     // Rolo (el DJ) hablando: su cuadro en vez de la portada, "Rolo / está hablando" y la raya se llena con lo que dice.
     val hablaRolo = Dj.habla?.takeIf { Dj.suena(state.mediaId) }
     var ultimaRolo by remember { androidx.compose.runtime.mutableStateOf(hablaRolo) }
@@ -263,7 +302,7 @@ internal fun MiniBarraOnix(
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Box(Modifier.graphicsLayer { alpha = 1f - kRolo }) {
-                        PortadaMini(song, sonando, lado = entre(48f, 40f).dp, radio = entre(8f, 20f).dp)
+                        PortadaMini(song, sonando, lado = entre(48f, 40f).dp, radio = entre(8f, 20f).dp, momento = momento)
                     }
                     if (kRolo > 0.01f) {
                         CuadroRolo(
@@ -275,10 +314,10 @@ internal fun MiniBarraOnix(
                 Spacer(Modifier.width(entre(12f, 8f).dp))
                 Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                     Column(Modifier.fillMaxWidth().graphicsLayer { alpha = 1f - kRolo }) {
-                        OnixText(song.title, size = o.text(14), color = e.tinta, weight = FontWeight.Bold, align = TextAlign.Start, numerosFijos = false, modifier = Modifier.fillMaxWidth())
+                        OnixText(nueva?.titulo ?: song.title, size = o.text(14), color = e.tinta, weight = FontWeight.Bold, align = TextAlign.Start, numerosFijos = false, modifier = Modifier.fillMaxWidth())
                         if (song.artist.isNotBlank() && k < 0.6f) {
                             OnixText(
-                                song.artist, size = o.text(12), color = e.tenue, align = TextAlign.Start,
+                                nueva?.artista ?: porEntrar?.let { "Mezclando con $it" } ?: song.artist, size = o.text(12), color = e.tenue, align = TextAlign.Start,
                                 modifier = Modifier.fillMaxWidth().graphicsLayer { alpha = (1f - k * 2f).coerceIn(0f, 1f) },
                             )
                         }

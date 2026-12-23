@@ -2114,6 +2114,8 @@ fun OnixApp(
                     player.ponerVideo(if (ver) clip else null)
                 },
                 vistaVideo = { m -> VistaVideo(player, m) },
+                esFavorita = ::esFavoritaDe,
+                onAlternarFavorita = ::alternarFavoritaDe,
             ) }
         }
 

@@ -395,7 +395,7 @@ class OnixPlayer(private val context: Context) {
 
     fun seekTo(fraction: Float) {
         val c = controller ?: return
-        val d = c.duration
+        val d = EstadoAutomix.enLaNueva(c.currentMediaItem?.mediaId)?.second ?: c.duration
         if (d > 0) c.seekTo((d * fraction).toLong())
         refresh()
     }
@@ -486,8 +486,9 @@ class OnixPlayer(private val context: Context) {
     /** Adelanta (o atrasa, si es negativo) unos milisegundos dentro de la canción. */
     fun saltar(ms: Long) {
         val c = controller ?: return
-        val dur = c.duration.takeIf { it > 0 } ?: return
-        c.seekTo((c.currentPosition + ms).coerceIn(0L, dur - 500L))
+        val nueva = EstadoAutomix.enLaNueva(c.currentMediaItem?.mediaId)
+        val dur = (nueva?.second ?: c.duration).takeIf { it > 0 } ?: return
+        c.seekTo(((nueva?.first ?: c.currentPosition) + ms).coerceIn(0L, dur - 500L))
         _posicion.value = c.currentPosition
     }
 

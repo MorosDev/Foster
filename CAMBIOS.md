@@ -3,6 +3,14 @@
 Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>` se publica sola como descripción de su
 Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
 
+## 4.25.0 — 23 dic 2026
+- **Ahora se ve cuando Automix mezcla.** La portada nueva se asoma, crece conforme se oye más y en el golpe toma el
+  centro. Su color va ganando la pantalla y un brillo suave cruza las portadas. Con ritmos distintos se funden despacio.
+- Debajo del título dice con qué canción se está mezclando. La mini barra también lo muestra.
+- En Ajustes → Reproducción, con Automix, eliges «Luz y brillo» o «Solo brillo».
+- Después del golpe, el título, el corazón y la barra de tiempo ya son de la canción nueva. Si ahí adelantas o saltas,
+  se aplica a la que ves y no a la que se está yendo.
+
 ## 4.24.0 — 23 dic 2026
 - **Automix escoge mejor dónde mezclar.** Ya no espera a que la canción se quede en puro ritmo: sale cuando termina la
   última parte cantada y la siguiente entra poco antes de que empiece la suya, para que su voz llegue en el golpe.

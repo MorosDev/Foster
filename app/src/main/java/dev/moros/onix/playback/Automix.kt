@@ -19,12 +19,35 @@ import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
 internal data class VistaCruce(val saliente: String, val entrante: String, val uri: Uri,
-    val titulo: String, val artista: String, val mezcla: Float = 0f)
+    val titulo: String, val artista: String, val mezcla: Float = 0f,
+    /** Con plan, la pantalla se guía por [EstadoAutomix.reloj] y [mezcla] solo dice si ya terminó. */
+    val plan: PlanDj? = null, val duracionMs: Long = 0L)
+
+/** Dónde iba la que sale en un instante del reloj del celular. */
+internal data class RelojCruce(val posicionMs: Long = 0L, val marcaMs: Long = 0L, val sonando: Boolean = false) {
+    fun ahora(relojMs: Long): Double = posicionMs + if (sonando) (relojMs - marcaMs).coerceIn(0L, 1_000L).toDouble() else 0.0
+}
 
 internal object EstadoAutomix {
     private val _vista = MutableStateFlow<VistaCruce?>(null)
     val vista = _vista.asStateFlow()
     fun mostrar(vista: VistaCruce?) { _vista.value = vista }
+
+    /** Se actualiza muchas veces por segundo: no es un flujo para no redibujar la app cada vez. */
+    @Volatile
+    var reloj = RelojCruce()
+
+    /**
+     * Después del golpe la pantalla ya es de la nueva, aunque la que sale todavía se oiga: aquí está por dónde va y
+     * cuánto dura, para que adelantar o mover la barra se calcule sobre ella. null = todavía manda la que sale.
+     */
+    fun enLaNueva(saliente: String?): Pair<Long, Long>? {
+        val v = _vista.value ?: return null
+        val p = v.plan ?: return null
+        val ms = reloj.ahora(android.os.SystemClock.elapsedRealtime())
+        if (v.saliente != saliente || v.duracionMs <= 0 || ms < p.cambioMs) return null
+        return (p.posicionB + ((ms - p.inicioMs) * p.velocidadB).toLong()) to v.duracionMs
+    }
 
     val historial = HistorialAutomix()
     private val _activo = MutableStateFlow(false)
@@ -445,7 +468,7 @@ internal class Automix(
         val entrante = c.entrante ?: return
         registrar(c, resultado, posicion)
         cruce = null
-        val finalVisual = c.visual.copy(mezcla = 1f)
+        val finalVisual = (EstadoAutomix.vista.value?.takeIf { it.entrante == c.visual.entrante } ?: c.visual).copy(mezcla = 1f)
         EstadoAutomix.mostrar(finalVisual)
         entregar(c.saliente, entrante, escuchado)
         scope.launch {
@@ -540,10 +563,28 @@ internal class Automix(
         val (sale, entra) = p.volumenes(posicion)
         aplicarVolumen(player, sale)
         aplicarVolumen(entrante, entra)
-        // La portada cambia con el golpe, que es cuando se siente que ya es la otra.
-        val x = ((posicion - p.cambioMs) / (4 * p.periodoMs) + 0.5).coerceIn(0.0, 1.0)
-        EstadoAutomix.mostrar(c.visual.copy(mezcla = (x * x * (3 - 2 * x)).toFloat()))
+        EstadoAutomix.reloj = RelojCruce(posicion, android.os.SystemClock.elapsedRealtime(), player.isPlaying)
+        if (EstadoAutomix.vista.value?.plan !== p) {
+            EstadoAutomix.mostrar(c.visual.copy(plan = p, duracionMs = entrante.duration.coerceAtLeast(0L)))
+        }
         return true
+    }
+
+    /**
+     * Después del golpe ya ves la nueva. Si ahí adelantas, saltas o mueves la cola, es sobre ella: se entrega de una vez
+     * para que la orden no le llegue a la que se está yendo.
+     */
+    fun entregarSiYaManda() {
+        val c = cruce ?: return
+        val p = c.plan ?: return
+        val entrante = c.entrante ?: return
+        val posicion = c.saliente.currentPosition
+        if (c.inicio == null || posicion < p.cambioMs || entrante.playbackState != Player.STATE_READY) return
+        seguirGuion(c.saliente, null)
+        seguirGuion(entrante, null)
+        aplicarVolumen(entrante, 1f)
+        terminar(c, "${p.pase.nombre} · entregada antes por ti", posicion, entrante.currentPosition - p.posicionB)
+        regresarTempo(entrante)
     }
 
     /** Ya sola, la nueva vuelve poco a poco a su velocidad. */
@@ -586,6 +627,9 @@ internal class Automix(
     fun sincronizarPausa() {
         val c = cruce ?: return
         val entrante = c.entrante ?: return
+        if (c.inicio != null && c.plan != null) {
+            EstadoAutomix.reloj = RelojCruce(c.saliente.currentPosition, android.os.SystemClock.elapsedRealtime(), c.saliente.isPlaying)
+        }
         if (c.inicio != null && entrante.playWhenReady != c.saliente.isPlaying) {
             // Una pausa rompe la correspondencia entre reloj de pared y posición musical.
             if (!c.saliente.isPlaying) {

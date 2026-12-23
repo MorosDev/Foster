@@ -4,6 +4,9 @@ import android.content.Context
 import android.graphics.Bitmap
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.ui.zIndex
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.AnimatedVisibility
@@ -284,6 +287,9 @@ fun ReproductorOnix(
     onAvisoGuia: () -> Unit = {},
     onAvisoCerrar: () -> Unit = {},
     onAvisoReintentar: (() -> Unit)? = null,
+    /** El corazón de la que está entrando en una mezcla: después del golpe es el que se ve. */
+    esFavorita: (dev.moros.onix.data.Song) -> Boolean = { false },
+    onAlternarFavorita: (dev.moros.onix.data.Song) -> Unit = {},
 ) = ConEstiloDeReproductor { ConTonoDeLaPortada(state.song, desfaseLetra(state, enVideo)) {
     MedirCuadros("Reproductor")
     val e = REPRODUCTOR
@@ -296,6 +302,7 @@ fun ReproductorOnix(
         HerramientasReproductor.cargar(context)
         LetraReproductor.cargar(context)
         VistaSalida.cargar(context)
+        VistaMezcla.cargar(context)
     }
     var cabeSalida by remember { mutableStateOf(true) }
     var mostrarSalida by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
@@ -458,7 +465,7 @@ fun ReproductorOnix(
                     onCaja = { cajaLetra.value = it },
                     ocultarCaja = { amplia > 1.01f },
                     aviso = aviso, avisoCorto = avisoCorto, onAvisoGuia = onAvisoGuia, onAvisoCerrar = onAvisoCerrar,
-                    onAvisoReintentar = onAvisoReintentar,
+                    onAvisoReintentar = onAvisoReintentar, esFavorita = esFavorita, onAlternarFavorita = onAlternarFavorita,
                 )
             }
         }
@@ -612,6 +619,7 @@ private fun ConTonoDeLaPortada(song: dev.moros.onix.data.Song?, desfase: Long, c
     androidx.compose.runtime.CompositionLocalProvider(
         LocalTonoRepro provides dev.moros.onix.theme.TonoReproductor(pildora, borde, cola),
         LocalDesfaseLetra provides desfase,
+        LocalMomentoCruce provides rememberMomentoCruce(song),
         content = content,
     )
 }
@@ -752,6 +760,8 @@ private fun Contenido(
     onAvisoGuia: () -> Unit = {},
     onAvisoCerrar: () -> Unit = {},
     onAvisoReintentar: (() -> Unit)? = null,
+    esFavorita: (dev.moros.onix.data.Song) -> Boolean,
+    onAlternarFavorita: (dev.moros.onix.data.Song) -> Unit,
 ) = ConLetraElegida(reproductor = true) {
     // La cola y los bloques de Rolo conservan la tipografía del tema.
     val e = REPRODUCTOR
@@ -820,7 +830,7 @@ private fun Contenido(
                                     onTocar = { onLyrics(!showLyrics) },
                                     onJalar = onJalarPortada, onSoltar = onSoltarPortada, desde = desdeDisposicion,
                                 )
-                                if (!enVivo && videoclip != null) {
+                                if (!enVivo && videoclip != null && LocalMomentoCruce.current == null) {
                                     PildoraVerVideo(
                                         enVideo = enVideo,
                                         clave = song?.id,
@@ -895,7 +905,7 @@ private fun Contenido(
                 .graphicsLayer { alpha = (1f - a * 2.4f).coerceIn(0f, 1f) }
                 .onSizeChanged { if (a == 0f) tituloAlto = with(densidad) { it.height.toDp() } },
         ) {
-            TituloYCorazon(state, liked, actions, remota, descargada, avanceDescarga, onDescargar, onDetenerDescarga, onArtista, enVivo, avisoCorto, onMenuCancion)
+            TituloYCorazon(state, liked, actions, remota, descargada, avanceDescarga, onDescargar, onDetenerDescarga, onArtista, enVivo, avisoCorto, onMenuCancion, esFavorita, onAlternarFavorita)
         }
         // Abajo: píldoras que se deslizan de lado, de orilla a orilla.
         Box(Modifier.fillMaxWidth().height(huecoPildoras * (1f - ap)), contentAlignment = Alignment.BottomStart) {
@@ -962,6 +972,9 @@ private fun Cabeza(sonandoDesde: String?, onClose: () -> Unit, onOpenMenu: () ->
     }
 }
 
+/** Lo que dice debajo de la portada. [mezclando] toma el lugar del artista mientras entra la otra. */
+private data class TextosRepro(val titulo: String, val artista: String, val mezclando: String?, val esLaActual: Boolean)
+
 @Composable
 private fun TituloYCorazon(
     state: PlayerState,
@@ -976,11 +989,18 @@ private fun TituloYCorazon(
     enVivo: Boolean,
     avisoCorto: String? = null,
     onMenuCancion: (() -> Unit)? = null,
+    esFavorita: (dev.moros.onix.data.Song) -> Boolean = { false },
+    onAlternarFavorita: (dev.moros.onix.data.Song) -> Unit = {},
 ) {
     val e = REPRODUCTOR
     val o = Onix.current
     val song = state.song
-    val entrante = vistaCrucePara(song)?.takeIf { it.mezcla >= 0.5f && it.saliente == state.mediaId }
+    val momento = LocalMomentoCruce.current
+    val vista = vistaCrucePara(song)?.takeIf { it.saliente == state.mediaId }
+    val entrante = if (momento != null) vista?.takeIf { momento.cambiada } else vista?.takeIf { it.mezcla >= 0.5f }
+    val porEntrar = momento?.cruce?.titulo?.takeIf { it.isNotBlank() && vista != null && momento.avisa && !momento.cambiada }
+    // La que sigue en la cola es la misma que está entrando: con ella su corazón ya funciona desde el golpe.
+    val nueva = state.upNext.firstOrNull()?.song?.takeIf { entrante != null && dev.moros.onix.data.Remotas.mediaIdDe(it) == entrante.entrante }
     val textoArtista = when {
         entrante != null -> entrante.artista
         song == null -> "Elige una canción en tu biblioteca"
@@ -1000,29 +1020,54 @@ private fun TituloYCorazon(
         Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = e.margen.dp, end = (e.margen - 4).dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.weight(1f)) {
-            val tocarTitulo = onMenuCancion?.takeIf { entrante == null && song != null && !enVivo }
-            OnixText(
-                entrante?.titulo ?: song?.title ?: "Nada sonando", size = o.text(e.titulo), color = e.tinta, weight = FontWeight.Bold,
-                letterSpacing = (-0.5).sp, maxLines = 2,
-                align = TextAlign.Start, numerosFijos = false,
-                modifier = Modifier.fillMaxWidth().then(
-                    if (tocarTitulo != null) {
-                        // El toque abre la hoja; al mantenerlo el dedo sigue abajo y sale la rueda (ver MenuCancion.kt).
-                        Modifier.pointerInput(tocarTitulo) { detectTapGestures(onTap = { tocarTitulo() }, onLongPress = { tocarTitulo() }) }
-                    } else Modifier,
-                ),
-            )
-            Spacer(Modifier.height(2.dp))
-            OnixText(
-                textoArtista, size = o.text(e.artista), color = e.tinta.copy(alpha = 0.74f), weight = FontWeight.Medium, align = TextAlign.Start, numerosFijos = false,
-                modifier = Modifier.fillMaxWidth().then(
-                    if (entrante == null && song != null && song.artist.isNotBlank() && onArtista != null) Modifier.clickableSinOnda(onArtista) else Modifier,
-                ),
-            )
+        val textos = TextosRepro(
+            entrante?.titulo ?: song?.title ?: "Nada sonando", textoArtista, porEntrar?.let { "Mezclando con $it" }, entrante == null,
+        )
+        // Solo en una mezcla sube el nuevo título; al cambiar tú de canción, cambia al instante como siempre.
+        val animar = momento != null && !cruceQuieto
+        AnimatedContent(
+            targetState = textos,
+            contentKey = { it.titulo },
+            transitionSpec = {
+                (if (animar) (fadeIn(tween(200, delayMillis = 120)) + slideInVertically(tween(280, delayMillis = 120, easing = ASENTAR)) { it / 5 }) togetherWith
+                    (fadeOut(tween(140)) + slideOutVertically(tween(180)) { -it / 6 })
+                else EnterTransition.None togetherWith ExitTransition.None) using
+                    androidx.compose.animation.SizeTransform(clip = false) { _, _ -> androidx.compose.animation.core.snap() }
+            },
+            label = "titulo",
+            modifier = Modifier.weight(1f),
+        ) { t ->
+            Column(Modifier.fillMaxWidth()) {
+                val tocarTitulo = onMenuCancion?.takeIf { t.esLaActual && song != null && !enVivo }
+                OnixText(
+                    t.titulo, size = o.text(e.titulo), color = e.tinta, weight = FontWeight.Bold,
+                    letterSpacing = (-0.5).sp, maxLines = 2,
+                    align = TextAlign.Start, numerosFijos = false,
+                    modifier = Modifier.fillMaxWidth().then(
+                        if (tocarTitulo != null) {
+                            // El toque abre la hoja; al mantenerlo el dedo sigue abajo y sale la rueda (ver MenuCancion.kt).
+                            Modifier.pointerInput(tocarTitulo) { detectTapGestures(onTap = { tocarTitulo() }, onLongPress = { tocarTitulo() }) }
+                        } else Modifier,
+                    ),
+                )
+                Spacer(Modifier.height(2.dp))
+                androidx.compose.animation.Crossfade(t.mezclando, animationSpec = tween(if (animar) 400 else 0), label = "mezclando") { mezclando ->
+                    OnixText(
+                        mezclando ?: t.artista, size = o.text(e.artista), color = e.tinta.copy(alpha = 0.74f), weight = FontWeight.Medium,
+                        align = TextAlign.Start, numerosFijos = false,
+                        modifier = Modifier.fillMaxWidth().then(
+                            if (mezclando == null && t.esLaActual && song != null && song.artist.isNotBlank() && onArtista != null) Modifier.clickableSinOnda(onArtista) else Modifier,
+                        ),
+                    )
+                }
+            }
         }
         Spacer(Modifier.width(8.dp))
-        if (enVivo || entrante != null) Box(Modifier.size(48.dp)) else CorazonRepro(liked, actions.onToggleFavorite)
+        when {
+            nueva != null -> CorazonRepro(esFavorita(nueva)) { onAlternarFavorita(nueva) }
+            enVivo || entrante != null -> Box(Modifier.size(48.dp))
+            else -> CorazonRepro(liked, actions.onToggleFavorite)
+        }
     }
 }
 
@@ -1222,6 +1267,8 @@ internal fun BarraRepro(durationMs: Long, onSeek: (Float) -> Unit, normal: Int =
     val o = Onix.current
     val posicion by dev.moros.onix.playback.LocalPosicion.current.collectAsState()
     var arrastre by remember { mutableStateOf<Float?>(null) }
+    val momento = LocalMomentoCruce.current?.takeIf { it.cruce.duracionMs > 0 }
+    val enLaNueva = momento != null && momento.cambiada && !momento.adelantada
     val progreso = arrastre ?: if (durationMs > 0) (posicion.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
     val grosor by animateFloatAsState(if (arrastre != null) arrastrando.toFloat() else normal.toFloat(), tween(160), label = "grosor")
     val onSeekAhora by rememberUpdatedState(onSeek)
@@ -1250,14 +1297,23 @@ internal fun BarraRepro(durationMs: Long, onSeek: (Float) -> Unit, normal: Int =
         ) {
             Box(
                 Modifier.fillMaxWidth().height(grosor.dp).clip(CircleShape).background(e.tinta.copy(alpha = 0.2f)).drawBehind {
-                    drawRoundRect(e.tinta, size = size.copy(width = size.width * progreso), cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.height / 2))
+                    val redondo = androidx.compose.ui.geometry.CornerRadius(size.height / 2)
+                    val k = if (arrastre != null) 0f else momento?.relevoBarra ?: 0f
+                    if (k < 1f) drawRoundRect(e.tinta.copy(alpha = 1f - k), size = size.copy(width = size.width * progreso), cornerRadius = redondo)
+                    if (momento != null && k > 0f) {
+                        val va = (momento.posicionNueva / momento.cruce.duracionMs).toFloat().coerceIn(0f, 1f)
+                        drawRoundRect(e.tinta.copy(alpha = k), size = size.copy(width = size.width * va), cornerRadius = redondo)
+                    }
                 },
             )
         }
         Row(Modifier.fillMaxWidth().height(16.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            val actualMs = arrastre?.let { (it * durationMs).toLong() } ?: posicion
+            val dura = if (enLaNueva && momento != null) momento.cruce.duracionMs else durationMs
+            // Por segundo entero: el momento cambia en cada cuadro y el texto no.
+            val nuevaMs by remember(momento) { derivedStateOf { ((momento?.posicionNueva ?: 0.0) / 1000).toLong() * 1000 } }
+            val actualMs = arrastre?.let { (it * dura).toLong() } ?: if (enLaNueva) nuevaMs else posicion
             OnixText(tiempo(actualMs), size = o.text(12), color = if (arrastre != null) e.tinta else e.tenue, align = TextAlign.Start)
-            OnixText(tiempo(durationMs), size = o.text(12), color = e.tenue, align = TextAlign.End)
+            OnixText(tiempo(dura), size = o.text(12), color = e.tenue, align = TextAlign.End)
         }
     }
 }
@@ -1320,6 +1376,7 @@ private fun PortadaConGestos(
     val onTocarAhora by rememberUpdatedState(onTocar)
     val onJalarAhora by rememberUpdatedState(onJalar)
     val onSoltarAhora by rememberUpdatedState(onSoltar)
+    val desdeAhora by rememberUpdatedState(desde)
     val vibrar = LocalHapticFeedback.current
     val alcance = rememberCoroutineScope()
 
@@ -1492,6 +1549,9 @@ private fun PortadaConGestos(
     val artSiguiente = rememberArtwork(siguienteCancion?.uri, ladoArte)
     val artAnterior = rememberArtwork(anteriorCancion?.uri, ladoArte)
     val separacion = with(LocalDensity.current) { (lado + 24.dp).toPx() }
+    val momento = LocalMomentoCruce.current
+    // En Lateral, a un lado de la portada están las herramientas: ahí la nueva aparece sobre la otra.
+    val enCarrusel by remember { derivedStateOf { desdeAhora() >= 0.5f && !cruceQuieto } }
     val vacia: @Composable () -> Unit = {
         Box(Modifier.fillMaxSize().background(e.tinta.copy(alpha = 0.06f)), contentAlignment = Alignment.Center) {
             Icon(Icons.Outlined.DarkMode, null, tint = e.tenue, modifier = Modifier.size(32.dp))
@@ -1511,7 +1571,20 @@ private fun PortadaConGestos(
                 if (arte != null) Image(arte, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) else vacia()
             }
         }
-        Box(Modifier.fillMaxSize().graphicsLayer { translationX = desplazamiento() }.clip(forma)) {
+        Box(
+            Modifier.fillMaxSize().zIndex(1f).graphicsLayer {
+                translationX = desplazamiento()
+                if (momento != null) {
+                    val x = momento.escena(enCarrusel)
+                    translationX += x.sale.x * size.width
+                    scaleX = x.sale.escala
+                    scaleY = x.sale.escala
+                    alpha = x.sale.alfa
+                    shadowElevation = 12.dp.toPx() * x.sombra
+                    shape = forma
+                }
+            }.clip(forma).then(if (momento != null) Modifier.brillo { momento.escena(enCarrusel).brilloSale } else Modifier),
+        ) {
             AnimatedContent(
                 targetState = song,
                 contentKey = { it?.id },
@@ -1524,7 +1597,7 @@ private fun PortadaConGestos(
                 val portada = rememberArtwork(s?.uri, ladoArte)
                 if (portada != null) Image(portada, "Portada", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) else vacia()
             }
-            if (!enVideo) ArteEntranteAutomix(vistaCrucePara(song), ladoArte)
+            if (!enVideo && momento == null) ArteEntranteAutomix(vistaCrucePara(song)?.takeIf { it.plan == null || it.mezcla == 1f }, ladoArte)
             AnimatedVisibility(visible = enVideo, enter = fadeIn(tween(260)), exit = fadeOut(tween(200))) {
                 vistaVideo(Modifier.fillMaxSize())
             }
@@ -1537,6 +1610,22 @@ private fun PortadaConGestos(
                 visible = dobleVelocidad != DOBLE_NO,
                 texto = if (dobleVelocidad == DOBLE_FIJO) "2× · toca para quitar" else "2×",
                 modifier = Modifier.align(Alignment.TopCenter).padding(top = 16.dp),
+            )
+        }
+        if (momento != null && !enVideo) {
+            // Hasta el golpe va detrás de la que suena; desde ahí, enfrente.
+            ArteEntranteAutomix(
+                momento.cruce, ladoArte,
+                Modifier.fillMaxSize().zIndex(if (momento.cambiada || !enCarrusel) 2f else 0.5f).graphicsLayer {
+                    val x = momento.escena(enCarrusel)
+                    translationX = desplazamiento() + x.entra.x * size.width
+                    scaleX = x.entra.escala
+                    scaleY = x.entra.escala
+                    alpha = x.entra.alfa
+                    shadowElevation = 12.dp.toPx() * x.sombra
+                    shape = forma
+                }.clip(forma).brillo { momento.escena(enCarrusel).brilloEntra },
+                alfa = { 1f },
             )
         }
     }
@@ -1669,7 +1758,14 @@ private fun FondoDeLaPortada(song: dev.moros.onix.data.Song?) {
     }
     // De 0.35 de claridad para arriba, el velo sube hasta un 30 % más.
     val extra by animateFloatAsState(((claridad - 0.35f) / 0.4f).coerceIn(0f, 1f) * 0.3f, tween(700), label = "velo")
-    Box(Modifier.fillMaxSize().background(e.base)) {
+    val momento = LocalMomentoCruce.current
+    val vistaMezcla = vistaCrucePara(song)?.mezcla ?: 0f
+    val arteNueva = rememberArtwork(momento?.cruce?.uri, 48.dp)
+    val luz by produceState<Color?>(null, arteNueva) {
+        val img = arteNueva
+        value = if (img == null) null else withContext(Dispatchers.Default) { colorDominante(img) }
+    }
+    Box(Modifier.fillMaxSize().background(e.base).luzDeCruce(momento) { luz }) {
         androidx.compose.animation.Crossfade(targetState = chica, animationSpec = tween(700), label = "fondo") { img ->
             if (img != null) {
                 Image(
@@ -1682,9 +1778,11 @@ private fun FondoDeLaPortada(song: dev.moros.onix.data.Song?) {
                 )
             }
         }
-        ArteEntranteAutomix(vistaCrucePara(song), 48.dp, Modifier.fillMaxSize()
+        val enCurso = momento
+        ArteEntranteAutomix(enCurso?.cruce ?: vistaCrucePara(song), 48.dp, Modifier.fillMaxSize()
             .graphicsLayer { scaleX = 1.2f; scaleY = 1.2f }
-            .blur(e.desenfoque.dp, androidx.compose.ui.draw.BlurredEdgeTreatment.Rectangle))
+            .blur(e.desenfoque.dp, androidx.compose.ui.draw.BlurredEdgeTreatment.Rectangle),
+            alfa = { enCurso?.escena(carrusel = true)?.fondo ?: vistaMezcla })
         Box(
             Modifier.fillMaxSize().drawBehind {
                 fun velo(c: Color) = c.copy(alpha = (c.alpha + extra).coerceAtMost(0.9f))
