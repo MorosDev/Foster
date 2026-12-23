@@ -12,8 +12,8 @@ import kotlin.math.tan
  */
 internal class GuionDj(
     val plan: PlanDj, val entra: Boolean,
-    /** Un compás de la otra canción, repitiéndose encima de esta. */
-    val capa: CapaDj? = null,
+    /** Compases que suenan encima de esta: de la otra canción o de ella misma. */
+    val capas: List<CapaDj> = emptyList(),
 ) {
     @Volatile private var empezo = false
 
@@ -21,20 +21,15 @@ internal class GuionDj(
         if (entra) return plan.volumenEntra(plan.inicioMs + (ms - plan.posicionB) / plan.velocidadB)
         // El mismo reproductor sigue de corrido con la siguiente de la cola: esa ya va sonando en el otro.
         if (ms >= plan.inicioMs) empezo = true else if (empezo && ms < plan.inicioMs - 5_000) return 0.0
+        if (plan.truco == TrucoDj.SUBIDA) return 1.0
         // Cuando su compás la releva, ella se calla en ese mismo golpe.
         val sigue = if (plan.lazoA == null) 1.0 else 1 - ((ms - plan.relevaMs) / CapaDj.ENTRA_MS).coerceIn(0.0, 1.0)
         return plan.volumenSale(ms) * sigue
     }
 
-    /** Cuánto se oye [capa]: lo mismo que se oiría su canción si estuviera sonando. */
-    fun volumenCapa(ms: Double): Double {
-        val c = capa ?: return 0.0
-        val orilla = c.orilla(ms)
-        if (orilla <= 0) return 0.0
-        // Encima de la que sale va la nueva, y al revés.
-        val suyo = if (entra) plan.volumenSale(plan.inicioMs + (ms - plan.posicionB) / plan.velocidadB) else plan.volumenEntra(ms)
-        return suyo * orilla * c.nivel
-    }
+    /** Cuánto suena ella misma debajo de sus [capas]. En la subida se calla y se queda su compás dando vueltas. */
+    fun propio(ms: Double): Double =
+        if (entra || plan.truco != TrucoDj.SUBIDA) 1.0 else 1 - ((ms - plan.subeMs) / CapaDj.ENTRA_MS).coerceIn(0.0, 1.0)
 
     /** Cuánto quedan quitados los graves en ese instante: 0 = completos, 1 = fuera. */
     fun sinGraves(ms: Double): Double {
@@ -95,8 +90,10 @@ internal class MezcladorDj(private val fs: Int) {
     private var n = 0
     private var quitados = 0.0
     private var hz = 0.0
-    private var volumenCapa = 0f
-    private var cuadroCapa = -1
+    private val volumenCapa = FloatArray(CAPAS)
+    private val cuadroCapa = IntArray(CAPAS) { -1 }
+    private var propio = 1f
+    private var pasoPropio = 0f
     /** Va aparte y se aplica al final: antes del compresor o del modo nocturno, ellos lo volverían a subir. */
     var ganancia = 1f
         private set
@@ -112,7 +109,9 @@ internal class MezcladorDj(private val fs: Int) {
         n = 0
         quitados = 0.0
         hz = 0.0
-        cuadroCapa = -1
+        cuadroCapa.fill(-1)
+        propio = Float.NaN
+        pasoPropio = 0f
         graves.forEach { it.limpiar() }
         barrido.forEach { it.limpiar() }
         pasoGanancia = 0f
@@ -125,13 +124,18 @@ internal class MezcladorDj(private val fs: Int) {
 
     private fun mover(ms: Double, g: GuionDj, deGolpe: Boolean) {
         pasoGanancia = (g.volumen(ms + PASO * 1000.0 / fs).toFloat() - ganancia) / PASO
-        val capa = g.capa?.takeIf { it.pcm.fs == fs }
-        volumenCapa = if (capa == null) 0f else (g.volumenCapa(ms) / maxOf(ganancia, 0.2f)).toFloat()
-        if (capa == null || volumenCapa <= 0f) cuadroCapa = -1 else {
+        // Un guion puede llegar a media mezcla: empieza donde le toca, sin que se asome lo que ya estaba callado.
+        if (propio.isNaN()) propio = g.propio(ms).toFloat()
+        pasoPropio = (g.propio(ms + PASO * 1000.0 / fs).toFloat() - propio) / PASO
+        for (c in 0 until minOf(CAPAS, g.capas.size)) {
+            val capa = g.capas[c]
+            val v = if (capa.pcm.fs == fs) (capa.volumen(ms) / maxOf(ganancia, 0.2f)).toFloat() else 0f
+            volumenCapa[c] = v
+            if (v <= 0f) { cuadroCapa[c] = -1; continue }
             // Se cuenta muestra por muestra; solo se vuelve a buscar el lugar si de verdad se corrió.
             val donde = capa.cuadro(ms)
-            val lejos = Math.floorMod(donde - cuadroCapa, capa.pcm.cuadros)
-            if (cuadroCapa < 0 || minOf(lejos, capa.pcm.cuadros - lejos) > 8) cuadroCapa = donde
+            val lejos = if (donde < 0) 0 else Math.floorMod(donde - cuadroCapa[c], capa.pcm.cuadros)
+            if (donde < 0 || cuadroCapa[c] < 0 || minOf(lejos, capa.pcm.cuadros - lejos) > 8) cuadroCapa[c] = donde
         }
         val q = g.sinGraves(ms)
         if (q != quitados || deGolpe) {
@@ -186,20 +190,29 @@ internal class MezcladorDj(private val fs: Int) {
             i = barrido[0].pasar(i)
             d = barrido[1].pasar(d)
         }
-        if (cuadroCapa >= 0) {
-            val pcm = g.capa!!.pcm
-            i += pcm.muestras[cuadroCapa * 2] * volumenCapa
-            d += pcm.muestras[cuadroCapa * 2 + 1] * volumenCapa
-            if (++cuadroCapa == pcm.cuadros) cuadroCapa = 0
+        var encima = false
+        for (c in 0 until CAPAS) {
+            val k = cuadroCapa[c]
+            if (k < 0) continue
+            if (!encima && propio != 1f) { i *= propio; d *= propio }
+            encima = true
+            val capa = g.capas[c]
+            i += capa.pcm.muestras[k * 2] * volumenCapa[c]
+            d += capa.pcm.muestras[k * 2 + 1] * volumenCapa[c]
+            cuadroCapa[c] = if (k + 1 < capa.pcm.cuadros) k + 1 else if (capa.unaVez) -1 else 0
+        }
+        if (encima) {
             i = sinTronar(i)
             d = sinTronar(d)
-        }
+        } else if (propio != 1f) { i *= propio; d *= propio }
+        propio += pasoPropio
         izquierda = i.toFloat()
         derecha = d.toFloat()
     }
 
     private companion object {
         const val PASO = 16
+        const val CAPAS = 3
         const val TOPE = 32_700.0
         const val RODILLA = 26_000.0
     }

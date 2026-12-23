@@ -73,7 +73,10 @@ class UnirDjTest {
         assertEquals(calma, FichasDj.mejor(rapida, calma))
         assertEquals(rapida, FichasDj.mejor(null, rapida))
         assertEquals(calma, FichasDj.mejor(calma, null))
-        assertTrue(FichaDj(calma, calma).aFondo && !FichaDj(calma, rapida).aFondo && FichaDj(calma, rapida).completa)
+        val oida = calma.copy(timbre = List(36) { 0 })
+        assertTrue(FichaDj(oida, oida).aFondo && !FichaDj(oida, rapida).aFondo && FichaDj(calma, rapida).completa)
+        // Las de antes de medir el timbre se vuelven a oír cuando se pueda.
+        assertFalse(FichaDj(calma, calma).aFondo)
     }
 
     @Test fun loQueNoSeConoceNoDiceNada() {

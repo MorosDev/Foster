@@ -3,6 +3,16 @@
 Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>` se publica sola como descripción de su
 Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
 
+## 4.31.0 — 23 dic 2026
+- **Automix ya escoge cómo mezclar cada pareja.** Compara cómo suenan las dos (instrumentos, voz, ritmo, energía y el estilo de
+  sus artistas) y decide:
+  - **Discreta:** si suenan distinto. Cambia rápido y sin llamar la atención.
+  - **Larga:** si se parecen, la nueva se va asomando poco a poco mucho antes.
+  - **Con subida:** si se parecen y la nueva entra con fuerza, el ritmo se repite cada vez más corto hasta el golpe. No la hace
+    seguido, para que no canse.
+- El Modo DJ también usa ese parecido para acomodar la cola.
+- Arreglado: algunas canciones que cantan desde el principio entraban un poquito corridas.
+
 ## 4.30.0 — 23 dic 2026
 - **Modo DJ: «Aprenderlas ahora».** Ya no hay que esperar a cargar el celular: Foster oye dos pedazos de cada canción guardada,
   las líneas van tomando color y al final acomoda el orden. Lo puedes parar cuando quieras.

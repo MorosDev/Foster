@@ -26,7 +26,10 @@ internal data class LadoDj(
     val fuerzaDb: Double? = null,
     /** De una oída rápida ([AprendizDj]): alcanza para ordenar, y se cambia por la completa en cuanto se pueda. */
     val rapida: Boolean = false,
+    /** De qué está hecho su sonido ([TimbreAutomix]), en centésimas. */
+    val timbre: List<Int>? = null,
 ) {
+    val timbreReal get() = timbre?.let { t -> FloatArray(t.size) { t[it] / 100f } }
     val tono get() = tonica?.let { TonalidadAutomix(it, menor) }
     /** El tempo, solo si se puede confiar en él para mezclar. */
     val tempo get() = periodoMs?.takeIf { it > 0 && confianza >= CONFIANZA_DJ }
@@ -40,7 +43,7 @@ internal data class LadoDj(
 internal data class FichaDj(val entra: LadoDj? = null, val sale: LadoDj? = null, val fallas: Int = 0) {
     val completa get() = entra != null && sale != null
     /** Ya se oyó con calma por los dos lados. */
-    val aFondo get() = entra?.rapida == false && sale?.rapida == false
+    val aFondo get() = listOf(entra, sale).all { it != null && !it.rapida && it.timbre != null }
 }
 
 private fun fuerza(e: EnergiaAutomix?, desdeMs: Long, hastaMs: Long): Double? {
@@ -50,15 +53,16 @@ private fun fuerza(e: EnergiaAutomix?, desdeMs: Long, hastaMs: Long): Double? {
     return if (x.size < 16) null else 10 * log10(x[x.size * 3 / 4] + 1e-7)
 }
 
-private fun lado(r: RejillaAutomix.Resultado?, tono: TonalidadAutomix?, fuerza: Double?, rapida: Boolean = false) =
-    LadoDj(r?.pulso?.periodoMs, r?.pulso?.confianza ?: 0.0, tono?.tonica, tono?.menor ?: false, fuerza, rapida)
+private fun lado(r: RejillaAutomix.Resultado?, tono: TonalidadAutomix?, fuerza: Double?, timbre: FloatArray?, rapida: Boolean = false) =
+    LadoDj(r?.pulso?.periodoMs, r?.pulso?.confianza ?: 0.0, tono?.tonica, tono?.menor ?: false, fuerza, rapida,
+        timbre?.map { Math.round(it * 100) })
 
-internal fun ladoRapido(r: RejillaAutomix.Resultado?, tono: TonalidadAutomix?, e: EnergiaAutomix, desdeMs: Long, hastaMs: Long) =
-    lado(r, tono, fuerza(e, desdeMs, hastaMs), rapida = true)
+internal fun ladoRapido(r: RejillaAutomix.Resultado?, tono: TonalidadAutomix?, e: EnergiaAutomix, timbre: FloatArray?, desdeMs: Long, hastaMs: Long) =
+    lado(r, tono, fuerza(e, desdeMs, hastaMs), timbre, rapida = true)
 
 internal fun FinalAutomix.comoLado(duracionMs: Long) =
-    lado(rejilla, tono, fuerza(energia, (duracionMs - PuntosDj.VENTANA_FINAL_MS).coerceAtLeast(0), finAudibleMs ?: duracionMs))
-internal fun InicioAutomix.comoLado() = lado(rejilla, tono, fuerza(energia, posicionMs, PuntosDj.VENTANA_INICIO_MS))
+    lado(rejilla, tono, fuerza(energia, (duracionMs - PuntosDj.VENTANA_FINAL_MS).coerceAtLeast(0), finAudibleMs ?: duracionMs), timbre)
+internal fun InicioAutomix.comoLado() = lado(rejilla, tono, fuerza(energia, posicionMs, PuntosDj.VENTANA_INICIO_MS), timbre)
 
 /**
  * Las fichas de todas las canciones que Foster ya oyó. Se llenan solas con lo que Automix mide para mezclar, y pesan

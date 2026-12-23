@@ -160,7 +160,7 @@ class LazosDjTest {
         fun corrido(ms: Double) = ((ms - p.cambioMs) / p.periodoMs).let { it - Math.round(it) } * p.periodoMs
         val suyo = golpes(DoubleArray(corta.pcm.size / 2) { corta.pcm[it * 2].toDouble() }).map(::corrido).average()
         // Sobre silencio, para oír solo el compás prestado.
-        val a = pasar(muda, 0.0, GuionDj(p, false, p.capaNueva(nueva, 1f)))
+        val a = pasar(muda, 0.0, GuionDj(p, false, p.capas(false, SonidosDj(nueva = nueva), 1f)))
         val ga = golpes(a)
         val faltan = Math.round(p.retrasoMs / p.periodoMs).toInt()
         assertTrue("$ga", ga.size in faltan - 1..faltan)
@@ -171,7 +171,7 @@ class LazosDjTest {
         }
         ga.forEach { ms -> assertEquals("nueva en $ms", suyo, corrido(ms), 5.0) }
         assertTrue(ga.all { it in p.inicioMs - 15.0..p.arranqueMs + 50.0 })
-        val b = pasar(muda, 0.0, GuionDj(p, true, p.capaQueSigue(sigue, 1f)))
+        val b = pasar(muda, 0.0, GuionDj(p, true, p.capas(true, SonidosDj(sigue = sigue), 1f)))
         val gb = golpes(b).map { p.inicioMs + (it - p.posicionB) / p.velocidadB }
         assertTrue("$gb", gb.isNotEmpty())
         gb.forEach { ms ->
@@ -184,8 +184,8 @@ class LazosDjTest {
         val p = plan(true)
         val nueva = TejedorDj.tejer(canton.trozo(p.lazoB!!), p.lazoB!!, p.periodoMs * 4, fs)
         val sigue = TejedorDj.tejer(corta.trozo(p.lazoA!!), p.lazoA!!, p.periodoMs * 4 * p.velocidadB, fs)
-        val a = pasar(corta, 0.0, GuionDj(p, false, p.capaNueva(nueva, 1f)))
-        val b = pasar(canton, p.arranqueB.toDouble(), GuionDj(p, true, p.capaQueSigue(sigue, 1f)))
+        val a = pasar(corta, 0.0, GuionDj(p, false, p.capas(false, SonidosDj(nueva = nueva), 1f)))
+        val b = pasar(canton, p.arranqueB.toDouble(), GuionDj(p, true, p.capas(true, SonidosDj(sigue = sigue), 1f)))
         assertTrue(max(a.maxOf { abs(it) }, b.maxOf { abs(it) }) <= 32_768)
         fun nivel(x: DoubleArray, desde: Double, hasta: Double): Double {
             val i = (desde * fs / 1000).toInt().coerceIn(0, x.size); val j = (hasta * fs / 1000).toInt().coerceIn(i, x.size)

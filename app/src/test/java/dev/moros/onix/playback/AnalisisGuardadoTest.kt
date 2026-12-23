@@ -15,13 +15,14 @@ class AnalisisGuardadoTest {
     private val ritmo = LecturaPulso(rejilla.pulso, null, listOf(AcentoAutomix(1_500, 0.9f, true), AcentoAutomix(2_200, 0.4f)), "autocorrelación")
 
     @Test fun loGuardadoDaLaMismaMezcla() {
-        val r = FinalAutomix(198_000, ritmo, energia = energia, lectura = "Voz al final · 1 2 3", tono = TonalidadAutomix(3, true), rejilla = rejilla, puntoMs = 175_000)
+        val r = FinalAutomix(198_000, ritmo, energia = energia, lectura = "Voz al final · 1 2 3", tono = TonalidadAutomix(3, true), rejilla = rejilla, puntoMs = 175_000, timbre = FloatArray(36) { it * 0.1f })
         val b = AnalisisGuardado.escribir(r, 200_000)
         assertTrue("${b.size}", b.size < 8_000)
         val l = AnalisisGuardado.leerFinal(b, 200_026)!!
         assertEquals(r.finAudibleMs, l.finAudibleMs)
         assertNull(AnalisisGuardado.leerFinal(b, 203_000))
         assertEquals(r.puntoMs, l.puntoMs)
+        assertArrayEquals(r.timbre, l.timbre, 0f)
         assertEquals(r.tono, l.tono)
         assertEquals(r.ritmo, l.ritmo)
         assertEquals(r.lectura, l.lectura)

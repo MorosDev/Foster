@@ -77,13 +77,14 @@ internal object EstadoAutomix {
     private val ajusteFrases = Ajuste("frases")
     private val ajusteCompensar = Ajuste("compensar")
     private val ajusteAlargar = Ajuste("alargar")
+    private val ajusteTrucos = Ajuste("trucos")
 
     /** Lee lo guardado. Lo llaman la app y el servicio: cualquiera puede arrancar primero. */
     @Synchronized
     fun iniciar(context: android.content.Context) {
         if (!ajustable || prefs != null) return
         val p = context.applicationContext.getSharedPreferences("automix", android.content.Context.MODE_PRIVATE)
-        for (a in listOf(ajusteAlinear, ajusteDj, ajusteIntenso, ajusteArmonia, ajusteFrases, ajusteCompensar, ajusteAlargar)) {
+        for (a in listOf(ajusteAlinear, ajusteDj, ajusteIntenso, ajusteArmonia, ajusteFrases, ajusteCompensar, ajusteAlargar, ajusteTrucos)) {
             a.valor.value = p.getBoolean(a.clave, true)
         }
         prefs = p
@@ -110,6 +111,9 @@ internal object EstadoAutomix {
     val alargar = ajusteAlargar.valor.asStateFlow()
     fun cambiarAlargar(activa: Boolean) = ajusteAlargar.cambiar(activa)
 
+    val trucos = ajusteTrucos.valor.asStateFlow()
+    fun cambiarTrucos(activa: Boolean) = ajusteTrucos.cambiar(activa)
+
     fun cambiar(activo: Boolean) {
         _activo.value = activo
     }
@@ -135,7 +139,7 @@ internal class Automix(
     private val acentosPrevios: suspend (Uri, Long, Long) -> List<AcentoAutomix>,
     private val medirInicio: suspend (Uri, Boolean, Boolean, Long?) -> InicioAutomix?,
     /** Un compás de una canción listo para sonar encima de otra (ver [AnalisisColaAutomix.tejerCompas]). */
-    private val tejer: suspend (Uri, LazoDj, Double, Uri, Long) -> PcmDj?,
+    private val tejer: suspend (Uri, LazoDj, Double, Uri, Long, Boolean) -> PcmDj?,
     private val auxiliar: () -> ExoPlayer,
     private val etiquetas: (String) -> List<String>,
     private val recortarGraves: (ExoPlayer, Float) -> Unit,
@@ -182,8 +186,7 @@ internal class Automix(
         var finSinPlan: Long = 0L,
         var guionPuesto: Boolean = false,
         /** Los compases que se repiten: el de la nueva antes de llegar y el de la que sale cuando se acaba. */
-        var compasNueva: PcmDj? = null,
-        var compasSigue: PcmDj? = null,
+        var sonidos: SonidosDj = SonidosDj(),
         /** Ya se oye el compás de la nueva, aunque ella no haya arrancado. */
         var presentando: Boolean = false,
         var corrector: CorrectorDj? = null,
@@ -516,16 +519,41 @@ internal class Automix(
         entrante.seekTo(p.arranqueB)
     }
 
+    /** Los trucos de las últimas mezclas: uno que se repite deja de emocionar. */
+    private val usados = ArrayDeque<TrucoDj>()
+
+    private fun decidir(a: FinalAutomix, b: InicioAutomix, duracion: Long, afinidad: AfinidadAutomix, estilosA: Set<String>, estilosB: Set<String>): EleccionDj.Decision? {
+        val ra = a.rejilla ?: return null
+        val rb = b.rejilla ?: return null
+        val sale = a.comoLado(duracion)
+        val entra = b.comoLado()
+        while (usados.size > 4) usados.removeFirst()
+        return EleccionDj.elegir(
+            EleccionDj.parecido(sale, entra, estilosA, estilosB, ra.compas, rb.compas), afinidad,
+            tempo = kotlin.math.abs(rb.pulso.periodoMs / ra.pulso.periodoMs - 1), confianza = minOf(ra.pulso.confianza, rb.pulso.confianza),
+            sube = if (sale.fuerzaDb == null || entra.fuerzaDb == null) null else entra.fuerzaDb - sale.fuerzaDb, recientes = usados,
+        )
+    }
+
+    /** Todos los pedazos que pide [p], o null si alguno no se pudo: a medias no se hace. Lee y calcula: en otro hilo. */
+    private suspend fun tejerTodo(p: PlanDj, saliente: Uri, entrante: Uri): SonidosDj? {
+        val compas = p.periodoMs * LazosDj.TIEMPOS
+        val nueva = p.lazoB?.let { tejer(entrante, it, compas, saliente, p.inicioMs, false) ?: return null }
+        val abierta = p.truco != TrucoDj.CORTA
+        val lazo = p.lazoA
+        return SonidosDj(
+            nueva = if (abierta && nueva != null) TejedorDj.abrir(nueva, (p.retrasoMs / p.periodoMs).roundToInt()) else nueva, abierta = abierta,
+            sigue = lazo?.let { if (p.sigueEnB) tejer(saliente, it, compas * p.velocidadB, entrante, p.cambioB, false) else tejer(saliente, it, compas, saliente, p.inicioMs, false) } ?: if (lazo != null) return null else null,
+            subida = if (p.truco == TrucoDj.SUBIDA && lazo != null) TejedorDj.subir(tejer(saliente, lazo, compas, saliente, p.inicioMs, true) ?: return null) else null,
+        )
+    }
+
     private fun guionDe(c: Cruce, p: PlanDj, entra: Boolean): GuionDj {
         val entrante = c.entrante
         // Cada canción trae su ajuste de volumen por fuera del audio; el compás prestado tiene que llegar ya con el suyo.
         fun nivel(suyo: ExoPlayer, donde: ExoPlayer) = (volumenBase(suyo) / volumenBase(donde).coerceAtLeast(0.05f)).coerceIn(0.25f, 4f)
-        val capa = when {
-            entrante == null -> null
-            entra -> p.capaQueSigue(c.compasSigue, nivel(c.saliente, entrante))
-            else -> p.capaNueva(c.compasNueva, nivel(entrante, c.saliente))
-        }
-        return GuionDj(p, entra, capa)
+        val ajuste = if (entrante == null) 1f else if (entra) nivel(c.saliente, entrante) else nivel(entrante, c.saliente)
+        return GuionDj(p, entra, p.capas(entra, c.sonidos, ajuste))
     }
 
     /** La nueva ya quedó sola, pero encima todavía suena el compás de la anterior: su guion se queda hasta que termine. */
@@ -603,15 +631,15 @@ internal class Automix(
             }
             if (p.pase == PaseDj.MEZCLA && tarde > 120) {
                 // La app se trabó justo aquí. Entrar corrida sería tropezar: se recorre todo a un tiempo que sí se alcance.
-                val nuevo = p.corrida(kotlin.math.ceil((tarde + 80) / p.periodoMs).toInt())
-                if (!nuevo.cabe(c.finSinPlan)) {
+                val nuevo = if (p.truco == TrucoDj.SUBIDA) p.alGolpe() else p.corrida(kotlin.math.ceil((tarde + 80) / p.periodoMs).toInt())
+                if (nuevo == p || !nuevo.cabe(c.finSinPlan)) {
                     soltarPlan(c, "La siguiente no estuvo lista para mezclar")
                     return false
                 }
                 c.plan = nuevo
                 c.fin = nuevo.entregaMs
                 seguirGuion(player, guionDe(c, nuevo, entra = false))
-                seguirGuion(entrante, guionDe(c, nuevo, entra = true))
+                if (p.truco == TrucoDj.SUBIDA) acomodarEntrante(c, nuevo) else seguirGuion(entrante, guionDe(c, nuevo, entra = true))
                 return false
             }
             c.inicio = p.inicioMs
@@ -640,9 +668,10 @@ internal class Automix(
         }
         if (player.isPlaying && posicion >= c.fin - MARGEN_MS) {
             seguirGuion(player, null)
-            if (p.lazoA == null) seguirGuion(entrante, null)
+            if (!p.sigueEnB) seguirGuion(entrante, null)
+            usados += p.truco
             terminar(c, "${p.pase.nombre} · completada", posicion, entrante.currentPosition - p.arranqueB)
-            if (p.lazoA != null) dejarCola(entrante, p)
+            if (p.sigueEnB) dejarCola(entrante, p)
             regresarTempo(entrante)
             return true
         }
@@ -978,23 +1007,26 @@ internal class Automix(
                 val finAudible = c.fin
                 val posicionB = c.posicionEntradaMs
                 val desde = player.currentPosition + if (remota) 5_000L else 3_000L
-                suspend fun planear(alargar: Boolean) = withContext(Dispatchers.Default) {
+                fun planear(alargar: Boolean, truco: TrucoDj = TrucoDj.CORTA) =
                     planearDj(final.rejilla, entrada.rejilla, final.energia, entrada.energia, finAudible, posicionB, desde,
-                        afinidad, final.puntoMs, entrada.puntoMs, alargar)
+                        afinidad, final.puntoMs, entrada.puntoMs, alargar, truco)
+                fun estilos(item: MediaItem) = etiquetas(item.mediaMetadata.artist?.toString().orEmpty()).toSet()
+                val alargar = EstadoAutomix.alargar.value
+                val decision = if (!alargar || !EstadoAutomix.trucos.value) null
+                    else decidir(final, entrada, duracion, afinidad, estilos(saliente), estilos(entrante))
+                var plan = withContext(Dispatchers.Default) {
+                    // El primero que quepa: el más vistoso no siempre encuentra lugar.
+                    decision?.trucos.orEmpty().filter { it != TrucoDj.CORTA }.firstNotNullOfOrNull { planear(true, it) } ?: planear(alargar)
                 }
-                var plan = planear(EstadoAutomix.alargar.value)
                 if (cruce !== c || !c.vigente(player) || c.inicio != null) return@launch
                 if (plan != null && (plan.retrasoMs > 0 || plan.lazoA != null)) {
                     val p = plan
-                    withContext(Dispatchers.IO) {
-                        c.compasNueva = p.lazoB?.let { tejer(recurso, it, p.periodoMs * LazosDj.TIEMPOS, uri, p.inicioMs) }
-                        c.compasSigue = p.lazoA?.let { tejer(uri, it, p.periodoMs * LazosDj.TIEMPOS * p.velocidadB, recurso, p.cambioB) }
-                    }
+                    val listos = withContext(Dispatchers.IO) { tejerTodo(p, uri, recurso) }
                     if (cruce !== c || !c.vigente(player) || c.inicio != null) return@launch
                     // Sin el compás a la mano, o si ya casi toca, se mezcla con lo que las canciones dan.
-                    val falta = (p.lazoB != null && c.compasNueva == null) || (p.lazoA != null && c.compasSigue == null)
-                    if (falta || p.inicioMs - player.currentPosition < ADELANTO_AUDIO_MS * 2) {
-                        plan = planear(false)
+                    if (listos != null) c.sonidos = listos
+                    if (listos == null || p.inicioMs - player.currentPosition < ADELANTO_AUDIO_MS * 2) {
+                        plan = withContext(Dispatchers.Default) { planear(false) }
                         if (cruce !== c || !c.vigente(player) || c.inicio != null) return@launch
                     }
                 }
@@ -1008,7 +1040,7 @@ internal class Automix(
                     c.fin = plan.entregaMs
                     c.informe = c.informe?.copy(
                         lecturaEntrada = entrada.lectura,
-                        mezclaDj = "${plan.pase.nombre} · ${plan.motivo}",
+                        mezclaDj = "${plan.pase.nombre} · ${plan.motivo}" + decision?.let { "\nElección · ${it.porque}" }.orEmpty(),
                         bpmSalida = bpm(final.rejilla), bpmEntrada = bpm(entrada.rejilla),
                         detectorSalida = detalle(final.rejilla), detectorEntrada = detalle(entrada.rejilla),
                         duracionPrevistaMs = plan.duracionMs, motivoDuracion = plan.motivo,

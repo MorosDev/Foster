@@ -52,7 +52,8 @@ internal object OrdenDj {
         val y = b.ficha?.entra?.fuerzaDb
         // Subir de golpe despierta; bajar de golpe vacía la pista.
         val energia = if (x == null || y == null) 0.15 else (y - x).let { minOf(0.5, 0.06 * maxOf(0.0, abs(it) - 2) * if (it < 0) 1.4 else 1.0) }
-        val estilo = if (a.estilos.isEmpty() || b.estilos.isEmpty()) 0.2 else if (a.estilos.any { it in b.estilos }) 0.0 else 0.4
+        // Lo mismo que decide después cómo se mezclan: dos primas juntas dejan hacer un cambio con más gracia.
+        val estilo = (1 - EleccionDj.parecido(a.ficha?.sale, b.ficha?.entra, a.estilos, b.estilos)) * 0.6
         return tempo + tono + energia + estilo
     }
 

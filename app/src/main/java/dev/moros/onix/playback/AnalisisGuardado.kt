@@ -15,7 +15,7 @@ import java.io.File
  */
 internal object AnalisisGuardado {
     /** Subirla cuando cambie lo que se mide o cómo. */
-    private const val VERSION = 2
+    private const val VERSION = 3
     private const val MAXIMO = 1_000
 
     private fun carpeta(c: Context) = File(c.filesDir, "automix")
@@ -54,12 +54,12 @@ internal object AnalisisGuardado {
     fun escribir(r: FinalAutomix, duracionMs: Long): ByteArray = bytes {
         writeLong(duracionMs)
         largo(r.finAudibleMs)
-        comun(r.ritmo, r.energia, r.lectura, r.tono, r.rejilla, r.puntoMs)
+        comun(r.ritmo, r.energia, r.lectura, r.tono, r.rejilla, r.puntoMs, r.timbre)
     }
 
     fun escribir(r: InicioAutomix): ByteArray = bytes {
         largo(r.posicionMs)
-        comun(r.ritmo, r.energia, r.lectura, r.tono, r.rejilla, r.puntoMs)
+        comun(r.ritmo, r.energia, r.lectura, r.tono, r.rejilla, r.puntoMs, r.timbre)
     }
 
     internal fun leerFinal(b: ByteArray, duracionMs: Long): FinalAutomix? = abrir(b)?.run {
@@ -67,17 +67,17 @@ internal object AnalisisGuardado {
         if (kotlin.math.abs(readLong() - duracionMs) > 500) return null
         val fin = largo()
         val x = comun()
-        FinalAutomix(fin, x.ritmo, energia = x.energia, lectura = x.lectura, tono = x.tono, rejilla = x.rejilla, puntoMs = x.punto)
+        FinalAutomix(fin, x.ritmo, energia = x.energia, lectura = x.lectura, tono = x.tono, rejilla = x.rejilla, puntoMs = x.punto, timbre = x.timbre)
     }
 
     internal fun leerInicio(b: ByteArray): InicioAutomix? = abrir(b)?.run {
         val posicion = largo() ?: 0L
         val x = comun()
-        InicioAutomix(posicion, x.ritmo, energia = x.energia, lectura = x.lectura, tono = x.tono, rejilla = x.rejilla, puntoMs = x.punto)
+        InicioAutomix(posicion, x.ritmo, energia = x.energia, lectura = x.lectura, tono = x.tono, rejilla = x.rejilla, puntoMs = x.punto, timbre = x.timbre)
     }
 
     private class Comun(val ritmo: LecturaPulso?, val energia: EnergiaAutomix?, val lectura: String?, val tono: TonalidadAutomix?,
-        val rejilla: RejillaAutomix.Resultado?, val punto: Long?)
+        val rejilla: RejillaAutomix.Resultado?, val punto: Long?, val timbre: FloatArray?)
 
     private fun bytes(cuerpo: DataOutputStream.() -> Unit): ByteArray =
         ByteArrayOutputStream().also { o -> DataOutputStream(o).run { writeInt(VERSION); cuerpo(); flush() } }.toByteArray()
@@ -101,7 +101,7 @@ internal object AnalisisGuardado {
         if (readBoolean()) PulsoAutomix(readDouble(), readDouble(), readLong(), readLong(), readDouble()) else null
 
     private fun DataOutputStream.comun(ritmo: LecturaPulso?, energia: EnergiaAutomix?, lectura: String?, tono: TonalidadAutomix?,
-        rejilla: RejillaAutomix.Resultado?, punto: Long?) {
+        rejilla: RejillaAutomix.Resultado?, punto: Long?, timbre: FloatArray?) {
         writeBoolean(ritmo != null)
         if (ritmo != null) {
             pulso(ritmo.pulso)
@@ -118,6 +118,8 @@ internal object AnalisisGuardado {
         writeBoolean(rejilla != null)
         if (rejilla != null) { pulso(rejilla.pulso); flotantes(rejilla.compas.graves); flotantes(rejilla.compas.agudos) }
         largo(punto)
+        writeBoolean(timbre != null)
+        if (timbre != null) flotantes(timbre)
     }
 
     private fun DataInputStream.comun(): Comun {
@@ -131,6 +133,6 @@ internal object AnalisisGuardado {
         val lectura = texto()
         val tono = if (readBoolean()) TonalidadAutomix(readInt(), readBoolean()) else null
         val rejilla = if (readBoolean()) RejillaAutomix.Resultado(pulso()!!, CompasAutomix(flotantes(), flotantes())) else null
-        return Comun(ritmo, energia, lectura, tono, rejilla, largo())
+        return Comun(ritmo, energia, lectura, tono, rejilla, largo(), if (readBoolean()) flotantes() else null)
     }
 }

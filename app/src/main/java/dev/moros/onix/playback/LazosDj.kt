@@ -10,8 +10,10 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.floor
+import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.math.sin
+import kotlin.math.tan
 
 /** Un compás que se puede repetir sin que se oiga a nadie cantar a medias. [desdeMs] cae en un golpe. */
 internal data class LazoDj(val desdeMs: Double, val duraMs: Double)
@@ -95,24 +97,43 @@ internal class CapaDj(
     /** Un instante en el que el compás está en su primer golpe. */
     val anclaMs: Double,
     val desdeMs: Double, val hastaMs: Double,
-    /** Para que se oiga tan fuerte como se oiría su canción, que trae su propio ajuste de volumen. */
-    val nivel: Float,
+    /** Ya trae todo de corrido: suena una vez, desde el ancla, y se acaba. */
+    val unaVez: Boolean = false,
+    /** Cuánto se oye en cada instante, sin contar sus orillas. */
+    private val curva: (Double) -> Double,
 ) {
     /** Entra y sale en un parpadeo: cortado en seco, truena. */
-    fun orilla(ms: Double): Double = when {
+    private fun orilla(ms: Double): Double = when {
         ms < desdeMs - ENTRA_MS || ms > hastaMs + SALE_MS -> 0.0
         ms < desdeMs -> (ms - desdeMs + ENTRA_MS) / ENTRA_MS
         ms > hastaMs -> (hastaMs + SALE_MS - ms) / SALE_MS
         else -> 1.0
     }
 
-    fun cuadro(ms: Double): Int = Math.floorMod(Math.round((ms - anclaMs) * pcm.fs / 1000), pcm.cuadros.toLong()).toInt()
+    fun volumen(ms: Double): Double = orilla(ms).let { if (it <= 0) 0.0 else it * curva(ms) }
+
+    /** Qué muestra toca en ese instante, o -1 si ya no hay. */
+    fun cuadro(ms: Double): Int {
+        val k = Math.round((ms - anclaMs) * pcm.fs / 1000)
+        if (unaVez) return if (k in 0 until pcm.cuadros) k.toInt() else -1
+        return Math.floorMod(k, pcm.cuadros.toLong()).toInt()
+    }
 
     companion object {
         const val ENTRA_MS = 12.0
         const val SALE_MS = 45.0
     }
 }
+
+/** Los pedazos que hacen falta para una mezcla, ya tejidos. */
+internal class SonidosDj(
+    /** El compás de la nueva: solo, o de corrido abriéndose poco a poco. */
+    val nueva: PcmDj? = null, val abierta: Boolean = false,
+    /** El de la que sale, sin graves: para seguirla cuando se acaba o cuando ya la relevaron. */
+    val sigue: PcmDj? = null,
+    /** El de la que sale, cada vez más corto. */
+    val subida: PcmDj? = null,
+)
 
 /** Convierte un pedazo de canción en un compás que da vueltas sin costura, al tempo y sin los graves. */
 @androidx.annotation.OptIn(UnstableApi::class)
@@ -121,11 +142,13 @@ internal object TejedorDj {
     const val MARGEN_MS = 120.0
     private const val COSTURA_MS = 14.0
     private const val PASO_S = 0.002
+    /** Cuántos tiempos dura la subida. */
+    const val SUBIDA = 8
 
     /**
      * [crudo] empieza [MARGEN_MS] antes del compás [lazo] y termina otro tanto después. Sale con [duraMs] exactos a [fs].
      */
-    fun tejer(crudo: PcmDj, lazo: LazoDj, duraMs: Double, fs: Int): PcmDj? {
+    fun tejer(crudo: PcmDj, lazo: LazoDj, duraMs: Double, fs: Int, graves: Boolean = false): PcmDj? {
         if (crudo.cuadros < (lazo.duraMs + MARGEN_MS * 1.5) * crudo.fs / 1000) return null
         val velocidad = lazo.duraMs / duraMs
         if (abs(velocidad - 1) > 0.12) return null
@@ -134,7 +157,7 @@ internal object TejedorDj {
         val inicio = (MARGEN_MS / velocidad * fs / 1000).roundToInt()
         val costura = (COSTURA_MS * fs / 1000).roundToInt()
         if (x.size / 2 < inicio + n || inicio < costura) return null
-        val limpio = sinGraves(x, fs).let { if (x === crudo.muestras) it else enSuLugar(it, crudo, x, velocidad, fs, inicio, n) }
+        val limpio = (if (graves) DoubleArray(x.size) { x[it].toDouble() } else sinGraves(x, fs)).let { if (x === crudo.muestras) it else enSuLugar(it, crudo, x, velocidad, fs, inicio, n) }
         val salida = ShortArray(n * 2)
         for (i in 0 until n) for (ch in 0..1) {
             var v = limpio[(inicio + i) * 2 + ch]
@@ -147,6 +170,76 @@ internal object TejedorDj {
             salida[i * 2 + ch] = v.roundToInt().coerceIn(-32768, 32767).toShort()
         }
         return PcmDj(salida, fs)
+    }
+
+    /**
+     * El compás de la nueva dando vueltas [tiempos], pero abriéndose: primero solo los platillos y de ahí para abajo hasta
+     * quedar completo (menos el bajo). Entrar todo de una, tanto tiempo antes, sonaría a dos canciones peleándose.
+     */
+    fun abrir(compas: PcmDj, tiempos: Int): PcmDj {
+        val n = (compas.cuadros.toDouble() * tiempos / LazosDj.TIEMPOS).roundToInt()
+        val salida = ShortArray(n * 2)
+        val filtro = PasaAgudos(compas.fs)
+        for (i in 0 until n) {
+            if (i % 32 == 0) filtro.poner(2_500 * (190.0 / 2_500).pow((i / (n * 0.62)).coerceAtMost(1.0)))
+            // Contado desde el final: ahí arranca ella de verdad y tiene que ir en el tiempo que le toca.
+            val k = Math.floorMod(i - n, compas.cuadros)
+            for (ch in 0..1) salida[i * 2 + ch] = filtro.pasar(compas.muestras[k * 2 + ch].toDouble(), ch).roundToInt().coerceIn(-32768, 32767).toShort()
+        }
+        return PcmDj(salida, compas.fs)
+    }
+
+    /**
+     * Ocho tiempos de tensión: el compás de la que sale en vueltas de dos tiempos, de uno, de medio y de un cuarto,
+     * adelgazándose, y un respiro cortito antes del golpe. [compas] trae sus graves.
+     */
+    fun subir(compas: PcmDj): PcmDj {
+        val fs = compas.fs
+        val tiempo = compas.cuadros.toDouble() / LazosDj.TIEMPOS
+        val n = (tiempo * SUBIDA).roundToInt()
+        val salida = ShortArray(n * 2)
+        val filtro = PasaAgudos(fs)
+        val filo = fs * 0.003
+        for (i in 0 until n) {
+            val q = i / tiempo
+            if (i % 32 == 0) filtro.poner(30 * (420.0 / 30).pow((q / 7.6).coerceAtMost(1.0)))
+            val (desde, largo) = when {
+                q < 4 -> 0.0 to 2.0
+                q < 6 -> 4.0 to 1.0
+                q < 7 -> 6.0 to 0.5
+                else -> 7.0 to 0.25
+            }
+            val van = (q - desde) % largo * tiempo
+            val orilla = minOf(1.0, van / filo, (largo * tiempo - van) / filo)
+            val nivel = if (q < 7.70) 1.0 else ((7.78 - q) / 0.08).coerceIn(0.0, 1.0)
+            for (ch in 0..1) {
+                val v = filtro.pasar(compas.muestras[van.toInt().coerceAtMost(compas.cuadros - 1) * 2 + ch] * orilla, ch)
+                salida[i * 2 + ch] = (v * nivel * 0.95).roundToInt().coerceIn(-32768, 32767).toShort()
+            }
+        }
+        return PcmDj(salida, fs)
+    }
+
+    /** Deja pasar de una frecuencia para arriba, y esa frecuencia se puede mover sin que truene. 24 dB por octava. */
+    private class PasaAgudos(private val fs: Int) {
+        private val s = Array(2) { DoubleArray(4) }
+        private var g = 0.0
+        fun poner(hz: Double) { g = tan(PI * minOf(hz, fs * 0.4) / fs) }
+        fun pasar(x: Double, ch: Int): Double {
+            var y = x
+            val m = s[ch]
+            for (e in 0..1) {
+                val k = if (e == 0) 1.848 else 0.765
+                val a1 = 1 / (1 + g * (g + k))
+                val v3 = y - m[e * 2 + 1]
+                val v1 = a1 * m[e * 2] + g * a1 * v3
+                val v2 = m[e * 2 + 1] + g * a1 * m[e * 2] + g * g * a1 * v3
+                m[e * 2] = 2 * v1 - m[e * 2]
+                m[e * 2 + 1] = 2 * v2 - m[e * 2 + 1]
+                y = y - k * v1 - v2
+            }
+            return y
+        }
     }
 
     /** Cuánto ataca el sonido cada [PASO_S], sin que importe si está fuerte o bajito. */

@@ -43,6 +43,8 @@ internal data class PlanDj(
     val relevaMs: Long = finMs,
     /** Hasta dónde se necesita a la que sale. Con [lazoA], su reproductor se suelta antes de que termine la mezcla. */
     val entregaMs: Long = finMs,
+    /** Qué tanto se luce (ver [EleccionDj]). */
+    val truco: TrucoDj = TrucoDj.CORTA,
 ) {
     val duracionMs get() = finMs - inicioMs
     /** Cuándo se le da play de verdad a la nueva, y en qué instante de su archivo. */
@@ -54,20 +56,44 @@ internal data class PlanDj(
     /** De un instante de la que sale a su lugar en el archivo de la nueva. */
     fun enB(ms: Double) = posicionB + (ms - inicioMs) * velocidadB
 
-    /** El compás de la nueva, puesto encima de la que sale hasta que ella arranque. */
-    fun capaNueva(pcm: PcmDj?, nivel: Float): CapaDj? =
-        if (pcm == null || retrasoMs <= 0) null
-        else CapaDj(pcm, arranqueMs.toDouble(), inicioMs.toDouble(), arranqueMs.toDouble(), nivel)
+    /** Se acaba antes que la mezcla: su compás la sigue, ya dentro del audio de la nueva. En la subida lo pone ella misma. */
+    val sigueEnB get() = lazoA != null && truco != TrucoDj.SUBIDA
+    /** Desde aquí la que sale se vuelve vueltas cada vez más cortas. */
+    val subeMs get() = cambioMs - TejedorDj.SUBIDA * periodoMs
 
-    /** El compás de la que sale, puesto encima de la nueva desde que se acaba. Sigue en el tiempo del compás en que iba. */
-    fun capaQueSigue(pcm: PcmDj?, nivel: Float): CapaDj? {
-        val lazo = lazoA ?: return null
-        val van = Math.floorMod(((relevaMs - lazo.desdeMs) / periodoMs).roundToLong(), LazosDj.TIEMPOS.toLong())
-        return CapaDj(pcm ?: return null, enB(relevaMs - van * periodoMs), enB(relevaMs.toDouble()), enB(finMs.toDouble()), nivel)
+    /** Lo que suena encima de cada canción además de ella. [nivel] = cuánto más fuerte va la otra por su ajuste de volumen. */
+    fun capas(entra: Boolean, s: SonidosDj, nivel: Float): List<CapaDj> = buildList {
+        val lazo = lazoA
+        if (entra) {
+            // El compás de la que se acabó, siguiendo en el tiempo en que iba.
+            if (s.sigue != null && sigueEnB && lazo != null) {
+                val van = Math.floorMod(((relevaMs - lazo.desdeMs) / periodoMs).roundToLong(), LazosDj.TIEMPOS.toLong())
+                add(CapaDj(s.sigue, enB(relevaMs - van * periodoMs), enB(relevaMs.toDouble()), enB(finMs.toDouble())) {
+                    volumenSale(inicioMs + (it - posicionB) / velocidadB) * nivel
+                })
+            }
+            return@buildList
+        }
+        // El de la nueva, hasta que ella arranque.
+        if (s.nueva != null && retrasoMs > 0) add(
+            CapaDj(s.nueva, (if (s.abierta) inicioMs else arranqueMs).toDouble(), inicioMs.toDouble(), arranqueMs.toDouble(), unaVez = s.abierta) {
+                volumenEntra(it) * nivel
+            },
+        )
+        if (truco == TrucoDj.SUBIDA) {
+            if (s.subida != null) add(CapaDj(s.subida, subeMs, subeMs, cambioMs.toDouble(), unaVez = true) { 1.0 })
+            if (s.sigue != null) add(CapaDj(s.sigue, cambioMs.toDouble(), cambioMs.toDouble(), finMs.toDouble()) { volumenSale(it) })
+        }
     }
 
+    /**
+     * La app se trabó y la nueva no alcanzó a arrancar cuando debía, pero en la subida nada se puede recorrer: ya se está oyendo.
+     * Entra directo en el golpe, que es lo que importa.
+     */
+    fun alGolpe() = copy(retrasoMs = cambioMs - inicioMs)
+
     /** ¿Todavía cabe antes de que se acabe la que sale? */
-    fun cabe(fin: Long) = if (lazoA == null) finMs <= fin else cambioMs + periodoMs <= relevaMs
+    fun cabe(fin: Long) = if (!sigueEnB) finMs <= fin else cambioMs + periodoMs <= relevaMs
 
     private fun suave(x: Double): Double = x.coerceIn(0.0, 1.0).let { it * it * (3 - 2 * it) }
 
@@ -85,13 +111,22 @@ internal data class PlanDj(
 
     /** Volumen de la que sale en un instante suyo. */
     fun volumenSale(ms: Double): Double =
-        if (pase == PaseDj.RELEVO) cos(suave((ms - inicioMs) / (duracionMs * 0.94)) * PI / 2)
+        if (truco == TrucoDj.SUBIDA) (if (ms < cambioMs) 1.0 else 0.42 * (1 - suave((ms - cambioMs) / (finMs - cambioMs).coerceAtLeast(1))))
+        else if (pase == PaseDj.RELEVO) cos(suave((ms - inicioMs) / (duracionMs * 0.94)) * PI / 2)
         else (1 - 0.26 * presentada(ms)) * (1 - seVa(ms))
 
     /** Volumen de la que entra. También va en el tiempo de la que sale. */
     fun volumenEntra(ms: Double): Double =
-        if (pase == PaseDj.RELEVO) sin(suave((ms - inicioMs) / (duracionMs * 0.94)) * PI / 2)
+        if (truco == TrucoDj.SUBIDA) subiendo((ms - cambioMs) / periodoMs, ms)
+        else if (pase == PaseDj.RELEVO) sin(suave((ms - inicioMs) / (duracionMs * 0.94)) * PI / 2)
         else 0.70 * presentada(ms) + 0.12 * suave((ms - cambioMs + periodoMs / 2) / periodoMs) + 0.18 * seVa(ms)
+
+    /** En la subida la nueva se asoma, se calla en el respiro junto con todo, y en el golpe entra completa. [q] = tiempos al golpe. */
+    private fun subiendo(q: Double, ms: Double): Double = when {
+        q >= 0 -> 1.0
+        q >= -0.02 -> 1 + q / 0.02
+        else -> 0.62 * suave((ms - inicioMs) / (8 * periodoMs)) * ((-0.20 - q) / 0.10).coerceIn(0.0, 1.0)
+    }
 
     fun volumenes(ms: Long): Pair<Float, Float> = volumenSale(ms.toDouble()).toFloat() to volumenEntra(ms.toDouble()).toFloat()
 
@@ -100,9 +135,9 @@ internal data class PlanDj(
         val d = (tiempos * periodoMs).roundToLong()
         // Su compás ya está sonando: sigue dando vueltas mientras llega, en vez de callarse y volver a empezar.
         if (retrasoMs > 0) return copy(cambioMs = cambioMs + d, finMs = finMs + d, retrasoMs = retrasoMs + d,
-            posicionB = posicionB - (d * velocidadB).roundToLong(), relevaMs = if (lazoA != null) relevaMs else finMs + d,
-            entregaMs = if (lazoA != null) entregaMs else finMs + d)
-        if (lazoA != null) return copy(inicioMs = inicioMs + d, cambioMs = cambioMs + d, finMs = finMs + d)
+            posicionB = posicionB - (d * velocidadB).roundToLong(), relevaMs = if (sigueEnB) relevaMs else finMs + d,
+            entregaMs = if (sigueEnB) entregaMs else finMs + d)
+        if (sigueEnB) return copy(inicioMs = inicioMs + d, cambioMs = cambioMs + d, finMs = finMs + d)
         return copy(relevaMs = finMs + d, entregaMs = finMs + d, inicioMs = inicioMs + d, cambioMs = cambioMs + d, finMs = finMs + d)
     }
 }
@@ -153,6 +188,8 @@ internal fun planearDj(
     salidaMs: Long? = null, entradaMs: Long? = null,
     /** Se vale repetir un compás para hacer espacio. */
     alargar: Boolean = false,
+    /** null si así no cabe: quien llama intenta con otro. */
+    truco: TrucoDj = TrucoDj.CORTA,
 ): PlanDj? {
     val pa = a?.pulso?.takeIf { it.confianza >= CONFIANZA_DJ }
     val pb = b?.pulso?.takeIf { it.confianza >= CONFIANZA_DJ }
@@ -165,9 +202,11 @@ internal fun planearDj(
     val puntoB = maxOf(suena, entradaMs ?: (posicionB + minOf(suaveB, 12_000L)))
     for (puntoA in listOfNotNull(salidaMs?.coerceAtMost(callada), callada).distinct()) {
         if (pa != null && pb != null) {
-            mezclaAlCompas(a, b, energiaA, energiaB, fin, callada, puntoA, posicionB, suena, puntoB, desdeMs, afinidad,
-                conVoces = salidaMs != null && entradaMs != null, alargar = alargar)?.let { return it }
+            (if (truco != TrucoDj.CORTA) mezclaConTruco(truco, a, b, energiaA, energiaB, fin, callada, puntoA, posicionB, suena, puntoB, desdeMs)
+            else mezclaAlCompas(a, b, energiaA, energiaB, fin, callada, puntoA, posicionB, suena, puntoB, desdeMs, afinidad,
+                conVoces = salidaMs != null && entradaMs != null, alargar = alargar))?.let { return it }
         }
+        if (truco != TrucoDj.CORTA) return null
         // Dos sin ritmo se funden sin más.
         if (pa == null && pb == null) return null
         relevo(pa, pb, fin, puntoA, posicionB, suena, puntoB, desdeMs)?.let { return it }
@@ -191,6 +230,79 @@ private fun relevo(
     val plan = PlanDj(PaseDj.RELEVO, inicio, cambio, hasta.roundToLong(), desdeB, desdeB + cambio - inicio, periodo,
         motivo = if (pa == null || pb == null) "Una de las dos no tiene un ritmo claro" else "Los tempos no se llevan")
     return plan.takeIf { it.inicioMs >= desdeMs }
+}
+
+/**
+ * Cuánto después arranca de verdad la nueva. Su primer golpe puede caer unas milésimas antes de que empiece el archivo: entonces
+ * se le da play desde donde sí hay canción, un poquito después, y no corrida.
+ */
+private fun retraso(faltan: Int, periodoMs: Double, desdeB: Long, posicionB: Long, velocidad: Double): Long =
+    maxOf((faltan * periodoMs).roundToLong(), kotlin.math.ceil((posicionB - desdeB) / velocidad).toLong().coerceAtLeast(0))
+
+/** Cuántos tiempos se asoma la nueva y cuántos se queda la que sale. En segundos se siente parecido con cualquier tempo. */
+private fun medida(truco: TrucoDj, periodoMs: Double): Pair<Int, Int> = when (truco) {
+    TrucoDj.SUBIDA -> (if (24 * periodoMs <= 17_000) 24 else 16) to 8
+    else -> (listOf(32, 24, 16).firstOrNull { it * periodoMs <= 16_500 } ?: 16) to (if (16 * periodoMs <= 10_500) 16 else 8)
+}
+
+/** Las mezclas que se lucen. Necesitan más de las dos canciones; si algo falta, null y se hace una más sencilla. */
+private fun mezclaConTruco(
+    truco: TrucoDj, a: RejillaAutomix.Resultado, b: RejillaAutomix.Resultado, ea: EnergiaAutomix?, eb: EnergiaAutomix?,
+    fin: Long, callada: Long, puntoA: Long, posicionB: Long, suena: Long, puntoB: Long, desdeMs: Long,
+): PlanDj? {
+    val pa = a.pulso
+    val pb = b.pulso
+    val p = pa.periodoMs
+    val exacta = pb.periodoMs / p
+    if (abs(exacta - 1) > AJUSTE_TEMPO || minOf(pa.confianza, pb.confianza) < 0.75) return null
+    val velocidad = if (abs(exacta - 1) < 0.001) 1.0 else exacta
+    val (antes, despues) = medida(truco, p)
+    // El golpe es donde la nueva empieza a cantar, y antes de eso trae al menos un compás limpio.
+    val kb = kotlin.math.ceil((puntoB - pb.periodoMs * 0.4 - pb.referenciaMs) / pb.periodoMs)
+    val cambioB = pb.referenciaMs + kb * pb.periodoMs
+    val limpios = minOf(antes, floor((cambioB - maxOf(suena, posicionB)) / pb.periodoMs + 0.2).toInt())
+    if (limpios < LazosDj.TIEMPOS) return null
+    if (limpios < antes && !LazosDj.sirveDeEntrada(eb, pb, cambioB - limpios * pb.periodoMs, pb.periodoMs)) return null
+    val lazo = LazosDj.deSalida(ea, pa, puntoA, callada)
+    val ultimoTiempo = (pa.ultimoGolpeMs + p).coerceIn(minOf(callada, puntoA + 24_000).toDouble(), fin.toDouble())
+    val sigue: Boolean
+    val ks: IntProgression
+    if (truco == TrucoDj.SUBIDA) {
+        // Primero termina su última frase; la tensión va después, con su compás. Cortarle la voz en pedacitos es otra cosa.
+        if (lazo == null) return null
+        sigue = false
+        val desde = kotlin.math.ceil((puntoA + (TejedorDj.SUBIDA - 0.25) * p - pa.referenciaMs) / p).toInt()
+        val hasta = floor((fin - 300 - 2 * p - pa.referenciaMs) / p).toInt()
+        ks = desde..minOf(desde + 3, hasta)
+    } else {
+        sigue = ultimoTiempo - despues * p < puntoA - p * 0.5
+        if (sigue && lazo == null) return null
+        val ultimo = floor((minOf(ultimoTiempo - (if (sigue) 2 else despues) * p, puntoA + p * 0.5) - pa.referenciaMs) / p + 0.02).toInt()
+        ks = ultimo - 3..ultimo
+    }
+    if (ks.isEmpty()) return null
+    // El tiempo en el que sus dibujos de golpes coinciden mejor.
+    val k = ks.maxBy { k ->
+        val giro = Math.floorMod(((k - kb) * 4).roundToLong(), 16L).toInt()
+        parecido(a.compas.graves, b.compas.graves, giro) + 0.8 * parecido(a.compas.agudos, b.compas.agudos, giro)
+    }
+    val cambio = pa.referenciaMs + k * p
+    val inicio = (cambio - antes * p).roundToLong()
+    if (inicio < desdeMs) return null
+    val sale = if (truco == TrucoDj.SUBIDA) minOf(despues, floor((fin - 300 - cambio) / p).toInt()) else despues
+    val completo = (cambio + sale * p).roundToLong()
+    val quedan = floor((minOf(ultimoTiempo, fin - 300.0) - cambio) / p + 0.05)
+    val finMezcla = if (sigue) completo else minOf(completo, fin)
+    val faltan = antes - limpios
+    val desdeB = (cambioB - antes * pb.periodoMs).roundToLong()
+    return PlanDj(PaseDj.MEZCLA, inicio, cambio.roundToLong(), finMezcla, desdeB, cambioB.roundToLong(), p, velocidad,
+        "${truco.nombre} · $antes tiempos antes y $sale después" + (if (abs(velocidad - 1) > 0.002) " · tempo ${"%+.1f".format((velocidad - 1) * 100)} %" else "") +
+            (if (faltan > 0) " · repite $faltan de la nueva" else "") + if (sigue) " · alarga la que sale" else "",
+        retrasoMs = retraso(faltan, p, desdeB, posicionB, velocidad),
+        lazoA = lazo.takeIf { sigue || truco == TrucoDj.SUBIDA },
+        relevaMs = if (sigue) (cambio + quedan * p).roundToLong() else finMezcla,
+        entregaMs = if (sigue) minOf(completo, fin) else finMezcla,
+        truco = truco)
 }
 
 private fun mezclaAlCompas(
@@ -261,7 +373,7 @@ private fun mezclaAlCompas(
             desdeB, cambioB.roundToLong(), pa.periodoMs, velocidad,
             "$tiempos tiempos juntas" + (if (abs(velocidad - 1) > 0.002) " · tempo ${"%+.1f".format((velocidad - 1) * 100)} %" else "") +
                 (if (faltan > 0) " · repite $faltan tiempos de la nueva" else "") + if (sigue) " · alarga la que sale" else "",
-            retrasoMs = (faltan * pa.periodoMs).roundToLong(),
+            retrasoMs = retraso(faltan, pa.periodoMs, desdeB, posicionB, velocidad),
             lazoA = lazoA.takeIf { sigue },
             relevaMs = if (sigue) (cambio + quedan * pa.periodoMs).roundToLong() else finMezcla,
             entregaMs = if (sigue) minOf(completo, fin) else finMezcla)

@@ -18,12 +18,16 @@ import kotlin.math.sqrt
 
 internal data class FinalAutomix(val finAudibleMs: Long?, val ritmo: LecturaPulso?, val fallo: String? = null, val energia: EnergiaAutomix? = null, val lectura: String? = null, val tono: TonalidadAutomix? = null, val rejilla: RejillaAutomix.Resultado? = null,
     /** Ver [PuntosDj]. */
-    val puntoMs: Long? = null)
+    val puntoMs: Long? = null,
+    /** Cómo suena antes de salir. */
+    val timbre: FloatArray? = null)
 internal data class InicioAutomix(val posicionMs: Long, val ritmo: LecturaPulso?, val fallo: String? = null, val energia: EnergiaAutomix? = null, val lectura: String? = null, val tono: TonalidadAutomix? = null, val rejilla: RejillaAutomix.Resultado? = null,
     /** Ver [PuntosDj]. */
     val puntoMs: Long? = null,
     /** Se leyó toda la ventana, no solo lo que ya había bajado. */
-    val completo: Boolean = true)
+    val completo: Boolean = true,
+    /** Cómo suena ya empezada: con eso te quedas. */
+    val timbre: FloatArray? = null)
 
 /** Cobertura del PCM en orden de reproducción, limitada a la ventana musical solicitada. */
 internal class CoberturaPcm(private val desdeUs: Long, private val hastaUs: Long) {
@@ -62,6 +66,7 @@ internal object AnalisisColaAutomix {
     private const val ESPERA_US = 5_000L
     /** Apenas debajo de la pantalla (0) y muy por encima de segundo plano (10). */
     private const val PRIORIDAD = 4
+    private const val TIMBRE_MS = 24_000L
     private const val YA_OIDA = "Ya la había analizado\n"
 
     @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
@@ -92,7 +97,7 @@ internal object AnalisisColaAutomix {
         val pulso = DetectorPulsoAutomix((duracionMs - FINAL_MS).coerceAtLeast(0L), duracionMs)
         val muestra = Muestra(desdeMs * 1_000L, hastaMs * 1_000L, pulso, EnergiaAutomix(desdeMs, hastaMs), silencioFinal = silencio,
             apoyo = if (ampliar) DetectorPulsoAutomix(desdeMs, hastaMs) else null,
-            tonal = if (armonia) DetectorTonalAutomix(desdeMs, hastaMs) else null, fondo = fondo)
+            tonal = if (armonia) DetectorTonalAutomix(desdeMs, hastaMs) else null, fondo = fondo, timbre = if (ampliar) TimbreAutomix() else null)
         val fallo = if (uri.scheme != dev.moros.onix.data.Remotas.ESQUEMA) {
             decodificar(context, uri, muestra, hastaUs)
         } else try {
@@ -117,7 +122,7 @@ internal object AnalisisColaAutomix {
             energia = muestra.energia, lectura = muestra.resumenMusical().orEmpty() + if (!ampliar) "" else
                 "\nPunto de salida · " + (salida?.let { "${(fin - it) / 1000} s antes del final" + if (vozMs != null) " (por la letra)" else "" } ?: "llega llena al final") +
                 "\nVoz al final · " + PuntosDj.perfil(muestra.energia, desdeMs, minOf(fin, hastaMs)),
-            tono = tono, puntoMs = salida,
+            tono = tono, puntoMs = salida, timbre = muestra.timbre?.resumen((salida ?: fin) - TIMBRE_MS, salida ?: fin),
             rejilla = muestra.apoyo?.let {
                 // Un poco después del punto también cuenta: ahí la que sale sigue sonando debajo de la nueva.
                 val hasta = minOf(fin, fuerte + 8_000)
@@ -131,12 +136,12 @@ internal object AnalisisColaAutomix {
         val pulso = DetectorPulsoAutomix(desdeMs, hastaMs)
         val energia = EnergiaAutomix(desdeMs, hastaMs)
         val tonal = DetectorTonalAutomix(desdeMs, hastaMs)
-        val muestra = Muestra(desdeMs * 1_000L, hastaMs * 1_000L, pulso, energia, tonal = tonal, plazoMs = 30_000L)
+        val muestra = Muestra(desdeMs * 1_000L, hastaMs * 1_000L, pulso, energia, tonal = tonal, plazoMs = 30_000L, timbre = TimbreAutomix())
         val fallo = if (uri.scheme != dev.moros.onix.data.Remotas.ESQUEMA) decodificar(context, uri, muestra, hastaMs * 1_000L)
             else (Fuentes.cacheParaAutomix(context, uri, completo = true) ?: return null)
                 .use { decodificar(context, uri, muestra, hastaMs * 1_000L, fuente = it) }
         if (fallo != null || muestra.cobertura.leidosUs < (hastaMs - desdeMs) * 800) return null
-        return ladoRapido(pulso.rejilla(desdeMs..hastaMs), tonal.estimar(desdeMs, entrada = true), energia, desdeMs, hastaMs)
+        return ladoRapido(pulso.rejilla(desdeMs..hastaMs), tonal.estimar(desdeMs, entrada = true), energia, muestra.timbre?.resumen(desdeMs, hastaMs), desdeMs, hastaMs)
     }
 
     /** El audio de un pedacito, tal cual. null si no se pudo leer completo. Lo que cae antes del principio queda en silencio. */
@@ -234,11 +239,11 @@ internal object AnalisisColaAutomix {
      * El compás [lazo] de [uri], listo para dar vueltas encima de [destino]: que dure [duraMs] y venga con la frecuencia
      * con la que se decodifica la otra. null = no se pudo; entonces no se repite nada.
      */
-    suspend fun tejerCompas(context: Context, uri: Uri, lazo: LazoDj, duraMs: Double, destino: Uri, instanteMs: Long): PcmDj? {
+    suspend fun tejerCompas(context: Context, uri: Uri, lazo: LazoDj, duraMs: Double, destino: Uri, instanteMs: Long, graves: Boolean): PcmDj? {
         val crudo = leerPcm(context, uri, lazo.desdeMs - TejedorDj.MARGEN_MS, lazo.desdeMs + lazo.duraMs + TejedorDj.MARGEN_MS) ?: return null
         val fs = leerPcm(context, destino, instanteMs.toDouble(), instanteMs + 60.0)?.fs ?: return null
         coroutineContext.ensureActive()
-        return TejedorDj.tejer(crudo, lazo, duraMs, fs)
+        return TejedorDj.tejer(crudo, lazo, duraMs, fs, graves)
     }
 
     /** Amplía solo la saliente local, para buscar acentos anteriores a la ventana de pulso. */
@@ -296,7 +301,7 @@ internal object AnalisisColaAutomix {
         val silencio = DetectorInicioSilencioso()
         val muestra = Muestra(0L, ventana * 1_000L, pulso, EnergiaAutomix(0, ventana), silencioInicial = silencio,
             apoyo = if (ampliar) DetectorPulsoAutomix(0, ventana) else null,
-            tonal = if (armonia) DetectorTonalAutomix(0, ventana) else null, fondo = fondo)
+            tonal = if (armonia) DetectorTonalAutomix(0, ventana) else null, fondo = fondo, timbre = if (ampliar) TimbreAutomix() else null)
         val fallo = decodificar(context, uri, muestra, hastaUs = ventana * 1_000L, fuente = fuente)
         if (fuente != null && fallo == null && muestra.cobertura.leidosUs < 9_500_000L) {
             return InicioAutomix(0L, null, "Inicio incompleto en caché", lectura = muestra.resumen)
@@ -314,7 +319,7 @@ internal object AnalisisColaAutomix {
                 "\nPunto de entrada · " + (punto?.let { "segundo ${it / 1000}" + if (it == vozMs) " (por la letra)" else "" } ?: "empieza llena") +
                 "\nSe oye desde el segundo ${PuntosDj.audible(muestra.energia, entrada) / 1000}" +
                 "\nVoz al inicio · " + PuntosDj.perfil(muestra.energia, entrada, hasta),
-            tono = tono, puntoMs = punto, completo = muestra.cobertura.leidosUs >= (ventana - 500) * 1_000L,
+            tono = tono, puntoMs = punto, timbre = muestra.timbre?.resumen(punto ?: entrada, (punto ?: entrada) + TIMBRE_MS), completo = muestra.cobertura.leidosUs >= (ventana - 500) * 1_000L,
             rejilla = muestra.apoyo?.let {
                 rejilla(it, desde..minOf(desde + 18_000, hasta), minOf(desde + 8_000, hasta)..minOf(desde + 26_000, hasta))
             })
@@ -332,6 +337,7 @@ internal object AnalisisColaAutomix {
         /** Nadie lo está esperando: que ceda el paso a todo lo demás y se tome su tiempo. */
         val fondo: Boolean = false,
         val plazoMs: Long? = null,
+        val timbre: TimbreAutomix? = null,
     ) {
         val cobertura = CoberturaPcm(desdeUs, hastaUs)
         var resumen: String? = null
@@ -469,6 +475,8 @@ internal object AnalisisColaAutomix {
         pcm.order(ByteOrder.nativeOrder())
         val tonal = medida.tonal
         tonal?.iniciarBloque(inicioUs, frecuencia)
+        val timbre = medida.timbre
+        timbre?.iniciarBloque(inicioUs, frecuencia)
         val marcos = pcm.remaining() / (canales * bytes)
         val ventana = (frecuencia / 100).coerceAtLeast(1)
         val filtro = 1.0 - kotlin.math.exp(-2.0 * Math.PI * 180.0 / frecuencia)
@@ -501,6 +509,7 @@ internal object AnalisisColaAutomix {
                 }
                 mono /= canales
                 tonal?.agregar(mono)
+                timbre?.agregar(mono)
                 val diferencia = mono - previo
                 cuadradosAgudos += diferencia * diferencia
                 previo = mono

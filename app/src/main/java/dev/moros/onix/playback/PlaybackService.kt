@@ -331,7 +331,7 @@ class PlaybackService : MediaSessionService() {
             acentosPrevios = { uri, duracion, desde ->
                 AnalisisColaAutomix.acentosPrevios(applicationContext, uri, duracion, desde)
             },
-            tejer = { uri, lazo, dura, destino, instante -> AnalisisColaAutomix.tejerCompas(applicationContext, uri, lazo, dura, destino, instante) },
+            tejer = { uri, lazo, dura, destino, instante, graves -> AnalisisColaAutomix.tejerCompas(applicationContext, uri, lazo, dura, destino, instante, graves) },
             medirInicio = { uri, ampliar, armonia, voz -> AnalisisColaAutomix.medirInicio(applicationContext, uri, ampliar, armonia, voz) },
             auxiliar = { reserva ?: crearMotor(principal = false).also { reserva = it } },
             etiquetas = { artista -> dev.moros.onix.data.EtiquetasMb.de(artista) },
@@ -812,7 +812,32 @@ class PlaybackService : MediaSessionService() {
         }
     }
 
+    private var estilosEnCamino: kotlinx.coroutines.Job? = null
+
+    /**
+     * Automix escoge cómo mezclar según el estilo de cada artista. Se averigua con unas canciones de ventaja: preguntarlo
+     * cuando ya toca mezclar sería tarde. Lo que ya se sabe no se vuelve a pedir.
+     */
+    private fun adelantarEstilos(player: Player) {
+        if (!EstadoAutomix.activo.value || estilosEnCamino?.isActive == true) return
+        val artistas = ArrayList<String>()
+        var i = player.currentMediaItemIndex
+        while (i != C.INDEX_UNSET && artistas.size < 6) {
+            player.getMediaItemAt(i).mediaMetadata.artist?.toString()?.takeIf { it.isNotBlank() }?.let(artistas::add)
+            i = player.currentTimeline.getNextWindowIndex(i, Player.REPEAT_MODE_OFF, player.shuffleModeEnabled)
+        }
+        estilosEnCamino = scope.launch(Dispatchers.IO) {
+            delay(8_000)
+            if (!dev.moros.onix.data.hayInternet(applicationContext)) return@launch
+            runCatching {
+                dev.moros.onix.data.EtiquetasMb.llenar(applicationContext, artistas,
+                    dev.moros.onix.data.GustosArranque.generos(applicationContext), maximo = 6)
+            }
+        }
+    }
+
     private fun actualizarSiguientes(player: Player) {
+        adelantarEstilos(player)
         cabinaDj?.revisar()
         continuacion?.revisar()
         adelantarLinks(player)

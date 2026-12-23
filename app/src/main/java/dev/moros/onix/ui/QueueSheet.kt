@@ -112,6 +112,11 @@ private fun AjustesFinosAutomix(dj: Boolean) {
         val alargar by EstadoAutomix.alargar.collectAsState()
         OpcionAutomix("Alargar con compases", "Repite un compás sin voz cuando una canción no deja espacio para mezclar",
             alargar, EstadoAutomix::cambiarAlargar)
+        if (alargar) {
+            val trucos by EstadoAutomix.trucos.collectAsState()
+            OpcionAutomix("Mezclas largas y con subida", "Solo donde las dos se parecen; si no, una discreta",
+                trucos, EstadoAutomix::cambiarTrucos)
+        }
     }
     val compensar by EstadoAutomix.compensar.collectAsState()
     OpcionAutomix("Compensar retraso", "Tras 3 cruces estables por fuente y salida",
