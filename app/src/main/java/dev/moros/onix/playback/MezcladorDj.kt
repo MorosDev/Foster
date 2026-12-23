@@ -6,11 +6,20 @@ import kotlin.math.sqrt
 import kotlin.math.tan
 
 /**
- * Lo que un DJ hace con las manos en UNA de las dos pistas: quitar o soltar los graves y adelgazar. Va por
+ * Lo que un DJ hace con las manos en UNA de las dos pistas: subirla o bajarla, quitar o soltar los graves y adelgazar. Va por
  * tiempo del archivo y no por reloj: el audio se procesa medio segundo antes de oírse, y movido desde fuera el cambio
- * de graves caía después del golpe.
+ * de graves caía después del golpe. Además así la mezcla sale pareja aunque la app se trabe o Android la frene.
  */
 internal class GuionDj(val plan: PlanDj, val entra: Boolean) {
+    @Volatile private var empezo = false
+
+    fun volumen(ms: Double): Double {
+        if (entra) return plan.volumenEntra(plan.inicioMs + (ms - plan.posicionB) / plan.velocidadB)
+        // El mismo reproductor sigue de corrido con la siguiente de la cola: esa ya va sonando en el otro.
+        if (ms >= plan.inicioMs) empezo = true else if (empezo && ms < plan.inicioMs - 5_000) return 0.0
+        return plan.volumenSale(ms)
+    }
+
     /** Cuánto quedan quitados los graves en ese instante: 0 = completos, 1 = fuera. */
     fun sinGraves(ms: Double): Double {
         val velocidad = if (entra) plan.velocidadB else 1.0
@@ -70,6 +79,10 @@ internal class MezcladorDj(private val fs: Int) {
     private var n = 0
     private var quitados = 0.0
     private var hz = 0.0
+    /** Va aparte y se aplica al final: antes del compresor o del modo nocturno, ellos lo volverían a subir. */
+    var ganancia = 1f
+        private set
+    private var pasoGanancia = 0f
     var izquierda = 0f
         private set
     var derecha = 0f
@@ -83,10 +96,16 @@ internal class MezcladorDj(private val fs: Int) {
         hz = 0.0
         graves.forEach { it.limpiar() }
         barrido.forEach { it.limpiar() }
-        if (g != null && g.entra) mover(g.plan.posicionB.toDouble(), g, true)
+        pasoGanancia = 0f
+        if (g == null) ganancia = 1f
+        else if (g.entra) {
+            ganancia = g.volumen(g.plan.posicionB.toDouble()).toFloat()
+            mover(g.plan.posicionB.toDouble(), g, true)
+        }
     }
 
     private fun mover(ms: Double, g: GuionDj, deGolpe: Boolean) {
+        pasoGanancia = (g.volumen(ms + PASO * 1000.0 / fs).toFloat() - ganancia) / PASO
         val q = g.sinGraves(ms)
         if (q != quitados || deGolpe) {
             quitados = q
@@ -121,6 +140,7 @@ internal class MezcladorDj(private val fs: Int) {
         }
         if (n == 0) mover(ms, g, false)
         if (++n == PASO) n = 0
+        ganancia += pasoGanancia
         var i = l.toDouble()
         var d = r.toDouble()
         if (quitados > 0) {

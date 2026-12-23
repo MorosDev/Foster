@@ -111,6 +111,23 @@ internal object PuntosDj {
         return x.joinToString(" ") { if (it == null) "?" else (alto - it).roundToInt().toString() }
     }
 
+    /**
+     * Desde dónde se oye la nueva. Se mide sin graves, que es como entra a la mezcla: diez decibeles debajo de su nivel
+     * normal, y encima la otra sonando, es silencio.
+     */
+    fun audible(e: EnergiaAutomix, posicionMs: Long): Long {
+        val x = ArrayList<Double>()
+        while (x.size * PASO_MS < VENTANA_INICIO_MS) {
+            val v = e.ventanaDj(posicionMs + x.size * PASO_MS + PASO_MS / 2) ?: break
+            x += (v.potencia - v.potenciaGrave).coerceAtLeast(0.0)
+        }
+        if (x.size < PARTE) return posicionMs
+        val umbral = x.sorted()[x.size * 3 / 4] * 0.1
+        // Un golpe suelto no cuenta: tiene que sostenerse la mayor parte de los dos segundos que siguen.
+        val i = x.indices.firstOrNull { k -> x[k] >= umbral && (k until minOf(k + 8, x.size)).count { x[it] >= umbral } * 4 >= minOf(8, x.size - k) * 3 }
+        return posicionMs + (i ?: 0) * PASO_MS
+    }
+
     /** Dónde empieza la primera parte llena de la que entra. null = empieza llena, o no se distingue. */
     fun entrada(e: EnergiaAutomix, posicionMs: Long, hastaMs: Long): Long? {
         val x = medios(e, posicionMs, minOf(hastaMs, posicionMs + VENTANA_INICIO_MS - 2_000)) ?: return null

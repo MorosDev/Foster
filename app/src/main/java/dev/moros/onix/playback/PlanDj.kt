@@ -38,21 +38,34 @@ internal data class PlanDj(
 
     private fun suave(x: Double): Double = x.coerceIn(0.0, 1.0).let { it * it * (3 - 2 * it) }
 
-    /** Volumen de la que sale y de la que entra. Los graves van aparte, dentro del audio. */
-    fun volumenes(ms: Long): Pair<Float, Float> {
-        if (pase == PaseDj.RELEVO) {
-            // Potencia pareja: con ritmos distintos solo conviven de verdad un par de segundos, y nunca queda un hueco.
-            val x = suave((ms - inicioMs) / (duracionMs * 0.94))
-            return cos(x * PI / 2).toFloat() to sin(x * PI / 2).toFloat()
-        }
-        // La nueva llega sin graves en el primer tercio y se queda; la que sale solo se retira cuando ya los entregó.
-        // En medio suenan las dos casi completas: solo hay un bajo, así que caben sin saturar.
-        val antes = (cambioMs - inicioMs).toDouble().coerceAtLeast(1.0)
+    /** Qué tanto se ha retirado la que sale, ya después del golpe. */
+    private fun seVa(ms: Double): Double {
         val despues = (finMs - cambioMs).toDouble().coerceAtLeast(1.0)
-        val seVa = suave((ms - cambioMs - despues * 0.15) / (despues * 0.8))
-        val entra = 0.70 * suave((ms - inicioMs) / (antes * 0.55)) + 0.12 * suave((ms - cambioMs + periodoMs / 2) / periodoMs) + 0.18 * seVa
-        val sale = (1 - 0.26 * suave((ms - inicioMs) / (antes * 0.55))) * (1 - seVa)
-        return sale.toFloat() to entra.toFloat()
+        return suave((ms - cambioMs - despues * 0.15) / (despues * 0.8))
+    }
+
+    private fun presentada(ms: Double) = suave((ms - inicioMs) / ((cambioMs - inicioMs).toDouble().coerceAtLeast(1.0) * 0.55))
+
+    // En el relevo la potencia es pareja: con ritmos distintos solo conviven de verdad un par de segundos, sin hueco.
+    // Al compás, la nueva llega sin graves en el primer tercio y se queda; la que sale solo se retira cuando ya los
+    // entregó. En medio suenan las dos casi completas: solo hay un bajo, así que caben sin saturar.
+
+    /** Volumen de la que sale en un instante suyo. */
+    fun volumenSale(ms: Double): Double =
+        if (pase == PaseDj.RELEVO) cos(suave((ms - inicioMs) / (duracionMs * 0.94)) * PI / 2)
+        else (1 - 0.26 * presentada(ms)) * (1 - seVa(ms))
+
+    /** Volumen de la que entra. También va en el tiempo de la que sale. */
+    fun volumenEntra(ms: Double): Double =
+        if (pase == PaseDj.RELEVO) sin(suave((ms - inicioMs) / (duracionMs * 0.94)) * PI / 2)
+        else 0.70 * presentada(ms) + 0.12 * suave((ms - cambioMs + periodoMs / 2) / periodoMs) + 0.18 * seVa(ms)
+
+    fun volumenes(ms: Long): Pair<Float, Float> = volumenSale(ms.toDouble()).toFloat() to volumenEntra(ms.toDouble()).toFloat()
+
+    /** La misma mezcla, tantos tiempos más tarde. */
+    fun corrida(tiempos: Int): PlanDj {
+        val d = (tiempos * periodoMs).roundToLong()
+        return copy(inicioMs = inicioMs + d, cambioMs = cambioMs + d, finMs = finMs + d)
     }
 }
 
@@ -106,30 +119,34 @@ internal fun planearDj(
     // El final y el principio flojos no cuentan: el relevo cae donde la que sale todavía trae fuerza y la nueva ya la tiene.
     val callada = fin - (energiaA?.tramoSuaveMs(fin, entrada = false) ?: 0L)
     val suaveB = energiaB?.tramoSuaveMs(posicionB, entrada = true) ?: 0L
-    val puntoB = entradaMs ?: (posicionB + minOf(suaveB, 12_000L))
+    // Una intro que casi no se oye no presenta a nadie: la nueva "entraba" en silencio y aparecía completa en el golpe,
+    // como si hubiera cortado a la otra. Empieza donde ya suena.
+    val suena = energiaB?.let { PuntosDj.audible(it, posicionB) }?.coerceAtMost(posicionB + PuntosDj.CORTE_INICIO_MS) ?: posicionB
+    val puntoB = maxOf(suena, entradaMs ?: (posicionB + minOf(suaveB, 12_000L)))
     for (puntoA in listOfNotNull(salidaMs?.coerceAtMost(callada), callada).distinct()) {
         if (pa != null && pb != null) {
-            mezclaAlCompas(a, b, energiaA, energiaB, fin, puntoA, posicionB, puntoB, desdeMs, afinidad)?.let { return it }
+            mezclaAlCompas(a, b, energiaA, energiaB, fin, callada, puntoA, posicionB, suena, puntoB, desdeMs, afinidad,
+                conVoces = salidaMs != null && entradaMs != null)?.let { return it }
         }
         // Dos sin ritmo se funden sin más.
         if (pa == null && pb == null) return null
-        relevo(pa, pb, fin, puntoA, posicionB, puntoB, desdeMs)?.let { return it }
+        relevo(pa, pb, fin, puntoA, posicionB, suena, puntoB, desdeMs)?.let { return it }
     }
     return null
 }
 
 /** Tempos que no se llevan: la que sale se va en cuanto termina su parte y la nueva llega a la suya. */
 private fun relevo(
-    pa: PulsoAutomix?, pb: PulsoAutomix?, fin: Long, puntoA: Long, posicionB: Long, puntoB: Long, desdeMs: Long,
+    pa: PulsoAutomix?, pb: PulsoAutomix?, fin: Long, puntoA: Long, posicionB: Long, suena: Long, puntoB: Long, desdeMs: Long,
 ): PlanDj? {
     val periodo = (pa ?: pb)?.periodoMs ?: 500.0
     val largo = (periodo * 12).coerceIn(5_500.0, 7_500.0)
     fun enGolpe(ms: Double) = if (pa == null) ms else pa.referenciaMs + floor((ms - pa.referenciaMs) / pa.periodoMs) * pa.periodoMs
-    // A media mezcla las dos suenan igual de fuerte: ahí debe terminar la frase de una y empezar la de la otra.
-    val hasta = minOf(fin.toDouble(), puntoA + largo * 0.5)
+    val desdeB = (puntoB - (largo * 0.52).roundToLong()).coerceIn(suena, maxOf(suena, posicionB + PuntosDj.CORTE_INICIO_MS))
+    // La frase de una termina cuando empieza la de la otra. Si la nueva canta desde que se oye, entra cuando ya acabó.
+    val hasta = minOf(fin.toDouble(), puntoA - (puntoB - desdeB).coerceIn(0L, largo.toLong()) + largo)
     val inicio = enGolpe(hasta - largo).roundToLong()
     val cambio = enGolpe(inicio + (hasta - inicio) * 0.52).roundToLong()
-    val desdeB = (puntoB - (cambio - inicio)).coerceIn(posicionB, posicionB + PuntosDj.CORTE_INICIO_MS)
     val plan = PlanDj(PaseDj.RELEVO, inicio, cambio, hasta.roundToLong(), desdeB, desdeB + cambio - inicio, periodo,
         motivo = if (pa == null || pb == null) "Una de las dos no tiene un ritmo claro" else "Los tempos no se llevan")
     return plan.takeIf { it.inicioMs >= desdeMs }
@@ -137,7 +154,9 @@ private fun relevo(
 
 private fun mezclaAlCompas(
     a: RejillaAutomix.Resultado, b: RejillaAutomix.Resultado, ea: EnergiaAutomix?, eb: EnergiaAutomix?,
-    fin: Long, puntoA: Long, posicionB: Long, puntoB: Long, desdeMs: Long, afinidad: AfinidadAutomix,
+    fin: Long, callada: Long, puntoA: Long, posicionB: Long, suena: Long, puntoB: Long, desdeMs: Long, afinidad: AfinidadAutomix,
+    /** Los dos puntos son donde acaba y donde empieza la voz: con ellos se sabe cuánto se encimarían. */
+    conVoces: Boolean,
 ): PlanDj? {
     val pa = a.pulso
     val pb = b.pulso
@@ -148,21 +167,25 @@ private fun mezclaAlCompas(
     if (abs(exacta - 1) > AJUSTE_TEMPO) return null
     // Una milésima no se separa ni 20 ms en toda la mezcla: no vale la pena estirar el audio por eso.
     val velocidad = if (abs(exacta - 1) < 0.001) 1.0 else exacta
-    // Lo que sigue al último golpe es la canción apagándose: un DJ ya no lo deja sonar. Hasta 10 s.
-    val ultimoTiempo = (pa.ultimoGolpeMs + pa.periodoMs).coerceIn(minOf(fin, puntoA + 10_000).toDouble(), fin.toDouble())
+    // Lo que sigue al último golpe es la canción apagándose: un DJ ya no lo deja sonar. Pero el ritmo solo se midió
+    // alrededor del punto; si después todavía hay música con fuerza, se cuenta con ella.
+    val ultimoTiempo = (pa.ultimoGolpeMs + pa.periodoMs).coerceIn(minOf(callada, puntoA + 24_000).toDouble(), fin.toDouble())
     val giros = if (octava == 1.0) 0..3 else 0..0
     var mejor: PlanDj? = null
     // Con tonalidades lejanas, mucho rato juntas suena desafinado aunque el ritmo cuadre.
-    for (tiempos in if (afinidad == AfinidadAutomix.DISTANTE) listOf(16, 8) else listOf(32, 16, 8)) {
+    for (tiempos in if (afinidad == AfinidadAutomix.DISTANTE) listOf(16, 8) else listOf(if (pa.periodoMs > 620) 24 else 32, 16, 8)) {
         val mitad = tiempos / 2
-        // Su golpe es donde agarra fuerza, pero antes tiene que presentarse [mitad] tiempos. Lo que sobre de intro se brinca.
-        val minimo = maxOf(posicionB + mitad * periodoB * 0.98,
+        // Su golpe es donde agarra fuerza, pero antes tiene que presentarse [mitad] tiempos que sí se oigan.
+        val minimo = maxOf(suena + (mitad - 0.75) * periodoB,
             minOf(puntoB - periodoB * 0.4, posicionB + PuntosDj.CORTE_INICIO_MS + mitad * periodoB))
-        val kb = kotlin.math.ceil((minimo - pb.referenciaMs) / periodoB)
+        val primero = kotlin.math.ceil((minimo - pb.referenciaMs) / periodoB)
+        val kb = if (pb.referenciaMs + primero * periodoB - mitad * periodoB < posicionB - 20) primero + 1 else primero
         val cambioB = pb.referenciaMs + kb * periodoB
         val desdeB = maxOf(posicionB.toDouble(), cambioB - mitad * periodoB).roundToLong()
         val espera = (cambioB - desdeB) / velocidad
-        val tope = minOf(ultimoTiempo - mitad * pa.periodoMs, puntoA + pa.periodoMs * 0.5)
+        // Cuánto antes del golpe empieza a cantar la nueva. Se espera a que la otra acabe, si le queda música para eso.
+        val canta = ((cambioB - maxOf(puntoB, desdeB)) / velocidad).coerceAtLeast(0.0)
+        val tope = minOf(ultimoTiempo - mitad * pa.periodoMs, puntoA + maxOf(pa.periodoMs * 0.5, canta))
         val ultimo = floor((tope - pa.referenciaMs) / pa.periodoMs + 0.02)
         fun nota(k: Double): Double {
             if (octava != 1.0) return 0.0
@@ -182,10 +205,11 @@ private fun mezclaAlCompas(
         if (inicio < desdeMs || plan.duracionMs !in 3_000L..24_000L) continue
         mejor = plan
         if (tiempos == 8) break
-        if (tiempos == 32 && (minOf(pa.confianza, pb.confianza) < 0.75 || pa.periodoMs > 620)) continue
+        if (tiempos > 16 && minOf(pa.confianza, pb.confianza) < 0.75) continue
         // Dos voces peleando se oyen peor que una mezcla corta.
-        val voces = if (ea != null && eb != null) encimadas(ea, eb, plan) else null
-        if (voces == null || voces <= (if (tiempos == 32) 0.25 else if (afinidad == AfinidadAutomix.DISTANTE) 0.30 else 0.55)) break
+        val voces = if (conVoces) (puntoA - (cambio - canta)).coerceAtLeast(0.0) / plan.duracionMs
+            else if (ea != null && eb != null) encimadas(ea, eb, plan) else null
+        if (voces == null || voces <= (if (tiempos > 16) 0.25 else if (afinidad == AfinidadAutomix.DISTANTE) 0.30 else 0.55)) break
     }
     return mejor
 }

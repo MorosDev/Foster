@@ -181,17 +181,18 @@ class MezclaDeDjTest {
         // Antes del golpe solo se oye el bajo de la que sale; después, solo el de la nueva.
         assertTrue(nivel(entra, 0.5, 1.6) < nivel(sale, 0.5, 1.6) * 0.2)
         assertTrue(nivel(sale, 2.2, 3.8) < nivel(entra, 2.2, 3.8) * 0.2)
-        // El resto de la canción pasa igual.
-        val voz = balance().apply { guion = GuionDj(mezcla, true) }.pasar(tono(2_000.0, 2.0), 0.0)
-        assertEquals(nivel(tono(2_000.0, 2.0), 0.5, 1.5), nivel(voz, 0.5, 1.5), 400.0)
+        // El resto de la canción pasa igual, solo con su volumen de presentación.
+        val voz = balance().apply { guion = GuionDj(mezcla, true) }.pasar(tono(2_000.0, 1.0), 2_500.0)
+        assertEquals(nivel(tono(2_000.0, 1.0), 0.2, 0.8) * mezcla.volumenEntra(103_000.0), nivel(voz, 0.2, 0.8), 400.0)
     }
 
     @Test fun enElRelevoLaQueSaleSeAdelgaza() {
         val p = PlanDj(PaseDj.RELEVO, 100_000, 103_000, 106_000, 0, 3_000, 500.0)
         val bajo = balance().apply { guion = GuionDj(p, false) }.pasar(tono(120.0, 6.0), 100_000.0)
-        assertTrue(nivel(bajo, 5.0, 5.8) < nivel(bajo, 0.1, 0.8) * 0.15)
         val voz = balance().apply { guion = GuionDj(p, false) }.pasar(tono(2_000.0, 6.0), 100_000.0)
-        assertTrue(nivel(voz, 5.0, 5.8) > nivel(voz, 0.1, 0.8) * 0.9)
+        // Los dos bajan de volumen; lo que se adelgaza es el bajo frente a la voz.
+        assertEquals(1.0, nivel(bajo, 0.1, 0.6) / nivel(voz, 0.1, 0.6), 0.1)
+        assertTrue(nivel(bajo, 4.4, 5.2) < nivel(voz, 4.4, 5.2) * 0.2)
     }
 
     @Test fun moverLaVelocidadNoTruena() {
@@ -339,5 +340,69 @@ class MezclaDeDjTest {
         // De otra versión más larga, o casi vacía: no sirve.
         assertNull(PuntosDj.vozDe(l, 160_000))
         assertNull(PuntosDj.vozDe(l.take(3), 200_000))
+    }
+
+    /** Batería que arranca en [entra]; antes, casi nada. */
+    private fun conIntroCallada(bpm: Double, segundos: Int, entra: Int): Pair<RejillaAutomix.Resultado?, EnergiaAutomix> {
+        val (r, llena) = bateria(bpm, segundos)
+        val e = EnergiaAutomix(0, segundos * 1000L)
+        for (v in 0 until segundos * 4) {
+            val w = llena.ventanaDj(v * 250L + 125) ?: continue
+            val k = if (v < entra * 4) 0.005 else 1.0
+            e.medir(v * 250_000L, (v + 1) * 250_000L, w.potencia * k, w.potenciaGrave * k, 0.5f, w.potenciaMedia * k)
+        }
+        return r to e
+    }
+
+    @Test fun laNuevaSePresentaDondeYaSeOye() {
+        val (ra, ea) = bateria(87.0, 70)
+        for (bpm in listOf(89.0, 124.0)) {
+            // Diez segundos casi mudos y ahí mismo empieza a cantar; la otra dejó de cantar 23 s antes del final.
+            val (rb, eb) = conIntroCallada(bpm, 60, 10)
+            assertEquals(10_000.0, PuntosDj.audible(eb, 0).toDouble(), 600.0)
+            val p = planearDj(ra, rb, ea, eb, 69_800, 0, 0, salidaMs = 46_000, entradaMs = 10_000)!!
+            assertTrue("$p", p.posicionB in 9_200L..10_800L)
+            // Tiene varios segundos para subir antes de que la otra suelte los graves…
+            assertTrue("$p", p.cambioMs - p.inicioMs >= 3_000)
+            // …y no se le encima a la voz de la que sale.
+            assertTrue("$p", p.inicioMs >= 46_000 - 3_500)
+            assertTrue(p.finMs <= 69_800)
+        }
+    }
+
+    @Test fun siLaIntroSeOyeSuVozCaeEnElGolpe() {
+        val (ra, ea) = bateria(100.0, 70)
+        val (rb, eb) = bateria(100.0, 60)
+        val p = planearDj(ra, rb, ea, eb, 69_800, 0, 0, salidaMs = 46_000, entradaMs = 20_000)!!
+        assertEquals(20_000.0, p.cambioB.toDouble(), 700.0)
+        assertEquals(46_000.0, p.cambioMs.toDouble(), 2_600.0)
+    }
+
+    @Test fun elVolumenVaDentroDelAudioYSinEscalones() {
+        val sale = balance().apply { guion = GuionDj(mezcla, false) }.pasar(tono(2_000.0, 9.5), 99_500.0)
+        val entra = balance().apply { guion = GuionDj(mezcla, true) }.pasar(tono(2_000.0, 8.0), 0.0)
+        val lleno = nivel(tono(2_000.0, 1.0), 0.1, 0.9)
+        assertEquals(lleno, nivel(sale, 0.0, 0.4), lleno * 0.03)
+        assertTrue(nivel(sale, 8.4, 9.4) < lleno * 0.02)
+        assertTrue(nivel(entra, 0.0, 0.2) < lleno * 0.05)
+        assertEquals(lleno, nivel(entra, 7.7, 7.99), lleno * 0.03)
+        // Cada 50 ms cambia poquito: nada aparece ni desaparece de golpe.
+        for (s in listOf(sale, entra)) (0 until (s.size / 2 / 2_205) - 1).map { nivel(s, it * 0.05, (it + 1) * 0.05) }.zipWithNext { a, b ->
+            assertTrue(abs(a - b) < lleno * 0.06)
+        }
+    }
+
+    @Test fun laSiguienteDeLaColaNoSeCuelaPorElOtroReproductor() {
+        val g = GuionDj(mezcla, false)
+        assertEquals(1.0, g.volumen(99_000.0), 0.001)
+        g.volumen(107_900.0)
+        assertEquals(0.0, g.volumen(200.0), 0.0)
+    }
+
+    @Test fun siLaAppSeTrabaSeRecorreATiemposEnteros() {
+        val p = mezcla.corrida(2)
+        assertEquals(1_000L, p.inicioMs - mezcla.inicioMs)
+        assertEquals(mezcla.duracionMs, p.duracionMs)
+        assertEquals(mezcla.cambioB, p.cambioB)
     }
 }

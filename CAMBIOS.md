@@ -3,6 +3,13 @@
 Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>` se publica sola como descripción de su
 Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
 
+## 4.25.4 — 23 dic 2026
+- **La canción que entra ya no aparece de golpe.** Si su intro casi no se oye, Automix se la salta y la hace entrar
+  bajita desde donde ya suena, varios segundos antes de quitarle el bajo a la otra.
+- Si la que termina deja un tramo de puro ritmo, la voz de la nueva entra ahí en vez de encimarse.
+- El volumen de la mezcla sube y baja parejo aunque el celular vaya cargado.
+- Preparar la mezcla toma alrededor de la mitad cuando la canción tiene letra con tiempos.
+
 ## 4.25.3 — 23 dic 2026
 - **Automix usa la letra para saber cuándo cantan.** Si la canción tiene letra con tiempos, mezcla justo donde termina
   la voz de una y empieza la de la otra. Si no la tiene, lo sigue calculando con el audio, ahora mejor.

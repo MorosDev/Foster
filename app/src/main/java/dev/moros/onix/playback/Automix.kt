@@ -148,6 +148,8 @@ internal class Automix(
         const val PREPARACION_MIN_MS = 2_000L
         const val MARGEN_REPOSICION_MS = 1_200L
         const val MARGEN_MS = 160L
+        /** Lo más tarde que puede entrar la nueva respecto a su plan. */
+        const val MAX_TARDE_MS = 1_200L
         /** Cuánto antes del guion se prepara la siguiente. */
         const val PREPARAR_DJ_MS = 12_000L
         const val PREPARAR_DJ_REMOTA_MS = 20_000L
@@ -510,7 +512,7 @@ internal class Automix(
         }
     }
 
-    /** La mezcla de DJ: los volúmenes van aquí; los graves y el filtro van dentro del audio ([GuionDj]). */
+    /** La mezcla de DJ: aquí se decide cuándo arranca y se cuida el ritmo; el sonido va dentro del audio ([GuionDj]). */
     private fun mezclar(c: Cruce, p: PlanDj, player: ExoPlayer): Boolean {
         val posicion = player.currentPosition
         if (c.entrante == null && posicion < preparaDesde(c, p)) return false
@@ -533,15 +535,29 @@ internal class Automix(
             }
             val adelanto = anticipo(c)
             if (posicion < p.inicioMs - adelanto) return false
-            if (!lista || posicion > p.inicioMs + 250) {
+            val tarde = posicion - p.inicioMs
+            if (!lista || tarde > MAX_TARDE_MS) {
                 soltarPlan(c, "La siguiente no estuvo lista para mezclar")
+                return false
+            }
+            if (p.pase == PaseDj.MEZCLA && tarde > 120) {
+                // La app se trabó justo aquí. Entrar corrida sería tropezar: se recorre todo a un tiempo que sí se alcance.
+                val nuevo = p.corrida(kotlin.math.ceil((tarde + 80) / p.periodoMs).toInt())
+                if (nuevo.finMs > c.finSinPlan) {
+                    soltarPlan(c, "La siguiente no estuvo lista para mezclar")
+                    return false
+                }
+                c.plan = nuevo
+                c.fin = nuevo.finMs
+                seguirGuion(player, GuionDj(nuevo, entra = false))
+                seguirGuion(entrante, GuionDj(nuevo, entra = true))
                 return false
             }
             c.inicio = p.inicioMs
             c.analisis?.cancel()
             c.informe = c.informe?.copy(planMs = p.inicioMs, perfil = c.perfil, anticipoMs = adelanto,
                 compensar = EstadoAutomix.compensar.value, velocidadEntrada = p.velocidadB)
-            aplicarVolumen(entrante, p.volumenes(posicion).second)
+            aplicarVolumen(entrante, 1f)
             if (c.informe != null) observarInicioAudio(c, entrante, posicion)
             c.arranqueMs = android.os.SystemClock.elapsedRealtime()
             entrante.play()
@@ -577,9 +593,9 @@ internal class Automix(
                 corrector.errorMs?.let { c.informe = c.informe?.copy(desfaseMs = it.roundToInt()) }
             }
         }
-        val (sale, entra) = p.volumenes(posicion)
-        aplicarVolumen(player, sale)
-        aplicarVolumen(entrante, entra)
+        // Quién suena más lo decide el guion, dentro del audio. Aquí solo se cuida el volumen de cada canción.
+        aplicarVolumen(player, 1f)
+        aplicarVolumen(entrante, 1f)
         EstadoAutomix.reloj = RelojCruce(posicion, android.os.SystemClock.elapsedRealtime(), player.isPlaying)
         if (EstadoAutomix.vista.value?.plan !== p) {
             EstadoAutomix.mostrar(c.visual.copy(plan = p, duracionMs = entrante.duration.coerceAtLeast(0L)))
@@ -834,12 +850,12 @@ internal class Automix(
             val vozFinal = if (conPlan) kotlinx.coroutines.withTimeoutOrNull(8_000L) { voz(saliente, duracion) }?.hastaMs else null
             val vozInicio = if (conPlan) kotlinx.coroutines.withTimeoutOrNull(8_000L) { voz(entrante, 0L) }?.desdeMs else null
             if (cruce !== c || !c.vigente(player) || c.inicio != null) return@launch
-            var resultado = withContext(Dispatchers.IO) { medirFinal(uri, duracion, conPlan, c.analizarArmonia, vozFinal) }
+            var resultado = withContext(Dispatchers.IO) { medirFinal(uri, duracion, conPlan, c.analizarArmonia, vozFinal?.takeIf { it > player.currentPosition + 20_000L }) }
             // Una canción de internet termina de bajarse cuando ya casi le toca acabar.
             while (resultado.fallo == AnalisisColaAutomix.SIN_GUARDAR && duracion - player.currentPosition > 30_000L) {
                 kotlinx.coroutines.delay(2_000L)
                 if (cruce !== c || !c.vigente(player) || c.inicio != null) return@launch
-                if (player.isPlaying) resultado = withContext(Dispatchers.IO) { medirFinal(uri, duracion, conPlan, c.analizarArmonia, vozFinal) }
+                if (player.isPlaying) resultado = withContext(Dispatchers.IO) { medirFinal(uri, duracion, conPlan, c.analizarArmonia, vozFinal?.takeIf { it > player.currentPosition + 20_000L }) }
             }
             if (cruce !== c || !c.vigente(player) || c.inicio != null) return@launch
             val pulsoSalida = resultado.ritmo?.pulso

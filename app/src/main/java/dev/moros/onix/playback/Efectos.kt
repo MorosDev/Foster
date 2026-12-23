@@ -280,8 +280,9 @@ internal class Balance(private val canal: Int = 0, private val reloj: RelojEspec
                     val fi = (dsp?.izquierda ?: li) * izq
                     val fd = (dsp?.derecha ?: rd) * der
                     ab?.procesar(li, rd, fi, fd)
-                    val i = ab?.izquierda ?: fi
-                    val d = ab?.derecha ?: fd
+                    val mano = manos?.ganancia ?: 1f
+                    val i = (ab?.izquierda ?: fi) * mano
+                    val d = (ab?.derecha ?: fd) * mano
                     if (tp == null) {
                         salida.escribir(i, d)
                     } else if (tp.procesar(i * positivo, d * positivo)) {

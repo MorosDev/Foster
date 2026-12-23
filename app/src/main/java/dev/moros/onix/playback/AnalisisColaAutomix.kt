@@ -58,41 +58,47 @@ internal object AnalisisColaAutomix {
     private const val INICIO_CACHE_MS = 10_000L
     private const val PLAZO_MS = 8_000L
     private const val ESPERA_US = 5_000L
+    /** Apenas debajo de la pantalla (0) y muy por encima de segundo plano (10). */
+    private const val PRIORIDAD = 4
 
     @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     suspend fun medirFinal(context: Context, uri: Uri, duracionMs: Long, ampliar: Boolean, armonia: Boolean, vozMs: Long? = null): FinalAutomix {
         val ventana = if (ampliar) PuntosDj.VENTANA_FINAL_MS else FINAL_MS
-        val desdeMs = (duracionMs - ventana).coerceAtLeast(0L)
+        // Si la letra dice hasta cuándo cantan, eso manda, y basta con leer alrededor: es la mitad del trabajo.
+        val punto = vozMs?.takeIf { ampliar }?.coerceIn(duracionMs - PuntosDj.corteFinal(duracionMs), duracionMs)
+        val desdeMs = ((punto?.minus(26_000L)) ?: (duracionMs - ventana)).coerceAtLeast(0L)
+        val hastaMs = punto?.plus(28_000L)?.takeIf { it < duracionMs - 2_000L } ?: duracionMs
+        val hastaUs = if (hastaMs < duracionMs) hastaMs * 1_000L else null
         val silencio = DetectorColaSilenciosa(duracionMs * 1_000L)
         // Mantener la primera pasada y consultar el resto solo si no hay pulso fiable.
         val pulso = DetectorPulsoAutomix((duracionMs - FINAL_MS).coerceAtLeast(0L), duracionMs)
-        val muestra = Muestra(desdeMs * 1_000L, duracionMs * 1_000L, pulso, EnergiaAutomix(desdeMs, duracionMs), silencioFinal = silencio,
-            apoyo = if (ampliar) DetectorPulsoAutomix(desdeMs, duracionMs) else null,
-            tonal = if (armonia) DetectorTonalAutomix(desdeMs, duracionMs) else null)
+        val muestra = Muestra(desdeMs * 1_000L, hastaMs * 1_000L, pulso, EnergiaAutomix(desdeMs, hastaMs), silencioFinal = silencio,
+            apoyo = if (ampliar) DetectorPulsoAutomix(desdeMs, hastaMs) else null,
+            tonal = if (armonia) DetectorTonalAutomix(desdeMs, hastaMs) else null)
         val fallo = if (uri.scheme != dev.moros.onix.data.Remotas.ESQUEMA) {
-            decodificar(context, uri, muestra, hastaUs = null)
+            decodificar(context, uri, muestra, hastaUs)
         } else try {
             val fuente = Fuentes.cacheParaAutomix(context, uri, completo = true)
                 ?: return FinalAutomix(null, null, SIN_GUARDAR, lectura = "Internet · caché incompleta")
-            fuente.use { decodificar(context, uri, muestra, hastaUs = null, fuente = it) }
+            fuente.use { decodificar(context, uri, muestra, hastaUs, fuente = it) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             "No se pudo leer el final en caché"
         }
         if (fallo != null) return FinalAutomix(null, null, fallo, lectura = muestra.resumen)
-        val finAudible = silencio.finAudibleMs()
+        // Sin leer hasta el final no se sabe si acaba en silencio; con el punto tan lejos, tampoco hace falta.
+        val finAudible = if (hastaUs == null) silencio.finAudibleMs() else null
         val fin = finAudible ?: duracionMs
         val ritmo = pulso.detectar((fin - 8_000L)..fin, final = true)
-        // Si la letra dice hasta cuándo cantan, eso manda: es exacto.
         val salida = if (!ampliar) null
-            else vozMs?.coerceIn(fin - PuntosDj.corteFinal(duracionMs), fin) ?: PuntosDj.salida(muestra.energia, fin, duracionMs)
+            else punto?.coerceAtMost(fin) ?: PuntosDj.salida(muestra.energia, fin, duracionMs)
         val fuerte = salida ?: (fin - (muestra.energia.tramoSuaveMs(fin, entrada = false) ?: 0L))
         val tono = muestra.tonal?.estimar(salida ?: fin, entrada = false)
         return FinalAutomix(finAudible, muestra.apoyo?.recuperar(ritmo, fin, final = true) ?: ritmo,
             energia = muestra.energia, lectura = muestra.resumenMusical().orEmpty() + if (!ampliar) "" else
                 "\nPunto de salida · " + (salida?.let { "${(fin - it) / 1000} s antes del final" + if (vozMs != null) " (por la letra)" else "" } ?: "llega llena al final") +
-                "\nVoz al final · " + PuntosDj.perfil(muestra.energia, desdeMs, fin),
+                "\nVoz al final · " + PuntosDj.perfil(muestra.energia, desdeMs, minOf(fin, hastaMs)),
             tono = tono, puntoMs = salida,
             rejilla = muestra.apoyo?.let {
                 // Un poco después del punto también cuenta: ahí la que sale sigue sonando debajo de la nueva.
@@ -134,7 +140,8 @@ internal object AnalisisColaAutomix {
     ): InicioAutomix {
         val ventanaPulso = if (fuente == null) INICIO_LOCAL_MS else INICIO_CACHE_MS
         // De internet se lee lo que ya esté guardado; con 10 s basta para seguir.
-        val ventana = if (ampliar) PuntosDj.VENTANA_INICIO_MS else ventanaPulso
+        val ventana = if (!ampliar) ventanaPulso
+            else vozMs?.let { (it + 26_000L).coerceIn(28_000L, PuntosDj.VENTANA_INICIO_MS) } ?: PuntosDj.VENTANA_INICIO_MS
         val pulso = DetectorPulsoAutomix(0L, ventanaPulso)
         val silencio = DetectorInicioSilencioso()
         val muestra = Muestra(0L, ventana * 1_000L, pulso, EnergiaAutomix(0, ventana), silencioInicial = silencio,
@@ -155,6 +162,7 @@ internal object AnalisisColaAutomix {
         return InicioAutomix(entrada, muestra.apoyo?.recuperar(ritmo, entrada, final = false) ?: ritmo,
             energia = muestra.energia, lectura = muestra.resumenMusical().orEmpty() + if (!ampliar) "" else
                 "\nPunto de entrada · " + (punto?.let { "segundo ${it / 1000}" + if (it == vozMs) " (por la letra)" else "" } ?: "empieza llena") +
+                "\nSe oye desde el segundo ${PuntosDj.audible(muestra.energia, entrada) / 1000}" +
                 "\nVoz al inicio · " + PuntosDj.perfil(muestra.energia, entrada, hasta),
             tono = tono, puntoMs = punto,
             rejilla = muestra.apoyo?.let {
@@ -179,6 +187,7 @@ internal object AnalisisColaAutomix {
         var monoPrevio = 0.0
         var grave = 0.0
         var presencia = 0.0
+        var cortas = ShortArray(0)
     }
 
     private suspend fun decodificar(context: Context, uri: Uri, muestra: Muestra, hastaUs: Long?, fuente: MediaDataSource? = null): String? {
@@ -211,12 +220,12 @@ internal object AnalisisColaAutomix {
             codec.start()
             etapa = "leer el audio ($mime)"
             inicioPcmMs = SystemClock.elapsedRealtime()
-            // Son varios segundos de trabajo y la pantalla no debe trabarse por eso. No se baja hasta "segundo plano": ahí
-            // Android lo encierra en los núcleos lentos y podría no acabar a tiempo.
+            // Son varios segundos de trabajo y la pantalla no debe trabarse por eso. Tampoco se baja de más: compitiendo con
+            // todo lo de fondo, en un celular modesto tardaba más de medio minuto.
             val hilo = android.os.Process.myTid()
             val antes = runCatching { android.os.Process.getThreadPriority(hilo) }.getOrDefault(0)
             try {
-                runCatching { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND - 1) }
+                runCatching { android.os.Process.setThreadPriority(PRIORIDAD) }
                 leerMuestra(extractor, codec, muestra, hastaUs, vence, ajustePtsUs)
             } finally {
                 runCatching { android.os.Process.setThreadPriority(hilo, antes) }
@@ -311,6 +320,13 @@ internal object AnalisisColaAutomix {
         val ventana = (frecuencia / 100).coerceAtLeast(1)
         val filtro = 1.0 - kotlin.math.exp(-2.0 * Math.PI * 180.0 / frecuencia)
         val filtroPresencia = 1.0 - kotlin.math.exp(-2.0 * Math.PI * 3_400.0 / frecuencia)
+        // Casi todo llega en 16 bits: copiar de un jalón es mucho más barato que pedirle al búfer muestra por muestra.
+        val cortas = if (codificacion == AudioFormat.ENCODING_PCM_16BIT) {
+            val n = marcos * canales
+            (if (medida.cortas.size >= n) medida.cortas else ShortArray(n).also { medida.cortas = it })
+                .also { pcm.asShortBuffer().get(it, 0, n) }
+        } else null
+        var indice = 0
         var leidos = 0
         while (leidos < marcos) {
             val cuantos = minOf(ventana, marcos - leidos)
@@ -319,26 +335,32 @@ internal object AnalisisColaAutomix {
             var cuadradosAgudos = 0.0
             var cuadradosGraves = 0.0
             var cuadradosMedios = 0.0
-            repeat(cuantos) {
+            var previo = medida.monoPrevio
+            var grave = medida.grave
+            var presencia = medida.presencia
+            for (k in 0 until cuantos) {
                 var mono = 0.0
-                repeat(canales) {
-                    val muestra = amplitudPcm(pcm, codificacion)
+                for (canal in 0 until canales) {
+                    val muestra = if (cortas != null) cortas[indice++] / 32768f else amplitudPcm(pcm, codificacion)
                     pico = maxOf(pico, abs(muestra))
                     cuadrados += muestra.toDouble() * muestra
                     mono += muestra
                 }
                 mono /= canales
                 tonal?.agregar(mono)
-                val diferencia = mono - medida.monoPrevio
+                val diferencia = mono - previo
                 cuadradosAgudos += diferencia * diferencia
-                medida.monoPrevio = mono
-                medida.grave += filtro * (mono - medida.grave)
-                cuadradosGraves += medida.grave * medida.grave
+                previo = mono
+                grave += filtro * (mono - grave)
+                cuadradosGraves += grave * grave
                 // Banda media común a los canales. Solo se mide en el análisis previo.
-                medida.presencia += filtroPresencia * (mono - medida.presencia)
-                val medio = medida.presencia - medida.grave
+                presencia += filtroPresencia * (mono - presencia)
+                val medio = presencia - grave
                 cuadradosMedios += medio * medio
             }
+            medida.monoPrevio = previo
+            medida.grave = grave
+            medida.presencia = presencia
             val desdeUs = inicioUs + leidos * 1_000_000L / frecuencia
             leidos += cuantos
             val hastaUs = inicioUs + leidos * 1_000_000L / frecuencia
