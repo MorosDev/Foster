@@ -3,6 +3,13 @@
 Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>` se publica sola como descripción de su
 Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
 
+## 4.25.3 — 23 dic 2026
+- **Automix usa la letra para saber cuándo cantan.** Si la canción tiene letra con tiempos, mezcla justo donde termina
+  la voz de una y empieza la de la otra. Si no la tiene, lo sigue calculando con el audio, ahora mejor.
+- La mezcla ya no se cancela porque se agreguen canciones a la cola mientras suena.
+- Al salir de la app o apagar la pantalla, Foster le pide al celular que no lo duerma mientras hay música.
+- Si la siguiente no alcanza a sonar, la que va sigue completa en vez de apagarse sola.
+
 ## 4.25.2 — 23 dic 2026
 - **Al abrir ya no se ve otro Inicio por un instante.** El tocadiscos sale desde el principio y tus discos de hoy se
   suman al llegar.

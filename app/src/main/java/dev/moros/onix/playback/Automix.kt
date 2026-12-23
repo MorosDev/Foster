@@ -125,9 +125,11 @@ internal enum class EstiloAutomix(val titulo: String, val explica: String) {
 @UnstableApi
 internal class Automix(
     private val scope: CoroutineScope,
-    private val medirFinal: suspend (Uri, Long, Boolean, Boolean) -> FinalAutomix,
+    private val medirFinal: suspend (Uri, Long, Boolean, Boolean, Long?) -> FinalAutomix,
+    /** Cuándo cantan, según la letra. La duración es 0 si aún no se conoce. */
+    private val voz: suspend (MediaItem, Long) -> PuntosDj.Voz?,
     private val acentosPrevios: suspend (Uri, Long, Long) -> List<AcentoAutomix>,
-    private val medirInicio: suspend (Uri, Boolean, Boolean) -> InicioAutomix?,
+    private val medirInicio: suspend (Uri, Boolean, Boolean, Long?) -> InicioAutomix?,
     private val auxiliar: () -> ExoPlayer,
     private val etiquetas: (String) -> List<String>,
     private val recortarGraves: (ExoPlayer, Float) -> Unit,
@@ -155,11 +157,11 @@ internal class Automix(
 
     private class Cruce(
         val saliente: ExoPlayer,
-        val cola: Timeline,
-        val actual: Int,
-        val siguiente: Int,
-        val aleatorio: Boolean,
-        val repetir: Int,
+        var cola: Timeline,
+        var actual: Int,
+        var siguiente: Int,
+        var aleatorio: Boolean,
+        var repetir: Int,
         var fin: Long,
         val visual: VistaCruce,
         val remota: Boolean,
@@ -172,6 +174,10 @@ internal class Automix(
         var finSinPlan: Long = 0L,
         var guionPuesto: Boolean = false,
         var corrector: CorrectorDj? = null,
+        /** La nueva ya se oye de verdad. Su posición no basta: la app la calcula con el reloj aunque no haya arrancado. */
+        var sono: Boolean = false,
+        var arranqueMs: Long = 0L,
+        var revisadaMs: Long = 0L,
         var entrante: ExoPlayer? = null,
         var inicio: Long? = null,
         var perfil: PerfilAutomix? = null,
@@ -537,9 +543,20 @@ internal class Automix(
                 compensar = EstadoAutomix.compensar.value, velocidadEntrada = p.velocidadB)
             aplicarVolumen(entrante, p.volumenes(posicion).second)
             if (c.informe != null) observarInicioAudio(c, entrante, posicion)
+            c.arranqueMs = android.os.SystemClock.elapsedRealtime()
             entrante.play()
         }
+        val ahora = android.os.SystemClock.elapsedRealtime()
+        if (c.revisadaMs > 0 && player.isPlaying) {
+            c.informe = c.informe?.let { it.copy(huecoMs = maxOf(it.huecoMs, ahora - c.revisadaMs)) }
+        }
+        c.revisadaMs = if (player.isPlaying) ahora else 0L
         sincronizarPausa()
+        if (!c.sono && !c.interrumpido && c.informe != null && player.isPlaying && posicion < p.cambioMs && ahora - c.arranqueMs > 2_500) {
+            // Mejor que la que suena siga completa a que se vaya apagando sin nadie detrás.
+            cancelar("La siguiente no empezó a sonar a tiempo")
+            return false
+        }
         if (entrante.playbackState != Player.STATE_READY) {
             cancelar("La entrada perdió el búfer durante el cruce")
             return false
@@ -661,6 +678,57 @@ internal class Automix(
         indiceIntentado = C.INDEX_UNSET
     }
 
+    /**
+     * Cambió la cola. Casi siempre no toca a estas dos: se agregaron parecidas al final, o el reproductor terminó de
+     * leer la siguiente. Cancelar por eso cortaba la mezcla a la mitad, o repetía un análisis de varios segundos.
+     */
+    fun colaCambio() {
+        val c = cruce
+        val p = c?.saliente
+        val siguiente = p?.nextMediaItemIndex ?: C.INDEX_UNSET
+        if (c == null || p == null || siguiente == C.INDEX_UNSET || p.currentMediaItem?.mediaId != c.visual.saliente ||
+            p.getMediaItemAt(siguiente).mediaId != c.visual.entrante || p.repeatMode == Player.REPEAT_MODE_ONE ||
+            p.currentMediaItemIndex == siguiente) {
+            reiniciar()
+            return
+        }
+        c.cola = p.currentTimeline
+        c.actual = p.currentMediaItemIndex
+        c.siguiente = siguiente
+        c.aleatorio = p.shuffleModeEnabled
+        c.repetir = p.repeatMode
+        intento = c.cola
+        indiceIntentado = c.actual
+        c.entrante?.let { igualarCola(c, it) }
+    }
+
+    /** La cola de la nueva queda como la de la que suena, sin tocar la canción que ya tiene cargada. */
+    private fun igualarCola(c: Cruce, entrante: ExoPlayer) {
+        val p = c.saliente
+        val items = List(p.mediaItemCount) { p.getMediaItemAt(it) }
+        val iguales = entrante.mediaItemCount == items.size && items.indices.all { entrante.getMediaItemAt(it).mediaId == items[it].mediaId }
+        if (!iguales) {
+            val i = entrante.currentMediaItemIndex
+            if (i + 1 < entrante.mediaItemCount) entrante.removeMediaItems(i + 1, entrante.mediaItemCount)
+            if (i > 0) entrante.removeMediaItems(0, i)
+            entrante.addMediaItems(items.drop(c.siguiente + 1))
+            entrante.addMediaItems(0, items.take(c.siguiente))
+        }
+        entrante.setShuffleOrder(ordenDe(c.cola))
+        entrante.shuffleModeEnabled = p.shuffleModeEnabled
+        entrante.repeatMode = p.repeatMode
+    }
+
+    private fun ordenDe(cola: Timeline): DefaultShuffleOrder {
+        val orden = IntArray(cola.windowCount)
+        var indice = cola.getFirstWindowIndex(true)
+        for (i in orden.indices) {
+            orden[i] = indice
+            indice = cola.getNextWindowIndex(indice, Player.REPEAT_MODE_OFF, true)
+        }
+        return DefaultShuffleOrder(orden, System.currentTimeMillis())
+    }
+
     private fun observarInicioAudio(c: Cruce, entrante: ExoPlayer, posicion: Long) {
         val horaOrden = System.currentTimeMillis()
         val relojOrden = android.os.SystemClock.elapsedRealtime()
@@ -668,6 +736,7 @@ internal class Automix(
         val observador = object : AnalyticsListener {
             override fun onAudioPositionAdvancing(eventTime: AnalyticsListener.EventTime, playoutStartSystemTimeMs: Long) {
                 if (cruce !== c || c.observadorAudio !== this) return
+                c.sono = true
                 val avance = android.os.SystemClock.elapsedRealtime() - relojOrden
                 val audio = inicioDeAudioAutomix(posicion, horaOrden, playoutStartSystemTimeMs, avance)
                 c.informe = c.informe?.copy(audioMs = audio)
@@ -761,12 +830,16 @@ internal class Automix(
         c.analisis = scope.launch {
             val conPlan = c.djActivo && EstadoAutomix.alinear.value
             val extender = c.djActivo && !remota && EstadoAutomix.alinear.value && duracion - player.currentPosition >= 30_000L
-            var resultado = withContext(Dispatchers.IO) { medirFinal(uri, duracion, conPlan, c.analizarArmonia) }
+            // La letra se pide primero: el compás se mide alrededor de donde cantan. Si tarda, se escucha el audio y ya.
+            val vozFinal = if (conPlan) kotlinx.coroutines.withTimeoutOrNull(8_000L) { voz(saliente, duracion) }?.hastaMs else null
+            val vozInicio = if (conPlan) kotlinx.coroutines.withTimeoutOrNull(8_000L) { voz(entrante, 0L) }?.desdeMs else null
+            if (cruce !== c || !c.vigente(player) || c.inicio != null) return@launch
+            var resultado = withContext(Dispatchers.IO) { medirFinal(uri, duracion, conPlan, c.analizarArmonia, vozFinal) }
             // Una canción de internet termina de bajarse cuando ya casi le toca acabar.
             while (resultado.fallo == AnalisisColaAutomix.SIN_GUARDAR && duracion - player.currentPosition > 30_000L) {
                 kotlinx.coroutines.delay(2_000L)
                 if (cruce !== c || !c.vigente(player) || c.inicio != null) return@launch
-                if (player.isPlaying) resultado = withContext(Dispatchers.IO) { medirFinal(uri, duracion, conPlan, c.analizarArmonia) }
+                if (player.isPlaying) resultado = withContext(Dispatchers.IO) { medirFinal(uri, duracion, conPlan, c.analizarArmonia, vozFinal) }
             }
             if (cruce !== c || !c.vigente(player) || c.inicio != null) return@launch
             val pulsoSalida = resultado.ritmo?.pulso
@@ -786,11 +859,11 @@ internal class Automix(
                 }
             }
             // La reserva de internet puede terminar de escribirse mientras se prepara el segundo motor.
-            var lectura = withContext(Dispatchers.IO) { medirInicio(recurso, conPlan, c.analizarArmonia) }
+            var lectura = withContext(Dispatchers.IO) { medirInicio(recurso, conPlan, c.analizarArmonia, vozInicio) }
             while (lectura == null && c.fin - player.currentPosition > LIMITE_CACHE_MS) {
                 kotlinx.coroutines.delay(1_000L)
                 if (cruce !== c || !c.vigente(player) || c.inicio != null) return@launch
-                if (player.isPlaying) lectura = withContext(Dispatchers.IO) { medirInicio(recurso, conPlan, c.analizarArmonia) }
+                if (player.isPlaying) lectura = withContext(Dispatchers.IO) { medirInicio(recurso, conPlan, c.analizarArmonia, vozInicio) }
             }
             if (cruce !== c || !c.vigente(player) || c.inicio != null) return@launch
             val entrada = lectura ?: InicioAutomix(0L, null, "Inicio de internet aún sin datos suficientes en caché",
@@ -979,13 +1052,7 @@ internal class Automix(
         reserva.playlistMetadata = player.playlistMetadata
         reserva.repeatMode = player.repeatMode
         reserva.setMediaItems(List(player.mediaItemCount) { player.getMediaItemAt(it) }, c.siguiente, c.posicionEntradaMs)
-        val orden = IntArray(cola.windowCount)
-        var indice = cola.getFirstWindowIndex(true)
-        for (i in orden.indices) {
-            orden[i] = indice
-            indice = cola.getNextWindowIndex(indice, Player.REPEAT_MODE_OFF, true)
-        }
-        reserva.setShuffleOrder(DefaultShuffleOrder(orden, System.currentTimeMillis()))
+        reserva.setShuffleOrder(ordenDe(cola))
         reserva.shuffleModeEnabled = player.shuffleModeEnabled
         reserva.prepare()
         c.entrante = reserva

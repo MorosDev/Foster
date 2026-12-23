@@ -46,6 +46,8 @@ internal data class InformeAutomix(
     val bloqueoFuente: String? = null,
     /** Cuánto se corrió la nueva respecto al compás, según las posiciones de los dos reproductores. */
     val desfaseMs: Int? = null,
+    /** Lo más que tardó la app en volver a revisar la mezcla. Si pasa de medio segundo, Android la estaba frenando. */
+    val huecoMs: Long = 0L,
 )
 
 /** Última escucha de cada variante y pareja. Vive en memoria durante la prueba. */

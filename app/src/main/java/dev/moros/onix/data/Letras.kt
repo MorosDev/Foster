@@ -86,6 +86,37 @@ object Letras {
     /** Lo que ya se sabe, al instante (para no mostrar "cargando" si ya se pidió). */
     fun enMemoria(song: Song): Letra? = memoria[claveDe(song)]
 
+    /**
+     * Solo si hay letra CON tiempos (la guardada o la de LRCLIB): Automix la usa para saber cuándo cantan. No busca en
+     * YouTube Music, que solo da texto, para no gastar pedidos.
+     */
+    suspend fun conTiempos(context: Context, song: Song): List<Linea>? = withContext(Dispatchers.IO) {
+        val clave = claveDe(song)
+        val turno = generacion
+        val destino = archivo(context, clave)
+        fun lineas(l: Letra) = (l as? Letra.Sincronizada)?.lineas
+        (memoria[clave] ?: synchronized(disco) { runCatching { leerGuardada(destino.readText()) }.getOrNull() })
+            ?.takeUnless { it == Letra.NoSePudo }?.let { return@withContext lineas(it) }
+        if (!hayInternet(context)) return@withContext null
+        solicitudes.withLock {
+            memoria[clave]?.let { return@withLock lineas(it) }
+            val l = try {
+                deLrclib(song) { turno == generacion }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            } as? Letra.Sincronizada ?: return@withLock null
+            synchronized(disco) {
+                if (turno == generacion) {
+                    memoria[clave] = l
+                    if (guardarLocal(context)) runCatching { escribir(destino, l) }
+                }
+            }
+            l.lineas
+        }
+    }
+
     suspend fun de(context: Context, song: Song, actualizar: Boolean = false): Letra = withContext(Dispatchers.IO) {
         val clave = claveDe(song)
         val turno = generacion

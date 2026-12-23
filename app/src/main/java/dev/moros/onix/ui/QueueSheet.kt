@@ -249,6 +249,7 @@ private fun DetalleEscuchaAutomix(i: InformeAutomix) {
         }
         i.calibracion?.let { add(it) }
         i.desfaseMs?.let { add("Desfase medido entre las dos · $it ms") }
+        if (i.huecoMs > 0) add("Pausa más larga al revisar la mezcla · ${i.huecoMs} ms")
         i.lecturaFinal?.let { add("Final · $it") }
         i.lecturaEntrada?.let { add("Entrada · $it") }
         val plan = i.planMs

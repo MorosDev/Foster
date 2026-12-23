@@ -173,6 +173,20 @@ class PlaybackService : MediaSessionService() {
         VolumenParejo.medirArchivos(applicationContext, lista)
     }
 
+    /** Cuándo empiezan y cuándo dejan de cantar, según su letra con tiempos. */
+    private suspend fun vozDe(item: MediaItem, duracionMs: Long): PuntosDj.Voz? = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        val song = item.toSong() ?: return@withContext null
+        val dura = duracionMs.takeIf { it > 0 } ?: song.durationMs.takeIf { it > 0 } ?: runCatching {
+            android.media.MediaMetadataRetriever().run {
+                try {
+                    setDataSource(applicationContext, song.uri)
+                    extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
+                } finally { release() }
+            }
+        }.getOrNull() ?: return@withContext null
+        dev.moros.onix.data.Letras.conTiempos(applicationContext, song.copy(durationMs = dura))?.let { PuntosDj.vozDe(it, dura) }
+    }
+
     private fun atenuacion(db: Float) = if (db < 0) Math.pow(10.0, db / 20.0).toFloat() else 1f
 
     private fun volumenBaseAutomix(motor: ExoPlayer) = ganancias[motor]?.volumen ?: 1f
@@ -219,6 +233,9 @@ class PlaybackService : MediaSessionService() {
                 atributosAudio,
                 /* handleAudioFocus = */ principal,
             )
+            // Con la pantalla apagada o fuera de la app, Android puede dormir el procesador o el Wi-Fi: la música seguía con lo
+            // ya cargado, pero la mezcla (que corre en la app) llegaba tarde. Solo se pide mientras suena.
+            .setWakeMode(C.WAKE_MODE_NETWORK)
             // Pausa sola si se desconectan los audífonos.
             .setHandleAudioBecomingNoisy(principal)
             .build()
@@ -313,13 +330,14 @@ class PlaybackService : MediaSessionService() {
         player = crearMotor(principal = true)
         automix = Automix(
             scope = scope,
-            medirFinal = { uri, duracion, ampliar, armonia ->
-                AnalisisColaAutomix.medirFinal(applicationContext, uri, duracion, ampliar, armonia)
+            medirFinal = { uri, duracion, ampliar, armonia, voz ->
+                AnalisisColaAutomix.medirFinal(applicationContext, uri, duracion, ampliar, armonia, voz)
             },
+            voz = ::vozDe,
             acentosPrevios = { uri, duracion, desde ->
                 AnalisisColaAutomix.acentosPrevios(applicationContext, uri, duracion, desde)
             },
-            medirInicio = { uri, ampliar, armonia -> AnalisisColaAutomix.medirInicio(applicationContext, uri, ampliar, armonia) },
+            medirInicio = { uri, ampliar, armonia, voz -> AnalisisColaAutomix.medirInicio(applicationContext, uri, ampliar, armonia, voz) },
             auxiliar = { reserva ?: crearMotor(principal = false).also { reserva = it } },
             etiquetas = { artista -> dev.moros.onix.data.EtiquetasMb.de(artista) },
             recortarGraves = { motor, cantidad -> efectos[motor]?.recortarGraves(cantidad) },
@@ -364,9 +382,12 @@ class PlaybackService : MediaSessionService() {
             }
 
             override fun onEvents(player: Player, events: Player.Events) {
-                if (events.containsAny(Player.EVENT_TIMELINE_CHANGED, Player.EVENT_SHUFFLE_MODE_ENABLED_CHANGED,
-                        Player.EVENT_REPEAT_MODE_CHANGED, Player.EVENT_PLAYBACK_PARAMETERS_CHANGED)) {
+                if (events.contains(Player.EVENT_PLAYBACK_PARAMETERS_CHANGED)) {
                     automix.reiniciar()
+                    revisarMezcla.trySend(Unit)
+                } else if (events.containsAny(Player.EVENT_TIMELINE_CHANGED, Player.EVENT_SHUFFLE_MODE_ENABLED_CHANGED,
+                        Player.EVENT_REPEAT_MODE_CHANGED)) {
+                    automix.colaCambio()
                     revisarMezcla.trySend(Unit)
                 }
                 if (events.containsAny(Player.EVENT_TIMELINE_CHANGED, Player.EVENT_MEDIA_ITEM_TRANSITION,

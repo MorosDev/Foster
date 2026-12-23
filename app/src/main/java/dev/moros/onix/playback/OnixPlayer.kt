@@ -543,7 +543,7 @@ fun Song.toMediaItem(): MediaItem {
 }
 
 /** Si la app se abre con música ya sonando, reconstruye la canción desde la cola. */
-private fun MediaItem.toSong(): Song? {
+internal fun MediaItem.toSong(): Song? {
     Remotas.cancion(mediaId)?.let { return it }
     if (Radios.esRadio(mediaId)) return Radios.cancion(mediaId)
     val id = mediaId.toLongOrNull() ?: return null

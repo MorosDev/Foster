@@ -28,6 +28,21 @@ internal object PuntosDj {
     /** Menos que esto es una frase más suave, no que se haya ido la voz. */
     private const val CAIDA_DB = 2.5
 
+    /** Desde dónde y hasta dónde cantan, según la letra con tiempos. */
+    data class Voz(val desdeMs: Long, val hastaMs: Long)
+
+    /** null si la letra no parece de esta grabación (termina después que ella) o casi no trae versos. */
+    fun vozDe(lineas: List<dev.moros.onix.data.Letras.Linea>, duracionMs: Long): Voz? {
+        val cantadas = lineas.withIndex().filter { (_, l) -> l.texto.any { it.isLetter() } }
+        if (cantadas.size < 4) return null
+        val (i, ultima) = cantadas.last()
+        if (duracionMs > 0 && ultima.ms > duracionMs - 1_000) return null
+        // El último verso no dice cuándo acaba: lo marca el renglón vacío que sigue o, si no hay, lo largo del texto.
+        val porTexto = (1_500L + 55L * ultima.texto.length).coerceIn(2_000L, 5_500L)
+        val siguiente = lineas.getOrNull(i + 1)?.ms?.minus(ultima.ms)?.takeIf { it in 1_000L..8_000L }
+        return Voz(cantadas.first().value.ms, ultima.ms + (siguiente ?: porTexto))
+    }
+
     /** Con canciones cortas se corta menos: de una de dos minutos, 40 segundos son un tercio. */
     fun corteFinal(duracionMs: Long) = minOf(CORTE_FINAL_MS, duracionMs / 5)
 
@@ -77,8 +92,12 @@ internal object PuntosDj {
     /** Dónde termina la última parte llena de la que sale. null = llega llena hasta el final, o no se distingue. */
     fun salida(e: EnergiaAutomix, finMs: Long, duracionMs: Long): Long? {
         val desde = maxOf(0L, finMs - VENTANA_FINAL_MS + 4_000)
-        val x = medios(e, desde, finMs) ?: return null
-        val i = ultimaBajada(x) ?: return null
+        val todo = medios(e, desde, finMs) ?: return null
+        // El desvanecido o el eco del puro final baja mucho más que cualquier cambio de parte y siempre "ganaba".
+        val alto = todo.sorted()[todo.size * 3 / 4]
+        val hasta = todo.indexOfLast { it > alto - 9 } + 1
+        if (hasta < PARTE * 2) return null
+        val i = ultimaBajada(todo.copyOf(hasta)) ?: return null
         return maxOf(desde + i * PASO_MS, finMs - corteFinal(duracionMs))
     }
 

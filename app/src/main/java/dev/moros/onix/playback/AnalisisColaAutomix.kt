@@ -60,7 +60,7 @@ internal object AnalisisColaAutomix {
     private const val ESPERA_US = 5_000L
 
     @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
-    suspend fun medirFinal(context: Context, uri: Uri, duracionMs: Long, ampliar: Boolean, armonia: Boolean): FinalAutomix {
+    suspend fun medirFinal(context: Context, uri: Uri, duracionMs: Long, ampliar: Boolean, armonia: Boolean, vozMs: Long? = null): FinalAutomix {
         val ventana = if (ampliar) PuntosDj.VENTANA_FINAL_MS else FINAL_MS
         val desdeMs = (duracionMs - ventana).coerceAtLeast(0L)
         val silencio = DetectorColaSilenciosa(duracionMs * 1_000L)
@@ -84,12 +84,14 @@ internal object AnalisisColaAutomix {
         val finAudible = silencio.finAudibleMs()
         val fin = finAudible ?: duracionMs
         val ritmo = pulso.detectar((fin - 8_000L)..fin, final = true)
-        val salida = if (ampliar) PuntosDj.salida(muestra.energia, fin, duracionMs) else null
+        // Si la letra dice hasta cuándo cantan, eso manda: es exacto.
+        val salida = if (!ampliar) null
+            else vozMs?.coerceIn(fin - PuntosDj.corteFinal(duracionMs), fin) ?: PuntosDj.salida(muestra.energia, fin, duracionMs)
         val fuerte = salida ?: (fin - (muestra.energia.tramoSuaveMs(fin, entrada = false) ?: 0L))
         val tono = muestra.tonal?.estimar(salida ?: fin, entrada = false)
         return FinalAutomix(finAudible, muestra.apoyo?.recuperar(ritmo, fin, final = true) ?: ritmo,
             energia = muestra.energia, lectura = muestra.resumenMusical().orEmpty() + if (!ampliar) "" else
-                "\nPunto de salida · " + (salida?.let { "${(fin - it) / 1000} s antes del final" } ?: "no se distinguió") +
+                "\nPunto de salida · " + (salida?.let { "${(fin - it) / 1000} s antes del final" + if (vozMs != null) " (por la letra)" else "" } ?: "llega llena al final") +
                 "\nVoz al final · " + PuntosDj.perfil(muestra.energia, desdeMs, fin),
             tono = tono, puntoMs = salida,
             rejilla = muestra.apoyo?.let {
@@ -112,12 +114,12 @@ internal object AnalisisColaAutomix {
 
     /** null indica que aún se está preparando el audio de YouTube. */
     @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
-    suspend fun medirInicio(context: Context, uri: Uri, ampliar: Boolean, armonia: Boolean): InicioAutomix? {
-        if (uri.scheme != dev.moros.onix.data.Remotas.ESQUEMA) return analizarInicio(context, uri, null, ampliar, armonia)
+    suspend fun medirInicio(context: Context, uri: Uri, ampliar: Boolean, armonia: Boolean, vozMs: Long? = null): InicioAutomix? {
+        if (uri.scheme != dev.moros.onix.data.Remotas.ESQUEMA) return analizarInicio(context, uri, null, ampliar, armonia, vozMs)
         return try {
             val fuente = Fuentes.cacheParaAutomix(context, uri, completo = false) ?: return null
             fuente.use {
-                val resultado = analizarInicio(context, uri, it, ampliar, armonia)
+                val resultado = analizarInicio(context, uri, it, ampliar, armonia, vozMs)
                 resultado.copy(lectura = "Internet · caché · " + resultado.lectura.orEmpty())
             }
         } catch (e: CancellationException) {
@@ -128,7 +130,7 @@ internal object AnalisisColaAutomix {
     }
 
     private suspend fun analizarInicio(
-        context: Context, uri: Uri, fuente: MediaDataSource?, ampliar: Boolean, armonia: Boolean,
+        context: Context, uri: Uri, fuente: MediaDataSource?, ampliar: Boolean, armonia: Boolean, vozMs: Long?,
     ): InicioAutomix {
         val ventanaPulso = if (fuente == null) INICIO_LOCAL_MS else INICIO_CACHE_MS
         // De internet se lee lo que ya esté guardado; con 10 s basta para seguir.
@@ -146,13 +148,13 @@ internal object AnalisisColaAutomix {
         val entrada = silencio.posicionEntradaMs()
         val ritmo = pulso.detectar(entrada..(entrada + 6_000L), buscarTrasIntro = fuente == null)
         val hasta = minOf(ventana, muestra.cobertura.leidosUs / 1000)
-        val punto = if (ampliar) PuntosDj.entrada(muestra.energia, entrada, hasta) else null
+        val punto = if (!ampliar) null else vozMs?.takeIf { it in entrada..hasta } ?: PuntosDj.entrada(muestra.energia, entrada, hasta)
         val tono = muestra.tonal?.estimar(punto ?: entrada, entrada = true)
         // El compás se mide donde van a sonar juntas: un poco antes del punto y un poco después.
         val desde = maxOf(entrada, (punto ?: 0L) - 10_000)
         return InicioAutomix(entrada, muestra.apoyo?.recuperar(ritmo, entrada, final = false) ?: ritmo,
             energia = muestra.energia, lectura = muestra.resumenMusical().orEmpty() + if (!ampliar) "" else
-                "\nPunto de entrada · " + (punto?.let { "segundo ${it / 1000}" } ?: "no se distinguió") +
+                "\nPunto de entrada · " + (punto?.let { "segundo ${it / 1000}" + if (it == vozMs) " (por la letra)" else "" } ?: "empieza llena") +
                 "\nVoz al inicio · " + PuntosDj.perfil(muestra.energia, entrada, hasta),
             tono = tono, puntoMs = punto,
             rejilla = muestra.apoyo?.let {

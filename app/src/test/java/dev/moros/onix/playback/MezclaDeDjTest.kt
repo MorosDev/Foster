@@ -301,4 +301,43 @@ class MezclaDeDjTest {
         val p = planearDj(ra, rb, ea, eb, 59_800, 0, 36_000, salidaMs = 35_000, entradaMs = 24_000)!!
         assertTrue(p.inicioMs >= 36_000 && p.finMs > 55_000)
     }
+
+    /** Lo que midió un celular: dB por debajo de lo más alto, cada dos segundos. */
+    private fun medida(db: List<Int>) = EnergiaAutomix(0, db.size * 2_000L).also { e ->
+        db.forEachIndexed { i, v ->
+            for (k in 0 until 8) {
+                val t = (i * 8 + k) * 250_000L
+                val medio = 0.05 * Math.pow(10.0, -v / 10.0)
+                e.medir(t, t + 250_000L, 0.06 + medio, 0.03, 0.5f, medio)
+            }
+        }
+    }
+
+    @Test fun elDesvanecidoDelFinalNoTapaElCambioDeParte() {
+        // La voz se va 36 s antes y al final hay eco.
+        val con = listOf(1,1,1,2,1,2,2,1,2,2,1,1,1,1,2,2,0,2,4,2,5,7,6,7,5,3,4,4,4,5,4,4,4,4,4,21)
+        val fin = con.size * 2_000L
+        val salida = PuntosDj.salida(medida(con), fin, 226_000)!!
+        assertTrue("$salida de $fin", fin - salida in 28_000L..40_000L)
+        // Llegan cantando hasta el final: no hay nada que recortar.
+        for (llena in listOf(
+            listOf(3,2,3,2,1,0,1,1,3,0,1,1,1,3,1,1,0,2,1,4,5,6,3,4,3,2,1,1,1,1,1,1,1,1,1,0,16),
+            listOf(4,2,2,3,3,2,4,2,4,2,1,2,2,3,3,2,3,3,3,3,5,2,0,1,2,2,2,2,2,5,3,3,7,9,11,15,21),
+        )) {
+            val s = PuntosDj.salida(medida(llena), llena.size * 2_000L, 200_000)
+            assertTrue("$s", s == null || llena.size * 2_000L - s < 14_000)
+        }
+    }
+
+    private fun verso(ms: Long, t: String) = dev.moros.onix.data.Letras.Linea(ms, t)
+
+    @Test fun laLetraDiceCuandoCantan() {
+        val l = listOf(verso(0, ""), verso(14_000, "uno"), verso(20_000, "dos"), verso(40_000, "tres"), verso(170_000, "cuatro y ya"), verso(174_000, "♪"))
+        assertEquals(PuntosDj.Voz(14_000, 174_000), PuntosDj.vozDe(l, 200_000))
+        // Sin renglón de cierre, se calcula por lo largo del verso.
+        assertTrue(PuntosDj.vozDe(l.dropLast(1), 200_000)!!.hastaMs in 172_000L..175_500L)
+        // De otra versión más larga, o casi vacía: no sirve.
+        assertNull(PuntosDj.vozDe(l, 160_000))
+        assertNull(PuntosDj.vozDe(l.take(3), 200_000))
+    }
 }
