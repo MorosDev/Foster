@@ -3,6 +3,15 @@
 Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>` se publica sola como descripción de su
 Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
 
+## 4.28.0 — 23 dic 2026
+- **Modo DJ en tus playlists y mixes.** Junto a «CANCIONES» hay un botón nuevo, el de los dos círculos. Foster busca qué canción
+  se une mejor con cuál y te enseña cómo sonaría, con el color de una portada volviéndose el de la siguiente.
+- Si no te convence, pide **«Otro orden»** o regresa al **«Orden original»**, ahí mismo o desde la cola. Tu playlist nunca
+  cambia: solo la cola.
+- Prende Automix solo, y al quitarlo lo deja como lo tenías.
+- Mientras más canciones conoce, mejor queda. Se las aprende al oírlas con Automix, y con el celular **cargando** se aprende las
+  que falten de esa playlist (las que tienes guardadas).
+
 ## 4.27.0 — 23 dic 2026
 - **Foster empieza a conocer tus canciones por dentro:** con Automix prendido se va aprendiendo el ritmo, el tono y la
   energía de lo que oyes. Todavía no se ve: es la base del Modo DJ que viene.

@@ -1387,10 +1387,24 @@ fun OnixApp(
     )
 
 
+    val encima = remember { mutableStateOf<(@Composable () -> Unit)?>(null) }
+    val automixDj = remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     // La posición de la canción solo la leen las barras de progreso (no toda la app cada medio segundo).
     CompositionLocalProvider(
         dev.moros.onix.playback.LocalPosicion provides player.posicion,
         LocalCambiarAutomix provides player::cambiarAutomix,
+        LocalEncima provides encima,
+        LocalAutomixDelDj provides { activo ->
+            automixDj.value?.cancel()
+            automixDj.value = scope.launch {
+                player.cambiarAutomix(activo || entreCanciones == dev.moros.onix.data.EntreCanciones.AUTOMIX)
+                // Una cola nueva regresa Automix a lo de Ajustes, y eso puede llegar después de este aviso.
+                if (activo) repeat(3) {
+                    delay(700)
+                    if (!dev.moros.onix.playback.EstadoAutomix.activo.value) player.cambiarAutomix(true)
+                }
+            }
+        },
         // El menú de tu foto (Inicio, Explorar y Biblioteca) lleva a lo mismo desde cualquier lado.
         // (Recordado: un objeto nuevo en cada vuelta haría repintar toda la app.)
         LocalAccionesFoto provides remember {
@@ -1668,6 +1682,7 @@ fun OnixApp(
                                         reproducir(lista, i, true, origen = "pl:${pl.id}", nombreDesde = pl.nombre, ordenRuleta = mezcla)
                                     },
                                     onSaltarEnCola = { i -> player.jumpTo(i) },
+                                    onOrdenDj = { lista -> player.ordenarComoDj(lista) },
                                     onCambiarRuleta = { mezcla ->
                                         if (suenaDe("pl:${pl.id}")) {
                                             player.ordenarRuletaPlaylist(mezcla)
@@ -1813,6 +1828,7 @@ fun OnixApp(
                                 onPlayDesdeRuleta = { lista, i, mezcla ->
                                     reproducir(lista, i, true, origen = "mix:${m.id}", nombreDesde = m.nombre, ordenRuleta = mezcla)
                                 },
+                                onOrdenDj = { lista -> player.ordenarComoDj(lista) },
                                 onCambiarRuleta = { mezcla ->
                                     if (suenaDe("mix:${m.id}")) {
                                         player.ordenarRuletaPlaylist(mezcla)
@@ -2683,6 +2699,8 @@ fun OnixApp(
         tuAnio?.let { d ->
             dev.moros.onix.aniversario.TuAnioScreen(d, onGuardarPlaylist = { guardarTuAnio(d) }, onCerrar = { cerrarTuAnio() })
         }
+        // Lo que sale de adentro de una pantalla pero va encima de todas (la burbuja del Modo DJ).
+        encima.value?.invoke()
         BarraDeshacer(
             avisoDeshacer,
             onCerrar = { avisoDeshacer = null },

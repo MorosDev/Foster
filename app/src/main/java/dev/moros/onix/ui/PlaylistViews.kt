@@ -601,6 +601,8 @@ fun PlaylistScreen(
     onDeslizarAPlaylist: ((Song) -> Unit)? = null,
     onPlayDesdeRuleta: ((List<Song>, Int, List<Song>) -> Unit)? = null,
     onCambiarRuleta: ((List<Song>?) -> Unit)? = null,
+    /** Modo DJ con esta playlist sonando: acomodar la cola así, desde la que suena. */
+    onOrdenDj: ((List<Song>) -> Unit)? = null,
     /** Salta a una canción que ya está en la cola (índice real del reproductor), sin rehacerla. */
     onSaltarEnCola: ((Int) -> Unit)? = null,
     redisenada: Boolean = !soloLectura && onPlayDesdeRuleta != null,
@@ -640,6 +642,9 @@ fun PlaylistScreen(
     // La mezcla vive fuera de la pantalla (por playlist): si sales y vuelves mientras suena revuelta, se sigue viendo igual.
     val mezclaIds = MezclasPlaylist.de(playlist.id)
     val mezclaActiva = mezclaIds != null
+    // El Modo DJ usa la misma puerta que la ruleta, pero aquí la lista se sigue viendo como es: solo cambia la cola.
+    val djActivo = MezclasPlaylist.esDj(playlist.id)
+    val automixDelDj = LocalAutomixDelDj.current
     val ordenMezclado = remember(orden, mezclaIds) {
         val ids = mezclaIds
         if (ids == null) orden else {
@@ -655,6 +660,7 @@ fun PlaylistScreen(
             cancionesEnRecorrido(ordenMezclado, player.recorridoCola.map { it.song.id })
         else ordenMezclado
     }
+    val ordenEnLista = if (djActivo) orden else ordenVisto
     val playerActual by androidx.compose.runtime.rememberUpdatedState(player)
     val sigueSonandoAqui by androidx.compose.runtime.rememberUpdatedState(sonandoAqui)
     // Si esta playlist es la que suena y apagaste el aleatorio desde el reproductor, la mezcla se apaga también aquí.
@@ -662,6 +668,39 @@ fun PlaylistScreen(
         if (!sonandoAqui || player.shuffle) return@LaunchedEffect
         delay(1000) // al empezar a sonar, el aleatorio tarda un momento en llegar del servicio
         if (MezclasPlaylist.de(playlist.id) != null) MezclasPlaylist.poner(playlist.id, null)
+    }
+    // ── Modo DJ ──
+    val encima = LocalEncima.current
+    var djAbierto by remember(playlist.id) { mutableStateOf(false) }
+    var lugarDj by remember(playlist.id) { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
+    val contextoDj = androidx.compose.ui.platform.LocalContext.current
+    if (djAbierto && encima != null && onOrdenDj != null) {
+        // Lo que había al abrir: si cambia de canción a media vista previa, la lista no debe brincar.
+        val sonandoAlAbrir = remember { player.song?.takeIf { sonandoAqui && orden.any { s -> s.id == it.id } } }
+        val enCola = remember { if (djActivo) ordenVisto else null }
+        val listaAlAbrir = remember { orden }
+        val escena by androidx.compose.runtime.rememberUpdatedState<@Composable () -> Unit> {
+            EscenaModoDj(
+                lugarDj, listaAlAbrir, enCola, sonandoAlAbrir,
+                onEscuchar = { nueva ->
+                    MezclasPlaylist.poner(playlist.id, nueva.map { it.id }.toLongArray(), dj = true)
+                    if (sigueSonandoAqui && playerActual.song != null) onOrdenDj(nueva)
+                    else onPlayDesdeRuleta?.invoke(orden, orden.indexOfFirst { it.id == nueva.first().id }.coerceAtLeast(0), nueva)
+                    automixDelDj(true)
+                    if (!soloLectura) dev.moros.onix.playback.AnalistaDj.aprender(contextoDj, playlist.id)
+                },
+                onQuitar = {
+                    MezclasPlaylist.poner(playlist.id, null)
+                    onCambiarRuleta?.invoke(null)
+                    if (sigueSonandoAqui) automixDelDj(false)
+                },
+                onCerrar = { djAbierto = false },
+            )
+        }
+        androidx.compose.runtime.DisposableEffect(Unit) {
+            encima.value = { escena() }
+            onDispose { encima.value = null }
+        }
     }
     val foco = remember(playlist.id) { Animatable(0f) }
     val giro = remember(playlist.id) { Animatable(0f) }
@@ -673,7 +712,10 @@ fun PlaylistScreen(
     fun iniciarDesdeVista(song: Song) {
         val indice = orden.indexOfFirst { it.id == song.id }
         if (indice < 0) return
-        if (mezclaActiva && onPlayDesdeRuleta != null) onPlayDesdeRuleta(orden, indice, ordenVisto)
+        if (mezclaActiva && onPlayDesdeRuleta != null) {
+            onPlayDesdeRuleta(orden, indice, ordenVisto)
+            if (djActivo) automixDelDj(true)
+        }
         else onPlay(orden, indice, if (redisenada) false else null)
     }
     // Si esta playlist ya suena: tocar la que suena = pausa/sigue; tocar una que viene en la cola salta a ella sin rehacer
@@ -958,7 +1000,7 @@ fun PlaylistScreen(
                                             try {
                                                 val antes = abanicoVisto
                                                 val enfrente = Math.floorMod(foco.value.roundToInt(), antes.size.coerceAtLeast(1))
-                                                if (mezclaActiva) {
+                                                if (mezclaActiva && !djActivo) {
                                                     // Quitar la ruleta: las portadas se rebobinan hacia el orden de la playlist
                                                     // y frenan en la que suena (o en la primera, con su portada).
                                                     val destino = orden.indexOfFirst { sigueSonandoAqui && it.id == playerActual.song?.id }.coerceAtLeast(0)
@@ -989,6 +1031,7 @@ fun PlaylistScreen(
                                                     cinta = t
                                                     foco.snapTo(t.desde.toFloat())
                                                     portadasProvisionales = real
+                                                    if (djActivo && sigueSonandoAqui) automixDelDj(false)
                                                     MezclasPlaylist.poner(playlist.id, nueva.map { it.id }.toLongArray())
                                                     onCambiarRuleta?.invoke(nueva)
                                                     // Arranca suave, toma vuelo y frena largo: como una ruleta que se va quedando.
@@ -1014,7 +1057,7 @@ fun PlaylistScreen(
                                     }
                                 }
                                 val puede = !girando && !foco.isRunning && !marcando && !eligiendo && orden.size > 1
-                                BotonRuletaPlaylist(giro, mezclaActiva, puede, alGirar, lado = 48.dp, tono = tonoElegido)
+                                BotonRuletaPlaylist(giro, mezclaActiva && !djActivo, puede, alGirar, lado = 48.dp, tono = tonoElegido)
                             }) else null,
                         )
                     }
@@ -1055,12 +1098,20 @@ fun PlaylistScreen(
                     }
                     if (redisenada && canciones.isNotEmpty()) item(key = "titulo-canciones") {
                         Row(
-                            Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp).height(40.dp),
+                            Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp).height(48.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             OnixText("CANCIONES", size = o.text(13), color = p.textSecondary, weight = FontWeight.Bold,
                                 align = TextAlign.Start, modifier = Modifier.weight(1f))
                             playlist.carpeta?.let { carpeta -> IconoCarpetaVinculada(nombreDeCarpeta(carpeta), p.textSecondary) }
+                            if (onOrdenDj != null && encima != null && orden.size > 2 && !eligiendo && !marcando) {
+                                BotonModoDj(djActivo, djAbierto, onLugar = { lugarDj = it }) {
+                                    if (!girando) {
+                                        haptico.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        djAbierto = true
+                                    }
+                                }
+                            }
                         }
                     }
                     if (canciones.isEmpty()) {
@@ -1074,7 +1125,7 @@ fun PlaylistScreen(
                             }
                         }
                     }
-                    itemsIndexed(portadasProvisionales ?: ordenVisto, key = { _, s -> s.id }) { i, song ->
+                    itemsIndexed(portadasProvisionales ?: ordenEnLista, key = { _, s -> s.id }) { i, song ->
                         val arrastrada = reorden.arrastrando == song.id
                         Box(
                             Modifier

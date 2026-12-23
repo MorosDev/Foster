@@ -29,6 +29,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,9 +53,12 @@ import dev.moros.onix.data.AlTerminar
 import dev.moros.onix.data.Song
 import dev.moros.onix.playback.PlayerState
 import dev.moros.onix.playback.QueueEntry
+import dev.moros.onix.playback.UnirDj
 import dev.moros.onix.theme.Onix
 import dev.moros.onix.theme.REPRODUCTOR
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
 /**
@@ -73,6 +77,8 @@ internal fun ColumnScope.ColaRepro(
     onAlTerminar: (AlTerminar) -> Unit,
     onAgregarAPlaylist: (Song) -> Unit,
     fondo: Color,
+    /** Con la cola puesta como DJ, apagar el aleatorio la regresa al orden de la playlist. */
+    onAleatorio: () -> Unit = {},
 ) {
     val e = REPRODUCTOR
     val o = Onix.current
@@ -106,6 +112,8 @@ internal fun ColumnScope.ColaRepro(
     }
     val primeraAuto = orden.indexOfFirst { it.parecidasA != null }
     val tuyas = if (primeraAuto >= 0) primeraAuto else orden.size
+    val listaDj = MezclasPlaylist.djDeLaCola()?.takeIf { state.shuffle && !dev.moros.onix.playback.Dj.activo }
+    val unida = if (listaDj != null) rememberColaUnida(state.song, orden.take(tuyas)) else null
 
     LazyColumn(
         Modifier.fillMaxWidth().weight(1f),
@@ -113,6 +121,12 @@ internal fun ColumnScope.ColaRepro(
         contentPadding = PaddingValues(bottom = 24.dp),
     ) {
         item(key = "automix") { AutomixCola(state) }
+        if (listaDj != null && tuyas > 0) item(key = "modo-dj") {
+            ModoDjEnCola(state.song, orden.take(tuyas), unida, onOrden = { nuevo -> onReorderShuffled(nuevo + orden.drop(tuyas).map { it.index }) }) {
+                MezclasPlaylist.poner(listaDj, null)
+                onAleatorio()
+            }
+        }
         item(key = "titulo") {
             TituloCola(
                 when {
@@ -135,6 +149,8 @@ internal fun ColumnScope.ColaRepro(
                     Spacer(Modifier.height(8.dp))
                     TituloCola(en.bloque, "Lo arma ${dev.moros.onix.playback.Dj.NOMBRE}")
                 }
+                val antes = if (pos == 0) state.song else orden[pos - 1].song
+                if (unida != null && antes != null && pos + (if (state.song != null) 1 else 0) < unida.corte) UnionDj(antes, en.song, e.margen.dp)
                 val key = claveCola(en)
                 val arrastrada = reorden.arrastrando == key
                 FilaCola(
@@ -158,6 +174,66 @@ internal fun ColumnScope.ColaRepro(
         }
         item(key = "al-terminar") {
             AlTerminarCola(alTerminar, onAlTerminar)
+        }
+    }
+}
+
+/** Lo que sigue, visto como DJ. Se actualiza solo conforme Foster va conociendo las canciones. */
+@Composable
+private fun rememberColaUnida(sonando: Song?, siguen: List<QueueEntry>): dev.moros.onix.playback.ListaUnida<Song>? {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val version by dev.moros.onix.playback.FichasDj.version.collectAsState()
+    val lista = remember(sonando?.id, siguen) { listOfNotNull(sonando) + siguen.map { it.song } }
+    val unida by androidx.compose.runtime.produceState<dev.moros.onix.playback.ListaUnida<Song>?>(null, lista, version) {
+        value = withContext(Dispatchers.Default) {
+            dev.moros.onix.playback.FichasDj.iniciar(context)
+            UnirDj.leer(lista, UnirDj::cancion)
+        }
+    }
+    return unida
+}
+
+/** Arriba de la cola cuando va como DJ: qué tan bien quedó, pedir otro orden o regresar al de la playlist. */
+@Composable
+private fun ModoDjEnCola(
+    sonando: Song?, siguen: List<QueueEntry>, unida: dev.moros.onix.playback.ListaUnida<Song>?, onOrden: (List<Int>) -> Unit, onOriginal: () -> Unit,
+) {
+    val e = REPRODUCTOR
+    val o = Onix.current
+    val alcance = rememberCoroutineScope()
+    val automix = LocalAutomixDelDj.current
+    var pensando by remember { mutableStateOf(false) }
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = e.margen.dp, vertical = 8.dp).clip(RoundedCornerShape(16.dp))
+            .background(e.tinta.copy(alpha = 0.06f)).padding(16.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            DosCirculos(true, e.tinta, 26.dp)
+            Spacer(Modifier.width(16.dp))
+            Column(Modifier.weight(1f)) {
+                OnixText("Modo DJ", size = o.text(16), color = e.tinta, weight = FontWeight.Bold, align = TextAlign.Start, numerosFijos = false)
+                OnixText(unida?.let { fraseDeUnion(it) }.orEmpty(), size = o.text(13), color = e.tenue, align = TextAlign.Start, maxLines = 2,
+                    numerosFijos = false, modifier = Modifier.fillMaxWidth())
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            PildoraDj(if (pensando) "Buscando…" else "Otro orden", Modifier.weight(1f), icono = IconosRepro.otroOrden, activa = !pensando && siguen.size > 1) {
+                pensando = true
+                alcance.launch {
+                    val lista = listOfNotNull(sonando) + siguen.map { it.song }
+                    val nueva = withContext(Dispatchers.Default) {
+                        UnirDj.unir(lista, if (sonando != null) 0 else null, anterior = lista, semilla = System.nanoTime().toInt(), dj = UnirDj::cancion)
+                    }
+                    val lugar = siguen.associate { it.song.id to it.index }
+                    onOrden(nueva.canciones.drop(if (sonando != null) 1 else 0).mapNotNull { lugar[it.id] })
+                    pensando = false
+                }
+            }
+            PildoraDj("Orden original", Modifier.weight(1f), icono = IconosRepro.ordenOriginal, activa = !pensando) {
+                onOriginal()
+                automix(false)
+            }
         }
     }
 }

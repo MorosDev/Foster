@@ -554,6 +554,7 @@ fun ReproductorOnix(
                         state = state, onJump = onJump, onRemove = onRemove, onMove = onMove,
                         onReorderShuffled = onReorderShuffled, alTerminar = alTerminar, onAlTerminar = onAlTerminar,
                         onAgregarAPlaylist = onAgregarCancion, fondo = LocalTonoRepro.current.cola,
+                        onAleatorio = actions.onToggleShuffle,
                     )
                 }
             }

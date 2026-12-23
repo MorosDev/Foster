@@ -507,6 +507,11 @@ class OnixPlayer(private val context: Context) {
         if (orden == null) c.shuffleModeEnabled = false else enviarRuleta(c, orden, nueva = false)
     }
 
+    /** Toda la lista en el orden del Modo DJ a partir de la que suena, aunque ya se haya oído parte. */
+    fun ordenarComoDj(orden: List<Song>) {
+        enviarRuleta(controller ?: return, orden, nueva = true)
+    }
+
     private fun enviarRuleta(c: MediaController, orden: List<Song>, nueva: Boolean) {
         c.sendCustomCommand(
             SessionCommand(PlaybackService.ORDEN_RULETA, Bundle.EMPTY),

@@ -45,8 +45,7 @@ internal suspend fun vozDeCancion(context: Context, song: Song, duracionMs: Long
 class AnalistaDj(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
         val c = applicationContext
-        val listas = pendientes(c)
-        if (listas.isEmpty()) return@withContext Result.success()
+        if (pendientes(c).isEmpty()) return@withContext Result.success()
         FichasDj.iniciar(c)
         val vence = SystemClock.elapsedRealtime() + TURNO_MS
         val biblioteca = MusicLibrary.load(c)
@@ -54,7 +53,9 @@ class AnalistaDj(context: Context, params: WorkerParameters) : CoroutineWorker(c
         val porCarpeta = biblioteca.groupBy { it.carpeta }
         val guardadas = PlaylistStore.get(c).listas().associateBy { it.id }
         try {
-            for (id in listas) {
+            // Se vuelve a leer en cada vuelta: puedes prender el modo en otra playlist a medio trabajo.
+            while (true) {
+                val id = pendientes(c).firstOrNull() ?: break
                 val faltan = guardadas[id]?.let { resolverCanciones(it, porId, porCarpeta) }.orEmpty().filter { leFalta(it) }
                 for (s in faltan) {
                     // Android corta estos trabajos a los 10 minutos: mejor irse antes y pedir otro turno.

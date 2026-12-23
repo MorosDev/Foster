@@ -52,7 +52,8 @@ workflow la usa como descripción del Release.
   hora que da `SalidaConReloj`). En pantalla: `EscenaCruce` (ui) calcula las portadas, la luz y el brillo
   a partir del plan y de `EstadoAutomix.reloj`. `AnalisisGuardado` evita analizar dos veces la misma canción: subir su
   `VERSION` al cambiar lo que se mide. De ahí sale la `FichaDj` de cada canción (tempo, tono y fuerza de sus dos orillas),
-  `OrdenDj` acomoda una lista con ellas y `AnalistaDj` las completa mientras el celular carga. Si no hay plan, queda el fundido de `FundidoAutomix`/`MezclaDjAutomix`.
+  `OrdenDj` acomoda una lista con ellas y `AnalistaDj` las completa mientras el celular carga. El Modo DJ (`UnirDj`, `ui/ModoDjPlaylist.kt`) entra por la puerta de la
+  ruleta (`MezclasPlaylist` y `ORDEN_RULETA`): cambia la cola, nunca la playlist. Si no hay plan, queda el fundido de `FundidoAutomix`/`MezclaDjAutomix`.
 - `grimorio/` y `aniversario/`: secciones con estilo propio.
 - `ui/`: `OnixApp` (raíz: estado global, navegación, diálogos) y una pantalla por archivo.
 - Texto siempre con `OnixText`; toques con `clickableSinOnda` / `toqueSinOnda`; hojas con `OnixSheet`.
@@ -69,4 +70,5 @@ workflow la usa como descripción del Release.
   redibuja sin descanso mientras está abierta.
 - Al reproductor solo se le pregunta desde el hilo principal: leer `player.currentPosition` dentro de
   `withContext(Dispatchers.IO)` cierra la app. `HiloDelReproductorTest` lo busca en el código.
+- Algo que nace en una pantalla pero va encima de todas (mini barra y pestañas incluidas) se pone en `LocalEncima`.
 - Un `pathData` de un vector debe medir menos de 32 767 caracteres: con más, la app se cierra al abrir.

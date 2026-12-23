@@ -284,6 +284,17 @@ internal fun BotonRuletaPlaylist(
  */
 internal object MezclasPlaylist {
     private val mezclas = androidx.compose.runtime.mutableStateMapOf<String, LongArray>()
+    /** Las que no revolvió la ruleta sino el Modo DJ. */
+    private val deDj = androidx.compose.runtime.mutableStateMapOf<String, Boolean>()
     fun de(id: String): LongArray? = mezclas[id]
-    fun poner(id: String, ids: LongArray?) { if (ids == null) mezclas.remove(id) else mezclas[id] = ids }
+    fun esDj(id: String): Boolean = deDj[id] == true && id in mezclas
+    fun poner(id: String, ids: LongArray?, dj: Boolean = false) {
+        if (ids == null) mezclas.remove(id) else mezclas[id] = ids
+        if (dj) deDj[id] = true else deDj.remove(id)
+    }
+
+    /** La lista de la que viene la cola, si está puesta como DJ. */
+    fun djDeLaCola(): String? = dev.moros.onix.data.OrigenCola.actual?.clave
+        // Una playlist va como "pl:<id>"; en los mixes la clave completa ya es su id.
+        ?.let { listOf(it, it.removePrefix("pl:")).firstOrNull(::esDj) }
 }

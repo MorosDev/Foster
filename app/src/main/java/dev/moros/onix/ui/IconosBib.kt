@@ -76,6 +76,8 @@ internal object IconosRepro {
         "M12 20.5s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 8.8 6c1.3 0 2.5 0.6 3.2 1.7C12.7 6.6 13.9 6 15.2 6a4.3 4.3 0 0 1 4.3 4.3c0 5.6-7.5 10.2-7.5 10.2z"
     private const val REPETIR = "M4 11.5V10a3 3 0 0 1 3-3h12M16 4l3 3-3 3M20 12.5V14a3 3 0 0 1-3 3H5M8 20l-3-3 3-3"
 
+    val otroOrden = linea("M20 11a8 8 0 0 0-14.5-3.5L4 9M4 4.5V9h4.5M4 13a8 8 0 0 0 14.5 3.5L20 15M20 19.5V15h-4.5")
+    val ordenOriginal = linea("M9 6L4.5 10.5 9 15M4.5 10.5H14.5a4.5 4.5 0 0 1 0 9H12")
     val minimizar = linea("M6 9.5l6 6 6-6", 2f)
     val menu = relleno(
         "M10.4 5.5a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0-3.2 0zM10.4 12a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0-3.2 0z" +
