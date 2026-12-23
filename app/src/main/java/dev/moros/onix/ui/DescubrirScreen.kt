@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -107,6 +108,8 @@ import dev.moros.onix.data.haceUnAnio
 import dev.moros.onix.data.olvidadas
 import dev.moros.onix.data.rememberImagenRemota
 import dev.moros.onix.playback.PlayerState
+import dev.moros.onix.theme.Diseno
+import dev.moros.onix.theme.DisenoElegido
 import dev.moros.onix.theme.FontChoice
 import dev.moros.onix.theme.Onix
 import dev.moros.onix.theme.inicio
@@ -280,6 +283,10 @@ fun DescubrirScreen(
     }
     val prefsMix = rememberPreferenciasMix()
     var descubrir by remember { mutableStateOf(prefsMix.getBoolean("descubrir", false)) }
+    fun cambiarDescubrir(valor: Boolean) {
+        descubrir = valor
+        prefsMix.edit().putBoolean("descubrir", valor).apply()
+    }
     var momentoClave by rememberSaveable { mutableStateOf("ahorita") }
     val momento = momentos.firstOrNull { it.clave == momentoClave } ?: momentos.first()
     val propia = momento.semillas.isNotEmpty()
@@ -566,6 +573,8 @@ fun DescubrirScreen(
     }
     // Lo de arriba a sangre (Cielo) solo en la pestaña, sin búsqueda ni categoría abierta.
     val modoCielo = enPestanas && !buscando && buscada == null && categoria == null
+    // En Disco, Explorar abre con la pared de fundas y los géneros; el mix del momento va después, en su propia funda.
+    val enDisco = DisenoElegido.diseno == Diseno.DISCO
     val ei = Onix.inicio
 
     // Si Inicio trajo filas nuevas mientras tanto, se usan aquí también.
@@ -595,11 +604,12 @@ fun DescubrirScreen(
         candidatasMatches(fuente.ifEmpty { topMexicoLista?.canciones.orEmpty() }, gusto)
     }
     val generos = remember { Categorias.GENEROS.map { it.first } }
-    val portadasGenero = rememberEnFondo("explorar-estilos", listOf(topMexicoLista, puestos, enTendencia, radiosDisponibles,
-        dev.moros.onix.data.Nucleos.version), emptyMap<String, String>()) {
-        portadasDeGenero(generos, topMexicoLista?.canciones.orEmpty() + enTendencia?.canciones.orEmpty() +
+    val muestrasGenero = rememberEnFondo("explorar-estilos", listOf(topMexicoLista, puestos, enTendencia, radiosDisponibles,
+        dev.moros.onix.data.Nucleos.version), emptyMap<String, Recomendacion>()) {
+        muestrasDeGenero(generos, topMexicoLista?.canciones.orEmpty() + enTendencia?.canciones.orEmpty() +
             radiosDisponibles.flatMap { it.canciones.take(12) }, puestos)
     }
+    val portadasGenero = remember(muestrasGenero) { muestrasGenero.mapValues { it.value.portada.orEmpty() } }
     val artistasParaTi = rememberEnFondo("explorar-artistas", listOf(radiosDisponibles, radar), emptyList<Recomendacion>()) {
         val vistos = radar.map { normalTextoUi(artistaPrincipal(it.artista)) }.toSet()
         radiosDisponibles.flatMap { it.canciones.take(12) }.filter {
@@ -716,17 +726,35 @@ fun DescubrirScreen(
             }
             androidx.compose.runtime.key(enBusqueda) {
             LazyColumn(Modifier.fillMaxSize(), state = if (enBusqueda) listaBuscar else listaExplorar, contentPadding = PaddingValues(bottom = o.space(2) + LocalEspacioMini.current)) {
-                if (modoCielo) {
+                if (modoCielo && enDisco) {
+                    item(key = "firma") { Column(Modifier.windowInsetsPadding(WindowInsets.statusBars)) { FirmaInicio(perfil, onBuscar = { buscando = true }) } }
+                    if (lanzamientos.isNotEmpty() || lanzamientosYt == null) itemSuave(key = "pared") {
+                        ParedDeFundas(lanzamientos, sonando, onVerTodo = { hoja = "nuevos" }, onAbrir = onOpenLista)
+                    }
+                    itemSuave(key = "generos-45") {
+                        val quienes = generos.mapNotNull { g ->
+                            val c = ListasYt.estado[Categorias.deAnimo(g).clave]?.firstNotNullOfOrNull { it.canciones.firstOrNull() } ?: muestrasGenero[g]
+                            c?.let { g to artistaPrincipal(it.artista) }
+                        }.toMap()
+                        GenerosEn45(generos, quienes, ::elegirGenero)
+                    }
+                    itemSuave(key = "momento") {
+                        val suya = player.song?.let { s -> Remotas.recomendacion(s)?.clave ?: "local:${s.id}" }
+                        val puesto = suya != null && orden.any { it.clave == suya }
+                        MomentoEnFunda(momentos, momento, orden,
+                            cargando = !propia && (listasMomento == null || listasMomento.any { it.canciones.isEmpty() }),
+                            puesto = puesto, sonando = puesto && player.isPlaying, descubrir = descubrir, filas = radiosDisponibles,
+                            onDescubrir = ::cambiarDescubrir, onElegir = { momentoClave = it },
+                            onTocar = { if (puesto) onTogglePlay() else tocarMix(0) }, onLista = ::abrirMix)
+                    }
+                } else if (modoCielo) {
                     itemSuave(key = "baraja") {
                         CabeceraBaraja(perfil, momentos, momento, cartas, posicion,
                             cargando = !propia && (listasMomento == null || listasMomento.any { it.canciones.isEmpty() }),
                             descubrir = descubrir, onPerfil = onOpenPerfil, onBuscar = { buscando = true },
                             onDictar = ::dictarVoz, onReconocer = { reconociendo = true },
                             onElegir = { momentoClave = it },
-                            onDescubrir = { valor ->
-                                descubrir = valor
-                                prefsMix.edit().putBoolean("descubrir", valor).apply()
-                            },
+                            onDescubrir = ::cambiarDescubrir,
                             onMover = { cartaElegida = cartas.getOrNull(it)?.clave },
                             onPlay = { tocarMix(0) }, onLista = ::abrirMix, filas = radiosDisponibles)
                     }
@@ -954,7 +982,7 @@ fun DescubrirScreen(
                             TopMexicoExplorar(top, puestos, { topAbierto = 50 }, { tocarPuesto(top, it) }, ::menuPuesto)
                         }
                     }
-                    if (lanzamientos.isNotEmpty()) itemSuave(key = "lo-nuevo") {
+                    if (!enDisco && lanzamientos.isNotEmpty()) itemSuave(key = "lo-nuevo") {
                         EncabezadoExplorar("Nuevos lanzamientos", "Para seguirles la pista") { hoja = "nuevos" }
                         NovedadesExplorar(lanzamientos.take(12), onOpenLista)
                     }
@@ -971,7 +999,7 @@ fun DescubrirScreen(
                             RadarExplorar(cs, radiosDisponibles, { tocarSeleccion(listaRadar, it) }, onAgregarAPlaylist)
                         }
                     }
-                    itemSuave(key = "generos") {
+                    if (!enDisco) itemSuave(key = "generos") {
                         EncabezadoExplorar("Géneros", accion = "Ver todos") { hoja = "generos" }
                         val portadas = generos.take(8).associateWith { genero ->
                             ListasYt.estado[Categorias.deAnimo(genero).clave]?.firstNotNullOfOrNull { it.portada } ?: portadasGenero[genero].orEmpty()
@@ -1007,7 +1035,7 @@ fun DescubrirScreen(
                     if (deHora.size >= 3) itemSuave(key = "a-tu-hora") {
                         EncabezadoExplorar(if (franja == dev.moros.onix.data.Franja.MADRUGADA) "Después de las 12" else "A esta hora",
                             "Lo que sueles escuchar " + franja.nombre) { hoja = "hora" }
-                        ReencuentrosExplorar(deHora) { onPlayDesde(deHora, it, "A esta hora") }
+                        ReencuentrosExplorar(deHora, player) { onPlayDesde(deHora, it, "A esta hora") }
                     }
                     if (artistasParaTi.isNotEmpty()) itemSuave(key = "artistas-para-ti") {
                         EncabezadoExplorar("Artistas para ti")
@@ -1018,7 +1046,7 @@ fun DescubrirScreen(
                     }
                     if (olvido.size >= 3) itemSuave(key = "vuelve-a-escuchar") {
                         EncabezadoExplorar("Vuelve a escucharlas", "De tu biblioteca, hace tiempo sin sonar") { hoja = "olvido" }
-                        ReencuentrosExplorar(olvido) { onPlayDesde(olvido, it, "Vuelve a escucharlas") }
+                        ReencuentrosExplorar(olvido, player) { onPlayDesde(olvido, it, "Vuelve a escucharlas") }
                     }
                     otrosTops.forEach { l ->
                         itemSuave(key = "ranking-" + l.id) {
@@ -1447,7 +1475,7 @@ private fun FilaEnColumnas(
                         Modifier.fillMaxWidth().height(64.dp).toqueSinOnda({ onEscuchar(c) }, { onMantener(c) }),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Box(Modifier.size(48.dp).clip(RoundedCornerShape(o.coverRadius)).background(p.surface), contentAlignment = Alignment.Center) {
+                        Box(Modifier.size(48.dp).clip(formaPortada(o.coverRadius)).background(p.surface), contentAlignment = Alignment.Center) {
                             ImagenSuave(portada, Modifier.fillMaxSize())
                             if (preparando == c.clave || esta) {
                                 Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.5f)), contentAlignment = Alignment.Center) {

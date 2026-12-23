@@ -65,7 +65,7 @@ internal fun CabeceraBaraja(
     val tono by animateColorAsState(dominante ?: e.tarjeta, tween(360), label = "Color del momento")
     var panel by rememberSaveable { mutableStateOf("") }
     val prefs = rememberPreferenciasMix()
-    var fijos by remember { mutableStateOf(prefs.getString("fijos", "energia,manejar").orEmpty().split(',')) }
+    var fijos by remember { mutableStateOf(momentosFijos(prefs)) }
     val accesos = (listOf(momentos.first()) + fijos.mapNotNull { k -> momentos.find { it.clave == k } })
         .distinctBy { it.clave }.toMutableList()
     if (momento !in accesos) {
@@ -198,7 +198,23 @@ internal fun CabeceraBaraja(
             }
         }
     }
-    if (panel.isNotEmpty()) HojaExplorar(panel, { panel = "" }) {
+    PanelMomentos(panel, { panel = it }, momentos, momento, actual?.portada, filas, descubrir, onDescubrir, onElegir, fijos) { fijos = it; guardarFijos(prefs, it) }
+}
+
+internal fun momentosFijos(prefs: android.content.SharedPreferences): List<String> = prefs.getString("fijos", "energia,manejar").orEmpty().split(',')
+
+internal fun guardarFijos(prefs: android.content.SharedPreferences, fijos: List<String>) = prefs.edit().putString("fijos", fijos.joinToString(",")).apply()
+
+/** Las hojas de los momentos: todos, afinarlos y los accesos rápidos. [panel] = cuál está abierta ("" = ninguna). */
+@Composable
+internal fun PanelMomentos(
+    panel: String, onPanel: (String) -> Unit, momentos: List<MomentoExplorar>, momento: MomentoExplorar, portada: String?,
+    filas: List<FilaDescubrir>, descubrir: Boolean, onDescubrir: (Boolean) -> Unit, onElegir: (String) -> Unit,
+    fijos: List<String>, onFijos: (List<String>) -> Unit,
+) {
+    val e = Onix.inicio
+    val o = Onix.current
+    if (panel.isNotEmpty()) HojaExplorar(panel, { onPanel("") }) {
         val context = LocalContext.current
         val propias = momentos.filter { it.semillas.isNotEmpty() }
         val animo = setOf("romance", "llorar", "energia")
@@ -207,11 +223,11 @@ internal fun CabeceraBaraja(
             "Estados de ánimo" to momentos.filter { it.clave in animo },
             "Actividades" to momentos.drop(1).filter { it.semillas.isEmpty() && it.clave !in animo },
         )
-        fun escoger(m: MomentoExplorar) { onElegir(m.clave); panel = "" }
-        val fotosGuardadas = remember(momentos, filas, actual) {
+        fun escoger(m: MomentoExplorar) { onElegir(m.clave); onPanel("") }
+        val fotosGuardadas = remember(momentos, filas, portada) {
             momentos.associate { m ->
                 val portada = when {
-                    m.clave == momento.clave -> actual?.portada
+                    m.clave == momento.clave -> portada
                     m.semillas.isNotEmpty() -> candidatasPropias(m.semillas, filas).firstNotNullOfOrNull { it.portada }
                     else -> ListasYt.guardadas(context, m.categoria)?.firstNotNullOfOrNull { it.portada }
                 }
@@ -225,7 +241,7 @@ internal fun CabeceraBaraja(
                     item {
                         OnixText("Elige otro mix sin cambiar lo que suena.", o.text(14), e.tenue, maxLines = 2, align = TextAlign.Start)
                         Spacer(Modifier.height(12.dp))
-                        AccionExplorar("Afina tus momentos", Icons.Outlined.Tune) { panel = "Afina tus momentos" }
+                        AccionExplorar("Afina tus momentos", Icons.Outlined.Tune) { onPanel("Afina tus momentos") }
                     }
                     grupos.forEach { (titulo, grupo) ->
                         if (grupo.isNotEmpty()) item {
@@ -251,21 +267,20 @@ internal fun CabeceraBaraja(
                             }
                         }
                     }
-                    item { AccionExplorar("Editar accesos rápidos", Icons.Outlined.Tune) { panel = "Accesos rápidos" } }
+                    item { AccionExplorar("Editar accesos rápidos", Icons.Outlined.Tune) { onPanel("Accesos rápidos") } }
                 } else if (panel == "Accesos rápidos") {
                     item { OnixText("Ahorita siempre estará visible. Elige otros dos momentos para tenerlos a mano.",
                         o.text(14), e.tenue, align = TextAlign.Start, maxLines = 3) }
                     items(momentos.drop(1), key = { it.clave }) { m ->
                         Row(Modifier.fillMaxWidth().clickableSinOnda {
-                            fijos = if (m.clave in fijos) fijos.reversed() else (fijos + m.clave).takeLast(2)
-                            prefs.edit().putString("fijos", fijos.joinToString(",")).apply()
+                            onFijos(if (m.clave in fijos) fijos.reversed() else (fijos + m.clave).takeLast(2))
                         }.heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
                             OnixText(m.boton, o.text(15), e.texto, Modifier.weight(1f), align = TextAlign.Start)
                             Icon(if (m.clave in fijos) Icons.Outlined.Check else Icons.Outlined.Add,
                                 if (m.clave in fijos) "Fijado" else "Fijar", tint = e.texto)
                         }
                     }
-                    item { AccionExplorar("Listo", Icons.Outlined.Check, true) { panel = "" } }
+                    item { AccionExplorar("Listo", Icons.Outlined.Check, true) { onPanel("") } }
                 } else {
                     item {
                         OnixText("Elige el sonido que más va contigo o ajusta cuánto quieres descubrir en tus mixes.",
@@ -293,7 +308,7 @@ internal fun CabeceraBaraja(
                             }
                             androidx.compose.material3.Switch(checked = descubrir, onCheckedChange = onDescubrir)
                         }
-                        AccionExplorar("Todos los momentos", Icons.Outlined.GridView) { panel = "Momentos" }
+                        AccionExplorar("Todos los momentos", Icons.Outlined.GridView) { onPanel("Momentos") }
                     }
                 }
             }
@@ -307,7 +322,7 @@ internal fun rememberPreferenciasMix(): android.content.SharedPreferences {
     return remember(context) { context.getSharedPreferences("explorar_momentos", android.content.Context.MODE_PRIVATE) }
 }
 
-private fun iconoMomento(m: MomentoExplorar): ImageVector = when (m.clave) {
+internal fun iconoMomento(m: MomentoExplorar): ImageVector = when (m.clave) {
     "ahorita" -> if (m.titulo.contains("noche") || m.titulo.contains("madrugada")) Icons.Outlined.NightsStay else Icons.Outlined.WbSunny
     "manejar" -> Icons.Outlined.DirectionsCar
     "energia" -> Icons.Outlined.Bolt
@@ -376,12 +391,12 @@ internal fun EnElMix(
                             Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Row(Modifier.weight(1f).clickableSinOnda { onTocar(i) }.padding(vertical = 5.dp),
                                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    Box(Modifier.size(46.dp).clip(RoundedCornerShape(10.dp)).background(e.tarjeta)) {
+                                    Box(Modifier.size(46.dp).clip(formaPortada(10.dp)).background(e.tarjeta)) {
                                         ImagenSuave(rememberPortadaMix(c), Modifier.fillMaxSize())
                                     }
                                     Column(Modifier.weight(1f)) {
-                                        OnixText(c.titulo, o.text(15), e.texto, weight = FontWeight.SemiBold, numerosFijos = false)
-                                        OnixText(c.artista, o.text(13), e.tenue, numerosFijos = false)
+                                        OnixText(c.titulo, o.text(15), e.texto, weight = FontWeight.SemiBold, align = TextAlign.Start, numerosFijos = false)
+                                        OnixText(c.artista, o.text(13), e.tenue, align = TextAlign.Start, numerosFijos = false)
                                     }
                                 }
                                 ControlSlot(size = 42, onClick = { onMenu(c) }) {

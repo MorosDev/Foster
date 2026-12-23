@@ -93,7 +93,7 @@ internal const val VUELTA_MS = 7_200
 // ---------------------------------------------------------------------------------------------------------------------
 
 /** Las medidas de la maqueta (una funda de 232 y su disco que sale 102, en una pantalla de 390), a lo ancho de esta. */
-private class MedidasFunda(anchoPantalla: Int) {
+internal class MedidasFunda(anchoPantalla: Int) {
     private val k = ((anchoPantalla - 56) / 334f).coerceIn(0.8f, 1.3f)
     val funda = (232 * k).dp
     val asoma = (20 * k).dp
@@ -201,7 +201,7 @@ private fun PaginaFunda(
  * brinque al pasar de un nombre corto a uno largo.
  */
 @Composable
-private fun TituloDeFunda(texto: String, ancho: Dp) {
+internal fun TituloDeFunda(texto: String, ancho: Dp) {
     val o = Onix.current
     val medidor = rememberTextMeasurer()
     val densidad = LocalDensity.current
@@ -271,7 +271,7 @@ internal fun papelesDe(ids: List<String>, cuantos: Int): List<Int> {
 
 /** Un disco de 45: el hoyo grande y el nombre impreso alrededor. El papel gira entero; la luz del acetato, no. */
 @Composable
-private fun Disco45(nombre: String, papel: Pair<Color, Color>, sonando: Boolean) {
+internal fun Disco45(nombre: String, papel: Pair<Color, Color>, sonando: Boolean) {
     val e = Onix.inicio
     val o = Onix.current
     val giro = rememberGiro(sonando, VUELTA_MS)

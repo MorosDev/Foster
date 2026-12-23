@@ -38,6 +38,9 @@ import dev.moros.onix.data.rememberArtwork
 import dev.moros.onix.data.rememberImagenRemota
 import dev.moros.onix.grimorio.FotosDelGrimorio
 import dev.moros.onix.theme.CormorantGaramond
+import dev.moros.onix.playback.PlayerState
+import dev.moros.onix.theme.Diseno
+import dev.moros.onix.theme.DisenoElegido
 import dev.moros.onix.theme.Onix
 import dev.moros.onix.theme.inicio
 
@@ -46,12 +49,16 @@ internal fun listaReproducible(lista: ListaYt, limite: Int = 50): ListaYt? {
     return if (temas.isEmpty()) null else lista.copy(canciones = temas)
 }
 
-/** El catálogo que ya llegó a Explorar es la única fuente de las miniaturas del género. */
 internal fun portadasDeGenero(
     nombres: List<String>, canciones: List<Recomendacion>, puestos: Map<String, TopMexico.Puesto>,
-): Map<String, String> {
+): Map<String, String> = muestrasDeGenero(nombres, canciones, puestos).mapValues { it.value.portada.orEmpty() }
+
+/** Una canción por género, para su miniatura y para decir quién suena ahí. Solo del catálogo que ya llegó a Explorar. */
+internal fun muestrasDeGenero(
+    nombres: List<String>, canciones: List<Recomendacion>, puestos: Map<String, TopMexico.Puesto>,
+): Map<String, Recomendacion> {
     val etiquetas = nombres.associateBy { normalTexto(EtiquetasMb.normalEtiqueta(it)) }
-    val resultado = mutableMapOf<String, String>()
+    val resultado = mutableMapOf<String, Recomendacion>()
     val usadas = mutableSetOf<String>()
     for (c in canciones) {
         val url = c.portada?.takeIf { it.isNotBlank() && it !in usadas } ?: continue
@@ -60,14 +67,14 @@ internal fun portadasDeGenero(
             etiquetas[normalTexto(EtiquetasMb.normalEtiqueta(it))]?.takeUnless(resultado::containsKey)
         } ?: continue
         usadas += url
-        resultado[genero] = url
+        resultado[genero] = c
         if (resultado.size == nombres.size) break
     }
     return resultado
 }
 
 @Composable
-private fun VerMas(texto: String, onClick: () -> Unit) {
+internal fun VerMas(texto: String, onClick: () -> Unit) {
     val e = Onix.inicio
     Row(Modifier.heightIn(min = 40.dp).clickableSinOnda(onClick).padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         OnixText(texto, Onix.current.text(13), e.texto.copy(alpha = .84f), weight = FontWeight.Medium)
@@ -109,13 +116,13 @@ internal fun PuestoExplorar(c: Recomendacion, numero: Int, cambio: Int?, onTocar
                         })
                 }
             }
-            Box(Modifier.size(46.dp).clip(RoundedCornerShape(9.dp)).background(e.linea)) {
+            Box(Modifier.size(46.dp).clip(formaPortada(9.dp)).background(e.linea)) {
                 if (c.portada == null) Icon(Icons.Outlined.MusicNote, null, Modifier.align(Alignment.Center), tint = e.tenue)
                 else ImagenSuave(rememberPortadaMix(c), Modifier.fillMaxSize())
             }
             Column(Modifier.weight(1f)) {
-                OnixText(c.titulo, o.text(15), e.texto, weight = FontWeight.Medium, numerosFijos = false)
-                OnixText(c.artista, o.text(13), e.tenue, Modifier.padding(top = 2.dp), numerosFijos = false)
+                OnixText(c.titulo, o.text(15), e.texto, weight = FontWeight.Medium, align = TextAlign.Start, numerosFijos = false)
+                OnixText(c.artista, o.text(13), e.tenue, Modifier.padding(top = 2.dp), align = TextAlign.Start, numerosFijos = false)
             }
         }
         ControlSlot(size = 40, onClick = onMenu) { Icon(Icons.Outlined.MoreHoriz, "Opciones de " + c.titulo, tint = e.tenue) }
@@ -183,8 +190,8 @@ private fun PortadaSimple(titulo: String, artista: String, imagen: androidx.comp
     val lado = (LocalConfiguration.current.screenWidthDp * .293f).dp.coerceAtMost(166.dp)
     Column(Modifier.width(lado).tocableHundido(onClick, .96f)) {
         Box(Modifier.size(lado).clip(RoundedCornerShape(12.dp)).background(e.tarjeta)) { ImagenSuave(imagen, Modifier.fillMaxSize()) }
-        OnixText(titulo, o.text(14), e.texto, Modifier.padding(top = 8.dp), weight = FontWeight.Medium, numerosFijos = false)
-        OnixText(artista, o.text(13), e.tenue, Modifier.padding(top = 2.dp), numerosFijos = false)
+        OnixText(titulo, o.text(14), e.texto, Modifier.padding(top = 8.dp), weight = FontWeight.Medium, align = TextAlign.Start, numerosFijos = false)
+        OnixText(artista, o.text(13), e.tenue, Modifier.padding(top = 2.dp), align = TextAlign.Start, numerosFijos = false)
     }
 }
 
@@ -200,7 +207,17 @@ internal fun NovedadesExplorar(listas: List<ListaYt>, abrir: (ListaYt) -> Unit) 
 }
 
 @Composable
-internal fun ReencuentrosExplorar(canciones: List<Song>, tocar: (Int) -> Unit) {
+internal fun ReencuentrosExplorar(canciones: List<Song>, player: PlayerState, tocar: (Int) -> Unit) {
+    if (DisenoElegido.diseno == Diseno.DISCO) {
+        LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            items(canciones.size) { i ->
+                val c = canciones[i]
+                val puesta = c.id == player.song?.id
+                FundaChica(rememberArtwork(c.uri, 136.dp), c.title, c.artist, null, sonando = puesta && player.isPlaying, puesta = puesta, onClick = { tocar(i) }, onMantener = {})
+            }
+        }
+        return
+    }
     LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         items(canciones.size) { i ->
             val c = canciones[i]
@@ -238,15 +255,16 @@ internal fun CartaRadar(c: Recomendacion, filas: List<FilaDescubrir>, modifier: 
     val origen = remember(c, filas) { filas.firstOrNull { f -> !f.delMismo && f.canciones.any { it.clave == c.clave } }?.artistaSemilla }
     val artista = artistaPrincipal(c.artista)
     val base = lerp(e.tarjeta, Color.Black, if (e.oscuro) .18f else .82f)
-    Box(modifier.height(186.dp).clip(RoundedCornerShape(18.dp))
+    Box(modifier.height(186.dp).clip(formaPortada(18.dp))
         .background(base).toqueSinOnda({ onTocar() }, { onMenu(c) })) {
         ImagenSuave(rememberImagenRemota(fotoConocida(c)), Modifier.align(Alignment.CenterEnd).fillMaxHeight().fillMaxWidth(.69f))
         Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(.31f to base, .87f to Color.Transparent))
             .background(Brush.verticalGradient(.36f to Color.Transparent, 1f to Color.Black.copy(alpha = .56f))))
         Column(Modifier.align(Alignment.BottomStart).padding(16.dp).fillMaxWidth(.84f)) {
             OnixText(origen?.let { "Si te gusta $it" } ?: "Por lo que escuchas", o.text(13), e.sobreFotoTenue, numerosFijos = false)
-            OnixText(artista, o.text(33), e.sobreFoto, fontOverride = CormorantGaramond,
-                weight = FontWeight.SemiBold, align = TextAlign.Start, maxLines = 2, numerosFijos = false)
+            val enDisco = DisenoElegido.diseno == Diseno.DISCO
+            OnixText(artista, o.text(if (enDisco) 25 else 33), e.sobreFoto, fontOverride = if (enDisco) null else CormorantGaramond,
+                weight = if (enDisco) FontWeight.ExtraBold else FontWeight.SemiBold, align = TextAlign.Start, maxLines = 2, numerosFijos = false)
             Spacer(Modifier.height(12.dp))
             Row(Modifier.background(Color.Black.copy(alpha = .28f), CircleShape).border(1.dp, e.sobreFotoTenue, CircleShape)
                 .padding(horizontal = 14.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -317,7 +335,7 @@ internal fun FilaListaExplorar(lista: ListaYt, abrir: () -> Unit) {
     val o = Onix.current
     Row(Modifier.fillMaxWidth().clickableSinOnda(abrir).padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Box(Modifier.size(48.dp).clip(RoundedCornerShape(9.dp)).background(e.tarjeta)) {
+        Box(Modifier.size(48.dp).clip(formaPortada(9.dp)).background(e.tarjeta)) {
             ImagenSuave(rememberImagenRemota(lista.portada ?: lista.canciones.firstOrNull()?.portada), Modifier.fillMaxSize())
         }
         Column(Modifier.weight(1f)) {

@@ -66,13 +66,13 @@ internal fun FilaHoja(c: Recomendacion, tocar: () -> Unit, menu: () -> Unit,
     Row(Modifier.fillMaxWidth().heightIn(min = 64.dp), verticalAlignment = Alignment.CenterVertically) {
         Row(Modifier.weight(1f).toqueSinOnda(tocar, menu).padding(vertical = 7.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
-            Box(Modifier.size(46.dp).clip(RoundedCornerShape(8.dp)).background(e.linea)) {
+            Box(Modifier.size(46.dp).clip(formaPortada(8.dp)).background(e.linea)) {
                 ImagenSuave(rememberPortadaMix(c), Modifier.fillMaxSize())
             }
             Column(Modifier.weight(1f)) {
-                OnixText(c.titulo, o.text(15), e.texto, weight = FontWeight.Medium, numerosFijos = false)
+                OnixText(c.titulo, o.text(15), e.texto, weight = FontWeight.Medium, align = TextAlign.Start, numerosFijos = false)
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    OnixText(c.artista, o.text(13), e.tenue, Modifier.weight(1f, fill = false), numerosFijos = false)
+                    OnixText(c.artista, o.text(13), e.tenue, Modifier.weight(1f, fill = false), align = TextAlign.Start, numerosFijos = false)
                     if (nota != null) OnixText(" · $nota", o.text(13), e.acento,
                         Modifier.widthIn(max = 128.dp), numerosFijos = false)
                 }
@@ -123,12 +123,12 @@ internal fun OpcionesDelMix(
             item {
                 Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(11.dp)) {
-                    Box(Modifier.size(46.dp).clip(RoundedCornerShape(9.dp)).background(e.tarjeta)) {
+                    Box(Modifier.size(46.dp).clip(formaPortada(9.dp)).background(e.tarjeta)) {
                         ImagenSuave(rememberPortadaMix(pista), Modifier.fillMaxSize())
                     }
                     Column(Modifier.weight(1f)) {
-                        OnixText(pista.titulo, o.text(15), e.texto, weight = FontWeight.Bold, numerosFijos = false)
-                        OnixText(pista.artista, o.text(13), e.tenue, numerosFijos = false)
+                        OnixText(pista.titulo, o.text(15), e.texto, weight = FontWeight.Bold, align = TextAlign.Start, numerosFijos = false)
+                        OnixText(pista.artista, o.text(13), e.tenue, align = TextAlign.Start, numerosFijos = false)
                     }
                 }
             }

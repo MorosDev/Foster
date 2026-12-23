@@ -272,7 +272,7 @@ private fun TarjetaComunidadNueva(l: ListaYt, onAbrir: (ListaYt) -> Unit, onToca
     val e = Onix.inicio
     val portadas = l.canciones.mapNotNull { it.portada }.distinct().take(4)
     Column(Modifier.width(168.dp).tocableHundido({ onAbrir(l) }, 0.97f)) {
-        Box(Modifier.size(168.dp).clip(RoundedCornerShape(16.dp)).background(e.tarjeta)) {
+        Box(Modifier.size(168.dp).clip(formaPortada(16.dp)).background(e.tarjeta)) {
             if (portadas.size >= 4) {
                 Column {
                     for (fila in 0..1) Row {

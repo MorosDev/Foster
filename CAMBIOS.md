@@ -3,6 +3,13 @@
 Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>` se publica sola como descripción de su
 Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
 
+## 4.39 — 23 dic 2026
+- **Disco ya tiene su Explorar.** Abre con «Recién llegados»: una pared de fundas con su disco asomado arriba. Al tocar una, el disco se levanta y se abre el lanzamiento.
+- **Los géneros en 45:** cada uno es un disco chico con su nombre impreso, y abajo dice a quién vas a oír ahí.
+- **El mix del momento es un LP.** Escoge el momento arriba y su disco sale de la funda. Tócalo para oírlo o pausarlo, y déjalo presionado para ver todas sus canciones.
+- El buscador se abre con la lupa de arriba; adentro siguen buscar por voz y «¿Qué suena?».
+- Con cualquier diseño: en Explorar, los nombres largos ya quedan parejos con los cortos en las listas.
+
 ## 4.38 — 23 dic 2026
 - **Disco ya tiene su Biblioteca: «Tu caja».** Tus discos van en una caja, uno detrás de otro. Toca el de enfrente y cae para ver el que sigue, toca uno de atrás para llegar hasta él, o desliza de lado para ir y venir. La etiqueta dice cuál es y lo pone a sonar.
 - La caja lleva los álbumes de los que tienes 2 o más canciones, primero los que oíste hace menos. Si son pocos, se completa con canciones sueltas.

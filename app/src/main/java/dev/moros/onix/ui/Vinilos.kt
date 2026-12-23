@@ -3,6 +3,7 @@ package dev.moros.onix.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -15,12 +16,15 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import dev.moros.onix.theme.Diseno
+import dev.moros.onix.theme.DisenoElegido
 import dev.moros.onix.theme.Onix
 import dev.moros.onix.theme.TintasDisco
 import dev.moros.onix.theme.inicio
@@ -69,6 +73,22 @@ internal fun ViniloChico(lado: Dp, giro: () -> Float, modifier: Modifier = Modif
     }
 }
 
+/** Solo el plástico, para donde la etiqueta queda tapada. */
+@Composable
+internal fun Acetato(lado: Dp, modifier: Modifier = Modifier) {
+    Spacer(
+        modifier.size(lado).drawWithCache {
+            val c = Offset(size.width / 2, size.height / 2)
+            val r = size.minDimension / 2
+            val dibujo = acetato(c, r, grande = true, pasoMinimo = 2.dp.toPx())
+            onDrawBehind {
+                dibujo()
+                drawCircle(TintasDisco.orilla, r - 0.5.dp.toPx(), c, style = Stroke(1.dp.toPx()))
+            }
+        },
+    )
+}
+
 /** Un LP como el del reproductor: la etiqueta en su medida de verdad y el hoyo por el que se ve la pantalla. */
 @Composable
 private fun ViniloGrande(lado: Dp, giro: () -> Float, modifier: Modifier, etiqueta: @Composable (Dp) -> Unit) {
@@ -97,6 +117,10 @@ private fun ViniloGrande(lado: Dp, giro: () -> Float, modifier: Modifier, etique
 
 /** El cartón de una funda casi no tiene esquinas. */
 internal val FORMA_FUNDA = RoundedCornerShape(3.dp)
+
+/** La esquina de una portada en las pantallas que comparten los dos diseños: la de siempre o, en Disco, la de una funda. */
+@Composable
+internal fun formaPortada(radio: Dp): Shape = if (DisenoElegido.diseno == Diseno.DISCO) FORMA_FUNDA else RoundedCornerShape(radio)
 
 /**
  * Una funda de [lado] con su disco asomado a la derecha. [salida] (0..1) lo saca de [asoma] a [fuera]: se lee al dibujar,
