@@ -63,7 +63,9 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
@@ -238,6 +240,11 @@ internal fun EscenaDisco(
     val song = state.song
     val tope = alto - ALTO_DE_ABAJO.dp
     val m = remember(ancho, tope) { MedidasDisco(ancho.value, tope.value, e.cabeza.toFloat()) }
+    // El disco no se mueve de una canción a otra, pero un título de dos renglones o una letra grande suben más que [tope]: lo que va
+    // encima del disco acaba donde de verdad empieza el título.
+    var altoDeAbajo by remember { mutableStateOf(ALTO_DE_ABAJO.dp) }
+    val libre = minOf(tope, alto - altoDeAbajo)
+    val densidad = LocalDensity.current
     val momento = LocalMomentoCruce.current
 
     // Por dónde va la canción (0..1): el dedo manda; si no, el reproductor, y en una mezcla la que entra desde su golpe.
@@ -312,7 +319,7 @@ internal fun EscenaDisco(
         )
 
         if (letra > 0f) {
-            Box(Modifier.fillMaxWidth().padding(top = e.cabeza.dp).height(tope - (e.cabeza + 8).dp).graphicsLayer { alpha = letra }) {
+            Box(Modifier.fillMaxWidth().padding(top = e.cabeza.dp).height(libre - (e.cabeza + 8).dp).graphicsLayer { alpha = letra }) {
                 LetraCaja(
                     state = state, traduccion = traduccion, tamano = 26f * escalaLetra, radio = 0.dp, actions = actions,
                     onPortada = { onLyrics(false) }, sinFondo = true, volver = "Disco",
@@ -320,7 +327,7 @@ internal fun EscenaDisco(
             }
         }
         if (aviso != null) {
-            Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = e.cabeza.dp).height(tope - (e.cabeza + 16).dp)) {
+            Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = e.cabeza.dp).height(libre - (e.cabeza + 16).dp)) {
                 TarjetaAvisoPortada(aviso, 16.dp, onAvisoReintentar, onAvisoGuia, onAvisoCerrar)
             }
         }
@@ -342,11 +349,11 @@ internal fun EscenaDisco(
             PildoraVerVideo(
                 enVideo = false, clave = song?.id,
                 onClick = { onVideo(true); if (!state.isPlaying) actions.onTogglePlay() },
-                modifier = Modifier.offset(16.dp, tope - 56.dp),
+                modifier = Modifier.offset(16.dp, libre - 56.dp),
             )
         }
 
-        Column(Modifier.align(Alignment.BottomStart).fillMaxWidth()) {
+        Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().onSizeChanged { altoDeAbajo = with(densidad) { it.height.toDp() } }) {
             TituloYCorazon(
                 state, liked, actions, remota, descargada, avanceDescarga, onDescargar, onDetenerDescarga, onArtista, enVivo, avisoCorto,
                 onMenuCancion, esFavorita, onAlternarFavorita,

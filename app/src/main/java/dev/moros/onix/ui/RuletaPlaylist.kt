@@ -31,7 +31,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -112,7 +111,7 @@ internal fun <T> PasilloDeCartas(
     val centro by remember(fase) { derivedStateOf { fase.value.roundToInt() } }
     val alcance = rememberCoroutineScope()
     BoxWithConstraints(
-        Modifier.fillMaxWidth().height(272.dp).clipToBounds()
+        Modifier.fillMaxWidth().height(272.dp)
             .semantics {
                 if (n > 1 && !girando) customActions = listOf(
                     CustomAccessibilityAction("Portada anterior") { desplazar(-1); true },
@@ -203,7 +202,8 @@ internal fun <T> PasilloDeCartas(
                                 scaleX = (1f - .12f * cerca) * k
                                 scaleY = scaleX
                                 alpha = ((maximo + .5f - ad) / .5f).coerceIn(0f, 1f)
-                                shadowElevation = if (ligero) 0f else 16.dp.toPx() * (1f - .5f * cerca)
+                                // Solo la de enfrente: en una carta girada, la sombra de Android sale como un pico hacia abajo.
+                                shadowElevation = if (ligero) 0f else 16.dp.toPx() * (1f - cerca)
                                 shape = forma
                                 clip = true
                             }

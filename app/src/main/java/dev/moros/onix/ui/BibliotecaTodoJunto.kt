@@ -270,8 +270,9 @@ internal fun FilaElementoBib(el: ElementoBib, sonando: Boolean, girando: Boolean
     val e = o.biblioteca
     val fijada = el is ElementoBib.Favoritas || el is ElementoBib.Descargas || (el is ElementoBib.DePlaylist && el.fijada)
     Row(
-        Modifier.fillMaxWidth().height(64.dp).clip(RoundedCornerShape(8.dp))
-            .then(if (sonando) Modifier.background(e.filaSonando) else Modifier)
+        // Sin recortar el renglón: la sombra de las fundas se sale de él y quedaba cortada en cuadro.
+        Modifier.fillMaxWidth().height(64.dp)
+            .then(if (sonando) Modifier.background(e.filaSonando, RoundedCornerShape(8.dp)) else Modifier)
             .toqueSinOnda(onClick, onLongClick ?: {}).padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

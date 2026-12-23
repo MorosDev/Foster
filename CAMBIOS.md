@@ -3,6 +3,11 @@
 Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>` se publica sola como descripción de su
 Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
 
+## 4.40.1 — 23 dic 2026
+- **En el reproductor de Disco, el botón de video ya no queda debajo del título.** Pasaba con nombres de dos renglones o con la letra del celular en grande; la letra de la canción y los avisos también se acomodan.
+- En las playlists ya no salen picos oscuros debajo de las portadas de los lados.
+- En la Biblioteca de Disco, la sombra de las fundas ya no sale cortada en cuadro.
+
 ## 4.40 — 23 dic 2026
 - **Los temas ya tienen su lugar en Ajustes.** En Apariencia, toca la tarjeta de arriba y los ves todos, cada uno con sus colores y su letra.
 - **Cada tema tiene su página:** capturas de sus pantallas que pasas con el dedo, qué cambia y qué se queda igual.
