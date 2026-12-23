@@ -3,6 +3,10 @@
 Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>` se publica sola como descripción de su
 Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
 
+## 4.25.1 — 23 dic 2026
+- Preparar una mezcla ya no le quita fluidez a la pantalla en celulares modestos.
+- En Foster Lab, el diagnóstico de Automix enseña dónde creyó que termina y empieza la parte cantada.
+
 ## 4.25.0 — 23 dic 2026
 - **Ahora se ve cuando Automix mezcla.** La portada nueva se asoma, crece conforme se oye más y en el golpe toma el
   centro. Su color va ganando la pantalla y un brillo suave cruza las portadas. Con ritmos distintos se funden despacio.

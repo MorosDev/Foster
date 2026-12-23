@@ -88,7 +88,10 @@ internal object AnalisisColaAutomix {
         val fuerte = salida ?: (fin - (muestra.energia.tramoSuaveMs(fin, entrada = false) ?: 0L))
         val tono = muestra.tonal?.estimar(salida ?: fin, entrada = false)
         return FinalAutomix(finAudible, muestra.apoyo?.recuperar(ritmo, fin, final = true) ?: ritmo,
-            energia = muestra.energia, lectura = muestra.resumenMusical(), tono = tono, puntoMs = salida,
+            energia = muestra.energia, lectura = muestra.resumenMusical().orEmpty() + if (!ampliar) "" else
+                "\nPunto de salida · " + (salida?.let { "${(fin - it) / 1000} s antes del final" } ?: "no se distinguió") +
+                "\nVoz al final · " + PuntosDj.perfil(muestra.energia, desdeMs, fin),
+            tono = tono, puntoMs = salida,
             rejilla = muestra.apoyo?.let {
                 // Un poco después del punto también cuenta: ahí la que sale sigue sonando debajo de la nueva.
                 val hasta = minOf(fin, fuerte + 8_000)
@@ -148,7 +151,10 @@ internal object AnalisisColaAutomix {
         // El compás se mide donde van a sonar juntas: un poco antes del punto y un poco después.
         val desde = maxOf(entrada, (punto ?: 0L) - 10_000)
         return InicioAutomix(entrada, muestra.apoyo?.recuperar(ritmo, entrada, final = false) ?: ritmo,
-            energia = muestra.energia, lectura = muestra.resumenMusical(), tono = tono, puntoMs = punto,
+            energia = muestra.energia, lectura = muestra.resumenMusical().orEmpty() + if (!ampliar) "" else
+                "\nPunto de entrada · " + (punto?.let { "segundo ${it / 1000}" } ?: "no se distinguió") +
+                "\nVoz al inicio · " + PuntosDj.perfil(muestra.energia, entrada, hasta),
+            tono = tono, puntoMs = punto,
             rejilla = muestra.apoyo?.let {
                 rejilla(it, desde..minOf(desde + 18_000, hasta), minOf(desde + 8_000, hasta)..minOf(desde + 26_000, hasta))
             })
@@ -177,7 +183,7 @@ internal object AnalisisColaAutomix {
         val extractor = MediaExtractor()
         var decoder: MediaCodec? = null
         val inicioMs = SystemClock.elapsedRealtime()
-        val vence = inicioMs + if (muestra.hastaUs - muestra.desdeUs > 32_000_000L) 24_000L else if (muestra.hastaUs - muestra.desdeUs > 24_000_000L) 12_000L else PLAZO_MS
+        val vence = inicioMs + if (muestra.hastaUs - muestra.desdeUs > 32_000_000L) 40_000L else if (muestra.hastaUs - muestra.desdeUs > 24_000_000L) 12_000L else PLAZO_MS
         var inicioCodecMs: Long? = null
         var inicioPcmMs: Long? = null
         var etapa = "abrir el archivo"
@@ -203,7 +209,16 @@ internal object AnalisisColaAutomix {
             codec.start()
             etapa = "leer el audio ($mime)"
             inicioPcmMs = SystemClock.elapsedRealtime()
-            leerMuestra(extractor, codec, muestra, hastaUs, vence, ajustePtsUs)
+            // Son varios segundos de trabajo y la pantalla no debe trabarse por eso. No se baja hasta "segundo plano": ahí
+            // Android lo encierra en los núcleos lentos y podría no acabar a tiempo.
+            val hilo = android.os.Process.myTid()
+            val antes = runCatching { android.os.Process.getThreadPriority(hilo) }.getOrDefault(0)
+            try {
+                runCatching { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND - 1) }
+                leerMuestra(extractor, codec, muestra, hastaUs, vence, ajustePtsUs)
+            } finally {
+                runCatching { android.os.Process.setThreadPriority(hilo, antes) }
+            }
         } catch (cancelado: CancellationException) {
             throw cancelado
         } catch (e: Exception) {

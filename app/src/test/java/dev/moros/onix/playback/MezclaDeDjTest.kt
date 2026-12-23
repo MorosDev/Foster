@@ -257,6 +257,12 @@ class MezclaDeDjTest {
         assertEquals(172_000.0, PuntosDj.salida(e, 200_000, 200_000)!!.toDouble(), 1_500.0)
     }
 
+    @Test fun elPerfilEnsenaDondeSeVaLaVoz() {
+        val v = PuntosDj.perfil(cancion(200) { it < 172 }, 160_000, 184_000).split(" ").map { it.toInt() }
+        assertEquals(12, v.size)
+        assertTrue(v.take(6).max() <= 3 && v.takeLast(6).min() >= 5)
+    }
+
     @Test fun unPuenteNoEsElFinal() {
         // Se calla, y regresa al último coro.
         val e = cancion(200) { it < 140 || it in 158.0..186.0 }

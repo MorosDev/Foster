@@ -1,6 +1,7 @@
 package dev.moros.onix.playback
 
 import kotlin.math.log10
+import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
 /**
@@ -79,6 +80,16 @@ internal object PuntosDj {
         val x = medios(e, desde, finMs) ?: return null
         val i = ultimaBajada(x) ?: return null
         return maxOf(desde + i * PASO_MS, finMs - corteFinal(duracionMs))
+    }
+
+    /** Los medios cada dos segundos, en dB bajo lo más alto. Es lo que "vio" para decidir; se enseña en el diagnóstico. */
+    fun perfil(e: EnergiaAutomix, desdeMs: Long, hastaMs: Long): String {
+        val x = (desdeMs until hastaMs - 1_999 step 2_000).map { t ->
+            val v = (0 until 8).mapNotNull { e.ventanaDj(t + it * PASO_MS + PASO_MS / 2)?.potenciaMedia }
+            if (v.size < 6) null else 10 * log10(v.average() + 1e-6)
+        }
+        val alto = x.filterNotNull().maxOrNull() ?: return "sin lectura"
+        return x.joinToString(" ") { if (it == null) "?" else (alto - it).roundToInt().toString() }
     }
 
     /** Dónde empieza la primera parte llena de la que entra. null = empieza llena, o no se distingue. */
