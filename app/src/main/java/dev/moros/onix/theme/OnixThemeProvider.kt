@@ -158,7 +158,9 @@ object Onix {
 
 @Composable
 fun OnixThemeProvider(theme: OnixTheme, content: @Composable () -> Unit) {
-    val resolved = remember(theme) { theme.resolve() }
+    // Un tema con su propio diseño trae su letra para todo, también para lo que no la pide.
+    val letras = DisenoElegido.diseno.letras
+    val resolved = remember(theme, letras) { theme.resolve().let { if (letras == null) it else conLetras(it, letras) } }
     val p = resolved.palette
     val scheme = if (theme.dark) {
         darkColorScheme(

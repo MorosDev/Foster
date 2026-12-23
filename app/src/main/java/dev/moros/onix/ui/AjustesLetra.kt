@@ -107,7 +107,7 @@ private enum class VistaLetra(val nombre: String) { INICIO("Inicio"), PLAYLIST("
 private class AvisoLetra(val texto: String, val anterior: LetrasElegidas, val id: Int)
 
 /** Cómo se llama lo elegido en el renglón de Apariencia (corto: cabe junto al nombre del renglón). */
-internal fun nombreDeLetras(l: LetrasElegidas = LetraFoster.elegidas): String =
+internal fun nombreDeLetras(l: LetrasElegidas = LetraFoster.propias): String =
     CombinacionLetra.entries.firstOrNull { l.es(it) }?.nombre ?: "A tu gusto"
 
 /**
@@ -120,7 +120,7 @@ internal fun PaginaLetra(nombre: String, idsMusica: List<Long>, onAtras: () -> U
     val o = Onix.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val elegidas = LetraFoster.elegidas
+    val elegidas = LetraFoster.propias
     val scroll = rememberScrollState()
     val densidad = LocalDensity.current
     var vista by rememberSaveable { mutableStateOf(VistaLetra.INICIO) }
@@ -131,8 +131,8 @@ internal fun PaginaLetra(nombre: String, idsMusica: List<Long>, onAtras: () -> U
     val destello = remember { Animatable(1f) }
 
     fun elegir(nuevas: LetrasElegidas, texto: String) {
-        if (nuevas == LetraFoster.elegidas) return
-        val antes = LetraFoster.elegidas
+        if (nuevas == LetraFoster.propias) return
+        val antes = LetraFoster.propias
         LetraFoster.elegir(context, nuevas)
         aviso = AvisoLetra(texto, antes, ++cuenta)
         // Un parpadeo corto en la vista previa: sin él, el cambio de una letra parecida a otra ni se nota.
@@ -298,9 +298,9 @@ private fun OpcionesDeParte(parte: ParteLetra, l: LetrasElegidas, onElegir: (Let
     val base = LetrasElegidas.PREDETERMINADAS
     // null = "Igual que títulos" (solo en el reproductor).
     val opciones: List<Letra?> = when (parte) {
-        ParteLetra.TEXTO -> Letra.entries.filterNot { it.soloGrande }
-        ParteLetra.REPRODUCTOR -> listOf<Letra?>(null) + Letra.entries
-        else -> Letra.entries
+        ParteLetra.TEXTO -> Letra.paraElegir.filterNot { it.soloGrande }
+        ParteLetra.REPRODUCTOR -> listOf<Letra?>(null) + Letra.paraElegir
+        else -> Letra.paraElegir
     }
     val elegida: Letra? = when (parte) {
         ParteLetra.TITULOS -> l.titulos

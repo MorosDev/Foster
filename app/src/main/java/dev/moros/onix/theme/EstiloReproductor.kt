@@ -71,6 +71,13 @@ data class EstiloReproductor(
     // ── Letra (sp) ──
     val titulo: Int = 26,
     val artista: Int = 16,
+    /** Un título largo baja a este tamaño para caber en dos renglones. */
+    val tituloLargo: Int = titulo,
+    val pesoTitulo: FontWeight = FontWeight.Bold,
+    /** El tema ya trae el color de la canción: la cola y las píldoras lo usan tal cual en vez de teñirse otra vez. */
+    val deLaPortada: Boolean = false,
+    /** El play dentro de un círculo claro. */
+    val playRedondo: Boolean = false,
 )
 
 @OptIn(ExperimentalTextApi::class)
@@ -114,6 +121,25 @@ fun BaseDeTema.reproductor(): EstiloReproductor {
             miniSinPortada = TonoMini(c.raised, c.raised),
             hueco = c.border,
         )
+        caracter.deLaPortada -> OSCURO.copy(
+            base = c.background,
+            tinta = c.textPrimary,
+            tenue = c.textSecondary,
+            apagado = lerp(c.textSecondary, c.background, 0.3f),
+            cola = c.surface,
+            pildora = c.surface,
+            hueco = c.surface,
+            veloLetra = c.background.copy(alpha = 0.86f),
+            miniBase = c.background,
+            miniSinPortada = TonoMini(c.surface, c.raised),
+            deLaPortada = true,
+            play = 80,
+            playRedondo = true,
+            titulo = 36,
+            tituloLargo = 28,
+            artista = 17,
+            pesoTitulo = FontWeight.ExtraBold,
+        )
         // En negro puro el reproductor también baja hasta el negro.
         c.background == Color.Black -> OSCURO.copy(
             base = Color(0xFF050506),
@@ -155,7 +181,7 @@ fun EstiloReproductor.fondoDe(color: Color?): Color =
     if (!claro || color == null) base else lerp(base, vivo(color), 0.42f)
 
 fun EstiloReproductor.tonoDe(color: Color?): TonoReproductor {
-    if (color == null) return TonoReproductor(pildora, tinta.copy(alpha = 0.12f), cola)
+    if (color == null || deLaPortada) return TonoReproductor(pildora, tinta.copy(alpha = 0.12f), cola)
     val tono = vivo(color)
     return TonoReproductor(
         pildora = lerp(base, tono, if (claro) 0.5f else 0.34f).copy(alpha = 0.78f),
@@ -198,7 +224,7 @@ fun ConEstiloDeReproductor(siempreOscuro: Boolean = false, content: @Composable 
 data class TonoMini(val fondo: Color, val luz: Color)
 
 fun EstiloReproductor.miniDe(color: Color?): TonoMini {
-    if (color == null) return miniSinPortada
+    if (color == null || deLaPortada) return miniSinPortada
     val tono = vivo(color)
     return TonoMini(fondo = lerp(miniBase, tono, if (claro) 0.24f else 0.16f), luz = lerp(miniBase, tono, if (claro) 0.46f else 0.36f))
 }

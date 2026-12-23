@@ -6,6 +6,7 @@ Tipografías incluidas en la app (app/src/main/res/font), todas bajo la SIL Open
 - IM FELL English — © 2007 Igino Marini (www.iginomarini.com), with Reserved Font Name "IM FELL English Roman"
 - Marcellus — Copyright (c) 2012 by Brian J. Bonislawsky DBA Astigmatic (AOETI), with Reserved Font Name "Marcellus"
 - UnifrakturMaguntia — Copyright (c) 2010 j. 'mach' wust, with Reserved Font Name "UnifrakturMaguntia"; Copyright (c) 2009 Peter Wiegel
+- Archivo — Copyright 2020 The Archivo Project Authors (https://github.com/Omnibus-Type/Archivo)
 - GFS Didot — Copyright (c) Takis Katsoulidis and George D. Matthiopoulos, 2001
 
 -----------------------------------------------------------

@@ -65,6 +65,7 @@ class MainActivity : ComponentActivity() {
         dev.moros.onix.data.ModoLigero.iniciar(applicationContext)
         // Antes de dibujar nada: si no, la primera pantalla sale un instante con la letra predeterminada.
         dev.moros.onix.theme.LetraFoster.iniciar(applicationContext)
+        dev.moros.onix.theme.DisenoElegido.iniciar(applicationContext)
         dev.moros.onix.theme.BarraElegida.iniciar(applicationContext)
         // Solo en Lab: cuenta los cuadros trabados por pantalla (Ayuda → Diagnóstico).
         if (BuildConfig.LAB) dev.moros.onix.data.Cuadros.escuchar(this)
@@ -87,17 +88,19 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val theme by themes.activeTheme.collectAsState(initial = themes.inicial)
+            // El que escogió la persona se queda como está ([theme]); un diseño que trae sus propios colores va encima.
+            val visto = if (dev.moros.onix.theme.DisenoElegido.diseno == dev.moros.onix.theme.Diseno.DISCO) dev.moros.onix.ui.rememberTemaDisco(player) else theme
 
             // Íconos de la barra de estado claros u oscuros según el tema.
             LaunchedEffect(theme.id) { themes.recordar(theme.id) }
-            LaunchedEffect(theme.dark) {
-                val style = if (theme.dark) {
+            LaunchedEffect(visto.dark) {
+                val style = if (visto.dark) {
                     SystemBarStyle.dark(Color.TRANSPARENT)
                 } else {
                     SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
                 }
                 enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
-                dev.moros.onix.theme.BarrasDelSistema.alCambiarDeTema(window, claro = !theme.dark)
+                dev.moros.onix.theme.BarrasDelSistema.alCambiarDeTema(window, claro = !visto.dark)
             }
 
             // Animación de arranque solo la primera vez que se abre (encima de la app, que ya va cargando debajo).
@@ -105,7 +108,7 @@ class MainActivity : ComponentActivity() {
             // estabas en medio de algo y la animación saldría encima de otra pantalla.
             var arranque by remember { mutableStateOf(!dev.moros.onix.ui.Arranque.visto && savedInstanceState == null) }
             androidx.compose.foundation.layout.Box {
-                OnixThemeProvider(theme) {
+                OnixThemeProvider(visto) {
                     OnixApp(
                         theme = theme,
                         player = player,

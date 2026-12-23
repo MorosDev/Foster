@@ -41,6 +41,11 @@ workflow la usa como descripción del Release.
   la ficha en `BuiltInThemes`. Las pantallas piden un papel, nunca un color (`ColoresAManoTest` los cuenta y `TemasSeLeenTest`
   mide que las letras se lean); una tarjeta se pinta con `Modifier.tarjeta`. `ResolvedTheme.base` es el tema de la app;
   Rolo y el Grimorio lo cambian por `CARBON` porque son oscuros siempre (con `IconosDelSistemaClaros`).
+- `Diseno` (`theme/Diseno.kt`) dice quién dibuja la app: Foster de siempre, o un tema con todo puesto (por ahora Disco, solo en Foster Lab
+  mientras se termina). Disco no tiene colores fijos: `temaDisco(color)` llena la ficha con la portada que suena y `rememberTemaDisco` la
+  pone en toda la app (en una mezcla, desde el golpe de la que entra). Su letra manda sobre la de la persona (`LetraFoster.elegidas`; lo
+  suyo sigue en `propias`). Su reproductor es `EscenaDisco`, que va dentro de `ReproductorOnix`: la cola, la letra, los avisos y el botón de
+  atrás son los de siempre. `MedidasDisco` calcula dónde cae la aguja.
 - La barra de abajo (`ui/BarraDeAbajo.kt`, elegida en `BarraElegida`): abiertos, todos los estilos dejan la mini en el mismo
   lugar (`ALTO_BARRA_PESTANAS`), y de ahí salen el aire de las listas, el lugar de la mini suelta y a dónde regresa el
   reproductor. La Cápsula además se encoge al bajar (`EncogeBarra`, que escucha el scroll de todo lo que está en las pestañas) y

@@ -86,15 +86,19 @@ fun MenuSheet(
                     CuadroMenu(IconosAjustes.ecualizador, "Ecualizador", textoEcualizador().substringAfter(" · "), Modifier.weight(1f), onEcualizador)
                 }
                 if (herramientasReproductor) {
+                    // En Disco la letra va siempre encima del vinilo y las herramientas no tienen otro lugar: solo queda el tamaño.
+                    val enDisco = o.source.reproductor.diseno == dev.moros.onix.theme.DisenoReproductor.VINILO
                     Sec("Cómo se ve")
                     Caja {
-                        EtiquetaMenu("Herramientas", primera = true)
-                        Seg(listOf(true to "Abajo", false to "Lateral"), HerramientasReproductor.abajo.value) { HerramientasReproductor.poner(context, it) }
-                        EtiquetaMenu("Salida de audio")
-                        Seg(VistaSalida.entries.map { it to it.titulo }, VistaSalida.actual.value) { VistaSalida.poner(context, it) }
-                        EtiquetaMenu("Letra")
-                        Seg(EstiloLetraRepro.entries.map { it to it.nombre }, LetraReproductor.estilo.value) { LetraReproductor.ponerEstilo(context, it) }
-                        EtiquetaMenu("Tamaño de la letra")
+                        if (!enDisco) {
+                            EtiquetaMenu("Herramientas", primera = true)
+                            Seg(listOf(true to "Abajo", false to "Lateral"), HerramientasReproductor.abajo.value) { HerramientasReproductor.poner(context, it) }
+                            EtiquetaMenu("Salida de audio")
+                            Seg(VistaSalida.entries.map { it to it.titulo }, VistaSalida.actual.value) { VistaSalida.poner(context, it) }
+                            EtiquetaMenu("Letra")
+                            Seg(EstiloLetraRepro.entries.map { it to it.nombre }, LetraReproductor.estilo.value) { LetraReproductor.ponerEstilo(context, it) }
+                        }
+                        EtiquetaMenu("Tamaño de la letra", primera = enDisco)
                         Seg(LetraReproductor.TAMANOS.indices.map { it to LetraReproductor.TAMANOS[it] }, LetraReproductor.tamano.intValue) {
                             LetraReproductor.ponerTamano(context, it)
                         }

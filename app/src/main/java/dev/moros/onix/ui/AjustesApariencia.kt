@@ -34,6 +34,8 @@ import dev.moros.onix.data.Song
 import dev.moros.onix.theme.BarraElegida
 import dev.moros.onix.theme.BuiltInThemes
 import dev.moros.onix.theme.ConTema
+import dev.moros.onix.theme.Diseno
+import dev.moros.onix.theme.DisenoElegido
 import dev.moros.onix.theme.EstiloBarra
 import dev.moros.onix.theme.Onix
 import dev.moros.onix.theme.OnixTheme
@@ -48,15 +50,29 @@ import dev.moros.onix.theme.tarjeta
  */
 @Composable
 internal fun Apariencia(current: OnixTheme, onTema: (String) -> Unit, onBarra: () -> Unit, onLetra: () -> Unit, onMixes: () -> Unit, onLigero: () -> Unit) {
-    Sec("Color")
-    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        BuiltInThemes.all.forEach { t -> MuestraColor(t, t.id == current.id, Modifier.weight(1f)) { onTema(t.id) } }
+    // Mientras se termina, solo en Foster Lab.
+    if (dev.moros.onix.BuildConfig.LAB) {
+        val context = LocalContext.current
+        Sec("Tema (en obra)")
+        Box(Modifier.padding(horizontal = 16.dp)) {
+            Seg(Diseno.entries.map { it to it.nombre }, DisenoElegido.diseno) { DisenoElegido.elegir(context, it) }
+        }
+    }
+    // Un diseño que trae su color y su letra no deja nada que escoger ahí.
+    val suyo = DisenoElegido.diseno == Diseno.FOSTER
+    if (suyo) {
+        Sec("Color")
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            BuiltInThemes.all.forEach { t -> MuestraColor(t, t.id == current.id, Modifier.weight(1f)) { onTema(t.id) } }
+        }
     }
     Spacer(Modifier.height(24.dp))
     Grupo {
         Renglon(IconosAjustes.barra, "Barra de abajo", valor = BarraElegida.estilo.nombre, onClick = onBarra)
-        Separador()
-        Renglon(IconosAjustes.tipos, "Letra de la app", valor = nombreDeLetras(), onClick = onLetra)
+        if (suyo) {
+            Separador()
+            Renglon(IconosAjustes.tipos, "Letra de la app", valor = nombreDeLetras(), onClick = onLetra)
+        }
         Separador()
         Renglon(IconosAjustes.mixes, "Mixes por dentro", valor = AparienciaMix.estilo.nombre, onClick = onMixes)
     }

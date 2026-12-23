@@ -37,6 +37,8 @@ enum class DisenoReproductor(val nombre: String) {
     CLASICO("Clásico"),
     /** Portada grande sin marco, título y artista a la izquierda, controles abajo. */
     INMERSIVO("Inmersivo"),
+    /** Un disco que se gira con el dedo y su aguja en lugar de la barra de tiempo. */
+    VINILO("Vinilo"),
 }
 
 /**
@@ -84,6 +86,8 @@ data class CaracterTema(
     val luz: Float = 0.55f,
     /** Grano de papel encima de la pantalla (0 = liso). */
     val grano: Float = 0f,
+    /** Los colores ya salen de la portada que suena: el reproductor los usa tal cual en vez de teñir los suyos. */
+    val deLaPortada: Boolean = false,
 )
 
 @Serializable

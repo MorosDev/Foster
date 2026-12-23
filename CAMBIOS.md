@@ -3,6 +3,13 @@
 Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>` se publica sola como descripción de su
 Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
 
+## 4.35 — 23 dic 2026
+- Disco, el primer tema que cambia toda la app, ya se puede probar en Foster Lab: Ajustes → Apariencia → Tema (en obra). Todavía faltan su Inicio, su Explorar, su Biblioteca y su barra.
+- El reproductor de Disco es un vinilo con la portada de etiqueta. Gíralo con el dedo para adelantar o regresar (una vuelta son 8 segundos) o mueve la aguja para brincar a cualquier parte.
+- Con 33, 45 y 78 cambias la velocidad sin que cambie la voz.
+- Toca el disco para ver la letra; con dos toques a un lado saltas 10 segundos.
+- Con Disco puesto, toda la app toma el color de la portada que suena, y en una mezcla cambia justo cuando entra la siguiente.
+
 ## 4.34 — 23 dic 2026
 - **Apariencia ya no está amontonada.** Los cuatro colores van juntos en un renglón, y la barra de abajo, la letra, los mixes y el modo ligero tienen cada uno su página. Desde afuera ves cuál traes puesto.
 - **La barra de abajo se escoge en grande:** cada estilo se ve a lo ancho de la pantalla, y la Cápsula también encogida.

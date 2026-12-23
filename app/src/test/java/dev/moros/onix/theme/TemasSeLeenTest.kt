@@ -20,7 +20,26 @@ class TemasSeLeenTest {
         assertTrue("$tema · $que: $c (mínimo $minimo)", c >= minimo)
     }
 
-    @Test fun lasPantallasSeLeen() = BuiltInThemes.all.forEach { t ->
+    @Test fun lasPantallasSeLeen() = BuiltInThemes.all.forEach(::laPantallaSeLee)
+
+    /** Disco toma sus colores de la portada: tiene que leerse con cualquiera, también una blanca. */
+    @Test fun discoSeLeeConCualquierPortada() = (portadas + null).forEach { p ->
+        val t = temaDisco(p)
+        laPantallaSeLee(t.copy(name = "Disco con $p"))
+        val r = t.base().reproductor()
+        listOf("fondo" to r.base, "cola" to r.tonoDe(p).cola, "selector" to r.cola, "mini" to r.miniDe(p).fondo).forEach { (donde, fondo) ->
+            revisa("Disco con $p", "título sobre $donde", r.tinta, fondo, 7f)
+            revisa("Disco con $p", "tenue sobre $donde", r.tenue, fondo, 4.5f)
+        }
+        revisa("Disco con $p", "apagado", r.apagado, r.base, 3f)
+    }
+
+    @Test fun discoCambiaConLaCancion() {
+        val fondos = listOf(Color.Red, Color.Blue, Color(0xFF1B8A3A), Color(0xFFE8A317), Color.White, null).map { temaDisco(it).base().colores.background }
+        assertEquals(fondos.size, fondos.distinct().size)
+    }
+
+    private fun laPantallaSeLee(t: OnixTheme) {
         val e = t.base().inicio()
         listOf("pantalla" to e.fondo, "tarjeta" to e.tarjeta, "alzada" to e.alzada, "hoja" to e.hoja, "grupo de la hoja" to e.grupoHoja).forEach { (donde, fondo) ->
             revisa(t.name, "texto sobre $donde", e.texto, fondo, 7f)

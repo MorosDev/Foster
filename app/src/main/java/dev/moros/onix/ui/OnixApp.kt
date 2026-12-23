@@ -2123,6 +2123,7 @@ fun OnixApp(
                     onAlTerminar = { m -> scope.launch { prefs.setAlTerminar(m) } },
                     velocidad = player.velocidad(),
                     onVelocidad = { showVelocidad = true },
+                    onElegirVelocidad = { player.setVelocidad(it) },
                     onTemporizador = { showTemporizador = true },
                     onEcualizador = { showEcualizador = true },
                     onJump = { i -> player.jumpTo(i) },

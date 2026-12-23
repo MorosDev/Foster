@@ -274,6 +274,8 @@ fun ReproductorOnix(
     onAlTerminar: (AlTerminar) -> Unit,
     velocidad: Float,
     onVelocidad: () -> Unit,
+    /** Ponerla directo, sin abrir su hoja (el 33 / 45 / 78 de Disco). */
+    onElegirVelocidad: (Float) -> Unit = {},
     onTemporizador: () -> Unit,
     onEcualizador: () -> Unit,
     onJump: (Int) -> Unit,
@@ -306,7 +308,10 @@ fun ReproductorOnix(
         VistaSalida.cargar(context)
         VistaMezcla.cargar(context)
     }
-    var cabeSalida by remember { mutableStateOf(true) }
+    // Disco cambia lo de en medio; con el videoclip puesto se ve como siempre, porque ahí lo que importa es el cuadro.
+    val enDisco = Onix.current.source.reproductor.diseno == dev.moros.onix.theme.DisenoReproductor.VINILO && !enVideo
+    val fondoDisco = if (enDisco) rememberFondoDisco() else null
+    var cabeSalida by remember(enDisco) { mutableStateOf(!enDisco) }
     var mostrarSalida by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     if (mostrarSalida) HojaSalida(state.isPlaying) { mostrarSalida = false }
     val abajo by HerramientasReproductor.abajo
@@ -376,13 +381,13 @@ fun ReproductorOnix(
     }
     LaunchedEffect(showLyrics) { if (!showLyrics && amplia > 1f) asentarLetra(1f) }
     val cajaLetra = remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
-    val letra = rememberLetra(song, cargar = showLyrics || (!abajo && !enVivo))
+    val letra = rememberLetra(song, cargar = showLyrics || (!abajo && !enVivo && !enDisco))
     val traduccion = recordarTraduccion(song, letra)
 
     BackHandler {
         when {
             colaP > 0.01f -> soltarCola(0f, 0f)
-            showLyrics && estiloLetra == EstiloLetraRepro.ANCHA && amplia > 1.01f -> asentarLetra(1f)
+            !enDisco && showLyrics && estiloLetra == EstiloLetraRepro.ANCHA && amplia > 1.01f -> asentarLetra(1f)
             showLyrics -> showLyrics = false
             else -> onClose()
         }
@@ -414,7 +419,7 @@ fun ReproductorOnix(
             .fillMaxSize()
             .pointerInput(Unit) { detectTapGestures { } }, // no deja pasar toques a la biblioteca
     ) {
-        FondoDeLaPortada(song)
+        if (fondoDisco != null) Box(Modifier.fillMaxSize().drawBehind { drawRect(fondoDisco.value) }) else FondoDeLaPortada(song)
         val alto = maxHeight
         val arribaInset = with(densidad) { WindowInsets.statusBars.getTop(this).toDp() }
         val abajoInset = with(densidad) { WindowInsets.navigationBars.getBottom(this).toDp() }
@@ -430,6 +435,19 @@ fun ReproductorOnix(
             },
         ) {
             BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars)) {
+                if (fondoDisco != null) {
+                    EscenaDisco(
+                        state = state, liked = liked, actions = actions, ancho = maxWidth, alto = maxHeight, fondo = { fondoDisco.value },
+                        onClose = onClose, onOpenMenu = onOpenMenu, onMenuCancion = onMenuCancion, sonandoDesde = sonandoDesde,
+                        remota = remota, descargada = descargada, avanceDescarga = avanceDescarga, onDescargar = onDescargar,
+                        onDetenerDescarga = onDetenerDescarga, onArtista = onArtista, enVivo = enVivo, videoclip = videoclip, onVideo = onVideo,
+                        alTerminar = alTerminar, onAlTerminar = onAlTerminar, velocidad = velocidad, onVelocidad = onElegirVelocidad,
+                        showLyrics = showLyrics, onLyrics = { showLyrics = it }, traduccion = traduccion, escalaLetra = escalaLetra,
+                        aviso = aviso, avisoCorto = avisoCorto, onAvisoGuia = onAvisoGuia, onAvisoCerrar = onAvisoCerrar,
+                        onAvisoReintentar = onAvisoReintentar, esFavorita = esFavorita, onAlternarFavorita = onAlternarFavorita,
+                    )
+                    return@BoxWithConstraints
+                }
                 val ancho = maxWidth - (e.margen * 2).dp
                 // Lo que no es portada, en dp (cabeza, título, herramientas, barra, controles, "A continuación" y
                 // sus separaciones). La portada toma el resto, sin pasarse del ancho.
@@ -565,7 +583,7 @@ fun ReproductorOnix(
         // ── Letra a pantalla completa (Ancha, nivel 2): la caja crece desde su lugar hasta llenar la pantalla ──
         val rect = cajaLetra.value
         if (rect != null && amplia <= 1.01f) pasoLetra[1] = (constraints.maxHeight - rect.bottom).coerceAtLeast(160f)
-        if (showLyrics && estiloLetra == EstiloLetraRepro.ANCHA && amplia > 1.01f && rect != null) {
+        if (!enDisco && showLyrics && estiloLetra == EstiloLetraRepro.ANCHA && amplia > 1.01f && rect != null) {
             val f = (amplia - 1f).coerceIn(0f, 1f)
             Box(
                 Modifier.fillMaxSize().layout { medible, limites ->
@@ -975,11 +993,18 @@ private fun Cabeza(sonandoDesde: String?, onClose: () -> Unit, onOpenMenu: () ->
     }
 }
 
+/** Con la letra extendida de Disco, a lo grande caben unas 11 letras por renglón; el título baja de tamaño para no pasar de dos. */
+internal fun tamanoDeTitulo(e: dev.moros.onix.theme.EstiloReproductor, titulo: String): Int = when {
+    e.tituloLargo == e.titulo || titulo.length <= 11 -> e.titulo
+    titulo.length <= 30 -> e.tituloLargo
+    else -> e.tituloLargo - 6
+}
+
 /** Lo que dice debajo de la portada. [mezclando] toma el lugar del artista mientras entra la otra. */
 private data class TextosRepro(val titulo: String, val artista: String, val mezclando: String?, val esLaActual: Boolean)
 
 @Composable
-private fun TituloYCorazon(
+internal fun TituloYCorazon(
     state: PlayerState,
     liked: Boolean,
     actions: PlayerActions,
@@ -994,6 +1019,8 @@ private fun TituloYCorazon(
     onMenuCancion: (() -> Unit)? = null,
     esFavorita: (dev.moros.onix.data.Song) -> Boolean = { false },
     onAlternarFavorita: (dev.moros.onix.data.Song) -> Unit = {},
+    /** Algo más a la derecha del corazón. */
+    alFinal: @Composable () -> Unit = {},
 ) {
     val e = Onix.reproductor
     val o = Onix.current
@@ -1043,7 +1070,7 @@ private fun TituloYCorazon(
             Column(Modifier.fillMaxWidth()) {
                 val tocarTitulo = onMenuCancion?.takeIf { t.esLaActual && song != null && !enVivo }
                 OnixText(
-                    t.titulo, size = o.text(e.titulo), color = e.tinta, weight = FontWeight.Bold,
+                    t.titulo, size = o.text(tamanoDeTitulo(e, t.titulo)), color = e.tinta, weight = e.pesoTitulo,
                     letterSpacing = (-0.5).sp, maxLines = 2,
                     align = TextAlign.Start, numerosFijos = false,
                     modifier = Modifier.fillMaxWidth().then(
@@ -1071,6 +1098,7 @@ private fun TituloYCorazon(
             enVivo || entrante != null -> Box(Modifier.size(48.dp))
             else -> CorazonRepro(liked, actions.onToggleFavorite)
         }
+        alFinal()
     }
 }
 
@@ -1179,7 +1207,7 @@ private fun IconoDescarga(estado: Int, progreso: Float, tam: Dp) {
 }
 
 @Composable
-private fun PildoraVerVideo(enVideo: Boolean, clave: Any?, onClick: () -> Unit, modifier: Modifier = Modifier) {
+internal fun PildoraVerVideo(enVideo: Boolean, clave: Any?, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val e = Onix.reproductor
     val o = Onix.current
     // Al llegar (canción nueva, abrir el reproductor, cambiar a video) sale fuerte y con texto; a los 3 s se
@@ -1219,7 +1247,7 @@ private fun PildoraVerVideo(enVideo: Boolean, clave: Any?, onClick: () -> Unit, 
 }
 
 @Composable
-private fun Controles(state: PlayerState, actions: PlayerActions, alTerminar: AlTerminar, onAlTerminar: (AlTerminar) -> Unit) {
+internal fun Controles(state: PlayerState, actions: PlayerActions, alTerminar: AlTerminar, onAlTerminar: (AlTerminar) -> Unit) {
     val e = Onix.reproductor
     Row(
         Modifier.fillMaxWidth().height(e.play.dp).padding(horizontal = (e.margen - 12).dp),
@@ -1327,7 +1355,7 @@ private fun BotonPlay(playing: Boolean, onClick: () -> Unit) {
     val e = Onix.reproductor
     Box(
         // Sin círculo (como Apple Music): el color lo pone la portada; el play manda por tamaño.
-        Modifier.size(e.play.dp).tocableHundido(onClick, 0.88f),
+        Modifier.size(e.play.dp).tocableHundido(onClick, 0.88f).then(if (e.playRedondo) Modifier.background(e.tinta, CircleShape) else Modifier),
         contentAlignment = Alignment.Center,
     ) {
         AnimatedContent(
@@ -1341,8 +1369,8 @@ private fun BotonPlay(playing: Boolean, onClick: () -> Unit) {
             Icon(
                 if (sonando) IconosRepro.pausa else IconosRepro.play,
                 if (sonando) "Pausar" else "Reproducir",
-                tint = e.tinta,
-                modifier = Modifier.size(52.dp),
+                tint = if (e.playRedondo) e.base else e.tinta,
+                modifier = Modifier.size(if (e.playRedondo) 40.dp else 52.dp),
             )
         }
     }
@@ -1884,7 +1912,7 @@ private fun LineaBajoPortada(lineas: List<Letras.Linea>, onTocar: () -> Unit) {
  * versos; abajo la pista ("Desliza o toca un verso"), "Seguir letra" si la moviste con el dedo, y en Ancha el asa.
  */
 @Composable
-private fun LetraCaja(
+internal fun LetraCaja(
     state: PlayerState,
     traduccion: Traduccion,
     /** Tamaño del verso (sp) ya con la escala elegida. */
@@ -1897,6 +1925,10 @@ private fun LetraCaja(
     abajo: Dp = 0.dp,
     completa: Boolean = false,
     asa: (@Composable () -> Unit)? = null,
+    /** Los puros versos: lo de atrás lo pone quien la usa. */
+    sinFondo: Boolean = false,
+    /** El botón que la quita, con el nombre de a lo que regresa. */
+    volver: String = "Portada",
 ) {
     val e = Onix.reproductor
     val o = Onix.current
@@ -1905,14 +1937,14 @@ private fun LetraCaja(
     val portada = rememberArtwork(song?.uri, 120.dp)
     var siguiendo by remember(song?.id) { mutableStateOf(true) }
     var ajustando by remember(song?.id) { mutableStateOf(false) }
-    Box(Modifier.fillMaxSize().clip(RoundedCornerShape(radio)).background(e.base)) {
-        if (portada != null) {
+    Box(if (sinFondo) Modifier.fillMaxSize() else Modifier.fillMaxSize().clip(RoundedCornerShape(radio)).background(e.base)) {
+        if (portada != null && !sinFondo) {
             Image(
                 portada, null, contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = 1.08f; scaleY = 1.08f }.blur(8.dp),
             )
         }
-        Box(Modifier.fillMaxSize().background(e.veloLetra))
+        if (!sinFondo) Box(Modifier.fillMaxSize().background(e.veloLetra))
         Column(
             Modifier
                 .fillMaxSize()
@@ -1947,7 +1979,7 @@ private fun LetraCaja(
                             BotonLetra("Sincronía") { ajustando = true }
                             Spacer(Modifier.width(8.dp))
                         }
-                        BotonLetra("Portada", onPortada)
+                        BotonLetra(volver, onPortada)
                     }
                 }
             }
