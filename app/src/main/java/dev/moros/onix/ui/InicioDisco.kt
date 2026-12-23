@@ -86,7 +86,7 @@ import dev.moros.onix.theme.inicio
 import kotlin.math.abs
 
 /** Una vuelta de los discos que suenan: la misma que en el reproductor y en la barra. */
-private const val VUELTA_MS = 7_200
+internal const val VUELTA_MS = 7_200
 
 // ---------------------------------------------------------------------------------------------------------------------
 // "Para ti, hoy" en fundas.

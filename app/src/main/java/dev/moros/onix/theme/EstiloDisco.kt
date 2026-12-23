@@ -37,6 +37,9 @@ object TintasDisco {
     /** La calcomanía de una funda ("NUEVO"). */
     val calcomania = Color(0xFFE9B32C)
     val tintaCalcomania = Color(0xFF241A14)
+    /** El papel crema de los separadores y de la etiqueta de la caja, y su tinta. */
+    val etiqueta = Color(0xFFF3EDE0)
+    val tintaEtiqueta = Color(0xFF1B1719)
 }
 
 private val NOCHE = Color(0xFF0D0B0E)
@@ -59,10 +62,27 @@ private fun sinTantaLuz(c: Color): Color {
 
 private fun Color.texto() = "#%06X".format(toArgb() and 0xFFFFFF)
 
+/** Cuánto de la portada lleva una tarjeta; lo demás es cartón. */
+private const val PORTADA_EN_TARJETA = 0.46f
+
+/**
+ * El color de la portada, sin el cartón que lo apaga. Se saca de la tarjeta para que no haga falta pasarlo aparte: siempre
+ * es el mismo que el de lo demás, también a media mezcla o en el Grimorio.
+ */
+fun colorDelDisco(tarjeta: Color): Color {
+    val t = tarjeta.convert(ColorSpaces.Oklab)
+    val c = CARTON.convert(ColorSpaces.Oklab)
+    fun sin(mezcla: Float, carton: Float) = carton + (mezcla - carton) / PORTADA_EN_TARJETA
+    return Color(
+        sin(t.component1(), c.component1()).coerceIn(0f, 1f), sin(t.component2(), c.component2()).coerceIn(-0.5f, 0.5f),
+        sin(t.component3(), c.component3()).coerceIn(-0.5f, 0.5f), 1f, ColorSpaces.Oklab,
+    ).convert(ColorSpaces.Srgb)
+}
+
 /** La ficha de Disco con los colores de la portada que suena: el mismo tono en la pantalla, las tarjetas y lo tenue. */
 fun temaDisco(portada: Color?): OnixTheme {
     val c = sinTantaLuz(portada ?: SIN_PORTADA)
-    val tarjeta = lerp(CARTON, c, 0.46f)
+    val tarjeta = lerp(CARTON, c, PORTADA_EN_TARJETA)
     return OnixTheme(
         id = "disco",
         name = "Disco",

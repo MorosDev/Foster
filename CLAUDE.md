@@ -49,6 +49,8 @@ workflow la usa como descripción del Release.
   Su Inicio es `ui/InicioDisco.kt` (`FundasParaTi`, `MixesEn45`, `FilaAMedias`): son piezas dentro de `InicioOnix`, que decide el orden y de dónde
   salen los datos; `FundaChica` toma el lugar de las tarjetas cuadradas. `Vinilos.kt` tiene el disco y la funda que comparten el reproductor, la barra y
   el Inicio. La lupa abre Explorar en su buscador con `PedidoExplorar`.
+  Su Biblioteca es `ui/BibliotecaDisco.kt`: `LibraryScreen` sigue siendo la dueña de los datos, y cada `Separador` es uno de sus filtros de siempre.
+  La caja (`CajaDeDiscos`) se dibuja toda a partir de un solo número, `EstadoCaja.pos`.
   Su barra es `PildoraDisco` + `DiscoDeAbajo` (`ui/BarraDisco.kt`), que reemplaza a la mini y a `BarraDeAbajo`: el disco vive en una capa de toda la
   pantalla aunque esté en su lugar (`LugarDelDisco`, `DisenoElegido.discoSuelto`). `FundidoDeTema` cambia el color de toda la app con una foto que
   se desvanece, no animando los colores.

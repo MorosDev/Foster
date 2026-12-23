@@ -47,6 +47,8 @@ import androidx.compose.ui.unit.sp
 import dev.moros.onix.data.Perfil
 import dev.moros.onix.data.Playlist
 import dev.moros.onix.data.Song
+import dev.moros.onix.theme.Diseno
+import dev.moros.onix.theme.DisenoElegido
 import dev.moros.onix.theme.Onix
 import dev.moros.onix.theme.biblioteca
 
@@ -230,8 +232,8 @@ private val TINTA_DESCARGAS = Color(0xFF1F3D34)
 
 /** El cuadro de cada cosa: Favoritas y Descargas en su color con ícono, playlists con su portada, álbum, artista en círculo. */
 @Composable
-private fun CuadroElemento(el: ElementoBib, modifier: Modifier, iconoLado: Dp) {
-    val forma: Shape = if (el is ElementoBib.DeArtista) CircleShape else RoundedCornerShape(6.dp)
+private fun CuadroElemento(el: ElementoBib, modifier: Modifier, iconoLado: Dp, enFunda: Boolean = false) {
+    val forma: Shape = if (el is ElementoBib.DeArtista) CircleShape else if (enFunda) FORMA_FUNDA else RoundedCornerShape(6.dp)
     val linea = Onix.current.biblioteca.linea
     when (el) {
         is ElementoBib.Favoritas, is ElementoBib.Descargas -> {
@@ -262,7 +264,7 @@ private fun nCanciones(n: Int) = if (n == 1) "1 canción" else "$n canciones"
 
 /** Un renglón de 64: cuadro de 48, nombre (con chincheta si está fijada) y qué es. */
 @Composable
-internal fun FilaElementoBib(el: ElementoBib, sonando: Boolean, onClick: () -> Unit, onLongClick: (() -> Unit)?) {
+internal fun FilaElementoBib(el: ElementoBib, sonando: Boolean, girando: Boolean, onClick: () -> Unit, onLongClick: (() -> Unit)?) {
     val o = Onix.current
     val p = o.palette
     val e = o.biblioteca
@@ -273,7 +275,10 @@ internal fun FilaElementoBib(el: ElementoBib, sonando: Boolean, onClick: () -> U
             .toqueSinOnda(onClick, onLongClick ?: {}).padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        CuadroElemento(el, Modifier.size(48.dp), 22.dp)
+        if (DisenoElegido.diseno == Diseno.DISCO && el !is ElementoBib.DeArtista) {
+            val primera = when (el) { is ElementoBib.DePlaylist -> el.canciones.firstOrNull(); is ElementoBib.DeAlbum -> el.g.canciones.firstOrNull(); else -> null }
+            FundaDeLista(sonando, girando, primera) { CuadroElemento(el, Modifier.fillMaxSize(), 22.dp, enFunda = true) }
+        } else CuadroElemento(el, Modifier.size(48.dp), 22.dp)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {

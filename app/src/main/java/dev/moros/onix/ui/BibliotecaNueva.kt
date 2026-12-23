@@ -553,31 +553,39 @@ internal fun FilaCancionBib(
     elegida: Boolean = false,
     /** Botón ⋮ a la derecha (abre el mismo menú que mantener presionado). */
     conMenu: Boolean = false,
+    /** En Disco, en qué lado del disco va ("A1"): sale a la izquierda, y la duración pasa a la derecha en lugar del ⋮. */
+    lado: String? = null,
 ) {
     val o = Onix.current
     val p = o.palette
     val e = o.biblioteca
     val forma = RoundedCornerShape(16.dp)
+    val menuAqui = conMenu && lado == null
     val contenido: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {
-        Box(Modifier.size(48.dp).clip(RoundedCornerShape(8.dp)), contentAlignment = Alignment.Center) {
-            ArtThumb(song, 48.dp)
+        if (lado != null) LadoDelDisco(lado, isCurrent)
+        Box(Modifier.size(48.dp).clip(if (lado != null) FORMA_FUNDA else RoundedCornerShape(8.dp)), contentAlignment = Alignment.Center) {
+            if (lado != null) PortadaPlana(song, 64.dp, Modifier.fillMaxSize()) else ArtThumb(song, 48.dp)
             if (isCurrent) {
                 Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f)), contentAlignment = Alignment.Center) {
                     Onda(animada = isPlaying, color = p.textPrimary)
                 }
             }
         }
-        Spacer(Modifier.width(16.dp))
+        Spacer(Modifier.width(if (lado != null) 12.dp else 16.dp))
         Column(Modifier.weight(1f)) {
             OnixText(song.title, size = o.text(16), color = p.textPrimary, weight = FontWeight.SemiBold, align = TextAlign.Start, modifier = Modifier.fillMaxWidth())
             Spacer(Modifier.height(2.dp))
-            val sub = listOf(song.artist, tiempo(song.durationMs)).filter { it.isNotBlank() }.joinToString(" · ")
+            val sub = listOf(song.artist, if (lado != null) "" else tiempo(song.durationMs)).filter { it.isNotBlank() }.joinToString(" · ")
             OnixText(sub, size = o.text(13), color = p.textSecondary, align = TextAlign.Start, numerosFijos = false, modifier = Modifier.fillMaxWidth())
         }
         when {
             seleccionando -> { Spacer(Modifier.width(16.dp)); Marca(elegida) }
             derecha != null -> { Spacer(Modifier.width(16.dp)); derecha() }
-            conMenu -> Box(Modifier.size(40.dp).clickableSinOnda(onLongClick), contentAlignment = Alignment.Center) {
+            lado != null -> {
+                Spacer(Modifier.width(12.dp))
+                OnixText(tiempo(song.durationMs), size = o.text(13), color = p.textSecondary)
+            }
+            menuAqui -> Box(Modifier.size(40.dp).clickableSinOnda(onLongClick), contentAlignment = Alignment.Center) {
                 Icon(Icons.Filled.MoreVert, "Más opciones", tint = p.textSecondary, modifier = Modifier.size(20.dp))
             }
         }
@@ -589,7 +597,7 @@ internal fun FilaCancionBib(
                 .clip(forma)
                 .background(e.tarjeta)
                 .border(1.dp, if (isCurrent || elegida) e.linea else e.lineaSuave, forma)
-                .padding(start = 12.dp, end = if (conMenu && !seleccionando && derecha == null) 4.dp else 12.dp),
+                .padding(start = 12.dp, end = if (menuAqui && !seleccionando && derecha == null) 4.dp else 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             content = contenido,
         )
@@ -602,7 +610,7 @@ internal fun FilaCancionBib(
                 .toqueHundido(onClick, onLongClick, 0.98f)
                 .clip(forma)
                 .then(if (marcada) Modifier.background(Brush.horizontalGradient(listOf(e.filaSonando, e.filaSonando.copy(alpha = 0f)))) else Modifier)
-                .padding(start = 8.dp, end = if (conMenu && !seleccionando && derecha == null) 0.dp else 8.dp),
+                .padding(start = 8.dp, end = if (menuAqui && !seleccionando && derecha == null) 0.dp else 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             content = contenido,
         )

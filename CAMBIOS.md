@@ -3,6 +3,14 @@
 Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>` se publica sola como descripción de su
 Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
 
+## 4.38 — 23 dic 2026
+- **Disco ya tiene su Biblioteca: «Tu caja».** Tus discos van en una caja, uno detrás de otro. Toca el de enfrente y cae para ver el que sigue, toca uno de atrás para llegar hasta él, o desliza de lado para ir y venir. La etiqueta dice cuál es y lo pone a sonar.
+- La caja lleva los álbumes de los que tienes 2 o más canciones, primero los que oíste hace menos. Si son pocos, se completa con canciones sueltas.
+- Arriba, los separadores: Discos, Listas, Artistas y Bajadas. En Listas, la que suena saca su disco y gira.
+- Tus canciones van numeradas por lado, como en un disco: A1, A2… B1. Para ver las opciones de una, déjala presionada.
+- Con cualquier diseño: Descargas vacía ya dice que aún no has bajado nada, no que no encontró música.
+- Con cualquier diseño: al cambiar de filtro en la Biblioteca, la lista abre desde arriba y no a la mitad.
+
 ## 4.37 — 23 dic 2026
 - **Disco ya tiene su Inicio.** «Para ti, hoy» son fundas de disco: al pasar de una a otra, el vinilo sale siguiendo tu dedo, y gira el que está sonando. El Grimorio va primero, con su funda lacrada.
 - **Tus mixes en 45:** cada mix es un disco chico con su nombre impreso alrededor.
