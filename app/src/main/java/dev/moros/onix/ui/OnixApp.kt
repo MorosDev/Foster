@@ -12,6 +12,7 @@ import android.provider.MediaStore
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -564,6 +565,9 @@ fun OnixApp(
     }
     // Mini reproductor flotante (solo de gusto): dónde quedó y si está escondido en un costado.
     var miniFuera by rememberSaveable { mutableStateOf(false) }
+    /** La cápsula de abajo, que se encoge al bajar en las listas. */
+    val umbralEncoge = with(androidx.compose.ui.platform.LocalDensity.current) { 16.dp.toPx() }
+    val encoge = remember(umbralEncoge) { EncogeBarra(umbralEncoge) }
     var miniX by rememberSaveable { mutableStateOf(0f) }
     var miniY by rememberSaveable { mutableStateOf(0f) }
     var miniOculto by rememberSaveable { mutableStateOf<LadoOculto?>(null) }
@@ -1438,7 +1442,7 @@ fun OnixApp(
                         WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
                     ),
             ) {
-                Box(Modifier.fillMaxSize().drawWithContent { if (!reproductorTapa) drawContent() }) {
+                Box(Modifier.fillMaxSize().nestedScroll(encoge).drawWithContent { if (!reproductorTapa) drawContent() }) {
                     // Atrás desde Explorar o Biblioteca regresa a Inicio (lo de adentro, como la búsqueda o una
                     // playlist abierta, se cierra primero porque registra su propio "atrás" después).
                     BackHandler(enabled = pestana != Pestana.INICIO && abierta == null && mixAbierto == null) { irA(Pestana.INICIO) }
@@ -1863,11 +1867,17 @@ fun OnixApp(
                     // final para que nada quede tapado.
                     val barra = dev.moros.onix.theme.BarraElegida.estilo
                     val miniAqui = state.song != null && !miniFuera
+                    // Una pantalla nueva empieza con las pestañas a la vista. También al abrir el reproductor: al cerrarlo
+                    // con un pellizco regresa al lugar de la mini con la barra abierta.
+                    LaunchedEffect(pestana, abierta, mixAbierto, pilaArtistas, showPlayer, miniAqui) { encoge.abrir() }
                     BarraDeAbajo(
                         barra, pestana, { t -> irA(t) },
                         // Una del Grimorio que va velada no adelanta su color.
                         song = state.song.takeIf { miniAqui && !miniDeGrimorio },
                         modifier = Modifier.align(Alignment.BottomCenter),
+                        encogida = { encoge.encogida },
+                        onAbrir = encoge::abrir,
+                        grimorio = miniAqui && miniDeGrimorio,
                         mini = if (!miniAqui) null else ({
                             MiniArrastrable(
                                 state,
@@ -1888,7 +1898,7 @@ fun OnixApp(
                                 grimorio = miniDeGrimorio,
                                 grimorioTitulo = paginaSonando?.let { "Grimorio · ${it.numero}" } ?: dev.moros.onix.data.OrigenCola.actual?.nombre.orEmpty(),
                                 grimorioInfo = infoMiniGrimorio,
-                                enPieza = barra == dev.moros.onix.theme.EstiloBarra.UNA_PIEZA,
+                                barra = barra,
                             )
                         }),
                     )
@@ -2708,13 +2718,12 @@ fun OnixApp(
         }
         // Lo que sale de adentro de una pantalla pero va encima de todas (la burbuja del Modo DJ).
         encima.value?.invoke()
-        BarraDeshacer(
+        DeshacerSobreLaBarra(
             avisoDeshacer,
             onCerrar = { avisoDeshacer = null },
-            modifier = Modifier.align(Alignment.BottomCenter).padding(
-                bottom = (if (state.song != null && !miniFuera) MedidasMini.espacio else 0.dp) + ALTO_BARRA_PESTANAS +
-                    WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
-            ),
+            conMini = state.song != null && !miniFuera,
+            encoge = encoge,
+            modifier = Modifier.align(Alignment.BottomCenter),
         )
         NotificacionAviso(
             avisoArriba,

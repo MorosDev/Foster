@@ -49,6 +49,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import dev.moros.onix.playback.PlayerState
+import dev.moros.onix.theme.EstiloBarra
 import dev.moros.onix.theme.Onix
 import dev.moros.onix.theme.reproductor
 import kotlinx.coroutines.launch
@@ -90,7 +91,7 @@ fun MiniArrastrable(
     grimorioTitulo: String = "",
     /** Página, verso y si va velada (para el anillo grabado y el lacre). */
     grimorioInfo: dev.moros.onix.grimorio.InfoMiniGrimorio? = null,
-    enPieza: Boolean = false,
+    barra: EstiloBarra = EstiloBarra.FUNDIDA,
 ) {
     val densidad = LocalDensity.current
     val haptico = LocalHapticFeedback.current
@@ -188,7 +189,7 @@ fun MiniArrastrable(
                     state, onOpen = onOpen, onTogglePlay = onTogglePlay, onNext = onNext,
                     desplazamiento = { IntOffset(desplazado.value.x.roundToInt(), desplazado.value.y.roundToInt()) },
                     encogido = encogido.value,
-                    enPieza = enPieza,
+                    barra = barra,
                 )
             }
             if (g > 0.001f) {

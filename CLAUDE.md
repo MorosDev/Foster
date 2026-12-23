@@ -41,8 +41,10 @@ workflow la usa como descripción del Release.
   la ficha en `BuiltInThemes`. Las pantallas piden un papel, nunca un color (`ColoresAManoTest` los cuenta y `TemasSeLeenTest`
   mide que las letras se lean); una tarjeta se pinta con `Modifier.tarjeta`. `ResolvedTheme.base` es el tema de la app;
   Rolo y el Grimorio lo cambian por `CARBON` porque son oscuros siempre (con `IconosDelSistemaClaros`).
-- La barra de abajo (`ui/BarraDeAbajo.kt`, elegida en `BarraElegida`): todos los estilos miden `ALTO_BARRA_PESTANAS`, y de
-  ahí salen el aire de las listas, el lugar de la cápsula y a dónde regresa el reproductor.
+- La barra de abajo (`ui/BarraDeAbajo.kt`, elegida en `BarraElegida`): abiertos, todos los estilos dejan la mini en el mismo
+  lugar (`ALTO_BARRA_PESTANAS`), y de ahí salen el aire de las listas, el lugar de la mini suelta y a dónde regresa el
+  reproductor. La Cápsula además se encoge al bajar (`EncogeBarra`, que escucha el scroll de todo lo que está en las pestañas) y
+  se abre sola al cambiar de pantalla: el aire de las listas no cambia, para que no brinquen.
 - `data/`: biblioteca (`MusicLibrary`, MediaStore), `LibraryPrefs`, `PlaylistStore`, `PlayLog` (escuchas),
   `Gusto`/`Nucleos`/`Aciertos` (recomendaciones), `Letras` (LRCLIB → InnerTube), `Compartir`, `Descargas`, `Avisos`,
   `Reportes`, `Servicios` (a qué se conecta la app). Lo que la app promete "cada día" se fija con `DelDia` (el día empieza a

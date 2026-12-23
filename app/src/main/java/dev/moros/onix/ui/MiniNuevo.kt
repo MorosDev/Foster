@@ -66,6 +66,7 @@ import dev.moros.onix.playback.PlayerState
 import dev.moros.onix.theme.DJ
 import dev.moros.onix.theme.colorDe
 import dev.moros.onix.theme.ConLetraElegida
+import dev.moros.onix.theme.EstiloBarra
 import dev.moros.onix.theme.Onix
 import dev.moros.onix.theme.reproductor
 import dev.moros.onix.theme.TonoMini
@@ -261,16 +262,19 @@ internal fun MiniBarraOnix(
     onNext: () -> Unit,
     desplazamiento: (androidx.compose.ui.unit.Density.() -> androidx.compose.ui.unit.IntOffset)? = null,
     encogido: Float = 0f,
-    /** Va dentro del bloque de «Una sola pieza», que ya tiene su color: su propio fondo solo aparece al jalarla para sacarla. */
-    enPieza: Boolean = false,
+    /** Con qué barra va: dentro de un bloque que ya tiene su color, su propio fondo solo aparece al jalarla para sacarla. */
+    barra: EstiloBarra = EstiloBarra.FUNDIDA,
 ) = ConLetraElegida {
     val e = Onix.reproductor
     val o = Onix.current
     val song = state.song ?: return@ConLetraElegida
     val tono = tonoMini(song)
     val k = encogido.coerceIn(0f, 1f)
-    val suelta = if (enPieza) (k * 4f).coerceAtMost(1f) else 1f
+    val enCapsula = barra == EstiloBarra.CAPSULA
+    val suelta = if (enCapsula || barra == EstiloBarra.UNA_PIEZA) (k * 4f).coerceAtMost(1f) else 1f
     fun entre(a: Float, b: Float) = a + (b - a) * k
+    // En la cápsula la portada sigue la curva del bloque, que le queda a 8 dp.
+    val radioPortada = entre(if (enCapsula) 20f else 8f, 20f).dp
     val forma = RoundedCornerShape(entre(16f, 28f).dp)
     val anchoCapsula = with(androidx.compose.ui.platform.LocalDensity.current) { MedidasMini.capsulaAncho.roundToPx() }
     val sonando = state.isPlaying || state.reintentoPendiente
@@ -308,11 +312,11 @@ internal fun MiniBarraOnix(
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Box(Modifier.graphicsLayer { alpha = 1f - kRolo }) {
-                        PortadaMini(song, sonando, lado = entre(48f, 40f).dp, radio = entre(8f, 20f).dp, momento = momento)
+                        PortadaMini(song, sonando, lado = entre(48f, 40f).dp, radio = radioPortada, momento = momento)
                     }
                     if (kRolo > 0.01f) {
                         CuadroRolo(
-                            ultimaRolo?.tema, lado = entre(48f, 40f).dp, radio = entre(8f, 20f).dp, activo = hablaRolo != null,
+                            ultimaRolo?.tema, lado = entre(48f, 40f).dp, radio = radioPortada, activo = hablaRolo != null,
                             modifier = Modifier.graphicsLayer { alpha = kRolo },
                         )
                     }
@@ -345,11 +349,12 @@ internal fun MiniBarraOnix(
                 PlayMini(sonando, caja = 40.dp, icono = 28.dp, onClick = onTogglePlay)
                 SiguienteMini(caja = 40.dp, icono = 24.dp, onClick = onNext)
             }
-            // Barra de avance: la tinta sobre riel translúcido, 2 dp, abajo.
+            // Barra de avance: la tinta sobre riel translúcido, 2 dp, abajo. En la cápsula va debajo del nombre: de orilla a
+            // orilla la partiría en dos y, encogida, se saldría por la curva.
             Box(
                 Modifier
                     .align(Alignment.BottomCenter)
-                    .padding(start = 16.dp, end = 16.dp, bottom = 4.dp)
+                    .padding(start = if (enCapsula) 68.dp else 16.dp, end = if (enCapsula) 24.dp else 16.dp, bottom = 4.dp)
                     .fillMaxWidth()
                     .height(2.dp)
                     .graphicsLayer { alpha = 1f - k }

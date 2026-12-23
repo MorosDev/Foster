@@ -3,6 +3,11 @@
 Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>` se publica sola como descripción de su
 Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
 
+## 4.32.1 — 23 dic 2026
+- **La barra de abajo ahora es la Cápsula:** un solo bloque que flota, del color de la canción, con ella arriba y las pestañas abajo. Al bajar en una lista se encoge a un renglón y al subir se abre; también se abre tocando el círculo de tu pestaña o al llegar al final.
+- Las otras siguen en Ajustes → Apariencia. Si ya habías escogido una, se queda la tuya.
+- Cuando suena el Grimorio, la Cápsula y «Una sola pieza» se visten completas de vino.
+
 ## 4.32 — 23 dic 2026
 - Los cuatro temas ahora sí cambian toda la app, no solo unas partes. **Ónix** es negro de verdad, con líneas finitas y sin color; **Carbón** es el de siempre, con detalles en ámbar; **Ceniza** es gris papel con rojo oscuro; **Niebla** es claro, con tarjetas que flotan y azul.
 - En los temas claros el reproductor, la cola y el mini también son claros, y siguen tomando el color de cada canción.

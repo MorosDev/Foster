@@ -64,7 +64,7 @@ class TemasSeLeenTest {
 
     @Test fun unTemaDesconocidoNoDejaLaAppSinColores() {
         assertEquals(BuiltInThemes.Carbon, BuiltInThemes.byId("no-existe"))
-        assertEquals(EstiloBarra.FUNDIDA, EstiloBarra.de(null))
-        assertEquals(EstiloBarra.FUNDIDA, EstiloBarra.de("no-existe"))
+        assertEquals(EstiloBarra.CAPSULA, EstiloBarra.de(null))
+        assertEquals(EstiloBarra.CAPSULA, EstiloBarra.de("no-existe"))
     }
 }

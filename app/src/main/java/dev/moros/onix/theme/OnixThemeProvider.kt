@@ -198,22 +198,23 @@ internal val CARBON: BaseDeTema by lazy { BuiltInThemes.Carbon.base() }
 @Composable
 fun ConColoresDelGrimorio(content: @Composable () -> Unit) {
     val actual = LocalOnix.current
-    val grimorio = remember(actual) {
-        actual.copy(
-            // Sus hojas y lo que se abra desde aquí van en carbón, sea cual sea el tema: encima del vino lo claro encandila.
-            base = CARBON,
-            palette = CARBON.colores.copy(
-                background = Color.Transparent,
-                surface = Color(0x99120A0B),
-                border = Color(0xFF2A1517),
-                borderStrong = Color(0xFF4A1A20),
-                textPrimary = Color(0xFFDEDEDE),
-                textSecondary = Color(0xFF8A8A8A),
-            ),
-        )
-    }
+    val grimorio = remember(actual) { temaDelGrimorio(actual) }
     CompositionLocalProvider(LocalOnix provides grimorio) { content() }
 }
+
+/** [actual] con los colores fijos del Grimorio. */
+fun temaDelGrimorio(actual: ResolvedTheme): ResolvedTheme = actual.copy(
+    // Sus hojas y lo que se abra desde aquí van en carbón, sea cual sea el tema: encima del vino lo claro encandila.
+    base = CARBON,
+    palette = CARBON.colores.copy(
+        background = Color.Transparent,
+        surface = Color(0x99120A0B),
+        border = Color(0xFF2A1517),
+        borderStrong = Color(0xFF4A1A20),
+        textPrimary = Color(0xFFDEDEDE),
+        textSecondary = Color(0xFF8A8A8A),
+    ),
+)
 
 /** Dibuja [content] con otro tema ya resuelto (p. ej. la Biblioteca con sus colores). */
 @Composable

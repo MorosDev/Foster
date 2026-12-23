@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -282,7 +283,7 @@ private const val PAGINA_LICENCIA = "licencia:"
 /** Arranca rápido y se asienta suave: la página "llega" en vez de deslizarse pareja. */
 private val SALIDA = androidx.compose.animation.core.CubicBezierEasing(0.2f, 0f, 0f, 1f)
 
-const val VERSION_ONIX = "v4.32 · Foster"
+const val VERSION_ONIX = "v4.32.1 · Foster"
 
 private fun nombreEntre(m: EntreCanciones) = when (m) {
     EntreCanciones.CORTE -> "Corte"
@@ -674,14 +675,19 @@ private fun Apariencia(current: OnixTheme, sonando: dev.moros.onix.data.Song?, o
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         val context = LocalContext.current
         val elegida = dev.moros.onix.theme.BarraElegida.estilo
-        dev.moros.onix.theme.EstiloBarra.entries.chunked(2).forEach { par ->
+        // La cápsula va sola y a lo ancho porque se enseña de las dos formas: completa y encogida.
+        val renglones = listOf(listOf(dev.moros.onix.theme.EstiloBarra.CAPSULA)) + (dev.moros.onix.theme.EstiloBarra.entries - dev.moros.onix.theme.EstiloBarra.CAPSULA).chunked(2)
+        renglones.forEach { par ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 par.forEach { b ->
                     val si = b == elegida
                     val forma = RoundedCornerShape(16.dp)
                     Column(Modifier.weight(1f)) {
                         Box(Modifier.fillMaxWidth().height(80.dp).clip(forma).border(if (si) 2.dp else 1.dp, if (si) e.texto else e.linea, forma)) {
-                            MiniaturaBarra(b, sonando, Modifier.matchParentSize())
+                            Row(Modifier.matchParentSize(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                MiniaturaBarra(b, sonando, Modifier.weight(1f).fillMaxHeight())
+                                if (b == dev.moros.onix.theme.EstiloBarra.CAPSULA) MiniaturaBarra(b, sonando, Modifier.weight(1f).fillMaxHeight(), encogida = true)
+                            }
                             // Encima de la muestra: sus pestañas no son para tocarse, toda la tarjeta la elige.
                             Box(Modifier.matchParentSize().clickableSinOnda { dev.moros.onix.theme.BarraElegida.elegir(context, b) })
                         }
