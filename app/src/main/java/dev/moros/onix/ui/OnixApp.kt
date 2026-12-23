@@ -581,8 +581,6 @@ fun OnixApp(
     var showEcualizador by remember { mutableStateOf(false) }
     // El Grimorio (pantalla completa aparte) y la página suya que está sonando.
     var grimorioAbierto by rememberSaveable { mutableStateOf(false) }
-    /** Estadísticas se abrió desde el Grimorio: se ve con su fondo y sus colores. */
-    var estadisticasDelGrimorio by remember { mutableStateOf(false) }
     /** Fecha de la página del Grimorio que suena (la apaga el servicio al acabarse, o `reproducir` al poner otra cosa). */
     val grimorioSonando by dev.moros.onix.playback.ModoGrimorio.fecha.collectAsState()
     /**
@@ -1971,8 +1969,8 @@ fun OnixApp(
         }
 
         // Las escuchadas de la página las cuenta el SERVICIO (ver PlaybackService.revisarGrimorio).
-        val pantallaEstadisticas: @Composable (Boolean) -> Unit = { enGrimorio ->
-            EstadisticasScreen(
+        val pantallaEstadisticas: @Composable () -> Unit = {
+            EstadisticasNuevas(
                 porId = porId,
                 onPlay = { lista, i -> reproducir(lista, i, nombreDesde = "Tus estadísticas") },
                 onArtista = { nombre ->
@@ -1980,8 +1978,7 @@ fun OnixApp(
                     showEstadisticas = false; estadisticasSobrePerfil = false; showPerfil = false; showAjustes = false
                     abrirArtistaYt(dev.moros.onix.data.InnerTube.ArtistaYt(nombre, "", null))
                 },
-                onBack = { showEstadisticas = false; estadisticasSobrePerfil = false; estadisticasDelGrimorio = false },
-                grimorio = enGrimorio,
+                onBack = { showEstadisticas = false; estadisticasSobrePerfil = false },
             )
         }
         if (grimorioAbierto && bienvenidaVista == true) {
@@ -1996,11 +1993,11 @@ fun OnixApp(
                         dev.moros.onix.playback.ModoGrimorio.empezar(p.fecha)
                     },
                     onTogglePlay = player::togglePlay,
-                    onAbrirCola = { showQueue = true },
                     guardado = guardadoGrimorio,
-                    onEstadisticas = { estadisticasDelGrimorio = true; showEstadisticas = true },
+                    onEstadisticas = { showEstadisticas = true },
                     onPlaySongs = { lista, i -> reproducir(lista, i, nombreDesde = "Grimorio") },
                     onSongMenu = { menuSong = it },
+                    onSellar = { capsulaPara = it },
                     onBack = { grimorioAbierto = false },
                     onSecreto = { abrirTuAnio(0) },
                     onAbrirReproductor = { Sesion.reproductorMostrado = true; showPlayer = true },
@@ -2010,15 +2007,7 @@ fun OnixApp(
         // Abiertas desde el Perfil se pintan encima de él (más abajo): atrás regresa al Perfil y luego a Ajustes.
         if (showEstadisticas && !estadisticasSobrePerfil && bienvenidaVista == true) {
             Tapable(sobreEstadisticas) {
-                val enGrimorio = estadisticasDelGrimorio && grimorioAbierto
-                if (enGrimorio) Box(Modifier.fillMaxSize()) {
-                    val hoy = dev.moros.onix.grimorio.Grimorio.hoy()
-                    dev.moros.onix.grimorio.PinturaGrimorio(remember(hoy) { dev.moros.onix.grimorio.ArteGrimorio.fondo(hoy, "estadisticas") }, Modifier.fillMaxSize())
-                    Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(androidx.compose.ui.graphics.Color(0xD90A0607), androidx.compose.ui.graphics.Color(0xEB0A0607), androidx.compose.ui.graphics.Color(0xF50A0607)))))
-                }
-                dev.moros.onix.theme.ConTemaSi(enGrimorio) {
-                    pantallaEstadisticas(enGrimorio)
-                }
+                pantallaEstadisticas()
             }
         }
         if (showAjustes && bienvenidaVista == true) {
@@ -2619,7 +2608,7 @@ fun OnixApp(
                             abre = System.currentTimeMillis() + dias * 24L * 60 * 60 * 1000,
                         ),
                     )
-                    aviso = "Guardada: aparecerá en Descubrir"
+                    aviso = "Sellada: está en el Grimorio, en Cápsulas"
                 },
                 onDismiss = { capsulaPara = null },
             )
@@ -2675,7 +2664,7 @@ fun OnixApp(
             }
         }
         if (showEstadisticas && estadisticasSobrePerfil && bienvenidaVista == true) {
-            pantallaEstadisticas(false)
+            pantallaEstadisticas()
         }
         archivoAbierto?.let { archivo ->
             ImportarDialog(

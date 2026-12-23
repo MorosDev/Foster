@@ -96,6 +96,22 @@ data class MetaGrimorio(
     val sellos: Map<String, Long> = emptyMap(),
 )
 
+/** [actual] = páginas en días seguidos (con 80 % o más) hasta la última; [mejor] = la más larga que has tenido. */
+internal data class RachaDePaginas(val actual: Int, val mejor: Int)
+
+/** De la más vieja a la más nueva, como las guarda el Grimorio. */
+internal fun rachaDePaginas(paginas: List<PaginaGrimorio>): RachaDePaginas {
+    var racha = 0
+    var mejor = 0
+    var previo: LocalDate? = null
+    for (p in paginas) {
+        racha = if (!p.casiCompleta) 0 else if (racha > 0 && previo?.plusDays(1) == p.dia) racha + 1 else 1
+        mejor = maxOf(mejor, racha)
+        previo = p.dia
+    }
+    return RachaDePaginas(racha, mejor)
+}
+
 object Grimorio {
     /** Minutos de música que hay que llevar para que el Grimorio se abra. */
     const val MINUTOS_PARA_ABRIR = 120
@@ -260,17 +276,8 @@ object Grimorio {
                 cal.get(java.util.Calendar.HOUR_OF_DAY) == 3
             }
         })
-        // 7 páginas escuchadas seguidas (días seguidos).
-        var racha = 0
-        var mejor = 0
-        var previo: LocalDate? = null
-        for (p in paginas) {
-            racha = if (p.casiCompleta && previo != null && p.dia == previo.plusDays(1) && racha > 0) racha + 1
-            else if (p.casiCompleta) 1 else 0
-            mejor = maxOf(mejor, racha)
-            previo = p.dia
-        }
-        ganar(Sello.SEMANA, mejor >= 7)
+        // Siete páginas escuchadas en días seguidos.
+        ganar(Sello.SEMANA, rachaDePaginas(paginas).mejor >= 7)
         val nuevasEscuchadas = paginas.sumOf { p -> p.entradas.count { it.tipo == "nueva" && it.clave in p.escuchadas } }
         ganar(Sello.DESCUBRIDOR, nuevasEscuchadas >= 50)
         ganar(Sello.DIA_100, paginas.size >= 100)
@@ -282,16 +289,8 @@ object Grimorio {
     fun avance(s: Sello): Pair<Int, Int>? {
         val paginas = _paginas.value
         return when (s) {
-            Sello.SEMANA -> {
-                var racha = 0
-                var previo: LocalDate? = null
-                for (p in paginas) {
-                    racha = if (p.casiCompleta && previo != null && p.dia == previo.plusDays(1) && racha > 0) racha + 1
-                    else if (p.casiCompleta) 1 else 0
-                    previo = p.dia
-                }
-                racha to 7
-            }
+            // La de hoy cuenta cuando la acabes; mientras, la racha es la que traías ayer y no cero.
+            Sello.SEMANA -> rachaDePaginas(if (paginas.lastOrNull()?.let { it.dia == hoy() && !it.casiCompleta } == true) paginas.dropLast(1) else paginas).actual to 7
             Sello.DESCUBRIDOR -> paginas.sumOf { p -> p.entradas.count { it.tipo == "nueva" && it.clave in p.escuchadas } } to 50
             Sello.DIA_100 -> paginas.size to 100
             Sello.UN_ANIO -> paginas.size to 365

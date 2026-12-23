@@ -3,6 +3,18 @@
 Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>` se publica sola como descripción de su
 Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
 
+## 4.33 — 23 dic 2026
+- **El Grimorio es nuevo por dentro: ahora es una rueda.** El mes es un aro que giras con el dedo, con el artista del día en medio. Cada punto te dice cómo te fue: lleno = la oíste completa, a la mitad = te faltó, hueco = sin escuchar.
+- **La página del día:** el aro se acerca y cada tramo es una canción; se pinta de rojo cuando la oyes. Las que faltan siguen tachadas y con su lacre.
+- **Las fotos de los artistas se ven como grabados de tinta**, todas del mismo estilo.
+- **Todo a la mano:** Hoy, Sellos, Cápsulas, Recuerdos y Números están abajo, como palabras. Antes se escondían en el menú.
+- **Sellos:** giran; el que queda arriba te dice cuánto llevas para ganarlo.
+- **Cápsulas:** cada una es un aro que se va cerrando hasta el día en que se abre. Ya puedes sellar una canción desde ahí.
+- **Recuerdos:** en rojo sobre negro, con lo que sonaba hace un año y tus olvidadas.
+- **Números:** un reloj de 24 horas con lo que escuchas en cada una, y tus cuentas del mes.
+- En Navidad, tu aniversario y otras fechas especiales, el fondo sigue siendo la pintura de ese día.
+- Su reproductor no cambió.
+
 ## 4.32.2 — 23 dic 2026
 - **Foster se traba menos y gasta menos pila mientras suena la música.** Los discos que giran, las barritas de «sonando» y la rayita de avance hacían que toda la app se redibujara sin parar, en cualquier pantalla. Ahora se mueven a un ritmo más tranquilo y se ven igual.
 - Con Ajustes, tu perfil, las estadísticas o el Grimorio abiertos, lo que queda debajo ya no se mueve ni se dibuja.

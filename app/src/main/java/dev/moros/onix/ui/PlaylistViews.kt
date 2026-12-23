@@ -2271,6 +2271,37 @@ fun SongPickerSheet(
     }
 }
 
+/** Elegir UNA canción de la biblioteca, con búsqueda; la que suena va primero, que casi siempre es la que buscas. */
+@Composable
+fun ElegirUnaSheet(titulo: String, biblioteca: List<Song>, sonando: Song?, onElegir: (Song) -> Unit, onDismiss: () -> Unit) {
+    val p = Onix.hoja.palette
+    var consulta by remember { mutableStateOf("") }
+    val termino = normalizar(consulta.trim())
+    val visibles = remember(termino, biblioteca, sonando?.id) {
+        if (termino.isEmpty()) listOfNotNull(sonando) + biblioteca.filter { it.id != sonando?.id }
+        else biblioteca.filter { normalizar(it.title).contains(termino) || normalizar(it.artist).contains(termino) }
+    }
+    OnixSheet(onDismiss) {
+        Column(Modifier.fillMaxHeight(0.9f)) {
+            TituloSeccion(titulo)
+            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Outlined.Search, null, tint = p.textSecondary, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(8.dp))
+                OnixField(consulta, { consulta = it }, "Buscar", modifier = Modifier.weight(1f))
+            }
+            Spacer(Modifier.height(8.dp))
+            LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
+                itemsIndexed(visibles, key = { _, s -> s.id }) { i, song ->
+                    SongRow(
+                        song, isCurrent = song.id == sonando?.id, isPlaying = false, showDivider = i < visibles.lastIndex, selecting = false, selected = false,
+                        onClick = { onElegir(song) }, onLongClick = null,
+                    )
+                }
+            }
+        }
+    }
+}
+
 /** Elegir el orden de la biblioteca. */
 @Composable
 fun OrdenSheet(actual: dev.moros.onix.data.Orden, onPick: (dev.moros.onix.data.Orden) -> Unit, onDismiss: () -> Unit) {

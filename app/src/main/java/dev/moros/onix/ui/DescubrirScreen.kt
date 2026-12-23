@@ -1145,7 +1145,7 @@ internal fun SiluetaResultado() {
     }
 }
 
-/** Guardar una canción con una nota para que aparezca en Descubrir dentro de un tiempo. */
+/** Sellar una canción con una nota: hasta el día escogido, el Grimorio no dice cuál es. */
 @Composable
 fun CapsulaDialog(song: Song, onCrear: (nota: String, dias: Int) -> Unit, onDismiss: () -> Unit) {
     val o = Onix.hoja

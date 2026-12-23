@@ -65,7 +65,11 @@ workflow la usa como descripción del Release.
   `OrdenDj` acomoda una lista con ellas y `AnalistaDj` las completa mientras el celular carga (`AprendizDj` hace una
   oída rápida cuando la piden). El Modo DJ (`UnirDj`, `ui/ModoDjPlaylist.kt`) entra por la puerta de la
   ruleta (`MezclasPlaylist` y `ORDEN_RULETA`): cambia la cola, nunca la playlist. Si no hay plan, queda el fundido de `FundidoAutomix`/`MezclaDjAutomix`.
-- `grimorio/` y `aniversario/`: secciones con estilo propio.
+- `grimorio/` y `aniversario/`: secciones con estilo propio. El Grimorio es una rueda: `GrimorioScreen` es el armazón (sección, página abierta, su
+  cápsula de abajo), `Rueda` el gesto y los ángulos (sirve igual para días y sellos), `HoyEnLaRueda`, `PaginaDelDia` y `SeccionesDelGrimorio` las
+  pantallas, y `PiezasGrimorio` lo que comparten (lacre, tachón, aros). Los aros se dibujan en una caja de 344 unidades y, para girar, solo gira
+  su capa. `Grabados` convierte las fotos en grabado una vez y las guarda en caché. Colores: `TintasGrimorio` (pantallas) y `ColoresGrimorio`
+  (su reproductor y la página guardada en la Biblioteca).
 - `ui/`: `OnixApp` (raíz: estado global, navegación, diálogos) y una pantalla por archivo.
 - Texto siempre con `OnixText`; toques con `clickableSinOnda` / `toqueSinOnda`; hojas con `OnixSheet`.
 
@@ -84,5 +88,7 @@ workflow la usa como descripción del Release.
   no, se dibujan las dos.
 - Al reproductor solo se le pregunta desde el hilo principal: leer `player.currentPosition` dentro de
   `withContext(Dispatchers.IO)` cierra la app. `HiloDelReproductorTest` lo busca en el código.
+- Un `pointerInput` con la misma clave se queda con las funciones de la primera vez: pasarlas por `rememberUpdatedState` (si no, tocar
+  la rueda abre siempre el día en que se entró).
 - Algo que nace en una pantalla pero va encima de todas (mini barra y pestañas incluidas) se pone en `LocalEncima`.
 - Un `pathData` de un vector debe medir menos de 32 767 caracteres: con más, la app se cierra al abrir.
