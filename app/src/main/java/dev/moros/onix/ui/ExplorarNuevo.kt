@@ -367,58 +367,6 @@ internal fun mezclaDe(nombre: String): List<Color> {
     }
 }
 
-/**
- * El buscador abierto sin nada escrito: las otras formas de buscar (pegar link, voz, ¿qué suena?) y tus búsquedas
- * recientes. Las recientes viven en SharedPreferences "busquedas".
- */
-@Composable
-internal fun PanelBuscador(
-    recientes: List<String>,
-    onPegarLink: (() -> Unit)?,
-    onDictar: () -> Unit,
-    onReconocer: () -> Unit,
-    onBuscar: (String) -> Unit,
-    onBorrarRecientes: () -> Unit,
-) {
-    val o = Onix.current
-    val e = Onix.inicio
-    Column(Modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (onPegarLink != null) FormaDeBuscar(Icons.Outlined.ContentPaste, "Pegar link", onPegarLink)
-            FormaDeBuscar(Icons.Outlined.Mic, "Con la voz", onDictar)
-            FormaDeBuscar(Icons.Outlined.GraphicEq, "¿Qué suena?", onReconocer)
-        }
-        if (recientes.isNotEmpty()) {
-            TituloExplorar("Recientes", accion = "Borrar", onAccion = onBorrarRecientes)
-            recientes.forEach { r ->
-                Row(
-                    Modifier.fillMaxWidth().height(48.dp).clickableSinOnda { onBuscar(r) }.padding(horizontal = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(Icons.Outlined.History, null, tint = e.tenue, modifier = Modifier.size(20.dp))
-                    Spacer(Modifier.width(16.dp))
-                    OnixText(r, size = o.text(15), color = e.texto, align = TextAlign.Start, maxLines = 1, numerosFijos = false, modifier = Modifier.weight(1f))
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun FormaDeBuscar(icono: ImageVector, texto: String, onClick: () -> Unit) {
-    val o = Onix.current
-    val e = Onix.inicio
-    Row(
-        Modifier.height(40.dp).clip(RoundedCornerShape(20.dp)).background(e.tarjeta).border(1.dp, e.linea, RoundedCornerShape(20.dp))
-            .tocableHundido(onClick, 0.95f).padding(horizontal = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(icono, null, tint = e.texto, modifier = Modifier.size(18.dp))
-        Spacer(Modifier.width(8.dp))
-        OnixText(texto, size = o.text(14), color = e.texto, weight = FontWeight.SemiBold, numerosFijos = false)
-    }
-}
-
 /** Búsquedas recientes (las últimas 8, la más nueva primero). */
 internal object RecientesExplorar {
     private const val MAX = 8

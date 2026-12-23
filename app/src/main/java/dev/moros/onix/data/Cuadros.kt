@@ -10,8 +10,9 @@ import android.view.Window
  * Cuántos cuadros se trabaron en cada pantalla durante esta sesión (solo Foster Lab). Sirve para ver en el celular
  * de verdad qué pantalla pesa, en vez de adivinar qué aligerar.
  *
- * Trabado = un cuadro que tardó más del doble de lo que dura un cuadro a la frecuencia de la pantalla (la misma
- * regla que usa Android en sus herramientas). El primer cuadro de cada ventana no cuenta (siempre es lento).
+ * Trabado = un cuadro que no llegó a tiempo a la pantalla, según el plazo que Android le puso. Antes de Android 12 no
+ * existe ese dato: ahí es el que tardó más del doble de un cuadro. Esa regla no sirve en pantallas de 90 Hz o más,
+ * donde Android prepara varios cuadros por adelantado y todos parecen tardar de más. El primer cuadro de cada ventana no cuenta (siempre es lento).
  */
 object Cuadros {
     class Cuenta {
@@ -40,7 +41,8 @@ object Cuadros {
                 synchronized(cuentas) {
                     val c = cuentas.getOrPut(pantalla) { Cuenta() }
                     c.total++
-                    if (ns > intervalo * 2) c.trabados++
+                    val limite = if (android.os.Build.VERSION.SDK_INT >= 31) m.getMetric(FrameMetrics.DEADLINE).takeIf { it > 0 } else null
+                    if (ns > (limite ?: (intervalo * 2))) c.trabados++
                     c.peorMs = maxOf(c.peorMs, ns / 1_000_000)
                 }
             },

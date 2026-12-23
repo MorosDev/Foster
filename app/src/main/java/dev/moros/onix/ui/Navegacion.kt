@@ -231,43 +231,6 @@ fun BarraPestanas(actual: Pestana, onSelect: (Pestana) -> Unit) {
 }
 
 /**
- * Barra de arriba de Inicio y Explorar: [izquierda] · FOSTER centrado · perfil y ⋮.
- * "FOSTER" va superpuesto para que los botones de los lados no lo descentren.
- */
-@Composable
-fun BarraSuperior(
-    perfil: Perfil,
-    onOpenPerfil: () -> Unit,
-    onOpenMenu: () -> Unit,
-    izquierda: @Composable RowScope.() -> Unit = {},
-) {
-    val o = Onix.current
-    val p = o.palette
-    Box(
-        Modifier.fillMaxWidth().padding(horizontal = o.space(1), vertical = 4.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            // Logo (el ojo) + nombre, a 16 dp del borde.
-            Spacer(Modifier.width(8.dp))
-            androidx.compose.foundation.Image(
-                androidx.compose.ui.res.painterResource(dev.moros.onix.R.drawable.ic_logo),
-                contentDescription = null,
-                modifier = Modifier.size(28.dp),
-            )
-            Spacer(Modifier.width(8.dp))
-            OnixText("FOSTER", size = o.text(14), color = p.textPrimary, letterSpacing = 4.sp, weight = FontWeight.Medium)
-            izquierda()
-            Spacer(Modifier.weight(1f))
-            FotoConMenu(perfil, 32.dp)
-            ControlSlot(onClick = onOpenMenu) {
-                Icon(Icons.Filled.MoreVert, "Menú", tint = p.textSecondary)
-            }
-        }
-    }
-}
-
-/**
  * Deslizar hacia abajo para refrescar, con el indicador en los colores de Foster (sin el morado de Material).
  */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)

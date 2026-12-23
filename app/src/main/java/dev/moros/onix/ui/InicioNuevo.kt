@@ -322,30 +322,11 @@ internal fun InicioOnix(
             modifier = Modifier.fillMaxSize(),
         ) {
             LazyColumn(Modifier.fillMaxSize(), state = lista, contentPadding = PaddingValues(bottom = 16.dp + espacioAbajo)) {
-                // 1 · Saludo y "Para ti, hoy" en el tocadiscos. Sin las de hoy (sin internet, o aún no llegan): solo el saludo.
-                if (hoy.isNotEmpty()) item(key = "hoy") {
+                // 1 · Saludo y "Para ti, hoy" en el tocadiscos. Sale desde el primer instante con el disco del Grimorio, que
+                // siempre es el primero; los de hoy se suman al llegar. Poner otra cosa mientras tanto hacía que el Inicio
+                // cambiara de cara cada vez que se abría la app.
+                item(key = "hoy") {
                     TocadiscosInicio(hoy, player, perfil, onPlay, onRecomendacionMenu, onOpenPerfil, onAbrirGrimorio)
-                } else item(key = "firma") {
-                    Column(Modifier.windowInsetsPadding(WindowInsets.statusBars)) {
-                        CabezaInicio(perfil, onOpenPerfil)
-                        Spacer(Modifier.height(16.dp))
-                        AvisoConexion()
-                        if (!soloLocal && enLinea && filas == null) {
-                            Spacer(Modifier.height(8.dp))
-                            Box(Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(280.dp).clip(RoundedCornerShape(24.dp)).background(e.tarjeta))
-                        }
-                        Spacer(Modifier.height(16.dp))
-                    }
-                }
-
-                // El Grimorio de hoy: con las cartas de hoy va como su PRIMERA carta; sin ellas, su tarjeta.
-                if (hoy.isEmpty()) onAbrirGrimorio?.let { abrir ->
-                    item(key = "grimorio") {
-                        Column {
-                            Spacer(Modifier.height(24.dp))
-                            dev.moros.onix.grimorio.TarjetaGrimorio(abrir, Modifier.padding(horizontal = 16.dp))
-                        }
-                    }
                 }
 
                 // Accesos rápidos: píldoras en páginas que se deslizan.

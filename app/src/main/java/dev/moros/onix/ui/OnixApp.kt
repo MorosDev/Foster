@@ -174,11 +174,12 @@ fun OnixApp(
     // pasada (al instante, aunque sea viejo), luego lo nuevo en silencio. Después se adelantan fotos de artistas y
     // portadas, para que Inicio y Explorar ya estén llenos al llegar.
     LaunchedEffect(Unit) {
+        // Primero lo de hasta arriba del Inicio: es lo primero que se ve.
+        dev.moros.onix.data.Recomendaciones.cargarGuardadas(context)
         dev.moros.onix.data.AparienciaMix.cargar(context)
         dev.moros.onix.data.Ediciones.cargar(context)
         dev.moros.onix.data.Estrenos.cargarGuardados(context)
         dev.moros.onix.data.ListasYt.precargar(context)
-        dev.moros.onix.data.Recomendaciones.cargarGuardadas(context)
     }
     LaunchedEffect(songs != null) {
         val bib = songs ?: return@LaunchedEffect

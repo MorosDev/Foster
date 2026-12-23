@@ -77,102 +77,6 @@ internal val ACCESOS_BIB = listOf(
     AccesoBib(Filtro.DESCARGADAS, Icons.Outlined.Download, Color(0xFF7BC47F)),
 )
 
-/** Título, buscador y accesos con foto a todo el botón. */
-@Composable
-internal fun CabezaBiblioteca(
-    perfil: Perfil,
-    onOpenPerfil: () -> Unit,
-    onBuscar: () -> Unit,
-    portadas: Map<Filtro, Song?>,
-    onElegir: (Filtro) -> Unit,
-) {
-    val o = Onix.current
-    val p = o.palette
-    Column(Modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
-            OnixText(
-                "Biblioteca", size = o.text(o.biblioteca.tituloPantalla), color = p.textPrimary, align = TextAlign.Start,
-                weight = FontWeight.ExtraBold, letterSpacing = o.biblioteca.tituloEspaciado, modifier = Modifier.weight(1f),
-            )
-            FotoConMenu(perfil, 40.dp, area = 40.dp)
-        }
-        Spacer(Modifier.height(16.dp))
-        val forma = RoundedCornerShape(24.dp)
-        Row(
-            Modifier.fillMaxWidth().height(48.dp).clip(forma)
-                .background(o.biblioteca.velo, forma)
-                .border(1.dp, o.biblioteca.linea, forma)
-                .clickableSinOnda(onBuscar)
-                .padding(horizontal = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(Icons.Outlined.Search, null, tint = p.textSecondary, modifier = Modifier.size(20.dp))
-            Spacer(Modifier.width(8.dp))
-            OnixText("Busca en tu música", size = o.text(16), color = p.textSecondary, align = TextAlign.Start, modifier = Modifier.weight(1f))
-            Icon(Icons.Outlined.Mic, null, tint = p.textSecondary, modifier = Modifier.size(20.dp))
-        }
-        Spacer(Modifier.height(16.dp))
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            ACCESOS_BIB.forEach { a -> AccesoFotoBib(a, portadas[a.filtro]) { onElegir(a.filtro) } }
-        }
-        Spacer(Modifier.height(16.dp))
-    }
-}
-
-@Composable
-private fun AccesoFotoBib(a: AccesoBib, song: Song?, onClick: () -> Unit) {
-    val o = Onix.current
-    val forma = RoundedCornerShape(16.dp)
-    Box(Modifier.width(128.dp).height(72.dp).tocableHundido(onClick, hundir = 0.95f).clip(forma)) {
-        Box(
-            Modifier.fillMaxSize().background(
-                Brush.linearGradient(listOf(a.color.copy(alpha = 0.75f), a.color.copy(alpha = 0.2f)).map { Color(it.red * 0.6f, it.green * 0.6f, it.blue * 0.6f, 1f) }),
-            ),
-        )
-        if (song != null) ImagenSuave(rememberArtwork(song.uri, 104.dp), Modifier.fillMaxSize())
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x2E000000), Color(0xC7000000)))))
-        Icon(a.icono, null, tint = Color.White, modifier = Modifier.padding(start = 12.dp, top = 10.dp).size(20.dp))
-        OnixText(
-            a.filtro.nombre, size = o.text(13), color = Color.White, align = TextAlign.Start, weight = FontWeight.Bold,
-            modifier = Modifier.align(Alignment.BottomStart).padding(start = 12.dp, bottom = 8.dp),
-        )
-    }
-}
-
-/** Encabezado de la pantalla propia de cada acceso (botón redondo de 40 + etiqueta, título y subtítulo). */
-@Composable
-internal fun CabezaSeccion(etiqueta: String, titulo: String?, subtitulo: String?, onBack: () -> Unit) {
-    val o = Onix.current
-    val p = o.palette
-    val e = o.biblioteca
-    Column(Modifier.fillMaxWidth()) {
-        Spacer(Modifier.height(8.dp))
-        Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier.size(40.dp).tocableHundido(onBack, hundir = 0.9f)
-                    .background(e.velo, androidx.compose.foundation.shape.CircleShape)
-                    .border(1.dp, e.linea, androidx.compose.foundation.shape.CircleShape),
-                contentAlignment = Alignment.Center,
-            ) { Icon(IconosBib.atras, "Volver", tint = p.textPrimary, modifier = Modifier.size(20.dp)) }
-            Spacer(Modifier.width(16.dp))
-            EtiquetaBib(etiqueta, Modifier.weight(1f))
-        }
-        Spacer(Modifier.height(8.dp))
-        if (titulo != null) {
-            Spacer(Modifier.height(16.dp))
-            OnixText(
-                titulo, size = o.text(e.tituloPantalla), color = p.textPrimary, align = TextAlign.Start, weight = FontWeight.ExtraBold,
-                letterSpacing = e.tituloEspaciado, numerosFijos = false, modifier = Modifier.fillMaxWidth(),
-            )
-            if (subtitulo != null) {
-                Spacer(Modifier.height(4.dp))
-                OnixText(subtitulo, size = o.text(14), color = p.textSecondary, align = TextAlign.Start, numerosFijos = false, modifier = Modifier.fillMaxWidth())
-            }
-            Spacer(Modifier.height(24.dp))
-        }
-    }
-}
-
 /** Etiqueta en mayúsculas espaciadas (12, negritas, 0.16 em). */
 @Composable
 internal fun EtiquetaBib(texto: String, modifier: Modifier = Modifier) {
@@ -405,43 +309,6 @@ private fun TituloBusqueda(texto: String) {
     OnixText(texto, size = o.text(13), color = o.palette.textSecondary, weight = FontWeight.SemiBold, align = TextAlign.Start, modifier = Modifier.fillMaxWidth().height(40.dp).padding(horizontal = 8.dp).wrapContentHeight(Alignment.CenterVertically))
 }
 
-
-/** Un artista que sigues: su foto (de tu música si la tienes, si no su inicial) y su nombre; abre su página. */
-@Composable
-internal fun FilaSeguido(a: dev.moros.onix.data.ArtistaSeguido, biblioteca: List<Song>, onClick: () -> Unit) {
-    val o = Onix.current
-    val p = o.palette
-    val clave = dev.moros.onix.data.normalTexto(a.nombre)
-    val suyas = remember(biblioteca, clave) { biblioteca.filter { dev.moros.onix.data.normalTexto(dev.moros.onix.data.artistaPrincipal(it.artist)) == clave } }
-    val suya = suyas.firstOrNull()
-    // Si no tienes canciones suyas, su foto de YouTube Music (por su canal, o buscándolo por nombre).
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val inicialUrl = remember(a.nombre, a.canal) {
-        if (a.canal.isNotBlank()) dev.moros.onix.data.FotosDeArtista.enMemoria(a.canal)?.ifEmpty { null }
-        else dev.moros.onix.grimorio.FotosDelGrimorio.enMemoria(context, a.nombre)
-    }
-    val url by androidx.compose.runtime.produceState(inicialUrl, a.nombre, a.canal, suya) {
-        value = inicialUrl
-        if (suya == null && inicialUrl == null) {
-            value = (if (a.canal.isNotBlank()) dev.moros.onix.data.FotosDeArtista.foto(context, a.canal)?.ifEmpty { null } else null)
-                ?: dev.moros.onix.grimorio.FotosDelGrimorio.foto(context, a.nombre)
-        }
-    }
-    val foto = dev.moros.onix.data.rememberImagenRemota(if (suya == null) url else null)
-    FilaArtistaBib(onClick) {
-        CirculoArtista {
-            if (suya != null) ArtThumb(suya, 56.dp, round = true)
-            else {
-                if (foto == null) OnixText(dev.moros.onix.data.inicial(a.nombre), size = o.text(20), color = p.textSecondary, weight = FontWeight.Medium)
-                ImagenSuave(foto, Modifier.fillMaxSize(), a.nombre)
-            }
-        }
-        Spacer(Modifier.width(16.dp))
-        TextosArtista(a.nombre, if (suyas.isEmpty()) "Aún sin canciones tuyas" else subArtista(suyas), Modifier.weight(1f))
-        Icon(IconosBib.adelante, null, tint = p.textSecondary, modifier = Modifier.size(20.dp))
-    }
-}
-
 /** Fila de artista (72 de alto con línea suave abajo). */
 @Composable
 internal fun FilaArtistaBib(onClick: () -> Unit, contenido: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
@@ -512,31 +379,6 @@ internal fun PildoraSeguir(siguiendo: Boolean, onClick: () -> Unit) {
     }
 }
 
-/** Un artista que te recomendamos: foto del canal (o inicial), nombre, canciones y "Seguir". Tocar la fila abre su página. */
-@Composable
-internal fun FilaRecomendado(a: dev.moros.onix.data.ArtistaRecomendado, onAbrir: () -> Unit, onSeguir: () -> Unit) {
-    val o = Onix.current
-    val p = o.palette
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val inicial = remember(a.canal) { a.canal?.let { dev.moros.onix.data.FotosDeArtista.enMemoria(it)?.ifEmpty { null } } }
-    val url by androidx.compose.runtime.produceState(inicial, a.canal) {
-        value = inicial
-        if (inicial == null) a.canal?.let { value = dev.moros.onix.data.FotosDeArtista.foto(context, it) }
-    }
-    val foto = dev.moros.onix.data.rememberImagenRemota(url)
-    val sigue = dev.moros.onix.data.ArtistasSeguidos.sigue(a.nombre)
-    FilaArtistaBib(onAbrir) {
-        CirculoArtista {
-            if (foto == null) OnixText(dev.moros.onix.data.inicial(a.nombre), size = o.text(20), color = p.textSecondary, weight = FontWeight.Medium)
-            ImagenSuave(foto, Modifier.fillMaxSize(), a.nombre)
-        }
-        Spacer(Modifier.width(16.dp))
-        TextosArtista(a.nombre, cuantas(a.canciones.size), Modifier.weight(1f))
-        Spacer(Modifier.width(8.dp))
-        PildoraSeguir(sigue, onSeguir)
-    }
-}
-
 /** Mensaje corto cuando aún no sigues a nadie. */
 @Composable
 internal fun SinSeguidos() {
@@ -550,81 +392,6 @@ internal fun SinSeguidos() {
         OnixText("Aún no sigues a ningún artista", size = o.text(16), color = p.textPrimary, weight = FontWeight.Bold)
         Spacer(Modifier.height(4.dp))
         OnixText("Sigue a tus favoritos para tenerlos aquí.", size = o.text(13), color = p.textSecondary)
-    }
-}
-
-/** Cuánto subirle el brillo a la imagen de fondo: más si la foto ya es oscura (entre 1.15 y 2). */
-internal fun brilloParaFondo(img: androidx.compose.ui.graphics.ImageBitmap): Float = runCatching {
-    val b = img.asAndroidBitmap()
-    var suma = 0f
-    var n = 0
-    for (i in 0 until 8) for (j in 0 until 8) {
-        val c = b.getPixel(((i + 0.5f) / 8 * b.width).toInt().coerceIn(0, b.width - 1), ((j + 0.5f) / 8 * b.height).toInt().coerceIn(0, b.height - 1))
-        suma += (0.299f * android.graphics.Color.red(c) + 0.587f * android.graphics.Color.green(c) + 0.114f * android.graphics.Color.blue(c)) / 255f
-        n++
-    }
-    (0.4f / (suma / n).coerceAtLeast(0.05f)).coerceIn(1.15f, 2f)
-}.getOrDefault(1.4f)
-
-/**
- * Fondo de las pantallas de acceso: la imagen más reciente en 420 dp con sus propios colores, oscurecida
- * y desvanecida con una máscara hasta quedar transparente (así no queda corte sobre el degradado del fondo).
- */
-internal fun androidx.compose.ui.graphics.drawscope.DrawScope.dibujarFondoImagen(
-    img: androidx.compose.ui.graphics.ImageBitmap,
-    estilo: dev.moros.onix.theme.EstiloBiblioteca,
-    brillo: Float = 1.4f,
-) {
-    val alto = 420.dp.toPx()
-    val s = maxOf(size.width / img.width, alto / img.height)
-    val w = (img.width * s).toInt().coerceAtLeast(1)
-    val h = (img.height * s).toInt().coerceAtLeast(1)
-    val zona = androidx.compose.ui.geometry.Rect(0f, 0f, size.width, alto)
-    val color = androidx.compose.ui.graphics.ColorMatrix().apply {
-        timesAssign(androidx.compose.ui.graphics.ColorMatrix(floatArrayOf(brillo, 0f, 0f, 0f, 0f, 0f, brillo, 0f, 0f, 0f, 0f, 0f, brillo, 0f, 0f, 0f, 0f, 0f, 1f, 0f)))
-    }
-    clipRect(0f, 0f, size.width, alto) {
-        drawContext.canvas.saveLayer(zona, androidx.compose.ui.graphics.Paint())
-        drawImage(
-            img, dstOffset = androidx.compose.ui.unit.IntOffset(((size.width - w) / 2).toInt(), 0),
-            dstSize = androidx.compose.ui.unit.IntSize(w, h), alpha = 0.9f,
-            colorFilter = androidx.compose.ui.graphics.ColorFilter.colorMatrix(color),
-        )
-        drawRect(Brush.verticalGradient(listOf(estilo.tinteArriba, estilo.tinteAbajo), startY = 0f, endY = alto), size = zona.size)
-        drawRect(
-            Brush.verticalGradient(
-                0f to Color.Black, 0.18f to Color.Black.copy(alpha = 0.92f), 0.38f to Color.Black.copy(alpha = 0.72f),
-                0.58f to Color.Black.copy(alpha = 0.45f), 0.78f to Color.Black.copy(alpha = 0.2f), 0.92f to Color.Black.copy(alpha = 0.06f),
-                1f to Color.Transparent, startY = 0f, endY = alto,
-            ),
-            size = zona.size, blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
-        )
-        drawContext.canvas.restore()
-    }
-}
-
-
-/** "Siguiendo · N" con el botón para ordenar a los artistas que sigues. */
-@Composable
-internal fun BarraSeguidos(cuantos: Int, orden: String, onOrden: () -> Unit) {
-    val o = Onix.current
-    val p = o.palette
-    val etiqueta = when (orden) { "az" -> "A–Z"; "za" -> "Z–A"; "new" -> "Recientes"; else -> "Más escuchados" }
-    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp).height(32.dp), verticalAlignment = Alignment.CenterVertically) {
-        EtiquetaBib("Siguiendo · $cuantos", Modifier.weight(1f))
-        BotonOrdenBib(etiqueta, onOrden)
-    }
-}
-
-/** Botón de orden (ícono de 18 + texto 13 gris, 40 de alto). */
-@Composable
-internal fun BotonOrdenBib(texto: String, onClick: () -> Unit) {
-    val o = Onix.current
-    val p = o.palette
-    Row(Modifier.height(40.dp).clickableSinOnda(onClick).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(IconosBib.orden, null, tint = p.textSecondary, modifier = Modifier.size(18.dp))
-        Spacer(Modifier.width(8.dp))
-        OnixText(texto, size = o.text(13), color = p.textSecondary)
     }
 }
 
@@ -644,57 +411,6 @@ internal fun OrdenSeguidosSheet(actual: String, onPick: (String) -> Unit, onDism
                 if (clave == actual) Icon(Icons.Filled.Check, null, tint = p.textPrimary, modifier = Modifier.size(20.dp))
             }
         }
-    }
-}
-
-private fun duracionLarga(ms: Long): String {
-    val min = ms / 60000
-    val h = min / 60
-    val m = min % 60
-    return if (h > 0) "$h h $m min" else "$m min"
-}
-
-/** Cabecera de Favoritos: corazón de 128, título, cuántas y cuánto duran, y Reproducir / Aleatorio. */
-@Composable
-internal fun HeroFavoritos(lista: List<Song>, onPlay: () -> Unit, onAleatorio: () -> Unit) {
-    val o = Onix.current
-    val p = o.palette
-    val e = o.biblioteca
-    Column(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(
-            Modifier.size(128.dp).clip(androidx.compose.foundation.shape.CircleShape)
-                .background(Brush.linearGradient(listOf(e.corazonArriba, e.corazonAbajo))),
-            contentAlignment = Alignment.Center,
-        ) { Icon(IconosBib.corazon, null, tint = e.corazon, modifier = Modifier.size(56.dp)) }
-        Spacer(Modifier.height(16.dp))
-        OnixText("Favoritos", size = o.text(e.tituloHero), color = p.textPrimary, weight = FontWeight.ExtraBold, letterSpacing = e.tituloEspaciado, numerosFijos = false)
-        Spacer(Modifier.height(4.dp))
-        OnixText(cuantas(lista.size) + " · " + duracionLarga(lista.sumOf { it.durationMs }), size = o.text(14), color = p.textSecondary, numerosFijos = false)
-        Spacer(Modifier.height(16.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            PastillaBib("Reproducir", IconosBib.play, principal = true, onClick = onPlay)
-            PastillaBib("Aleatorio", IconosBib.aleatorio, principal = false, onClick = onAleatorio)
-        }
-    }
-}
-
-/** Botón en forma de pastilla (48 de alto, 24 a los lados; la principal en rojo). */
-@Composable
-internal fun PastillaBib(texto: String, icono: ImageVector, principal: Boolean, onClick: () -> Unit) {
-    val o = Onix.current
-    val p = o.palette
-    val e = o.biblioteca
-    val forma = RoundedCornerShape(24.dp)
-    Row(
-        Modifier.height(48.dp).tocableHundido(onClick, hundir = 0.95f)
-            .background(if (principal) e.principal else e.velo, forma)
-            .border(1.dp, if (principal) e.principal else e.linea, forma)
-            .padding(horizontal = 24.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(icono, null, tint = if (principal) e.sobrePrincipal else p.textPrimary, modifier = Modifier.size(if (principal) 16.dp else 18.dp))
-        Spacer(Modifier.width(8.dp))
-        OnixText(texto, size = o.text(14), color = if (principal) e.sobrePrincipal else p.textPrimary, weight = FontWeight.Bold)
     }
 }
 
@@ -804,20 +520,6 @@ internal fun DescargandoAhora() {
             }
             Box(Modifier.fillMaxWidth().padding(horizontal = 8.dp).height(1.dp).background(o.biblioteca.lineaSuave))
         }
-    }
-}
-
-/** Álbum en tarjeta cuadrada (2 por fila). */
-@Composable
-internal fun TarjetaAlbum(g: Grupo, modifier: Modifier, onClick: () -> Unit) {
-    val o = Onix.current
-    val p = o.palette
-    val img = rememberArtwork(g.canciones.first().uri, 160.dp)
-    Column(modifier.tocableHundido(onClick, hundir = 0.96f)) {
-        Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(16.dp)).background(p.border)) { ImagenSuave(img, Modifier.fillMaxSize()) }
-        Spacer(Modifier.height(8.dp))
-        OnixText(g.nombre, size = o.text(14), color = p.textPrimary, weight = FontWeight.Bold, align = TextAlign.Start, modifier = Modifier.fillMaxWidth())
-        OnixText(g.sub, size = o.text(12), color = p.textSecondary, align = TextAlign.Start, modifier = Modifier.fillMaxWidth())
     }
 }
 

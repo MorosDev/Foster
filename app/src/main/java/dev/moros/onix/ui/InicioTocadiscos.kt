@@ -119,7 +119,7 @@ internal fun TocadiscosInicio(
         Column(Modifier.windowInsetsPadding(WindowInsets.statusBars)) {
             CabezaInicio(perfil, onOpenPerfil)
             AvisoConexion()
-            HorizontalPager(
+            if (hoy.size + extra > 0) HorizontalPager(
                 estado,
                 Modifier.fillMaxWidth().padding(top = 16.dp),
                 key = { if (it < extra) "grimorio" else hoy[it - extra].rec.clave },
@@ -358,6 +358,9 @@ internal fun Disco(etiqueta: ImageBitmap?, lacre: Boolean, lado: Dp, giro: () ->
     }
 }
 
+/** El Grimorio y las 10 de hoy. */
+private const val FUNDAS = 11
+
 /** Las de hoy como fundas en un cajón: la de enfrente sobresale. Tocar una la pone en el plato. */
 @Composable
 private fun CajonDeDiscos(hoy: List<Descubrimiento>, extra: Int, estado: PagerState) {
@@ -369,7 +372,12 @@ private fun CajonDeDiscos(hoy: List<Descubrimiento>, extra: Int, estado: PagerSt
         verticalAlignment = Alignment.Bottom,
     ) {
         val total = hoy.size + extra
-        for (p in 0 until total) {
+        // Con menos discos de los de siempre (aún no llegan, o no hay internet), cada funda conserva su ancho.
+        for (p in 0 until maxOf(total, FUNDAS)) {
+            if (p >= total) {
+                Spacer(Modifier.weight(1f))
+                continue
+            }
             val elegida = estado.currentPage == p
             val alto by animateDpAsState(if (elegida) 56.dp else 40.dp, tween(250), label = "funda")
             val forma = RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp)

@@ -36,52 +36,6 @@ import androidx.lifecycle.LifecycleEventObserver
 import dev.moros.onix.playback.OnixPlayer
 
 /**
- * El selector "Canción | Video", fijo debajo de SONANDO. Con los colores del tema (sin rojo): borde fino, la marca del lado
- * elegido se desliza. Sin videoclip, "Video" queda tenue y no responde.
- */
-@Composable
-fun PildoraVideo(enVideo: Boolean, disponible: Boolean, onElegir: (Boolean) -> Unit, modifier: Modifier = Modifier) {
-    val o = Onix.current
-    val p = o.palette
-    val ancho = 88.dp
-    val marca by animateDpAsState(if (enVideo) ancho else 0.dp, tween(260), label = "marca")
-    val cancion by animateFloatAsState(if (enVideo) 0f else 1f, tween(260), label = "cancion")
-    val video by animateFloatAsState(if (disponible) 1f else 0.35f, tween(300), label = "video")
-    val forma = RoundedCornerShape(16.dp)
-    Box(
-        modifier
-            .width(ancho * 2)
-            .height(32.dp)
-            .clip(forma)
-            .border(1.dp, p.border, forma),
-    ) {
-        Box(
-            Modifier
-                .offset(x = marca)
-                .width(ancho)
-                .fillMaxHeight()
-                .padding(3.dp)
-                .clip(RoundedCornerShape(13.dp))
-                .background(p.textPrimary.copy(alpha = 0.10f)),
-        )
-        Row(Modifier.fillMaxHeight(), verticalAlignment = Alignment.CenterVertically) {
-            OnixText(
-                "Canción", size = o.text(12), weight = FontWeight.Medium,
-                color = androidx.compose.ui.graphics.lerp(p.textSecondary, p.textPrimary, cancion),
-                modifier = Modifier.width(ancho).fillMaxHeight().clickableSinOnda { onElegir(false) }.wrapContentHeight(),
-            )
-            OnixText(
-                "Video", size = o.text(12), weight = FontWeight.Medium,
-                color = androidx.compose.ui.graphics.lerp(p.textSecondary, p.textPrimary, 1f - cancion).copy(alpha = video),
-                modifier = Modifier.width(ancho).fillMaxHeight()
-                    .then(if (disponible) Modifier.clickableSinOnda { onElegir(true) } else Modifier)
-                    .wrapContentHeight(),
-            )
-        }
-    }
-}
-
-/**
  * Donde se ve el video: un TextureView del tamaño del video (centrado, fondo negro). Mientras no se ve (lo quitas,
  * abres la letra, sales de la app) el reproductor deja de bajar la imagen y solo suena.
  */

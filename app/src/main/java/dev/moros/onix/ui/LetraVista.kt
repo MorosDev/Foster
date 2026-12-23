@@ -40,52 +40,6 @@ import dev.moros.onix.data.Letras
 import dev.moros.onix.data.Song
 import dev.moros.onix.theme.Onix
 
-/**
- * La letra de la canción, en el lugar de la portada (tocar la portada la muestra; tocar otra vez regresa).
- * Sincronizada: la línea que suena va en claro y al centro, las demás en gris; tocar una línea salta a ese momento.
- * Sin sincronizar: el texto completo para leer. Sin letra: lo dice, sin huecos raros.
- */
-@Composable
-fun LetraVista(song: Song?, onIrA: (Long) -> Unit, modifier: Modifier = Modifier) {
-    val o = Onix.current
-    val p = o.palette
-    val context = LocalContext.current
-    if (song == null) return
-    val intento by Letras.intento.collectAsState()
-    val red by dev.moros.onix.data.EstadoRed.hay.collectAsState()
-    val letra by produceState(Letras.enMemoria(song), song.id, intento, red) {
-        value = Letras.enMemoria(song)
-        if (value == null) value = Letras.de(context, song)
-    }
-    Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        LetraConTraduccion(song, letra, p.textPrimary) { l ->
-            when (l) {
-                null -> Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    repeat(5) { i -> Silueta(Modifier.fillMaxWidth(if (i % 2 == 0) 0.8f else 0.6f).height(16.dp)) }
-                }
-                is Letras.Letra.Sincronizada -> Sincronizada(l.lineas, onIrA)
-                is Letras.Letra.Simple -> Column(
-                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 24.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    OnixText(l.texto, size = o.text(16), color = p.textPrimary, maxLines = Int.MAX_VALUE, modifier = Modifier.fillMaxWidth())
-                    Spacer(Modifier.height(16.dp))
-                    OnixText("Letra sin sincronizar", size = o.text(11), color = p.textSecondary)
-                }
-                Letras.Letra.Instrumental -> OnixText("Instrumental", size = o.text(16), color = p.textSecondary)
-                Letras.Letra.NoHay, Letras.Letra.NoSePudo -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    OnixText(
-                        if (l == Letras.Letra.NoHay) "No hay letra para esta canción" else "No se pudo buscar la letra",
-                        size = o.text(16), color = p.textPrimary, weight = FontWeight.Medium,
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    OnixText("Toca para volver a la portada", size = o.text(12), color = p.textSecondary)
-                }
-            }
-        }
-    }
-}
-
 @Composable
 private fun Sincronizada(lineas: List<Letras.Linea>, onIrA: (Long) -> Unit) {
     val o = Onix.current

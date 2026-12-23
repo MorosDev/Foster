@@ -317,8 +317,6 @@ internal fun BotonRegresar(modifier: Modifier = Modifier, vidrio: Boolean = fals
     }
 }
 
-private fun anchoMosaico(n: Int, lado: Dp): Dp = if (n <= 0) 0.dp else lado + lado * 0.6f * (n - 1).coerceAtMost(2)
-
 /** Prende a Rolo y avisa si el reproductor aún no está listo. */
 @Composable
 private fun rememberPrender(fuente: Dj.Fuente): () -> Unit {
@@ -334,42 +332,6 @@ private fun rememberPrender(fuente: Dj.Fuente): () -> Unit {
 internal fun abrirPedirARolo(fuente: Dj.Fuente) {
     if (!Dj.activo) Dj.fuente = fuente
     Dj.pedirAbierto = true
-}
-
-/** Lo que dice la carta mientras Rolo suena (en vez de "Prender"). */
-@Composable
-private fun EstadoPrendido(onPedir: () -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(DJ.hueco).padding(12.dp)) {
-            OnixText("Sonando ahora", size = 12.sp, color = DJ.tenue, weight = FontWeight.SemiBold, align = TextAlign.Start)
-            OnixText(Dj.bloqueSonando ?: "Rolo está armando…", size = 15.sp, color = DJ.tinta, weight = FontWeight.Bold,
-                align = TextAlign.Start, numerosFijos = false)
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            BotonClaro("Pídele algo", Modifier.weight(1f), onClick = onPedir)
-            BotonContorno("Apagar DJ", Modifier.weight(1f)) { Dj.apagar() }
-        }
-    }
-}
-
-@Composable
-private fun CabezaRolo(titulo: String, linea: String) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(56.dp).clip(CircleShape).background(DJ.circulo), contentAlignment = Alignment.Center) {
-            IconoRolo(28.dp, DJ.tinta)
-        }
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                OnixText(titulo, size = 20.sp, color = DJ.tinta, weight = FontWeight.ExtraBold, align = TextAlign.Start,
-                    numerosFijos = false, modifier = Modifier.weight(1f, fill = false))
-                Spacer(Modifier.width(8.dp))
-                EtiquetaBeta()
-            }
-            Spacer(Modifier.height(2.dp))
-            OnixText(linea, size = 13.sp, color = DJ.suave, align = TextAlign.Start, maxLines = 2, numerosFijos = false)
-        }
-    }
 }
 
 /** Lo que dice Rolo en la carta de Explorar (de muestra, se llena y vuelve a empezar). */
@@ -441,73 +403,6 @@ internal fun CartaRoloExplorar(modifier: Modifier = Modifier) = ConLetraDeRolo {
                 BotonClaro(if (Dj.preparando) "Preparando…" else "Prender DJ", Modifier.weight(1f), conPlay = !Dj.preparando, onClick = prender)
                 BotonContorno("Pídele algo", Modifier.weight(1f), conMic = true) { abrirPedirARolo(Dj.Fuente.EXPLORAR) }
             }
-        }
-    }
-}
-
-/** Carta de la Biblioteca: solo tu música descargada (sirve sin internet). */
-@Composable
-internal fun CartaRoloBiblioteca(tuyas: Int, olvidadas: Int?, modifier: Modifier = Modifier) {
-    val prender = rememberPrender(Dj.Fuente.BIBLIOTECA)
-    Column(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(DJ.carta).border(1.dp, DJ.borde, RoundedCornerShape(24.dp))
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        CabezaRolo("${Dj.NOMBRE}, en tu celular", "Solo canciones que ya tienes. Sirve sin internet.")
-        if (Dj.activo && Dj.fuente == Dj.Fuente.BIBLIOTECA) {
-            EstadoPrendido { abrirPedirARolo(Dj.Fuente.BIBLIOTECA) }
-        } else {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Numero(tuyas.toString(), if (tuyas == 1) "canción tuya" else "canciones tuyas", Modifier.weight(1f))
-                if (olvidadas != null) Numero(olvidadas.toString(), "no las oyes hace meses", Modifier.weight(1f))
-            }
-            BotonClaro(if (Dj.preparando) "Preparando…" else "Prender DJ con lo mío", Modifier.fillMaxWidth(), conPlay = !Dj.preparando, onClick = prender)
-        }
-    }
-}
-
-/**
- * Tarjeta ancha de Rolo en la Biblioteca, en blanco y negro: barras, "Rolo, tu DJ" con BETA, una ondita y play.
- * Apagado: tocarla lo prende con tu música del celular. Prendido aquí: tocarla abre "Pídele algo".
- */
-@Composable
-internal fun TarjetaRoloBib(modifier: Modifier = Modifier) {
-    val o = Onix.current
-    val p = o.palette
-    val prender = rememberPrender(Dj.Fuente.BIBLIOTECA)
-    val prendido = Dj.activo && Dj.fuente == Dj.Fuente.BIBLIOTECA
-    val accion = if (prendido) ({ abrirPedirARolo(Dj.Fuente.BIBLIOTECA) }) else prender
-    val forma = RoundedCornerShape(16.dp)
-    Row(
-        modifier.fillMaxWidth().height(72.dp).tocableHundido(accion, hundir = 0.98f).clip(forma).background(p.surface).padding(horizontal = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.size(40.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.1f)), contentAlignment = Alignment.Center) {
-            BarrasVoz(listOf(6.dp, 12.dp, 16.dp, 10.dp), 2.dp, 2.dp, Color.White, activo = prendido)
-        }
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                OnixText("${Dj.NOMBRE}, tu DJ", size = 15.sp, color = p.textPrimary, weight = FontWeight.Bold, numerosFijos = false)
-                Spacer(Modifier.width(8.dp))
-                Box(Modifier.border(1.dp, Color.White.copy(alpha = 0.28f), RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 2.dp)) {
-                    OnixText("BETA", size = 10.sp, color = p.textSecondary, weight = FontWeight.Bold, letterSpacing = 1.sp, numerosFijos = false)
-                }
-            }
-            OnixText(
-                when {
-                    Dj.preparando -> "Preparando…"
-                    prendido -> "Sonando · pídele algo"
-                    else -> "Mezcla tu música"
-                },
-                size = 13.sp, color = p.textSecondary, align = TextAlign.Start, numerosFijos = false, modifier = Modifier.fillMaxWidth(),
-            )
-        }
-        OndaQuieta()
-        Spacer(Modifier.width(8.dp))
-        Box(Modifier.size(40.dp).clip(CircleShape).background(Color.White), contentAlignment = Alignment.Center) {
-            Icon(if (prendido) Icons.Outlined.Mic else Icons.Filled.PlayArrow, null, tint = Color(0xFF151417), modifier = Modifier.size(22.dp))
         }
     }
 }

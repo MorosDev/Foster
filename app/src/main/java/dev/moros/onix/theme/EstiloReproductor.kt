@@ -105,23 +105,6 @@ fun EstiloReproductor.tonoDe(color: Color?): TonoReproductor {
 data class FondoReproductor(val brillo: Color, val arriba: Color, val medio: Color, val abajo: Color)
 
 /**
- * El fondo con el color de la portada, como la demo: el color se aviva un poco (saturación × 1.5) y se mezcla con la
- * base oscura en cuatro proporciones. Sin color (sin portada), un gris cálido.
- */
-fun EstiloReproductor.fondoDe(color: Color?): FondoReproductor {
-    val c = color ?: Color(0xFF6E6658)
-    val gris = (c.red + c.green + c.blue) / 3f
-    fun viva(x: Float) = (gris + (x - gris) * 1.52f).coerceIn(0f, 1f)
-    val tono = Color(viva(c.red), viva(c.green), viva(c.blue))
-    return FondoReproductor(
-        brillo = lerp(base, tono, 0.35f),
-        arriba = lerp(base, tono, 0.26f),
-        medio = lerp(base, tono, 0.20f),
-        abajo = lerp(base, tono, 0.115f),
-    )
-}
-
-/**
  * Dibuja [content] con los colores del reproductor (texto, líneas, rojo) para que las piezas compartidas (barra de
  * tiempo, botones, letra) se vean igual en cualquier tema.
  */

@@ -167,25 +167,6 @@ fun OnixThemeProvider(theme: OnixTheme, content: @Composable () -> Unit) {
 }
 
 /**
- * Para cuando hay una imagen de fondo (la portada desenfocada en el reproductor): las líneas se marcan más
- * (ornamento, barra de progreso, marco, bordes) para que la separación se siga notando sin perder lo sobrio.
- */
-@Composable
-fun ConLineasMarcadas(content: @Composable () -> Unit) {
-    val actual = LocalOnix.current
-    val p = actual.palette
-    val marcado = remember(actual) {
-        actual.copy(
-            palette = p.copy(
-                border = p.textSecondary.copy(alpha = 0.55f),
-                borderStrong = p.textSecondary.copy(alpha = 0.8f),
-            ),
-        )
-    }
-    CompositionLocalProvider(LocalOnix provides marcado) { content() }
-}
-
-/**
  * Pantallas de siempre dibujadas DENTRO del Grimorio (p. ej. Estadísticas): su fondo propio se ve detrás y los colores
  * son los fijos del Grimorio (no los del tema). El rojo se queda solo en lo de siempre.
  */

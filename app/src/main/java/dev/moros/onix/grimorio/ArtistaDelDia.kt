@@ -174,36 +174,3 @@ fun DecoracionDeCarta(dia: java.time.LocalDate, modifier: Modifier = Modifier) {
         }
     }
 }
-
-/**
- * Funde lo dibujado hacia abajo: lo de arriba se ve completo y hacia el final se vuelve transparente, así deja ver el
- * fondo de la pantalla (no un color sólido). [desde] = hasta dónde (0..1 del alto) se ve completo.
- */
-fun Modifier.desvanecerHaciaAbajo(desde: Float = 0.55f): Modifier = this
-    .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
-    .drawWithContent {
-        drawContent()
-        drawRect(
-            androidx.compose.ui.graphics.Brush.verticalGradient(
-                desde to Color.Black, 1f to Color.Transparent,
-            ),
-            blendMode = BlendMode.DstIn,
-        )
-    }
-
-/**
- * Funde la imagen CON el fondo de la pantalla (no la pone encima): se mezcla en modo "pantalla" (lo negro de la imagen
- * desaparece y deja ver el fondo, lo claro se queda) y además se desvanece hacia abajo. Así las dos son una sola ilustración.
- */
-fun Modifier.fundirConElFondo(desde: Float = 0.45f): Modifier = this.drawWithContent {
-    val capa = androidx.compose.ui.graphics.Paint().apply { blendMode = BlendMode.Screen }
-    drawIntoCanvas { canvas ->
-        canvas.saveLayer(androidx.compose.ui.geometry.Rect(Offset.Zero, size), capa)
-        drawContent()
-        drawRect(
-            androidx.compose.ui.graphics.Brush.verticalGradient(desde to Color.Black, 1f to Color.Transparent),
-            blendMode = BlendMode.DstIn,
-        )
-        canvas.restore()
-    }
-}

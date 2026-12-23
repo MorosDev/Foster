@@ -1082,43 +1082,6 @@ fun DescubrirScreen(
     }
 }
 
-/** Entrada al descargador por link. */
-@Composable
-private fun TarjetaDescargar(descargando: Int, onClick: () -> Unit) {
-    val o = Onix.current
-    val p = o.palette
-    val forma = RoundedCornerShape(o.cardRadius)
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp)
-            .clip(forma)
-            .background(p.surface)
-            .border(1.dp, p.border, forma)
-            .clickableSinOnda(onClick)
-            .padding(16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(Icons.Outlined.Download, null, tint = p.textPrimary, modifier = Modifier.size(24.dp))
-        Spacer(Modifier.width(16.dp))
-        Column(Modifier.weight(1f)) {
-            OnixText("Descargar desde un link", size = o.text(15), color = p.textPrimary, weight = FontWeight.Medium, align = TextAlign.Start, modifier = Modifier.fillMaxWidth())
-            Spacer(Modifier.height(2.dp))
-            OnixText(
-                when (descargando) {
-                    0 -> "Canción, playlist o álbum"
-                    1 -> "1 descarga en curso"
-                    else -> "$descargando descargas en curso"
-                },
-                size = o.text(13),
-                color = p.textSecondary,
-                align = TextAlign.Start,
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-    }
-}
-
 @Composable
 internal fun Seccion(titulo: String, detalle: String?) {
     val o = Onix.current
@@ -1127,164 +1090,6 @@ internal fun Seccion(titulo: String, detalle: String?) {
         if (detalle != null) {
             Spacer(Modifier.height(3.dp))
             OnixText(detalle, size = o.text(13), color = o.palette.textSecondary, align = TextAlign.Start, modifier = Modifier.fillMaxWidth())
-        }
-    }
-}
-
-@Composable
-internal fun FilaLocal(
-    titulo: String,
-    detalle: String,
-    canciones: List<Song>,
-    onPlay: (List<Song>, Int) -> Unit,
-    /** Mantener presionada una canción: su menú (playlist, cola, descargar…). */
-    onMantener: ((Song) -> Unit)? = null,
-) {
-    val o = Onix.current
-    val p = o.palette
-    Seccion(titulo, detalle)
-    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        itemsIndexed(canciones, key = { _, s -> s.id }) { i, s ->
-            val toque = { onPlay(canciones, i) }
-            Column(Modifier.width(136.dp).then(if (onMantener != null) Modifier.toqueSinOnda(toque, { onMantener(s) }) else Modifier.clickableSinOnda(toque))) {
-                ArtThumb(s, 136.dp)
-                Spacer(Modifier.height(8.dp))
-                OnixText(s.title, size = o.text(14), color = p.textPrimary, weight = FontWeight.Medium, align = TextAlign.Start, modifier = Modifier.fillMaxWidth())
-                if (s.artist.isNotBlank()) {
-                    Spacer(Modifier.height(2.dp))
-                    OnixText(s.artist, size = o.text(12), color = p.textSecondary, align = TextAlign.Start, modifier = Modifier.fillMaxWidth())
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun FilaRemota(
-    fila: FilaDescubrir,
-    sonando: String?,
-    tocando: Boolean,
-    preparando: String?,
-    onEscuchar: (Recomendacion) -> Unit,
-    onDescargar: (Recomendacion) -> Unit,
-    onMantener: (Recomendacion) -> Unit,
-    avances: Map<String, dev.moros.onix.data.Avance> = emptyMap(),
-    onDetener: (Recomendacion) -> Unit = {},
-) {
-    val o = Onix.current
-    val p = o.palette
-    Seccion(fila.titulo, fila.subtitulo)
-    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        itemsIndexed(fila.canciones, key = { _, c -> c.clave }) { _, c ->
-            val forma = RoundedCornerShape(o.coverRadius + 2.dp)
-            val portada = rememberImagenRemota(c.portada)
-            val esta = sonando == c.clave
-            Column(Modifier.width(136.dp)) {
-                Box(
-                    Modifier.size(136.dp).clip(forma).background(p.surface).border(1.dp, if (esta) p.textPrimary else p.border, forma)
-                        .toqueSinOnda({ onEscuchar(c) }, { onMantener(c) }),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    ImagenSuave(portada, Modifier.fillMaxSize())
-                    val cargando = preparando == c.clave
-                    val grande = esta || cargando
-                    Box(
-                        Modifier.align(if (grande) Alignment.Center else Alignment.BottomEnd).padding(8.dp)
-                            .size(if (grande) 48.dp else 32.dp).background(Color.Black.copy(alpha = 0.55f), CircleShape),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        if (cargando) {
-                            CircularProgressIndicator(color = Color(0xFFDEDEDE), strokeWidth = 2.dp, modifier = Modifier.size(24.dp))
-                        } else {
-                            Icon(
-                                if (esta && tocando) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                                if (esta && tocando) "Pausar" else "Escuchar sin descargar",
-                                tint = Color(0xFFDEDEDE),
-                                modifier = Modifier.size(if (grande) 24.dp else 18.dp),
-                            )
-                        }
-                    }
-                }
-                Spacer(Modifier.height(8.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        OnixText(c.titulo, size = o.text(14), color = p.textPrimary, weight = FontWeight.Medium, align = TextAlign.Start, modifier = Modifier.fillMaxWidth())
-                        Spacer(Modifier.height(2.dp))
-                        OnixText(c.artista, size = o.text(12), color = p.textSecondary, align = TextAlign.Start, modifier = Modifier.fillMaxWidth())
-                    }
-                    BotonDescargaO(c, avances[c.clave], { onDescargar(c) }, { onDetener(c) }, tam = 32, conFondo = false)
-                }
-            }
-        }
-    }
-}
-
-/**
- * Un descubrimiento diario: portada grande con sombra oscura abajo, la razón ("Vimos que te gustó X"),
- * título y artista encima. Tocar = escuchar sin descargar; mantener = guardar en una playlist; ⬇ = bajarla.
- */
-@Composable
-private fun TarjetaDescubrimiento(
-    d: dev.moros.onix.data.Descubrimiento,
-    esta: Boolean,
-    tocando: Boolean,
-    cargando: Boolean,
-    onEscuchar: () -> Unit,
-    onMantener: () -> Unit,
-    avance: dev.moros.onix.data.Avance?,
-    onDescargar: () -> Unit,
-    onDetener: () -> Unit,
-) {
-    val o = Onix.current
-    val p = o.palette
-    val c = d.rec
-    val forma = RoundedCornerShape(o.cardRadius)
-    // Tarjeta de 280 dp: la versión grande (las chicas se verían borrosas aquí).
-    val portada = rememberImagenRemota(c.portada, grande = true)
-    val claro = Color(0xFFDEDEDE)
-    // Al aparecer: la foto se acerca despacio y luego se asienta (empieza un poco ampliada), y el texto
-    // llega desvanecido un instante después.
-    val acercamiento = remember(c.clave) { androidx.compose.animation.core.Animatable(1.14f) }
-    val textoAlfa = remember(c.clave) { androidx.compose.animation.core.Animatable(0f) }
-    androidx.compose.runtime.LaunchedEffect(c.clave, portada != null) {
-        if (portada == null) return@LaunchedEffect
-        launch { acercamiento.animateTo(1f, androidx.compose.animation.core.tween(1400, easing = androidx.compose.animation.core.CubicBezierEasing(0.2f, 0f, 0f, 1f))) }
-        launch { kotlinx.coroutines.delay(300); textoAlfa.animateTo(1f, androidx.compose.animation.core.tween(700)) }
-    }
-    Box(
-        Modifier.size(280.dp).clip(forma).background(p.surface).border(1.dp, if (esta) p.textPrimary else p.border, forma)
-            .toqueSinOnda(onEscuchar, onMantener),
-    ) {
-        ImagenSuave(portada, Modifier.fillMaxSize().graphicsLayer { scaleX = acercamiento.value; scaleY = acercamiento.value })
-        Box(
-            Modifier.fillMaxSize().background(
-                androidx.compose.ui.graphics.Brush.verticalGradient(0.35f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.85f)),
-            ),
-        )
-        Box(Modifier.align(Alignment.TopEnd).padding(8.dp).background(Color.Black.copy(alpha = 0.55f), CircleShape)) {
-            BotonDescargaO(c, avance, onDescargar, onDetener, tam = 40, conFondo = false)
-        }
-        Row(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(16.dp).graphicsLayer { alpha = textoAlfa.value }, verticalAlignment = Alignment.Bottom) {
-            Column(Modifier.weight(1f)) {
-                OnixText(d.razon, size = o.text(12), color = Color(0xFFB0B0B0), align = TextAlign.Start, modifier = Modifier.fillMaxWidth())
-                Spacer(Modifier.height(4.dp))
-                OnixText(c.titulo, size = o.text(18), color = claro, weight = FontWeight.SemiBold, align = TextAlign.Start, modifier = Modifier.fillMaxWidth())
-                Spacer(Modifier.height(2.dp))
-                OnixText(c.artista, size = o.text(13), color = Color(0xFFB0B0B0), align = TextAlign.Start, modifier = Modifier.fillMaxWidth())
-            }
-            Spacer(Modifier.width(8.dp))
-            Box(Modifier.size(48.dp).background(Color.Black.copy(alpha = 0.55f), CircleShape), contentAlignment = Alignment.Center) {
-                if (cargando) {
-                    CircularProgressIndicator(color = claro, strokeWidth = 2.dp, modifier = Modifier.size(24.dp))
-                } else {
-                    Icon(
-                        if (esta && tocando) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                        if (esta && tocando) "Pausar" else "Escuchar sin descargar",
-                        tint = claro,
-                        modifier = Modifier.size(24.dp),
-                    )
-                }
-            }
         }
     }
 }
@@ -1325,46 +1130,6 @@ internal fun SiluetaResultado() {
             Silueta(Modifier.size(180.dp, 14.dp))
             Spacer(Modifier.height(8.dp))
             Silueta(Modifier.size(110.dp, 12.dp))
-        }
-    }
-}
-
-@Composable
-private fun TarjetaCapsula(c: Capsula, cancion: Song?, onPlay: () -> Unit, onBorrar: () -> Unit) {
-    val o = Onix.current
-    val p = o.palette
-    val forma = RoundedCornerShape(o.cardRadius)
-    Column(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).border(1.dp, p.borderStrong, forma).background(p.surface, forma)
-            .clickableSinOnda(onPlay).padding(o.space(2)),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Outlined.HourglassEmpty, null, tint = p.textSecondary, modifier = Modifier.size(16.dp))
-            Spacer(Modifier.width(8.dp))
-            OnixText("Te dejaste esto el ${fecha.format(Date(c.creada))}", size = o.text(12), color = p.textSecondary, align = TextAlign.Start, modifier = Modifier.weight(1f))
-            ControlSlot(size = 32, onClick = onBorrar) { Icon(Icons.Filled.Close, "Quitar cápsula", tint = p.textSecondary, modifier = Modifier.size(18.dp)) }
-        }
-        Spacer(Modifier.height(8.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            if (cancion != null) {
-                ArtThumb(cancion, 48.dp)
-                Spacer(Modifier.width(o.space(2)))
-            }
-            Column(Modifier.weight(1f)) {
-                OnixText(c.titulo, size = o.text(15), color = p.textPrimary, weight = FontWeight.SemiBold, align = TextAlign.Start, modifier = Modifier.fillMaxWidth())
-                if (c.artista.isNotBlank()) {
-                    Spacer(Modifier.height(2.dp))
-                    OnixText(c.artista, size = o.text(13), color = p.textSecondary, align = TextAlign.Start, modifier = Modifier.fillMaxWidth())
-                }
-            }
-        }
-        if (c.nota.isNotBlank()) {
-            Spacer(Modifier.height(o.space(1)))
-            OnixText("“${c.nota}”", size = o.text(14), color = p.textPrimary, align = TextAlign.Start, maxLines = 6, modifier = Modifier.fillMaxWidth())
-        }
-        if (cancion == null) {
-            Spacer(Modifier.height(6.dp))
-            OnixText("Ya no está en tu celular", size = o.text(12), color = p.textSecondary, align = TextAlign.Start, modifier = Modifier.fillMaxWidth())
         }
     }
 }
@@ -1766,9 +1531,6 @@ private fun CuadriculaAnimos(titulo: String, nombres: List<String>, onElegir: (S
         }
     }
 }
-
-private fun <T> List<T>.priorizar(indice: Int?): List<T> =
-    if (indice == null || indice == 0) this else toMutableList().apply { add(0, removeAt(indice)) }
 
 /** Lo tuyo que ya es "una cosa" mientras escribes: un artista (si su nombre empieza así) o una canción. */
 private fun cosaTuyaDe(q: String, biblioteca: List<Song>): Pair<String?, Song?>? {

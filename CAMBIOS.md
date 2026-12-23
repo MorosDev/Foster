@@ -3,6 +3,11 @@
 Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>` se publica sola como descripción de su
 Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
 
+## 4.25.2 — 23 dic 2026
+- **Al abrir ya no se ve otro Inicio por un instante.** El tocadiscos sale desde el principio y tus discos de hoy se
+  suman al llegar.
+- Quitamos lo que quedaba del diseño anterior y que ya no se usaba.
+
 ## 4.25.1 — 23 dic 2026
 - Preparar una mezcla ya no le quita fluidez a la pantalla en celulares modestos.
 - En Foster Lab, el diagnóstico de Automix enseña dónde creyó que termina y empieza la parte cantada.
