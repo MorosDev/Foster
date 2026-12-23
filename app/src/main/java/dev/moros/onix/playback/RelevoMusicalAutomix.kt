@@ -3,7 +3,7 @@ package dev.moros.onix.playback
 import kotlin.math.abs
 import kotlin.math.roundToLong
 
-internal data class VentanaDj(val potencia: Double, val mediosDestacados: Boolean, val potenciaGrave: Double)
+internal data class VentanaDj(val potencia: Double, val mediosDestacados: Boolean, val potenciaGrave: Double, val potenciaMedia: Double = 0.0)
 
 internal data class CentroDj(val centro: Float, val separarVoces: Boolean, val detalle: String?)
 

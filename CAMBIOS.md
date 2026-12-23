@@ -3,6 +3,12 @@
 Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>` se publica sola como descripción de su
 Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
 
+## 4.24.0 — 23 dic 2026
+- **Automix escoge mejor dónde mezclar.** Ya no espera a que la canción se quede en puro ritmo: sale cuando termina la
+  última parte cantada y la siguiente entra poco antes de que empiece la suya, para que su voz llegue en el golpe.
+- Para lograrlo puede saltarse hasta 40 segundos del final (menos en canciones cortas) y hasta 30 de la intro. Si no
+  distingue bien las partes, mezcla en los extremos como antes.
+
 ## 4.23.0 — 22 dic 2026
 - **Automix mezcla de verdad.** Reconoce el ritmo de muchas más canciones (también reguetón, cumbia, salsa y corridos) y
   las pone a tocar juntas, golpe con golpe, hasta 32 tiempos. Si hace falta mueve un poco la velocidad de la que entra y

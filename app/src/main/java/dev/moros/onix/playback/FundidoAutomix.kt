@@ -49,7 +49,7 @@ internal class EnergiaAutomix(desdeMs: Long, hastaMs: Long) {
         val i = (instante / pasoUs).toInt()
         if (coberturaUs[i] < pasoUs * 3 / 4) return null
         val potencia = suma[i] / coberturaUs[i]
-        return VentanaDj(potencia, potencia >= 0.0001 && medios[i] > 0.46 * suma[i], graves[i] / coberturaUs[i])
+        return VentanaDj(potencia, potencia >= 0.0001 && medios[i] > 0.46 * suma[i], graves[i] / coberturaUs[i], medios[i] / coberturaUs[i])
     }
 
     fun tramoDj(bordeMs: Long, entrada: Boolean, lectura: LecturaPulso?, tags: List<String>): TramoDj? {

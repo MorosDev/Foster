@@ -54,7 +54,7 @@ internal class DetectorTonalAutomix(private val desdeMs: Long, private val hasta
     private var valido = true
 
     fun iniciarBloque(inicioUs: Long, frecuencia: Int) {
-        if (!valido || frecuencia !in 8_000..192_000 || hastaMs - desdeMs !in 1..32_000L ||
+        if (!valido || frecuencia !in 8_000..192_000 || hastaMs - desdeMs !in 1..80_000L ||
             (tasa != 0 && tasa != frecuencia)) {
             valido = false
             return

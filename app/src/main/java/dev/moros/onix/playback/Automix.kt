@@ -118,7 +118,8 @@ internal class Automix(
     private companion object {
         const val PREPARAR_LOCAL_MS = 17_000L
         const val LIMITE_CACHE_MS = 12_000L
-        const val ANTICIPO_ANALISIS_MS = 60_000L
+        /** Alcanza para analizar, salir hasta [PuntosDj.CORTE_FINAL_MS] antes y preparar la siguiente. */
+        const val ANTICIPO_ANALISIS_MS = 120_000L
         const val PREPARACION_MIN_MS = 2_000L
         const val MARGEN_REPOSICION_MS = 1_200L
         const val MARGEN_MS = 160L
@@ -774,7 +775,7 @@ internal class Automix(
                 val desde = player.currentPosition + if (remota) 5_000L else 3_000L
                 val plan = withContext(Dispatchers.Default) {
                     planearDj(final.rejilla, entrada.rejilla, final.energia, entrada.energia, finAudible, posicionB, desde,
-                        afinidad)
+                        afinidad, final.puntoMs, entrada.puntoMs)
                 }
                 if (cruce !== c || !c.vigente(player) || c.inicio != null) return@launch
                 if (plan != null) {
@@ -791,7 +792,8 @@ internal class Automix(
                         bpmSalida = bpm(final.rejilla), bpmEntrada = bpm(entrada.rejilla),
                         detectorSalida = detalle(final.rejilla), detectorEntrada = detalle(entrada.rejilla),
                         duracionPrevistaMs = plan.duracionMs, motivoDuracion = plan.motivo,
-                        motivoRitmo = "Relevo a los ${plan.cambioMs - plan.inicioMs} ms de entrar",
+                        motivoRitmo = "Relevo a los ${plan.cambioMs - plan.inicioMs} ms de entrar · sale ${(finAudible - plan.finMs) / 1000} s " +
+                            "antes del final · entra en el segundo ${plan.posicionB / 1000}",
                         motivoFrase = null,
                     )
                     if (c.entrante != null) acomodarEntrante(c, plan)

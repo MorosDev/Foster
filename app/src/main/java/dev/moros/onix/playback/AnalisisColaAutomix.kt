@@ -16,8 +16,12 @@ import kotlin.coroutines.coroutineContext
 import kotlin.math.abs
 import kotlin.math.sqrt
 
-internal data class FinalAutomix(val finAudibleMs: Long?, val ritmo: LecturaPulso?, val fallo: String? = null, val energia: EnergiaAutomix? = null, val lectura: String? = null, val tono: TonalidadAutomix? = null, val rejilla: RejillaAutomix.Resultado? = null)
-internal data class InicioAutomix(val posicionMs: Long, val ritmo: LecturaPulso?, val fallo: String? = null, val energia: EnergiaAutomix? = null, val lectura: String? = null, val tono: TonalidadAutomix? = null, val rejilla: RejillaAutomix.Resultado? = null)
+internal data class FinalAutomix(val finAudibleMs: Long?, val ritmo: LecturaPulso?, val fallo: String? = null, val energia: EnergiaAutomix? = null, val lectura: String? = null, val tono: TonalidadAutomix? = null, val rejilla: RejillaAutomix.Resultado? = null,
+    /** Ver [PuntosDj]. */
+    val puntoMs: Long? = null)
+internal data class InicioAutomix(val posicionMs: Long, val ritmo: LecturaPulso?, val fallo: String? = null, val energia: EnergiaAutomix? = null, val lectura: String? = null, val tono: TonalidadAutomix? = null, val rejilla: RejillaAutomix.Resultado? = null,
+    /** Ver [PuntosDj]. */
+    val puntoMs: Long? = null)
 
 /** Cobertura del PCM en orden de reproducción, limitada a la ventana musical solicitada. */
 internal class CoberturaPcm(private val desdeUs: Long, private val hastaUs: Long) {
@@ -57,7 +61,7 @@ internal object AnalisisColaAutomix {
 
     @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     suspend fun medirFinal(context: Context, uri: Uri, duracionMs: Long, ampliar: Boolean, armonia: Boolean): FinalAutomix {
-        val ventana = if (ampliar) 32_000L else FINAL_MS
+        val ventana = if (ampliar) PuntosDj.VENTANA_FINAL_MS else FINAL_MS
         val desdeMs = (duracionMs - ventana).coerceAtLeast(0L)
         val silencio = DetectorColaSilenciosa(duracionMs * 1_000L)
         // Mantener la primera pasada y consultar el resto solo si no hay pulso fiable.
@@ -80,11 +84,16 @@ internal object AnalisisColaAutomix {
         val finAudible = silencio.finAudibleMs()
         val fin = finAudible ?: duracionMs
         val ritmo = pulso.detectar((fin - 8_000L)..fin, final = true)
-        val tono = muestra.tonal?.estimar(fin, entrada = false)
-        val fuerte = fin - (muestra.energia.tramoSuaveMs(fin, entrada = false) ?: 0L)
+        val salida = if (ampliar) PuntosDj.salida(muestra.energia, fin, duracionMs) else null
+        val fuerte = salida ?: (fin - (muestra.energia.tramoSuaveMs(fin, entrada = false) ?: 0L))
+        val tono = muestra.tonal?.estimar(salida ?: fin, entrada = false)
         return FinalAutomix(finAudible, muestra.apoyo?.recuperar(ritmo, fin, final = true) ?: ritmo,
-            energia = muestra.energia, lectura = muestra.resumenMusical(), tono = tono,
-            rejilla = muestra.apoyo?.let { rejilla(it, (fuerte - 16_000)..fuerte, (fuerte - 24_000)..(fuerte - 8_000)) })
+            energia = muestra.energia, lectura = muestra.resumenMusical(), tono = tono, puntoMs = salida,
+            rejilla = muestra.apoyo?.let {
+                // Un poco después del punto también cuenta: ahí la que sale sigue sonando debajo de la nueva.
+                val hasta = minOf(fin, fuerte + 8_000)
+                rejilla(it, (hasta - 18_000)..hasta, (fuerte - 24_000)..(fuerte - 8_000))
+            })
     }
 
     /** Amplía solo la saliente local, para buscar acentos anteriores a la ventana de pulso. */
@@ -120,7 +129,7 @@ internal object AnalisisColaAutomix {
     ): InicioAutomix {
         val ventanaPulso = if (fuente == null) INICIO_LOCAL_MS else INICIO_CACHE_MS
         // De internet se lee lo que ya esté guardado; con 10 s basta para seguir.
-        val ventana = if (ampliar) 28_000L else ventanaPulso
+        val ventana = if (ampliar) PuntosDj.VENTANA_INICIO_MS else ventanaPulso
         val pulso = DetectorPulsoAutomix(0L, ventanaPulso)
         val silencio = DetectorInicioSilencioso()
         val muestra = Muestra(0L, ventana * 1_000L, pulso, EnergiaAutomix(0, ventana), silencioInicial = silencio,
@@ -133,12 +142,15 @@ internal object AnalisisColaAutomix {
         if (fallo != null) return InicioAutomix(0L, null, fallo, lectura = muestra.resumen)
         val entrada = silencio.posicionEntradaMs()
         val ritmo = pulso.detectar(entrada..(entrada + 6_000L), buscarTrasIntro = fuente == null)
-        val tono = muestra.tonal?.estimar(entrada, entrada = true)
         val hasta = minOf(ventana, muestra.cobertura.leidosUs / 1000)
+        val punto = if (ampliar) PuntosDj.entrada(muestra.energia, entrada, hasta) else null
+        val tono = muestra.tonal?.estimar(punto ?: entrada, entrada = true)
+        // El compás se mide donde van a sonar juntas: un poco antes del punto y un poco después.
+        val desde = maxOf(entrada, (punto ?: 0L) - 10_000)
         return InicioAutomix(entrada, muestra.apoyo?.recuperar(ritmo, entrada, final = false) ?: ritmo,
-            energia = muestra.energia, lectura = muestra.resumenMusical(), tono = tono,
+            energia = muestra.energia, lectura = muestra.resumenMusical(), tono = tono, puntoMs = punto,
             rejilla = muestra.apoyo?.let {
-                rejilla(it, entrada..minOf(entrada + 16_000, hasta), minOf(entrada + 8_000, hasta)..minOf(entrada + 26_000, hasta))
+                rejilla(it, desde..minOf(desde + 18_000, hasta), minOf(desde + 8_000, hasta)..minOf(desde + 26_000, hasta))
             })
     }
 
@@ -165,7 +177,7 @@ internal object AnalisisColaAutomix {
         val extractor = MediaExtractor()
         var decoder: MediaCodec? = null
         val inicioMs = SystemClock.elapsedRealtime()
-        val vence = inicioMs + if (muestra.hastaUs - muestra.desdeUs > 24_000_000L) 12_000L else PLAZO_MS
+        val vence = inicioMs + if (muestra.hastaUs - muestra.desdeUs > 32_000_000L) 24_000L else if (muestra.hastaUs - muestra.desdeUs > 24_000_000L) 12_000L else PLAZO_MS
         var inicioCodecMs: Long? = null
         var inicioPcmMs: Long? = null
         var etapa = "abrir el archivo"

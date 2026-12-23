@@ -242,4 +242,57 @@ class MezclaDeDjTest {
             for (p in pasos) { assertTrue(abs(p - previo) < 0.0065); previo = p.toDouble() }
         }
     }
+
+    /** El ritmo pega siempre igual; la voz solo está donde dice [canta], con huecos entre frases. */
+    private fun cancion(segundos: Int, canta: (Double) -> Boolean) = EnergiaAutomix(0, segundos * 1000L).also { e ->
+        for (v in 0 until segundos * 4) {
+            val t = v / 4.0
+            val voz = if (canta(t) && v % 12 < 10) 0.012 else 0.0
+            e.medir(v * 250_000L, (v + 1) * 250_000L, 0.03 + voz, 0.02, 0.5f, 0.003 + voz)
+        }
+    }
+
+    @Test fun saleCuandoSeAcabaLaVozAunqueElRitmoSiga() {
+        val e = cancion(200) { it < 172 }
+        assertEquals(172_000.0, PuntosDj.salida(e, 200_000, 200_000)!!.toDouble(), 1_500.0)
+    }
+
+    @Test fun unPuenteNoEsElFinal() {
+        // Se calla, y regresa al último coro.
+        val e = cancion(200) { it < 140 || it in 158.0..186.0 }
+        assertEquals(186_000.0, PuntosDj.salida(e, 200_000, 200_000)!!.toDouble(), 1_500.0)
+    }
+
+    @Test fun siCantaHastaElFinalNoSeCorta() {
+        assertNull(PuntosDj.salida(cancion(200) { true }, 200_000, 200_000))
+        assertNull(PuntosDj.entrada(cancion(60) { true }, 0, 56_000))
+    }
+
+    @Test fun nuncaSeCortaDeMas() {
+        assertEquals(160_000L, PuntosDj.salida(cancion(200) { it < 145 }, 200_000, 200_000))
+        assertEquals(PuntosDj.CORTE_FINAL_MS, PuntosDj.corteFinal(300_000))
+        assertEquals(24_000L, PuntosDj.corteFinal(120_000))
+    }
+
+    @Test fun laVozDeLaNuevaLlegaEnElGolpe() {
+        assertEquals(22_000.0, PuntosDj.entrada(cancion(60) { it > 22 }, 0, 56_000)!!.toDouble(), 1_500.0)
+        val (ra, ea) = bateria(124.0, 60)
+        val (rb, eb) = bateria(126.0, 60)
+        for ((b, eB) in listOf(rb to eb, bateria(90.0, 60))) {
+            val p = planearDj(ra, b, ea, eB, 59_800, 0, 0, salidaMs = 35_000, entradaMs = 24_000)!!
+            assertTrue(p.cambioMs in 32_500L..36_000L)
+            assertTrue(p.finMs < 47_000)
+            assertEquals(24_000.0, p.cambioB.toDouble(), 700.0)
+            assertTrue(p.posicionB in 10_000L..PuntosDj.CORTE_INICIO_MS)
+        }
+        // Una intro larguísima no se brinca completa.
+        assertTrue(planearDj(ra, rb, ea, eb, 59_800, 0, 0, salidaMs = 35_000, entradaMs = 50_000)!!.posicionB <= PuntosDj.CORTE_INICIO_MS + 600)
+    }
+
+    @Test fun siYaPasoElPuntoSeMezclaAlFinal() {
+        val (ra, ea) = bateria(124.0, 60)
+        val (rb, eb) = bateria(126.0, 60)
+        val p = planearDj(ra, rb, ea, eb, 59_800, 0, 36_000, salidaMs = 35_000, entradaMs = 24_000)!!
+        assertTrue(p.inicioMs >= 36_000 && p.finMs > 55_000)
+    }
 }
