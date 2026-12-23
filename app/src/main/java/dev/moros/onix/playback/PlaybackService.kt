@@ -87,6 +87,8 @@ class PlaybackService : MediaSessionService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private lateinit var cola: QueueStore
     private var recuperar: kotlinx.coroutines.Job? = null
+    /** La última canción que se volvió a preparar sola porque falló el procesamiento del sonido. */
+    private var rescatada: String? = null
     private var continuacion: Continuacion? = null
     private var cabinaDj: CabinaDj? = null
     private var colchon: Colchon? = null
@@ -419,6 +421,14 @@ class PlaybackService : MediaSessionService() {
                     reintentos.reiniciar()
                     avisarFallo(item, CausaFallo.SERVICIO_APAGADO, error)
                     player.pause()
+                    return
+                }
+                // Tronó algo del procesamiento del sonido, no la canción: casi siempre basta con volver a prepararla. Una sola
+                // vez por canción; si se repite, se pausa y se avisa.
+                if (error.errorCode == PlaybackException.ERROR_CODE_UNSPECIFIED && player.playWhenReady && !esRadio && rescatada != id) {
+                    rescatada = id
+                    recuperar?.cancel()
+                    player.prepare()
                     return
                 }
                 val accion = accionTrasError(esRadio || id.startsWith(Remotas.PREFIJO), error.errorCode)

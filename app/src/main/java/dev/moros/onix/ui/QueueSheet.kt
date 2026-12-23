@@ -258,7 +258,7 @@ private fun DetalleEscuchaAutomix(i: InformeAutomix) {
                 else "Compensación desactivada")
         }
         i.calibracion?.let { add(it) }
-        i.desfaseMs?.let { add("Desfase medido entre las dos · $it ms") }
+        i.desfaseMs?.let { add("Desfase al entrar · $it ms · quedó en ${i.desfaseFinalMs} ms") }
         if (i.huecoMs > 0) add("Pausa más larga al revisar la mezcla · ${i.huecoMs} ms")
         i.lecturaFinal?.let { add("Final · $it") }
         i.lecturaEntrada?.let { add("Entrada · $it") }

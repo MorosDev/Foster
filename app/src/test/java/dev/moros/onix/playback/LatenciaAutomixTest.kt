@@ -11,30 +11,26 @@ class LatenciaAutomixTest {
     private val bluetooth = local.copy(salida = SalidaAutomix(2, 8, "Bluetooth"))
 
     @Test
-    fun exigeTresEscuchasEstablesPorFuenteYDispositivo() {
-        latencia.registrar(local, 139)
-        latencia.registrar(local, 142)
-        assertEquals(0L, latencia.anticipo(local))
-        latencia.registrar(local, 134)
-        assertEquals(139L, latencia.anticipo(local))
-        assertEquals(0L, latencia.anticipo(local.copy(remota = true)))
+    fun sinMedidasSuponeLoTipicoYLuegoAprende() {
         assertEquals(0L, latencia.anticipo(null))
-        assertEquals(0L, latencia.anticipo(bluetooth))
-        repeat(3) { latencia.registrar(bluetooth, 210) }
-        assertEquals(150L, latencia.anticipo(bluetooth))
-        assertEquals(0L, latencia.anticipo(bluetooth.copy(salida = bluetooth.salida.copy(id = 3))))
+        assertEquals(LatenciaAutomix.TIPICA_MS, latencia.anticipo(local))
+        repeat(3) { latencia.registrar(local, 140) }
+        assertEquals(140L, latencia.anticipo(local))
+        // La otra fuente por la misma salida se parece más que un número general; otra salida no.
+        assertEquals(140L, latencia.anticipo(local.copy(remota = true)))
+        assertEquals(LatenciaAutomix.TIPICA_MS, latencia.anticipo(bluetooth))
+        repeat(3) { latencia.registrar(bluetooth, 340) }
+        assertEquals(250L, latencia.anticipo(bluetooth))
     }
 
     @Test
-    fun suspendeSiCambiaLaDemoraYSeRecuperaSinArrastrarMedidasAntiguas() {
-        repeat(3) { latencia.registrar(local, 140) }
+    fun unaMedidaRaraNoMueveElAdelanto() {
+        repeat(4) { latencia.registrar(local, 120) }
         latencia.registrar(local, 20)
-        assertEquals(0L, latencia.anticipo(local))
-        latencia.registrar(local, 18)
-        latencia.registrar(local, 19)
-        assertEquals(19L, latencia.anticipo(local))
-        latencia.registrar(local, 400)
-        assertEquals(0L, latencia.anticipo(local))
+        latencia.registrar(local, 900)
+        assertEquals(120L, latencia.anticipo(local))
+        repeat(3) { latencia.registrar(local, 60) }
+        assertEquals(60L, latencia.anticipo(local))
     }
 
     @Test

@@ -243,7 +243,13 @@ internal object AnalisisColaAutomix {
         val crudo = leerPcm(context, uri, lazo.desdeMs - TejedorDj.MARGEN_MS, lazo.desdeMs + lazo.duraMs + TejedorDj.MARGEN_MS) ?: return null
         val fs = leerPcm(context, destino, instanteMs.toDouble(), instanteMs + 60.0)?.fs ?: return null
         coroutineContext.ensureActive()
-        return TejedorDj.tejer(crudo, lazo, duraMs, fs, graves)
+        return try {
+            TejedorDj.tejer(crudo, lazo, duraMs, fs, graves)
+        } catch (e: IndexOutOfBoundsException) {
+            // El que estira el audio falló: sin compás que repetir, la mezcla se hace con lo que las canciones dan.
+            android.util.Log.w("Automix", "No se pudo tejer el compás", e)
+            null
+        }
     }
 
     /** Amplía solo la saliente local, para buscar acentos anteriores a la ventana de pulso. */

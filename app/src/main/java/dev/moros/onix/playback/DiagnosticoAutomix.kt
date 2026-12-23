@@ -45,7 +45,9 @@ internal data class InformeAutomix(
     val fuentes: String? = null,
     val bloqueoFuente: String? = null,
     /** Cuánto se corrió la nueva respecto al compás, según las posiciones de los dos reproductores. */
+    /** Qué tan corridas entraron, y cómo quedaron después de corregirlas. */
     val desfaseMs: Int? = null,
+    val desfaseFinalMs: Int? = null,
     /** Lo más que tardó la app en volver a revisar la mezcla. Si pasa de medio segundo, Android la estaba frenando. */
     val huecoMs: Long = 0L,
 )
@@ -54,7 +56,7 @@ internal data class InformeAutomix(
 /** Las últimas mezclas en pocas líneas: qué pareja, qué se hizo, por qué se escogió eso y cómo acabó. */
 internal fun resumenDeMezclas(informes: List<InformeAutomix>, cuantas: Int = 8): String =
     informes.take(cuantas).joinToString("\n") { i ->
-        listOfNotNull(i.titulos, i.mezclaDj ?: i.bloqueoFuente ?: i.motivoRitmo, i.desfaseMs?.let { "desfase $it ms" }, i.resultado)
+        listOfNotNull(i.titulos, i.mezclaDj ?: i.bloqueoFuente ?: i.motivoRitmo, i.desfaseMs?.let { "desfase $it ms, quedó en ${i.desfaseFinalMs}" }, i.resultado)
             .joinToString(" · ").replace("\n", " · ")
     }
 

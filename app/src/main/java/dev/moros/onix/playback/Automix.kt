@@ -255,7 +255,7 @@ internal class Automix(
             return esperaLejana(duracion - player.currentPosition - ANTICIPO_ANALISIS_MS, 40L)
         }
         // Con plan, el sonido va por su cuenta dentro del audio: aquí solo se vigila el ritmo y el final.
-        if (c.inicio != null || c.saliente !== player) return if (c.plan != null) 80L else 40L
+        if (c.inicio != null || c.saliente !== player) return if (c.plan != null && c.corrector?.midiendo != true) 80L else 40L
         if (c.entrante == null) return esperaLejana((c.plan?.let { preparaDesde(c, it) } ?: (c.fin - 30_000L)) - player.currentPosition, 40L)
         c.plan?.let { p ->
             return esperaFina((if (c.presentando) p.arranqueMs else p.inicioMs) - anticipo(c) - player.currentPosition)
@@ -681,7 +681,8 @@ internal class Automix(
                 val corrector = c.corrector ?: CorrectorDj(p).also { c.corrector = it }
                 corrector.revisar(android.os.SystemClock.elapsedRealtime(), posicion, entrante.currentPosition)
                     ?.let { entrante.setPlaybackSpeed(it.toFloat()) }
-                corrector.errorMs?.let { c.informe = c.informe?.copy(desfaseMs = it.roundToInt()) }
+                if (corrector.errorMs != null) c.informe = c.informe?.copy(
+                    desfaseMs = corrector.primeroMs?.roundToInt(), desfaseFinalMs = corrector.errorMs?.roundToInt())
             }
         }
         // Quién suena más lo decide el guion, dentro del audio. Aquí solo se cuida el volumen de cada canción.
@@ -864,15 +865,17 @@ internal class Automix(
         val informe = c.informe ?: return
         val audio = informe.audioMs
         val perfil = informe.perfil
+        // Mejor lo que de verdad quedaron corridas, que es lo que se quiere quitar; si no se midió, el reloj de Media3.
+        val corridas = c.corrector?.primeroMs?.let { -it.roundToInt().toLong() + (informe.planMs ?: 0L) - (informe.ordenMs ?: 0L) }
+        val demora = if (informe.ordenMs == null) null else corridas ?: audio?.let { it - informe.ordenMs }
         val calibracion = when {
             finMs == null -> null
             c.interrumpido -> "Medición descartada por pausa"
-            informe.velocidadEntrada != 1.0 -> "Ajuste de tempo · se conserva la calibración anterior"
             perfil == null -> "Salida desconocida · sin calibrar"
-            audio == null || informe.ordenMs == null -> "Sin medición válida"
+            demora == null -> "Sin medición válida"
             salidaActual(c.saliente) != perfil.salida || c.entrante?.let(salidaActual) != perfil.salida ->
                 "Medición descartada por cambio de salida"
-            else -> latencia.registrar(perfil, audio - informe.ordenMs)
+            else -> latencia.registrar(perfil, demora)
         }
         EstadoAutomix.historial.registrar(informe.copy(
             calibracion = calibracion,

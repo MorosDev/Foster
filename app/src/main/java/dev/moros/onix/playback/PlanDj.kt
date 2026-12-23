@@ -177,6 +177,12 @@ internal const val CONFIANZA_DJ = 0.60
 private const val MARGEN_MEDIO_TIEMPO = 0.15
 
 /**
+ * Con tiempos más cortos que esto (140 por minuto), lo más seguro es que se esté contando al doble, muy común en regional: 16
+ * de esos son la mitad de una mezcla normal. Se cuentan de dos en dos para que dure lo mismo en segundos.
+ */
+private const val TIEMPO_CORTO_MS = 430.0
+
+/**
  * [fin] = donde se acaba la música de la que sale; [desdeMs] = lo más pronto que ya se puede hacer algo con ella.
  * [salidaMs] y [entradaMs] son los puntos de [PuntosDj]. Si ya no da tiempo de usarlos (se adelantó la canción), se mezcla
  * en los extremos. null = mejor un fundido de los de siempre.
@@ -325,18 +331,21 @@ private fun mezclaAlCompas(
     // alrededor del punto; si después todavía hay música con fuerza, se cuenta con ella.
     val ultimoTiempo = (pa.ultimoGolpeMs + pa.periodoMs).coerceIn(minOf(callada, puntoA + 24_000).toDouble(), fin.toDouble())
     val giros = if (octava == 1.0) 0..3 else 0..0
+    val doble = if (pa.periodoMs < TIEMPO_CORTO_MS) 2 else 1
+    // La nueva va a la mitad: de cada dos tiempos de la que sale, solo uno es suyo, y ahí tiene que caer el golpe.
+    val pasoB = if (octava == 0.5) 2 else 1
     var mejor: PlanDj? = null
     // Repetir un compás solo suena bien si el ritmo está clarísimo en las dos.
     val repetir = alargar && octava == 1.0 && minOf(pa.confianza, pb.confianza) >= 0.75 && afinidad != AfinidadAutomix.DISTANTE
     val lazoA = if (repetir) LazosDj.deSalida(ea, pa, puntoA, callada) else null
     // Con tonalidades lejanas, mucho rato juntas suena desafinado aunque el ritmo cuadre.
     for (tiempos in if (afinidad == AfinidadAutomix.DISTANTE) listOf(16, 8) else listOf(32, 16, 8)) {
-        val mitad = tiempos / 2
+        val mitad = tiempos / 2 * doble
         // Su golpe es donde agarra fuerza, pero antes tiene que presentarse [mitad] tiempos que sí se oigan.
         val minimo = maxOf(suena + (mitad - 0.75) * periodoB,
             minOf(puntoB - periodoB * 0.4, posicionB + PuntosDj.CORTE_INICIO_MS + mitad * periodoB))
-        val primero = kotlin.math.ceil((minimo - pb.referenciaMs) / periodoB)
-        val normal = if (pb.referenciaMs + primero * periodoB - mitad * periodoB < posicionB - 20) primero + 1 else primero
+        val primero = kotlin.math.ceil((minimo - pb.referenciaMs) / periodoB / pasoB) * pasoB
+        val normal = if (pb.referenciaMs + primero * periodoB - mitad * periodoB < posicionB - 20) primero + pasoB else primero
         // ¿Canta antes de que alcance a presentarse? Si trae al menos un compás limpio, se repite para completar.
         val pegada = kotlin.math.ceil((puntoB - periodoB * 0.4 - pb.referenciaMs) / periodoB)
         val limpios = floor((pb.referenciaMs + pegada * periodoB - maxOf(suena, posicionB)) / periodoB + 0.2).toInt()
@@ -352,7 +361,7 @@ private fun mezclaAlCompas(
         // que acabara para no encimar voces dejaba varios segundos de puro ritmo, y ahí ya no hay nada que mezclar.
         // Si después ya casi no queda canción, un compás suyo la sigue: así su última frase se oye completa.
         val sigue = lazoA != null && tiempos == 16 && ultimoTiempo - mitad * pa.periodoMs < puntoA - pa.periodoMs * 0.5
-        val tope = minOf(ultimoTiempo - (if (sigue) 2 else mitad) * pa.periodoMs, puntoA + pa.periodoMs * 0.5)
+        val tope = minOf(ultimoTiempo - (if (sigue) 2 * doble else mitad) * pa.periodoMs, puntoA + pa.periodoMs * 0.5)
         val ultimo = floor((tope - pa.referenciaMs) / pa.periodoMs + 0.02)
         fun nota(k: Double): Double {
             if (octava != 1.0) return 0.0
@@ -371,7 +380,7 @@ private fun mezclaAlCompas(
         val quedan = floor((minOf(ultimoTiempo, fin - 300.0) - cambio) / pa.periodoMs + 0.05)
         val plan = PlanDj(PaseDj.MEZCLA, inicio, cambio.roundToLong(), finMezcla,
             desdeB, cambioB.roundToLong(), pa.periodoMs, velocidad,
-            "$tiempos tiempos juntas" + (if (abs(velocidad - 1) > 0.002) " · tempo ${"%+.1f".format((velocidad - 1) * 100)} %" else "") +
+            "$tiempos tiempos juntas" + (if (doble == 2) " (contados de dos en dos)" else "") + (if (abs(velocidad - 1) > 0.002) " · tempo ${"%+.1f".format((velocidad - 1) * 100)} %" else "") +
                 (if (faltan > 0) " · repite $faltan tiempos de la nueva" else "") + if (sigue) " · alarga la que sale" else "",
             retrasoMs = retraso(faltan, pa.periodoMs, desdeB, posicionB, velocidad),
             lazoA = lazoA.takeIf { sigue },
@@ -380,7 +389,7 @@ private fun mezclaAlCompas(
         if (inicio < desdeMs || plan.duracionMs !in 3_000L..24_000L) continue
         mejor = plan
         if (tiempos == 8) break
-        if (tiempos == 32 && (minOf(pa.confianza, pb.confianza) < 0.75 || pa.periodoMs > 620)) continue
+        if (tiempos == 32 && (minOf(pa.confianza, pb.confianza) < 0.75 || pa.periodoMs * doble > 620)) continue
         // Dos voces peleando se oyen peor que una mezcla corta.
         val voces = if (conVoces) (puntoA - (cambio - canta)).coerceAtLeast(0.0) / plan.duracionMs
             else if (ea != null && eb != null) encimadas(ea, eb, plan) else null
@@ -400,21 +409,39 @@ private fun mezclaAlCompas(
 /**
  * Amarra el ritmo de las dos mientras suenan, como la mano sobre el plato: al darle play a la nueva puede entrar unas
  * decenas de milisegundos corrida, y dos bombos separados 40 ms ya suenan a tropiezo. Lo corrige con un empujoncito de
- * velocidad mientras la nueva todavía va bajita. Cada cambio de velocidad cuesta, así que solo actúa si hace falta.
+ * velocidad: más fuerte antes del golpe, cuando la nueva todavía va bajita y sin graves, y suave después. Cada cambio de
+ * velocidad cuesta, así que solo actúa si hace falta.
  */
 internal class CorrectorDj(private val plan: PlanDj) {
+    private companion object {
+        const val LECTURAS = 12
+        /** Lo que ya está procesado suena antes de que el cambio de velocidad se oiga. */
+        const val EN_CAMINO_MS = 500.0
+        const val FUERTE = 0.10
+        const val SUAVE = 0.04
+    }
+
     private val errores = ArrayList<Double>()
     private var espera = Long.MIN_VALUE
     private var regresa = 0L
     private var empujando = false
     private var intentos = 0
+    private var ahora = 0L
 
     /** Lo último que se midió (ms que la nueva va adelantada). */
     var errorMs: Double? = null
         private set
 
+    /** Lo primero que se midió: qué tan corrida entró, antes de corregir nada. */
+    var primeroMs: Double? = null
+        private set
+
+    /** Está juntando lecturas: conviene preguntarle más seguido, para acabar antes del golpe. */
+    val midiendo get() = !empujando && intentos < 4 && ahora >= espera
+
     /** Velocidad que hay que poner ahora, o null si se queda como está. */
     fun revisar(relojMs: Long, posicionA: Long, posicionB: Long): Double? {
+        ahora = relojMs
         if (espera == Long.MIN_VALUE) espera = relojMs + 600
         if (empujando) {
             if (relojMs < regresa) return null
@@ -424,19 +451,23 @@ internal class CorrectorDj(private val plan: PlanDj) {
         }
         if (relojMs < espera || intentos >= 4) return null
         errores += (posicionB - plan.posicionB) / plan.velocidadB - (posicionA - plan.inicioMs)
-        if (errores.size < 16) return null
+        if (errores.size < LECTURAS) return null
         val orden = errores.sorted()
         errores.clear()
         val e = orden[orden.size / 2]
         // Lecturas que brincan no sirven para corregir nada.
         if (orden[orden.size - 3] - orden[2] > 40) return null
         errorMs = e
+        if (primeroMs == null) primeroMs = e
         if (abs(e) < 10 || abs(e) > 260) {
             espera = relojMs + 2_500
             return null
         }
         intentos++
-        val empuje = (abs(e) / 1_500).coerceIn(0.01, 0.04)
+        // Lo justo para llegar derecha al golpe.
+        val quedan = plan.cambioMs - posicionA - EN_CAMINO_MS
+        val empuje = if (quedan > abs(e) / FUERTE * 0.6) (abs(e) / quedan).coerceIn((abs(e) / 1_500).coerceIn(0.01, SUAVE), FUERTE)
+            else (abs(e) / 1_500).coerceIn(0.01, SUAVE)
         empujando = true
         regresa = relojMs + (abs(e) / empuje).roundToLong()
         return plan.velocidadB * (if (e > 0) 1 - empuje else 1 + empuje)

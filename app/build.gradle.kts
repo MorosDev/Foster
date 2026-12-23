@@ -18,7 +18,7 @@ android {
         minSdk = 26
         targetSdk = 35
         versionCode = (System.getenv("FOSTER_VERSION_CODE") ?: System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
-        versionName = "4.31.1"
+        versionName = "4.31.2"
         // Lo que es solo para probar (copiar para Claude, volver a ver la bienvenida…) se apaga aquí y el
         // compilador lo quita del Foster normal: no depende de revisar el nombre del paquete en cada pantalla.
         buildConfigField("boolean", "LAB", "false")
@@ -108,13 +108,13 @@ dependencies {
     // El Grimorio arma su página cada mañana aunque no abras Ónix.
     implementation("androidx.work:work-runtime-ktx:2.9.1")
 
-    implementation("androidx.media3:media3-transformer:1.5.0")
-    implementation("androidx.media3:media3-exoplayer:1.5.0")
-    implementation("androidx.media3:media3-session:1.5.0")
-    implementation("androidx.media3:media3-datasource:1.5.0")
+    implementation("androidx.media3:media3-transformer:1.6.1")
+    implementation("androidx.media3:media3-exoplayer:1.6.1")
+    implementation("androidx.media3:media3-session:1.6.1")
+    implementation("androidx.media3:media3-datasource:1.6.1")
     // Radios en vivo que transmiten en HLS (.m3u8).
-    implementation("androidx.media3:media3-exoplayer-hls:1.5.0")
-    implementation("androidx.media3:media3-database:1.5.0")
+    implementation("androidx.media3:media3-exoplayer-hls:1.6.1")
+    implementation("androidx.media3:media3-database:1.6.1")
     implementation("com.google.guava:guava:33.3.1-android")
 
     // NewPipe Extractor: consultas a YouTube rápidas y sin Python (buscar, radios, playlists, fotos, links de audio).

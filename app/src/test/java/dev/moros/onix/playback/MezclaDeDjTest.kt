@@ -230,6 +230,39 @@ class MezclaDeDjTest {
         }
     }
 
+    @Test fun unDesfaseGrandeSeQuitaAntesDelGolpe() {
+        // El reproductor cambia de velocidad medio segundo después de pedírselo: lo que ya estaba procesado suena igual.
+        for (desfase in listOf(-131.0, 110.0)) {
+            val c = CorrectorDj(mezcla)
+            val pedidas = ArrayDeque(List(12) { 1.0 })
+            var pedida = 1.0
+            var b = desfase
+            for (reloj in 0L..4_000L step 40) {
+                c.revisar(reloj, 100_000 + reloj, b.toLong())?.let { pedida = it }
+                pedidas += pedida
+                b += 40 * pedidas.removeFirst()
+            }
+            assertEquals(0.0, b - 4_040, 12.0)
+            assertEquals(desfase, c.primeroMs!!, 2.0)
+        }
+    }
+
+    @Test fun contadaAlDobleDuraLoMismoEnSegundos() {
+        val (lenta, el) = bateria(75.0, 60)
+        val (rapida, er) = bateria(150.0, 60)
+        val (nueva, en) = bateria(76.0, 60)
+        fun plan(r: RejillaAutomix.Resultado?, e: EnergiaAutomix?) =
+            planearDj(r, nueva, e, en, 59_800, 0, 0, salidaMs = 45_000, entradaMs = 20_000)!!
+        val a = plan(lenta, el)
+        val b = plan(rapida, er)
+        assertEquals(PaseDj.MEZCLA, b.pase)
+        assertTrue("$a\n$b", b.duracionMs >= a.duracionMs * 0.8 && b.duracionMs >= 10_000)
+        // El golpe cae en un tiempo de verdad de la nueva, no en medio de dos.
+        val p = nueva!!.pulso
+        val tiempos = (b.cambioB - p.referenciaMs) / p.periodoMs
+        assertEquals(Math.round(tiempos).toDouble(), tiempos, 0.05)
+    }
+
     @Test fun yaAlineadasNoSeTocan() {
         val c = CorrectorDj(mezcla)
         for (reloj in 0L..8_000L step 40) assertNull(c.revisar(reloj, 100_000 + reloj, reloj + 4))

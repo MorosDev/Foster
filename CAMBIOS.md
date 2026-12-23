@@ -3,6 +3,13 @@
 Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>` se publica sola como descripción de su
 Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
 
+## 4.31.2 — 23 dic 2026
+- **Arreglado: la música se detenía sola** después de algunas mezclas de Automix. Si algo parecido vuelve a pasar, Foster retoma
+  la canción por su cuenta.
+- **Las dos canciones entran más parejas.** Foster ya calcula desde la primera mezcla lo que tarda en oírse la nueva, aprende de
+  todas y, si aun así entra corrida, lo corrige más rápido, casi siempre antes del golpe.
+- Las canciones con ritmo muy rápido ya no se mezclan en la mitad del tiempo.
+
 ## 4.31.1 — 23 dic 2026
 - «Copiar todo para Claude» ahora trae las últimas mezclas de Automix: cuánto se parecían las canciones y por qué escogió esa.
 
