@@ -148,7 +148,7 @@ internal fun BarritasSonando(sonando: Boolean, modifier: Modifier = Modifier, al
 
 /** El avance de la canción (0..1), con el relevo de la barra mientras dos se mezclan. */
 @Composable
-private fun progresoAnimado(durationMs: Long, momento: MomentoCruce? = null): () -> Float {
+internal fun progresoAnimado(durationMs: Long, momento: MomentoCruce? = null): () -> Float {
     val p = rememberAvance(durationMs)
     return {
         val k = momento?.takeIf { it.cruce.duracionMs > 0 }?.relevoBarra ?: 0f

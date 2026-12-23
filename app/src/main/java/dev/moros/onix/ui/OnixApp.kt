@@ -541,6 +541,7 @@ fun OnixApp(
     var reproductorEncima by remember { mutableStateOf(false) }
     var pellizcoDestapa by remember { mutableStateOf(false) }
     val reproductorTapa = reproductorEncima && !pellizcoDestapa
+    androidx.compose.runtime.SideEffect { CambioDeTema.porSuCuenta = reproductorTapa }
     LaunchedEffect(showPlayer) {
         kotlinx.coroutines.delay(700)
         transicionSuave = false
@@ -565,6 +566,9 @@ fun OnixApp(
     }
     // Mini reproductor flotante (solo de gusto): dónde quedó y si está escondido en un costado.
     var miniFuera by rememberSaveable { mutableStateOf(false) }
+    /** Disco trae su propia barra: las pestañas en una píldora y el disco de lo que suena en lugar de la mini. */
+    val enDisco = dev.moros.onix.theme.DisenoElegido.diseno == dev.moros.onix.theme.Diseno.DISCO
+    var discoRegresa by remember { mutableStateOf(false) }
     /** La cápsula de abajo, que se encoge al bajar en las listas. */
     val umbralEncoge = with(androidx.compose.ui.platform.LocalDensity.current) { 16.dp.toPx() }
     val encoge = remember(umbralEncoge) { EncogeBarra(umbralEncoge) }
@@ -1451,7 +1455,7 @@ fun OnixApp(
                 LocalTapado provides sobreLaApp,
                 // Aire al final de las listas: la barra de pestañas flotante + la mini barra (si está) + la barra del sistema.
                 LocalEspacioMini provides (
-                    (if (state.song != null && !miniFuera) MedidasMini.espacio else 0.dp) + ALTO_BARRA_PESTANAS +
+                    (if (enDisco) ALTO_BARRA_DISCO else (if (state.song != null && !miniFuera) MedidasMini.espacio else 0.dp) + ALTO_BARRA_PESTANAS) +
                         WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
                     ),
             ) {
@@ -1883,7 +1887,12 @@ fun OnixApp(
                     // Una pantalla nueva empieza con las pestañas a la vista. También al abrir el reproductor: al cerrarlo
                     // con un pellizco regresa al lugar de la mini con la barra abierta.
                     LaunchedEffect(pestana, abierta, mixAbierto, pilaArtistas, showPlayer, miniAqui) { encoge.abrir() }
-                    BarraDeAbajo(
+                    if (enDisco) {
+                        PildoraDisco(
+                            pestana, { t -> irA(t) }, conDisco = { state.song != null && (discoRegresa || dev.moros.onix.theme.DisenoElegido.discoSuelto == null) },
+                            modifier = Modifier.align(Alignment.BottomCenter),
+                        )
+                    } else BarraDeAbajo(
                         barra, pestana, { t -> irA(t) },
                         // Una del Grimorio que va velada no adelanta su color.
                         song = state.song.takeIf { miniAqui && !miniDeGrimorio },
@@ -1937,8 +1946,19 @@ fun OnixApp(
             )
         }
 
-        // El mini reproductor sacado de su lugar: píldora flotante o disco escondido en un costado.
-        if (miniFuera && state.song != null && bienvenidaVista == true) {
+        if (enDisco) {
+            // El disco va encima de todo lo de las pestañas aunque esté en su lugar: así sale a cualquier parte sin cambiar de capa.
+            if (state.song != null && bienvenidaVista == true) {
+                Tapable(sobreLaApp) {
+                    DiscoDeAbajo(
+                        state, velada = infoMiniGrimorio?.velada == true, onRegresando = { discoRegresa = it },
+                        onOpen = { Sesion.reproductorMostrado = true; showPlayer = true },
+                        onTogglePlay = player::togglePlay, onNext = player::next,
+                    )
+                }
+            }
+        } else if (miniFuera && state.song != null && bienvenidaVista == true) {
+            // El mini reproductor sacado de su lugar: píldora flotante o disco escondido en un costado.
             Tapable(sobreLaApp) {
                 MiniFlotante(
                     state,
@@ -2055,8 +2075,11 @@ fun OnixApp(
         // A dónde regresa el grande al cerrarlo con pellizco: la cápsula si está fuera, si no la mini barra.
         val densidadApp = androidx.compose.ui.platform.LocalDensity.current
         val barraSistemaPx = WindowInsets.navigationBars.getBottom(densidadApp).toFloat()
+        val barraEstadoPx = WindowInsets.statusBars.getTop(densidadApp).toFloat()
         fun destinoMini(w: Float, h: Float): androidx.compose.ui.geometry.Rect = with(densidadApp) {
-            if (miniFuera) {
+            if (enDisco) {
+                LugarDelDisco(w, h, barraEstadoPx, barraSistemaPx, density).caja(dev.moros.onix.theme.DisenoElegido.discoSuelto)
+            } else if (miniFuera) {
                 androidx.compose.ui.geometry.Rect(
                     androidx.compose.ui.geometry.Offset(miniX, miniY),
                     androidx.compose.ui.geometry.Size(MedidasMini.capsulaAncho.toPx(), MedidasMini.capsulaAlto.toPx()),

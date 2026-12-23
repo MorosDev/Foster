@@ -3,6 +3,12 @@
 Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>` se publica sola como descripción de su
 Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
 
+## 4.36 — 23 dic 2026
+- **Disco ya tiene su barra:** las tres pestañas van en una píldora y, a un lado, el disco de lo que suena con su avance alrededor. Tócalo para abrir el reproductor; déjalo presionado para pausar o seguir.
+- **El disco se despega.** Arrástralo y se queda pegado en la orilla que quieras, y la píldora se ensancha. Para regresarlo, tráelo a su hueco. Se acuerda de dónde lo dejaste.
+- Con Disco, toda la app cambia de color suave al pasar de canción, no de golpe.
+- Con Disco, las canciones selladas del Grimorio ya no se adelantan: la app va de vino y el disco lleva su lacre.
+
 ## 4.35 — 23 dic 2026
 - Disco, el primer tema que cambia toda la app, ya se puede probar en Foster Lab: Ajustes → Apariencia → Tema (en obra). Todavía faltan su Inicio, su Explorar, su Biblioteca y su barra.
 - El reproductor de Disco es un vinilo con la portada de etiqueta. Gíralo con el dedo para adelantar o regresar (una vuelta son 8 segundos) o mueve la aguja para brincar a cualquier parte.

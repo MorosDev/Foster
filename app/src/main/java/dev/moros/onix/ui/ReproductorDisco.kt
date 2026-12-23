@@ -82,8 +82,10 @@ import dev.moros.onix.data.AlTerminar
 import dev.moros.onix.data.AvisoFallo
 import dev.moros.onix.data.Song
 import dev.moros.onix.data.rememberArtwork
+import dev.moros.onix.grimorio.ColoresGrimorio
 import dev.moros.onix.playback.EstadoAutomix
 import dev.moros.onix.playback.LocalPosicion
+import dev.moros.onix.playback.ModoGrimorio
 import dev.moros.onix.playback.OnixPlayer
 import dev.moros.onix.playback.PlayerState
 import dev.moros.onix.theme.ConLetraElegida
@@ -125,7 +127,11 @@ internal fun rememberTemaDisco(player: OnixPlayer): OnixTheme {
     val context = LocalContext.current
     // Solo cuando cambia la canción: el estado del reproductor cambia mucho más seguido y el tema arrastra a toda la app.
     val song by remember(player) { player.state.map { it.song }.distinctUntilChanged { a, b -> a?.uri == b?.uri } }.collectAsState(player.state.value.song)
-    return rememberTemaDisco(song) { DisenoElegido.recordarColor(context, it) }
+    // Con una página del Grimorio, todo va de vino: el color de una canción sellada la adelantaría.
+    val grimorio by ModoGrimorio.fecha.collectAsState()
+    val propio = rememberTemaDisco(song) { if (ModoGrimorio.fecha.value == null) DisenoElegido.recordarColor(context, it) }
+    val vino = remember { temaDisco(ColoresGrimorio.lacre) }
+    return if (grimorio != null) vino else propio
 }
 
 @Composable
@@ -402,18 +408,7 @@ private fun Etiqueta(state: PlayerState, m: MedidasDisco, fondo: () -> Color, gi
     val momento = LocalMomentoCruce.current
     Box(Modifier.offset((m.centro.x - m.etiqueta).dp, (m.centro.y - m.etiqueta).dp).size(lado), contentAlignment = Alignment.Center) {
         Box(Modifier.fillMaxSize().graphicsLayer { rotationZ = giro(); clip = true; shape = CircleShape }.background(e.hueco)) {
-            AnimatedContent(
-                targetState = song, contentKey = { it?.id },
-                transitionSpec = { fadeIn(tween(320)) togetherWith fadeOut(tween(320)) }, label = "etiqueta",
-            ) { s ->
-                val arte = rememberArtwork(s?.uri, lado)
-                if (arte != null) Image(arte, "Portada", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                else Box(Modifier.fillMaxSize().background(e.hueco), contentAlignment = Alignment.TopCenter) {
-                    Icon(IconosRepro.cancion, null, tint = e.tenue, modifier = Modifier.padding(top = lado * 0.16f).size(32.dp))
-                }
-            }
-            if (momento != null) ArteEntranteAutomix(momento.cruce, lado, alfa = { momento.escena(carrusel = false).entra.alfa })
-            else ArteEntranteAutomix(vistaCrucePara(song)?.takeIf { it.plan == null || it.mezcla == 1f }, lado)
+            PortadaDeEtiqueta(song, momento, lado)
         }
         Spacer(
             Modifier.fillMaxSize().drawBehind {
@@ -423,6 +418,25 @@ private fun Etiqueta(state: PlayerState, m: MedidasDisco, fondo: () -> Color, gi
             },
         )
     }
+}
+
+/** La portada de la etiqueta (de [lado]): cambia con un fundido y, en una mezcla, deja pasar a la que entra al ritmo de la música. */
+@Composable
+internal fun PortadaDeEtiqueta(song: Song?, momento: MomentoCruce?, lado: Dp) {
+    val e = Onix.reproductor
+    AnimatedContent(
+        targetState = song, contentKey = { it?.id },
+        transitionSpec = { fadeIn(tween(320)) togetherWith fadeOut(tween(320)) }, label = "etiqueta",
+    ) { s ->
+        val arte = rememberArtwork(s?.uri, lado)
+        if (arte != null) Image(arte, "Portada", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        else Box(Modifier.fillMaxSize().background(e.hueco), contentAlignment = Alignment.TopCenter) {
+            // Arriba y no al centro: ahí va el hoyo del disco.
+            Icon(IconosRepro.cancion, null, tint = e.tenue, modifier = Modifier.padding(top = lado * 0.16f).size((lado * 0.2f).coerceIn(8.dp, 32.dp)))
+        }
+    }
+    if (momento != null) ArteEntranteAutomix(momento.cruce, lado, alfa = { momento.escena(carrusel = false).entra.alfa })
+    else ArteEntranteAutomix(vistaCrucePara(song)?.takeIf { it.plan == null || it.mezcla == 1f }, lado)
 }
 
 /** El brazo, dibujado acostado con su pivote en (0, 0) y la aguja en (282, 10); para moverlo solo gira su capa. */

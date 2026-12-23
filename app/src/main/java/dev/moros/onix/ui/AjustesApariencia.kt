@@ -58,7 +58,7 @@ internal fun Apariencia(current: OnixTheme, onTema: (String) -> Unit, onBarra: (
             Seg(Diseno.entries.map { it to it.nombre }, DisenoElegido.diseno) { DisenoElegido.elegir(context, it) }
         }
     }
-    // Un diseño que trae su color y su letra no deja nada que escoger ahí.
+    // Un diseño que trae su color, su barra y su letra no deja nada que escoger ahí.
     val suyo = DisenoElegido.diseno == Diseno.FOSTER
     if (suyo) {
         Sec("Color")
@@ -68,12 +68,12 @@ internal fun Apariencia(current: OnixTheme, onTema: (String) -> Unit, onBarra: (
     }
     Spacer(Modifier.height(24.dp))
     Grupo {
-        Renglon(IconosAjustes.barra, "Barra de abajo", valor = BarraElegida.estilo.nombre, onClick = onBarra)
         if (suyo) {
+            Renglon(IconosAjustes.barra, "Barra de abajo", valor = BarraElegida.estilo.nombre, onClick = onBarra)
             Separador()
             Renglon(IconosAjustes.tipos, "Letra de la app", valor = nombreDeLetras(), onClick = onLetra)
+            Separador()
         }
-        Separador()
         Renglon(IconosAjustes.mixes, "Mixes por dentro", valor = AparienciaMix.estilo.nombre, onClick = onMixes)
     }
     Grupo { Renglon(IconosAjustes.pluma, "Modo ligero", "Menos animaciones", valor = ModoLigero.preferencia.nombre, onClick = onLigero) }

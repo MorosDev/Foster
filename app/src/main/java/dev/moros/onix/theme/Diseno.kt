@@ -22,10 +22,14 @@ enum class Diseno(val clave: String, val nombre: String, val letras: LetrasElegi
     }
 }
 
+/** El disco flotante fuera de su lugar: en qué orilla y a qué altura (0 = arriba, 1 = junto a las pestañas). */
+data class DiscoSuelto(val izquierda: Boolean, val altura: Float)
+
 object DisenoElegido {
     private const val PREFS = "apariencia"
     private const val CLAVE = "diseno"
     private const val CLAVE_COLOR = "disco_color"
+    private const val CLAVE_LUGAR = "disco_lugar"
 
     /** Estado de Compose: al cambiarlo, toda la app cambia al momento. */
     var diseno by mutableStateOf(Diseno.FOSTER)
@@ -35,15 +39,27 @@ object DisenoElegido {
     var ultimoColor: Color? = null
         private set
 
+    /** Dónde dejó la persona el disco flotante; null = en su lugar, junto a las pestañas. */
+    var discoSuelto by mutableStateOf<DiscoSuelto?>(null)
+        private set
+
     fun iniciar(context: Context) {
         val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         diseno = Diseno.de(p.getString(CLAVE, null))
         ultimoColor = if (p.contains(CLAVE_COLOR)) Color(p.getInt(CLAVE_COLOR, 0)) else null
+        // Positivo = a la derecha, negativo = a la izquierda; se guarda de 1 a 2 para que arriba (0) también tenga signo.
+        discoSuelto = p.getFloat(CLAVE_LUGAR, 0f).takeIf { it != 0f }?.let { DiscoSuelto(izquierda = it < 0f, altura = kotlin.math.abs(it) - 1f) }
     }
 
     fun elegir(context: Context, d: Diseno) {
         diseno = d
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(CLAVE, d.clave).apply()
+    }
+
+    fun soltarDisco(context: Context, lugar: DiscoSuelto?) {
+        discoSuelto = lugar
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .apply { if (lugar == null) remove(CLAVE_LUGAR) else putFloat(CLAVE_LUGAR, (1f + lugar.altura) * if (lugar.izquierda) -1f else 1f) }.apply()
     }
 
     fun recordarColor(context: Context, c: Color?) {

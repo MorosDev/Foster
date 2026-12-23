@@ -476,7 +476,9 @@ internal fun PantallaAbriendose(
     val y = desde.y * (1f - k)
     val w = anchoCapsula + (ancho - anchoCapsula) * k
     val h = altoCapsula + (alto - altoCapsula) * k
-    val radio = with(densidad) { (28.dp.toPx() * (1f - k)).toDp() }
+    // El disco de abajo es un círculo; la mini y la cápsula tienen las esquinas de siempre.
+    val esquina = if (anchoCapsula == altoCapsula) anchoCapsula / 2f else with(densidad) { 28.dp.toPx() }
+    val radio = with(densidad) { (esquina * (1f - k)).toDp() }
     val forma = RoundedCornerShape(radio)
     Box(
         Modifier

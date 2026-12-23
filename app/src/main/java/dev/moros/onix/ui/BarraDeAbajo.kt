@@ -77,6 +77,8 @@ import dev.moros.onix.grimorio.ColoresGrimorio
 import dev.moros.onix.theme.BarraElegida
 import dev.moros.onix.theme.ConLetraElegida
 import dev.moros.onix.theme.ConTema
+import dev.moros.onix.theme.Diseno
+import dev.moros.onix.theme.DisenoElegido
 import dev.moros.onix.theme.EstiloBarra
 import dev.moros.onix.theme.Onix
 import dev.moros.onix.theme.TonoMini
@@ -91,7 +93,7 @@ import kotlin.math.roundToInt
  */
 val ALTO_BARRA_PESTANAS = 64.dp
 
-private fun Pestana.icono(elegida: Boolean): ImageVector = when (this) {
+internal fun Pestana.icono(elegida: Boolean): ImageVector = when (this) {
     Pestana.INICIO -> if (elegida) IconosRepro.inicioGrueso else IconosRepro.inicio
     Pestana.EXPLORAR -> if (elegida) IconosRepro.explorarGrueso else IconosRepro.explorar
     Pestana.BIBLIOTECA -> if (elegida) IconosRepro.bibliotecaGrueso else IconosRepro.biblioteca
@@ -477,7 +479,8 @@ private fun PestanaCapsula(t: Pestana, elegida: Boolean, chica: Boolean, apretad
 /** El aviso de deshacer, siempre a la misma distancia de la barra: baja con la cápsula cuando va en un solo renglón. */
 @Composable
 internal fun DeshacerSobreLaBarra(aviso: AvisoDeshacer?, onCerrar: () -> Unit, conMini: Boolean, encoge: EncogeBarra, modifier: Modifier = Modifier) {
-    val deUnRenglon = BarraElegida.estilo == EstiloBarra.CAPSULA && (encoge.encogida || !conMini)
+    // En Disco la barra siempre es de un renglón: el disco va a un lado, no encima.
+    val deUnRenglon = DisenoElegido.diseno == Diseno.DISCO || (BarraElegida.estilo == EstiloBarra.CAPSULA && (encoge.encogida || !conMini))
     val alto = animateDpAsState(
         if (deUnRenglon) ALTO_RENGLON + AIRE_CAPSULA * 2 else (if (conMini) MedidasMini.espacio else 0.dp) + ALTO_BARRA_PESTANAS, label = "sobreLaBarra",
     )

@@ -46,6 +46,9 @@ workflow la usa como descripción del Release.
   pone en toda la app (en una mezcla, desde el golpe de la que entra). Su letra manda sobre la de la persona (`LetraFoster.elegidas`; lo
   suyo sigue en `propias`). Su reproductor es `EscenaDisco`, que va dentro de `ReproductorOnix`: la cola, la letra, los avisos y el botón de
   atrás son los de siempre. `MedidasDisco` calcula dónde cae la aguja.
+  Su barra es `PildoraDisco` + `DiscoDeAbajo` (`ui/BarraDisco.kt`), que reemplaza a la mini y a `BarraDeAbajo`: el disco vive en una capa de toda la
+  pantalla aunque esté en su lugar (`LugarDelDisco`, `DisenoElegido.discoSuelto`). `FundidoDeTema` cambia el color de toda la app con una foto que
+  se desvanece, no animando los colores.
 - La barra de abajo (`ui/BarraDeAbajo.kt`, elegida en `BarraElegida`): abiertos, todos los estilos dejan la mini en el mismo
   lugar (`ALTO_BARRA_PESTANAS`), y de ahí salen el aire de las listas, el lugar de la mini suelta y a dónde regresa el
   reproductor. La Cápsula además se encoge al bajar (`EncogeBarra`, que escucha el scroll de todo lo que está en las pestañas) y

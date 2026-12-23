@@ -108,19 +108,21 @@ class MainActivity : ComponentActivity() {
             // estabas en medio de algo y la animación saldría encima de otra pantalla.
             var arranque by remember { mutableStateOf(!dev.moros.onix.ui.Arranque.visto && savedInstanceState == null) }
             androidx.compose.foundation.layout.Box {
-                OnixThemeProvider(visto) {
-                    OnixApp(
-                        theme = theme,
-                        player = player,
-                        prefs = prefs,
-                        themes = themes,
-                        linkEntrante = linkEntrante.value,
-                        onLinkUsado = { linkEntrante.value = null },
-                        atajo = atajo.value,
-                        cancionCompartida = cancionCompartida.value,
-                        onCancionCompartidaUsada = { cancionCompartida.value = null },
-                        onAtajoUsado = { atajo.value = null },
-                    )
+                dev.moros.onix.ui.FundidoDeTema(visto, window) { puesto ->
+                    OnixThemeProvider(puesto) {
+                        OnixApp(
+                            theme = theme,
+                            player = player,
+                            prefs = prefs,
+                            themes = themes,
+                            linkEntrante = linkEntrante.value,
+                            onLinkUsado = { linkEntrante.value = null },
+                            atajo = atajo.value,
+                            cancionCompartida = cancionCompartida.value,
+                            onCancionCompartidaUsada = { cancionCompartida.value = null },
+                            onAtajoUsado = { atajo.value = null },
+                        )
+                    }
                 }
                 if (arranque) dev.moros.onix.ui.ArranqueOnix(onTerminar = { arranque = false })
             }
