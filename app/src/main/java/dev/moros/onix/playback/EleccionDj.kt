@@ -39,6 +39,17 @@ internal object EleccionDj {
         return (0 until 16 step 4).maxOf { (cos(a.graves, b.graves, it) + cos(a.agudos, b.agudos, it)) / 2 }
     }
 
+    /**
+     * Dos mundos distintos de verdad (una cumbia y un phonk). Pop y rock no chocan con nadie: se le dice así a casi todo. Si de una no
+     * se sabe el estilo, no se acusa.
+     */
+    fun chocan(a: Set<String>, b: Set<String>): Boolean {
+        if (a.isEmpty() || b.isEmpty() || ((a intersect b) - AMPLIOS).isNotEmpty()) return false
+        val x = EstiloDj.de(a.toList()) ?: return false
+        val y = EstiloDj.de(b.toList()) ?: return false
+        return x != y && x != EstiloDj.POP && y != EstiloDj.POP && x != EstiloDj.ROCK && y != EstiloDj.ROCK
+    }
+
     /** De 0 (nada que ver) a 1 (parecen del mismo disco). Lo que no se sabe no suma ni resta. */
     fun parecido(a: LadoDj?, b: LadoDj?, estilosA: Set<String>, estilosB: Set<String>, ritmoA: CompasAutomix? = null, ritmoB: CompasAutomix? = null): Double {
         val comunes = estilosA intersect estilosB

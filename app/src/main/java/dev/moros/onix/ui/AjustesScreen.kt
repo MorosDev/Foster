@@ -76,6 +76,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.media3.common.util.UnstableApi
 import dev.moros.onix.data.AlTerminar
+import dev.moros.onix.data.SeguirCon
+import dev.moros.onix.data.SeguirElegido
 import dev.moros.onix.data.EntreCanciones
 import dev.moros.onix.data.Letras
 import dev.moros.onix.data.Perfil
@@ -677,11 +679,23 @@ private fun Reproduccion(
     }
     Sec("Al terminar la cola")
     Caja {
-        val opciones = listOf(AlTerminar.SEGUIR, AlTerminar.REPETIR, AlTerminar.DETENER)
-        Seg(opciones.map { it to it.nombre.let { n -> if (it == AlTerminar.DETENER) "Detenerse" else n } }, alTerminar, vertical = true) { onAlTerminar(it) }
+        val context = LocalContext.current
+        val con = rememberSeguirCon()
+        val opciones = listOf("Seguir con parecidas", "Seguir con las que combinen", "Repetir la cola", "Detenerse")
+        val elegida = when (alTerminar) {
+            AlTerminar.SEGUIR -> if (con == SeguirCon.COMBINAN) 1 else 0
+            AlTerminar.REPETIR -> 2
+            AlTerminar.DETENER -> 3
+            AlTerminar.REPETIR_UNA -> -1
+        }
+        Seg(opciones.mapIndexed { i, nombre -> i to nombre }, elegida, vertical = true) { i ->
+            if (i <= 1) SeguirElegido.poner(context, if (i == 1) SeguirCon.COMBINAN else SeguirCon.PARECIDAS)
+            onAlTerminar(when (i) { 2 -> AlTerminar.REPETIR; 3 -> AlTerminar.DETENER; else -> AlTerminar.SEGUIR })
+        }
         NotaA(
             when (alTerminar) {
-                AlTerminar.SEGUIR -> "Sigue sola con canciones parecidas, sin tocar tus playlists."
+                AlTerminar.SEGUIR -> if (con == SeguirCon.COMBINAN) "Escoge las que mejor entran después de la que suena. Con Automix prendido se mezclan solas."
+                    else "Sigue sola con canciones parecidas, sin tocar tus playlists."
                 AlTerminar.REPETIR -> "Vuelve a empezar desde la primera."
                 AlTerminar.REPETIR_UNA -> "Ahora repite la canción que suena (lo pusiste en el reproductor)."
                 AlTerminar.DETENER -> "Se para al acabar la última."

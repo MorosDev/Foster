@@ -130,14 +130,15 @@ internal object AnalisisColaAutomix {
             })
     }
 
-    /** Una oída rápida de un pedazo: tempo, tono y qué tan llena suena. null si no se pudo leer casi todo. */
+    /** Una oída rápida de un pedazo: tempo, tono y qué tan llena suena. [fuente] = de dónde leerla, si no es de su archivo. null si no se pudo leer casi todo. */
     @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
-    suspend fun oir(context: Context, uri: Uri, desdeMs: Long, hastaMs: Long): LadoDj? {
+    suspend fun oir(context: Context, uri: Uri, desdeMs: Long, hastaMs: Long, fuente: MediaDataSource? = null): LadoDj? {
         val pulso = DetectorPulsoAutomix(desdeMs, hastaMs)
         val energia = EnergiaAutomix(desdeMs, hastaMs)
         val tonal = DetectorTonalAutomix(desdeMs, hastaMs)
         val muestra = Muestra(desdeMs * 1_000L, hastaMs * 1_000L, pulso, energia, tonal = tonal, plazoMs = 30_000L, timbre = TimbreAutomix())
-        val fallo = if (uri.scheme != dev.moros.onix.data.Remotas.ESQUEMA) decodificar(context, uri, muestra, hastaMs * 1_000L)
+        val fallo = if (fuente != null) fuente.use { decodificar(context, uri, muestra, hastaMs * 1_000L, fuente = it) }
+            else if (uri.scheme != dev.moros.onix.data.Remotas.ESQUEMA) decodificar(context, uri, muestra, hastaMs * 1_000L)
             else (Fuentes.cacheParaAutomix(context, uri, completo = true) ?: return null)
                 .use { decodificar(context, uri, muestra, hastaMs * 1_000L, fuente = it) }
         if (fallo != null || muestra.cobertura.leidosUs < (hastaMs - desdeMs) * 800) return null

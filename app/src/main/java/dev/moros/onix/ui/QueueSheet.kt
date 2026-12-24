@@ -402,7 +402,7 @@ fun androidx.compose.foundation.layout.ColumnScope.ColaContenido(
                 androidx.compose.foundation.layout.Column {
                 if (pos == primeraAuto && pos >= 0) {
                     Spacer(Modifier.height(o.space(1)))
-                    TituloSeccion("SIGUE · PARECIDAS A ${e.parecidasA.orEmpty().uppercase()}")
+                    TituloSeccion(if (e.combina) "SIGUE · QUE COMBINAN" else "SIGUE · PARECIDAS A ${e.parecidasA.orEmpty().uppercase()}")
                 }
                 val key = clave(e)
                 val arrastrada = reorden.arrastrando == key

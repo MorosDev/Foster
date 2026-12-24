@@ -108,6 +108,32 @@ object Fuentes {
         return deInternet(app, DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true), anotarFallo = { false }).createDataSource()
     }
 
+    /**
+     * Los primeros [bytes] de una canción de internet, en memoria. No pasan por la caché: si al sonar el link fuera de otra calidad, se
+     * juntarían pedazos de dos archivos distintos. El link sí se queda guardado y es el que usa el reproductor. null = no se pudo.
+     */
+    internal fun principio(context: Context, ytId: String, bytes: Int): ByteArray? {
+        val e = Remotas.enlace(context.applicationContext, ytId, anotarFallo = false)
+        val http = DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true).createDataSource()
+        try {
+            http.open(DataSpec.Builder().setUri(Uri.parse(e.url)).setHttpRequestHeaders(e.cabeceras).setLength(bytes.toLong()).build())
+            val datos = ByteArray(bytes)
+            var van = 0
+            while (van < bytes) {
+                val n = http.read(datos, van, bytes - van)
+                if (n < 0) break
+                van += n
+            }
+            return if (van == bytes) datos else datos.copyOf(van).takeIf { van > 0 }
+        } catch (falla: androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException) {
+            // Mejor saberlo ahora: el reproductor pedirá otro link en vez de tropezarse con este.
+            Remotas.rechazadoAlSonar(context.applicationContext, ytId)
+            return null
+        } finally {
+            runCatching { http.close() }
+        }
+    }
+
     /** El analizador solo puede leer los bytes ya guardados por el reproductor o el colchón. */
     internal fun cacheParaAutomix(context: Context, uri: Uri, completo: Boolean): MediaDataSource? {
         val id = uri.host ?: return null

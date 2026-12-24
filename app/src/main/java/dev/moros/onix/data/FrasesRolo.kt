@@ -29,7 +29,7 @@ enum class TemaRolo(val nombre: String) {
  *
  * Huecos (los llena CabinaDj.datos): {n} {primera} {artistaPrimera} {primeraPegada} {mesPrimera}
  * {olvidada} {artistaOlvidada} {mesOlvidada} {cancion} {vecesCancion} {racha} {artistaBloque}
- * {pedido} {sonLas} {diaParte}.
+ * {pedido} {sonLas} {diaParte}. {?alRitmo} = la mayoría de los cambios del bloque van al mismo ritmo.
  */
 object FrasesRolo {
     private const val DIAS_SIN_REPETIR = 3
@@ -100,6 +100,8 @@ object FrasesRolo {
     private val SUELTAS = listOf(
         "Llevas {racha} días seguidos escuchando. No la rompas hoy.",
         "Más adelante viene «{cancion}», que ya pusiste {vecesCancion} veces este mes. Una más no le hace.",
+        "{?alRitmo}Van {n} que se llevan bien entre ellas. Primero «{primera}».",
+        "{?alRitmo}Casi todas traen el mismo ritmo, para que no se corte. Va «{primera}».",
     )
 
     // ── Lo que dice al empezar lo que le pediste, por tipo de pedido ──

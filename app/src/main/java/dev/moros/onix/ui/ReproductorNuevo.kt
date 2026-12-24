@@ -1789,7 +1789,7 @@ private fun AsaCola(
                     Spacer(Modifier.height(2.dp))
                     OnixText(
                         siguiente?.title ?: when (alTerminar) {
-                            AlTerminar.SEGUIR -> "Seguirán canciones parecidas"
+                            AlTerminar.SEGUIR -> if (rememberSeguirCon() == dev.moros.onix.data.SeguirCon.COMBINAN) "Seguirán las que combinen" else "Seguirán canciones parecidas"
                             AlTerminar.REPETIR -> "Vuelve a empezar la cola"
                             AlTerminar.REPETIR_UNA -> "Se repite esta canción"
                             AlTerminar.DETENER -> "Nada más en la cola"

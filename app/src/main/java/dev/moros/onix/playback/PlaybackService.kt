@@ -40,6 +40,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.runBlocking
@@ -750,6 +751,12 @@ class PlaybackService : MediaSessionService() {
                 if (grimorio != null) dev.moros.onix.data.AlTerminar.DETENER else modo
             }.collect { continuacion.modo = it }
         }
+        dev.moros.onix.data.SeguirElegido.cargar(applicationContext)
+        scope.launch {
+            kotlinx.coroutines.flow.combine(dev.moros.onix.data.SeguirElegido.elegido, EstadoAutomix.activo) { elegido, automix ->
+                dev.moros.onix.data.SeguirElegido.de(elegido, automix) to (elegido != null)
+            }.distinctUntilChanged().drop(1).collect { (valor, elegido) -> continuacion.alCambiarSeguir(valor, elegido) }
+        }
 
         // Guarda la cola y la posición en cada cambio importante, y cada 10 s mientras suena.
         cola = QueueStore(applicationContext)
@@ -1137,6 +1144,7 @@ class PlaybackService : MediaSessionService() {
         cerrarEscuchaAlSalir()
         colchon?.detener()
         cabinaDj?.liberar()
+        continuacion?.liberar()
         VozRolo.alCambiar = null
         VozRolo.parar()
         VozRolo.liberar()

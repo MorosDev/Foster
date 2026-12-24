@@ -57,6 +57,8 @@ data class QueueEntry(
     val parecidasA: String? = null,
     /** Si la puso Rolo (el DJ): el nombre de su bloque ("Fuera de tu radar"). */
     val bloque: String? = null,
+    /** La agregó Foster porque combina con la que va antes. */
+    val combina: Boolean = false,
 )
 
 /** Lo que la pantalla usa para controlar el servicio de reproducción. */
@@ -185,7 +187,8 @@ class OnixPlayer(private val context: Context) {
             val item = c.getMediaItemAt(i)
             val song = conocidas[item.mediaId] ?: item.toSong() ?: continue
             val extras = item.mediaMetadata.extras
-            lista += QueueEntry(i, song, extras?.getString(Continuacion.MARCA), extras?.getString(Dj.NOMBRE_BLOQUE))
+            lista += QueueEntry(i, song, extras?.getString(Continuacion.MARCA), extras?.getString(Dj.NOMBRE_BLOQUE),
+                extras?.getBoolean(Continuacion.COMBINA) == true)
         }
         return lista
     }

@@ -90,6 +90,11 @@ workflow la usa como descripción del Release.
   `ClienteYt` → NewPipe → yt-dlp). Todo lo de YouTube pasa por `NewPipeYt.Red.execute`; `ContadorYt` cuenta y frena lo
   de fondo. `NewPipeYt.kt` y `YtDlp.kt` son los únicos lugares que usan esas bibliotecas.
 - `playback/`: `PlaybackService` (MediaSessionService), `OnixPlayer` (controlador para la UI), `Continuacion`, `Dj`.
+- "Que combinen" (`SeguirElegido`: lo elegido o, sin elegir, según Automix): `Continuacion` pide las canciones de una en una a `CombinadorDj`, que junta de
+  dónde escoger (tu música y una radio que alcanza para muchas), y `BuscadorDj` escoge (pura lógica: gusto y estilo primero, luego tempo y tono). Primero usa lo que
+  `FichasDj` ya sabe; si ahí no hay una buena, `OidoDj` oye de una en una el PRINCIPIO de las que más prometen (de internet solo con Wi-Fi, menos de 1 MB y sin pasar por la
+  caché) y se detiene en la primera que queda. `PresupuestoDj` solo cuenta las que se pidieron y no sonaron: la que se queda usa el mismo link. `BuscadorDjTest` simula
+  una hora entera; al cambiar un número, ver ahí cuántas se piden y cuántos cambios quedan. Rolo acomoda sus bloques con `BuscadorDj.fila`, sin pedir nada.
 - Automix: `RejillaAutomix` (tempo, fase y dibujo del compás) y `PuntosDj` (dónde salir y dónde entrar: por la letra con tiempos o, si no
   hay, por el audio) → `planearDj` (`PlanDj`: qué pase y en qué golpe) →
   `Automix.mezclar` (arranque y `CorrectorDj`) y `MezcladorDj` (volumen, graves y filtro dentro del audio, con la

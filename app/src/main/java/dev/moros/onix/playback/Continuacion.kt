@@ -11,9 +11,12 @@ import androidx.media3.exoplayer.source.ShuffleOrder.DefaultShuffleOrder
 import dev.moros.onix.data.Aciertos
 import dev.moros.onix.data.AlTerminar
 import dev.moros.onix.data.Escucha
+import dev.moros.onix.data.Gusto
 import dev.moros.onix.data.MusicLibrary
 import dev.moros.onix.data.PlayLog
 import dev.moros.onix.data.Remotas
+import dev.moros.onix.data.SeguirCon
+import dev.moros.onix.data.SeguirElegido
 import dev.moros.onix.data.Song
 import dev.moros.onix.data.YouTubeMusica
 import dev.moros.onix.data.artistaPrincipal
@@ -21,6 +24,7 @@ import dev.moros.onix.data.hayInternet
 import dev.moros.onix.data.normalTexto
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
@@ -35,6 +39,8 @@ import kotlinx.coroutines.launch
  * En los dos casos se evita lo que ya está en la cola, lo que ya agregó antes y lo que escuchaste en las últimas
  * 48 horas, para que no sea lo mismo en bucle. Lo agregado lleva una marca ([MARCA]) para que la cola lo
  * muestre aparte ("Sigue · parecidas a …").
+ *
+ * Con "que combinen" ([SeguirElegido]) las escoge [CombinadorDj] de una en una, cada quien por cómo entra después de la anterior.
  */
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 class Continuacion(
@@ -47,9 +53,34 @@ class Continuacion(
     companion object {
         /** En los extras del MediaMetadata: título de la canción de la que salieron las parecidas. */
         const val MARCA = "onix_parecidas_a"
+        /** En los extras: se escogió porque combina con la que va antes. */
+        const val COMBINA = "onix_combina"
         private const val CUANTAS = 10
         private const val HORAS_SIN_REPETIR = 48
+        /** De a pocas: cada una depende de la anterior, y mientras más lejos se escoge más peticiones se tiran si cambias de idea. */
+        private const val COMBINADAS = 3
+        /** Lo más y lo menos que se tarda oyendo candidatas para escoger una. */
+        private const val PLAZO_MS = 40_000L
+        private const val PLAZO_MIN_MS = 2_000L
+        /** Si a la que suena le queda menos que esto, la siguiente ya no se cambia: puede estar por mezclarse. */
+        private const val YA_CASI_MS = 45_000L
+
+        /** La del servicio que está vivo, para los botones de la cola. */
+        @Volatile private var duena: Continuacion? = null
+        private val _escogiendo = kotlinx.coroutines.flow.MutableStateFlow(false)
+        /** Buscando las que combinen (la cola lo dice). */
+        val escogiendo: kotlinx.coroutines.flow.StateFlow<Boolean> = _escogiendo
+
+        /** "Otras": quita las que Foster tenía puestas y busca distintas. */
+        fun otras() { duena?.rehacer(descartar = true) }
     }
+
+    init { duena = this }
+
+    fun liberar() { if (duena === this) duena = null }
+
+    private val combinador = CombinadorDj(context, scope)
+    private fun combinan() = SeguirElegido.de(SeguirElegido.elegido.value, EstadoAutomix.activo.value) == SeguirCon.COMBINAN
 
     var modo: AlTerminar = AlTerminar.SEGUIR
         set(valor) {
@@ -64,6 +95,9 @@ class Continuacion(
         }
 
     private var buscando = false
+    private var trabajo: Job? = null
+    /** Cuál búsqueda es la vigente: al cambiarla por otra, la vieja no debe apagar la marca de la nueva. */
+    private var turno = 0
     private var inicioDeSesion: Any? = null
     /** Artistas de lo que Foster agregó y brincaste en esta racha (al corregir, no se vuelve a ellos). */
     private val artistasBrincados = mutableSetOf<String>()
@@ -71,6 +105,7 @@ class Continuacion(
     private var seguraHasta = 0L
     /** Lo que ya se agregó en esta sesión (mediaIds), para no repetirlo aunque lo hayas quitado de la cola. */
     private val yaAgregadas = mutableSetOf<String>()
+    private val clavesAgregadas = mutableSetOf<String>()
     private var biblioteca: List<Song> = emptyList()
     private var bibliotecaLeida = 0L
 
@@ -105,8 +140,9 @@ class Continuacion(
     private fun buscarEnColaActual(buscar: suspend (vigente: () -> Boolean) -> Unit) {
         val primera = primeraVentana() ?: return
         buscando = true
-        scope.launch {
-            val vigente = { primera == primeraVentana() && modo == AlTerminar.SEGUIR && !Dj.activo }
+        val mio = ++turno
+        trabajo = scope.launch {
+            val vigente = { mio == turno && primera == primeraVentana() && modo == AlTerminar.SEGUIR && !Dj.activo }
             try {
                 if (vigente()) buscar(vigente)
             } catch (e: CancellationException) {
@@ -114,10 +150,22 @@ class Continuacion(
             } catch (e: Exception) {
                 android.util.Log.e("Foster", "No se pudo continuar la cola", e)
             } finally {
-                buscando = false
-                if (primera != primeraVentana() && kotlinx.coroutines.currentCoroutineContext().isActive) revisar()
+                if (mio == turno) {
+                    buscando = false
+                    _escogiendo.value = false
+                    if (primera != primeraVentana() && kotlinx.coroutines.currentCoroutineContext().isActive) revisar()
+                }
             }
         }
+    }
+
+    /** Deja lo que se estaba buscando para empezar otra cosa. */
+    private fun soltar() {
+        turno++
+        trabajo?.cancel()
+        trabajo = null
+        buscando = false
+        _escogiendo.value = false
     }
 
     /** Se llama en cada cambio de canción, de cola o cuando se acaba todo. */
@@ -133,9 +181,11 @@ class Continuacion(
         if (inicio != inicioDeSesion) {
             inicioDeSesion = inicio
             yaAgregadas.clear()
+            clavesAgregadas.clear()
             artistasBrincados.clear()
             seguraHasta = 0L
             Aciertos.Radio.racha = 0
+            combinador.olvidar()
         }
         val segura = System.currentTimeMillis() < seguraHasta
         if (!segura && Aciertos.Radio.segura) Aciertos.Radio.segura = false
@@ -143,6 +193,7 @@ class Continuacion(
         val semilla = (if (segura) ancla() else null) ?: ultima() ?: return
         // Una radio en vivo no se acaba: no se le agregan canciones detrás.
         if (dev.moros.onix.data.Radios.esRadio(semilla.mediaId)) return
+        if (combinan()) return combinarCola(segura)
         val ultimaInicial = ultima()?.mediaId
         buscarEnColaActual { vigente ->
             val nuevas = parecidas(semilla, artistasBrincados.toSet(), soloTuya = segura)
@@ -153,11 +204,109 @@ class Continuacion(
     }
 
     /**
+     * De una en una: la primera entra en cuanto se halla y las demás se siguen escogiendo mientras suena. Si no hay ninguna que combine, se sigue
+     * con parecidas: quedarse en silencio es peor que un cambio sencillo.
+     */
+    private fun combinarCola(segura: Boolean) {
+        buscarEnColaActual { vigente ->
+            _escogiendo.value = true
+            var puestas = 0
+            while (puestas < COMBINADAS && vigente() && combinan()) {
+                val anterior = ultima() ?: return@buscarEnColaActual
+                // Agregaste algo mientras se buscaba: con lo tuyo por delante ya no hace falta.
+                if (if (puestas == 0) restantes() > 1 else !esCombinada(anterior)) return@buscarEnColaActual
+                val cancion = combinador.siguiente(situacion(segura), plazo())
+                if (!vigente()) return@buscarEnColaActual
+                // Cambió el final de la cola: lo escogido era para otra canción.
+                if (ultima()?.mediaId != anterior.mediaId) continue
+                if (cancion == null) break
+                agregar(listOf(cancion), anterior.mediaMetadata.title?.toString().orEmpty(), reanudar = player.playbackState == Player.STATE_ENDED, combina = true)
+                puestas++
+            }
+            if (puestas > 0 || !vigente() || restantes() > 1) return@buscarEnColaActual
+            val semilla = ultima() ?: return@buscarEnColaActual
+            val nuevas = parecidas(semilla, artistasBrincados.toSet(), soloTuya = segura)
+            if (vigente() && nuevas.isNotEmpty() && ultima()?.mediaId == semilla.mediaId) {
+                agregar(nuevas, semilla.mediaMetadata.title?.toString().orEmpty(), reanudar = player.playbackState == Player.STATE_ENDED)
+            }
+        }
+    }
+
+    /** Con música por delante se escoge con calma; si es la última, antes de que se acabe (y con tiempo de prepararle la mezcla). */
+    private fun plazo(): Long {
+        if (player.playbackState == Player.STATE_ENDED) return PLAZO_MIN_MS
+        if (restantes() > 0) return PLAZO_MS
+        val dura = player.duration.takeIf { it != C.TIME_UNSET && it > 0 } ?: return PLAZO_MS / 2
+        return (dura - player.currentPosition - 60_000L).coerceIn(PLAZO_MIN_MS, PLAZO_MS)
+    }
+
+    /** Lo que necesita [CombinadorDj], leído aquí porque al reproductor solo se le pregunta desde este hilo. */
+    private suspend fun situacion(segura: Boolean): CombinadorDj.Situacion {
+        leerBiblioteca()
+        val registro = PlayLog(context).all()
+        val porId = biblioteca.associateBy { it.id }
+        val cola = ordenActual(player.shuffleModeEnabled).mapNotNull { i -> player.getMediaItemAt(i).let { m -> m.mediaId.toLongOrNull()?.let(porId::get) ?: m.toSong() } }
+        val desde = System.currentTimeMillis() - HORAS_SIN_REPETIR * 60 * 60 * 1000L
+        return CombinadorDj.Situacion(
+            cola, biblioteca, registro,
+            fuera = clavesAgregadas.toSet(),
+            recientes = registro.filter { it.inicio >= desde }.map { it.id }.toSet(),
+            evitar = artistasBrincados.toSet(),
+            soloTuya = segura,
+        )
+    }
+
+    /**
+     * Cambia lo que Foster tenía puesto por delante. [descartar] = no te gustaron y no se vuelven a proponer; sin eso, es que acabas de pedir que
+     * combinen y las que ya estaban pueden quedarse si de verdad combinan.
+     */
+    private fun rehacer(descartar: Boolean) {
+        if (modo != AlTerminar.SEGUIR || Dj.activo || player.mediaItemCount == 0) return
+        if (ultima()?.let { dev.moros.onix.data.Radios.esRadio(it.mediaId) } == true) return
+        soltar()
+        val falta = player.duration.takeIf { it != C.TIME_UNSET }?.minus(player.currentPosition) ?: Long.MAX_VALUE
+        val siguiente = player.currentTimeline.getNextWindowIndex(player.currentMediaItemIndex, Player.REPEAT_MODE_OFF, player.shuffleModeEnabled)
+        val quitar = deOnixPendientes().filterNot { it == siguiente && falta < YA_CASI_MS }
+        val claves = quitar.map { i -> player.getMediaItemAt(i).mediaMetadata.let { Gusto.clave(it.title?.toString().orEmpty(), it.artist?.toString().orEmpty()) } }
+        if (descartar) combinador.descartar(claves)
+        clavesAgregadas -= claves.toSet()
+        yaAgregadas -= quitar.map { player.getMediaItemAt(it).mediaId }.toSet()
+        quitar(quitar)
+        // Lo pediste con un toque: se busca aunque esté en pausa. Las parecidas esperan a que le des play, como siempre.
+        if (!combinan()) revisar() else if (restantes() <= 1) combinarCola(segura = System.currentTimeMillis() < seguraHasta)
+    }
+
+    /** Cada canción que se quita avisa que la cola cambió: hasta quitarlas todas no se busca nada. */
+    private fun quitar(cuales: List<Int>) {
+        buscando = true
+        cuales.sortedDescending().forEach { i -> if (i < player.mediaItemCount && i != player.currentMediaItemIndex) player.removeMediaItem(i) }
+        buscando = false
+    }
+
+    private fun esCombinada(m: MediaItem) = m.mediaMetadata.extras?.getBoolean(COMBINA) == true
+
+    /**
+     * Cambió qué canciones quieres que sigan ([elegido] = lo dijiste tú; si no, fue porque prendiste o apagaste Automix). Lo que ya estaba puesto se
+     * vuelve a escoger, menos al apagar Automix: las que combinaban siguen siendo buenas y buscar otras gastaría de más.
+     */
+    fun alCambiarSeguir(valor: SeguirCon, elegido: Boolean) {
+        // Al abrir la app también se prende Automix: con la cola guardada en pausa no se busca nada.
+        if (!elegido && !player.playWhenReady) return
+        val pendientes = deOnixPendientes()
+        if (pendientes.isEmpty()) return
+        val hay = pendientes.any { esCombinada(player.getMediaItemAt(it)) }
+        if (valor == SeguirCon.COMBINAN && !hay || valor == SeguirCon.PARECIDAS && hay && elegido) rehacer(descartar = false)
+    }
+
+    /**
      * Sin internet y sin nada más que pueda sonar en la cola: agrega de tu música (parecidas a la actual) y sigue.
      * Solo con "al terminar: seguir". true = se está buscando.
      */
     fun rescatarSinRed(): Boolean {
-        if (modo != AlTerminar.SEGUIR || buscando || Dj.activo) return false
+        if (modo != AlTerminar.SEGUIR || Dj.activo) return false
+        // Se fue la señal a media búsqueda: lo que se espera de internet ya no va a llegar.
+        if (_escogiendo.value) soltar()
+        if (buscando) return false
         val semilla = player.currentMediaItem ?: return false
         buscarEnColaActual { vigente ->
             val nuevas = parecidas(semilla)
@@ -219,6 +368,8 @@ class Continuacion(
     }
 
     private fun corregir(segura: Boolean) {
+        // Escoger las que combinen toma su tiempo, y si estás brincando lo que se busca ya no sirve.
+        if (_escogiendo.value) soltar()
         if (buscando) return
         val ancla = ancla() ?: player.currentMediaItem ?: return
         if (segura) {
@@ -226,6 +377,15 @@ class Continuacion(
             Aciertos.Radio.segura = true
         }
         Aciertos.Radio.correcciones++
+        val titulo = ancla.mediaMetadata.title?.toString().orEmpty()
+        Aciertos.Radio.ultimaCorreccion = if (segura) "a tu música" else "desde «$titulo»"
+        if (combinan()) {
+            // Las que combinan salen de la que va antes: se quitan las pendientes y se escogen otras, ya sin esos artistas.
+            combinador.volverA(Gusto.clave(titulo, ancla.mediaMetadata.artist?.toString().orEmpty()))
+            quitar(deOnixPendientes())
+            combinarCola(segura)
+            return
+        }
         buscarEnColaActual { vigente ->
             val nuevas = parecidas(ancla, artistasBrincados.toSet(), soloTuya = segura)
             if (nuevas.isEmpty() || !vigente()) return@buscarEnColaActual
@@ -233,24 +393,26 @@ class Continuacion(
             deOnixPendientes().sortedDescending().forEach { i ->
                 if (i < player.mediaItemCount && i != player.currentMediaItemIndex) player.removeMediaItem(i)
             }
-            val titulo = ancla.mediaMetadata.title?.toString().orEmpty()
             agregar(nuevas, titulo, reanudar = player.playbackState == Player.STATE_ENDED)
-            Aciertos.Radio.ultimaCorreccion = if (segura) "a tu música" else "desde «$titulo»"
         }
     }
 
-    private fun agregar(canciones: List<Song>, parecidasA: String, reanudar: Boolean) {
+    private fun agregar(canciones: List<Song>, parecidasA: String, reanudar: Boolean, combina: Boolean = false) {
         Aciertos.anotar(context, Aciertos.RADIO, canciones.map { it.title to it.artist }, deRadio = true)
         val antes = player.mediaItemCount
         val items = canciones.map { s ->
             val base = s.toMediaItem()
             base.buildUpon()
-                .setMediaMetadata(base.mediaMetadata.buildUpon().setExtras(Bundle().apply { putString(MARCA, parecidasA) }).build())
+                .setMediaMetadata(base.mediaMetadata.buildUpon().setExtras(Bundle().apply {
+                    putString(MARCA, parecidasA)
+                    if (combina) putBoolean(COMBINA, true)
+                }).build())
                 .build()
         }
         yaAgregadas += items.map { it.mediaId }
+        clavesAgregadas += canciones.map { Gusto.clave(it.title, it.artist) }
         // En aleatorio, lo nuevo va al final del orden (si no, se revolvería con lo ya escuchado).
-        val ordenPrevio = if (player.shuffleModeEnabled) ordenActual() else null
+        val ordenPrevio = if (player.shuffleModeEnabled) ordenActual(true) else null
         player.addMediaItems(items)
         if (ordenPrevio != null && ordenPrevio.size == antes) {
             val orden = (ordenPrevio + (antes until player.mediaItemCount)).toIntArray()
@@ -263,24 +425,29 @@ class Continuacion(
         }
     }
 
-    private fun ordenActual(): List<Int> {
+    private fun ordenActual(aleatorio: Boolean): List<Int> {
         val t = player.currentTimeline
         val orden = mutableListOf<Int>()
-        var i = t.getFirstWindowIndex(true)
+        if (t.isEmpty) return orden
+        var i = t.getFirstWindowIndex(aleatorio)
         while (i != C.INDEX_UNSET && orden.size <= player.mediaItemCount) {
             orden += i
-            i = t.getNextWindowIndex(i, Player.REPEAT_MODE_OFF, true)
+            i = t.getNextWindowIndex(i, Player.REPEAT_MODE_OFF, aleatorio)
         }
         return orden
+    }
+
+    private suspend fun leerBiblioteca() {
+        if (System.currentTimeMillis() - bibliotecaLeida > 10 * 60_000L || biblioteca.isEmpty()) {
+            biblioteca = MusicLibrary.load(context)
+            bibliotecaLeida = System.currentTimeMillis()
+        }
     }
 
     /** [evitar]: artistas (normalizados) que no se ponen. [soloTuya]: sin internet aunque haya (modo seguro). */
     private suspend fun parecidas(semilla: MediaItem, evitar: Set<String> = emptySet(), soloTuya: Boolean = false): List<Song> {
         val sinEvitar = { l: List<Song> -> if (evitar.isEmpty()) l else l.filter { normalTexto(artistaPrincipal(it.artist)) !in evitar } }
-        if (System.currentTimeMillis() - bibliotecaLeida > 10 * 60_000L || biblioteca.isEmpty()) {
-            biblioteca = MusicLibrary.load(context)
-            bibliotecaLeida = System.currentTimeMillis()
-        }
+        leerBiblioteca()
         val enCola = (0 until player.mediaItemCount).map { player.getMediaItemAt(it) }
         val idsEnCola = enCola.map { it.mediaId }.toSet() + yaAgregadas
         val titulosEnCola = enCola.map { normalTexto(it.mediaMetadata.title?.toString().orEmpty()) }.toSet()

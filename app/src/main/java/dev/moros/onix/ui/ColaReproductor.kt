@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -51,7 +52,10 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import dev.moros.onix.data.AlTerminar
+import dev.moros.onix.data.SeguirCon
+import dev.moros.onix.data.SeguirElegido
 import dev.moros.onix.data.Song
+import dev.moros.onix.playback.Continuacion
 import dev.moros.onix.playback.PlayerState
 import dev.moros.onix.playback.QueueEntry
 import dev.moros.onix.playback.UnirDj
@@ -65,7 +69,7 @@ import kotlin.math.roundToInt
 /**
  * La cola abierta del reproductor nuevo. La que suena ya va en el asa de arriba, así que aquí va directo lo que sigue:
  * "Siguen · N" con las filas de la Biblioteca (≡ para reordenar; deslizar a la derecha la quita, a la izquierda la
- * agrega a una playlist), luego lo que agregó Foster ("Parecidas a …", más tenue) y al final "Al terminar".
+ * agrega a una playlist), luego lo que agregó Foster ("Parecidas a …" o "Que combinan", más tenue) y al final "Al terminar".
  */
 @Composable
 internal fun ColumnScope.ColaRepro(
@@ -117,6 +121,7 @@ internal fun ColumnScope.ColaRepro(
     val tuyas = if (primeraAuto >= 0) primeraAuto else orden.size
     val listaDj = MezclasPlaylist.djDeLaCola()?.takeIf { state.shuffle && !dev.moros.onix.playback.Dj.activo }
     val unida = if (listaDj != null) rememberColaUnida(state.song, orden.take(tuyas)) else null
+    val escogiendo by Continuacion.escogiendo.collectAsState()
 
     LazyColumn(
         Modifier.fillMaxWidth().weight(1f).then(if (aLaVista) Modifier.orillasFundidas() else Modifier),
@@ -135,6 +140,7 @@ internal fun ColumnScope.ColaRepro(
                 when {
                     tuyas > 0 -> "Siguen · $tuyas"
                     orden.isNotEmpty() -> "No sigue nada tuyo"
+                    escogiendo -> "Buscando las que combinen…"
                     alTerminar == AlTerminar.SEGUIR -> "Buscando parecidas…"
                     else -> "No hay nada después"
                 },
@@ -144,7 +150,8 @@ internal fun ColumnScope.ColaRepro(
             Column {
                 if (pos == primeraAuto) {
                     Spacer(Modifier.height(8.dp))
-                    TituloCola("Parecidas a ${en.parecidasA.orEmpty()}", "Las agrega Foster")
+                    if (en.combina) TituloCola("Que combinan", if (escogiendo) "Buscando más…" else null, accion = "Otras", onAccion = { Continuacion.otras() })
+                    else TituloCola("Parecidas a ${en.parecidasA.orEmpty()}", "Las agrega Foster")
                 }
                 // Rolo (el DJ): donde empieza otro de sus bloques (ahí habla).
                 val bloqueAntes = if (pos == 0) dev.moros.onix.playback.Dj.bloqueSonando else orden[pos - 1].bloque
@@ -154,6 +161,7 @@ internal fun ColumnScope.ColaRepro(
                 }
                 val antes = if (pos == 0) state.song else orden[pos - 1].song
                 if (unida != null && antes != null && pos < tuyas) UnionDj(antes, en.song, e.margen.dp)
+                else if (en.combina && antes != null) UnionDj(antes, en.song, e.margen.dp, estimar = true)
                 val key = claveCola(en)
                 val arrastrada = reorden.arrastrando == key
                 FilaCola(
@@ -244,7 +252,7 @@ private fun ModoDjEnCola(
 private fun claveCola(e: QueueEntry): String = "${e.index}-${e.song.id}"
 
 @Composable
-private fun TituloCola(texto: String, detalle: String? = null) {
+private fun TituloCola(texto: String, detalle: String? = null, accion: String? = null, onAccion: () -> Unit = {}) {
     val e = Onix.reproductor
     val o = Onix.current
     Row(
@@ -258,6 +266,15 @@ private fun TituloCola(texto: String, detalle: String? = null) {
         if (detalle != null) {
             Spacer(Modifier.width(8.dp))
             OnixText(detalle, size = o.text(12), color = e.tenue, numerosFijos = false)
+        }
+        if (accion != null) {
+            Spacer(Modifier.width(8.dp))
+            // El toque ocupa todo el alto del renglón aunque la píldora se vea más chica.
+            Box(Modifier.fillMaxHeight().clickableSinOnda(onAccion), contentAlignment = Alignment.Center) {
+                Box(Modifier.height(32.dp).clip(CircleShape).background(e.tinta.copy(alpha = 0.08f)).padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
+                    OnixText(accion, size = o.text(13), color = e.tinta, weight = FontWeight.SemiBold, numerosFijos = false)
+                }
+            }
         }
     }
 }
@@ -381,38 +398,61 @@ private fun FilaCola(
     }
 }
 
-/** Al final de la cola: qué pasa al acabarse. Tres opciones en una fila (repetir UNA canción vive en el botón de repetir). */
+/** Qué canciones agregaría Foster ahora: lo que elegiste o, sin elegir, según Automix. */
+@Composable
+internal fun rememberSeguirCon(): SeguirCon {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    remember { SeguirElegido.cargar(context) }
+    val elegido by SeguirElegido.elegido.collectAsState()
+    val automix by dev.moros.onix.playback.EstadoAutomix.activo.collectAsState()
+    return SeguirElegido.de(elegido, automix)
+}
+
+private class OpcionFinal(val nombre: String, val elegida: Boolean, val elegir: () -> Unit)
+
+/** Al final de la cola: qué pasa al acabarse. Dos y dos: en una sola fila los nombres no caben (repetir UNA canción vive en el botón de repetir). */
 @Composable
 private fun AlTerminarCola(actual: AlTerminar, onPick: (AlTerminar) -> Unit) {
     val e = Onix.reproductor
     val o = Onix.current
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val con = rememberSeguirCon()
+    fun seguir(valor: SeguirCon) { SeguirElegido.poner(context, valor); onPick(AlTerminar.SEGUIR) }
+    val opciones = listOf(
+        OpcionFinal("Parecidas", actual == AlTerminar.SEGUIR && con == SeguirCon.PARECIDAS) { seguir(SeguirCon.PARECIDAS) },
+        OpcionFinal("Que combinen", actual == AlTerminar.SEGUIR && con == SeguirCon.COMBINAN) { seguir(SeguirCon.COMBINAN) },
+        OpcionFinal("Repetir cola", actual == AlTerminar.REPETIR) { onPick(AlTerminar.REPETIR) },
+        OpcionFinal("Detener", actual == AlTerminar.DETENER) { onPick(AlTerminar.DETENER) },
+    )
     Column(Modifier.fillMaxWidth().padding(horizontal = e.margen.dp).padding(top = 24.dp)) {
         OnixText("Al terminar", size = o.text(14), color = e.tinta, weight = FontWeight.Bold, align = TextAlign.Start, numerosFijos = false)
-        Spacer(Modifier.height(8.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(AlTerminar.SEGUIR to "Parecidas", AlTerminar.REPETIR to "Repetir cola", AlTerminar.DETENER to "Detener").forEach { (m, nombre) ->
-                val elegido = m == actual
-                Box(
-                    Modifier
-                        .weight(1f)
-                        .height(40.dp)
-                        .clip(CircleShape)
-                        .background(if (elegido) e.tinta else e.tinta.copy(alpha = 0.08f))
-                        .border(1.dp, e.tinta.copy(alpha = if (elegido) 0f else 0.14f), CircleShape)
-                        .clickableSinOnda { onPick(m) },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    OnixText(
-                        nombre, size = o.text(13), color = if (elegido) e.base else e.tinta,
-                        weight = FontWeight.SemiBold, numerosFijos = false,
-                    )
+        opciones.chunked(2).forEach { fila ->
+            Spacer(Modifier.height(8.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                fila.forEach { op ->
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .height(40.dp)
+                            .clip(CircleShape)
+                            .background(if (op.elegida) e.tinta else e.tinta.copy(alpha = 0.08f))
+                            .border(1.dp, e.tinta.copy(alpha = if (op.elegida) 0f else 0.14f), CircleShape)
+                            .clickableSinOnda { op.elegir() },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        OnixText(
+                            op.nombre, size = o.text(13), color = if (op.elegida) e.base else e.tinta,
+                            weight = FontWeight.SemiBold, numerosFijos = false,
+                        )
+                    }
                 }
             }
         }
         Spacer(Modifier.height(8.dp))
         OnixText(
             when (actual) {
-                AlTerminar.SEGUIR -> "Foster sigue con canciones parecidas, sin tocar tus playlists"
+                AlTerminar.SEGUIR -> if (con == SeguirCon.COMBINAN) "Foster busca las que mejor entran después de la que suena, sin tocar tus playlists"
+                    else "Foster sigue con canciones parecidas, sin tocar tus playlists"
                 AlTerminar.REPETIR -> "La cola vuelve a empezar"
                 AlTerminar.REPETIR_UNA -> "Ahora se repite la canción que suena (botón de repetir)"
                 AlTerminar.DETENER -> "Se detiene al acabar"

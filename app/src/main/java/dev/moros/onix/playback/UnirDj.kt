@@ -48,6 +48,9 @@ internal object UnirDj {
         return ListaUnida(orden, corte, (1 until corte).count { OrdenDj.alCompas(datos[it - 1], datos[it]) }, datos.count(::conocida))
     }
 
+    /** [estimar] = si de la que sale solo se conoce el principio, se supone que acaba igual (lo mismo con lo que se escogió). */
+    fun union(a: CancionDj, b: CancionDj, estimar: Boolean): Union = union(if (estimar) BuscadorDj.conInicio(a) else a, b)
+
     fun union(a: CancionDj, b: CancionDj): Union {
         if (a.ficha?.sale == null || b.ficha?.entra == null) return Union("", false)
         if (!OrdenDj.alCompas(a, b)) return Union("Fundido suave", false)

@@ -269,6 +269,7 @@ internal fun textoDiagnostico(context: android.content.Context): String {
         d.ytdlp?.let { append("\nyt-dlp: ").append(it) }
         append("\nVideo: ").append(d.video)
         append("\nPedidas: ").append(ContadorYt.resumen() ?: "Ninguna en la última hora")
+        dev.moros.onix.playback.GastoCombinar.resumen()?.let { append("\nQue combinen: ").append(it) }
         append("\nTu ADN: ").append(d.adn)
         append("\n¿Le atina?: ").append(d.atina)
         d.bloqueo?.let { append("\nBloqueo: ").append(it) }

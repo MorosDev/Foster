@@ -290,6 +290,8 @@ class CabinaDj(
     private var biblioteca: List<Song> = emptyList()
     private var bibliotecaLeida = 0L
 
+    private val oido = OidoDj(context)
+
     init { Dj.cabina = this }
 
     fun liberar() { if (Dj.cabina === this) Dj.cabina = null }
@@ -311,6 +313,7 @@ class CabinaDj(
         val registro = runCatching { PlayLog(context).all() }.getOrDefault(emptyList())
         val favoritos = runCatching { LibraryPrefs(context).favorites.first() }.getOrDefault(emptySet())
         if (EtiquetasMb.enMemoria.isEmpty()) runCatching { EtiquetasMb.cargar(context) }
+        withContext(Dispatchers.IO) { FichasDj.iniciar(context) }
         Insumos(biblioteca, registro, Gusto.enMemoria, favoritos, ahora)
     }
 
@@ -454,7 +457,7 @@ class CabinaDj(
         scope.launch {
             try {
                 val ins = insumos()
-                val b = armar(ins, temaSiguiente(Dj.fuente), null) ?: return@launch
+                val b = armar(ins, temaSiguiente(Dj.fuente), null, conCalma = true) ?: return@launch
                 if (!Dj.activo || Dj.pensando) return@launch
                 val antes = player.mediaItemCount
                 player.addMediaItems(items(b))
@@ -711,7 +714,10 @@ class CabinaDj(
 
     private fun artistaDe(s: Song) = normalTexto(artistaPrincipal(s.artist))
 
-    /** Solo archivos leídos de MediaStore. El historial y las etiquetas guardadas sirven para puntuarlos. */
+    /**
+     * Solo archivos leídos de MediaStore. El historial y las etiquetas guardadas sirven para puntuarlos. [conCalma] = todavía suena el bloque de antes:
+     * hay tiempo de oír las que no se conocen para acomodarlas mejor.
+     */
     private suspend fun armar(
         ins: Insumos,
         temaPedido: TemaRolo,
@@ -720,6 +726,7 @@ class CabinaDj(
         frase: String? = null,
         pasos: Pasos? = null,
         primera: Song? = null,
+        conCalma: Boolean = false,
     ): Dj.Bloque? = withContext(Dispatchers.Default) {
         val azar = java.util.Random()
         val perfil = ins.perfil
@@ -784,15 +791,18 @@ class CabinaDj(
             seleccion += it
             porArtista[artistaDe(it)] = 1
         }
+        // De reserva van unas más: así se puede dejar fuera la que no se lleva con ninguna.
+        val deSobra = total + total / 2
         for (s in candidatas) {
-            if (seleccion.size == total) break
+            if (seleccion.size == deSobra) break
             val artista = artistaDe(s)
             if (tema != TemaRolo.ARTISTA && (porArtista[artista] ?: 0) >= 3) continue
             porArtista[artista] = (porArtista[artista] ?: 0) + 1
             seleccion += s
         }
         if (seleccion.isEmpty()) return@withContext null
-        val ordenada = sinRepetirSeguido(seleccion)
+        if (conCalma) conocer(seleccion)
+        val ordenada = acomodar(seleccion, total)
         ordenada.forEach { puestas += clave(it) }
         val nombre = when {
             pedido != null -> pedido.nombre
@@ -814,6 +824,30 @@ class CabinaDj(
             frase = dicho,
             pedido = pedido != null,
         )
+    }
+
+    /** Oye el principio de las que no se conocen, de la que mejor va con el tema a la que menos. Son del celular: no se le pide nada a internet. */
+    private suspend fun conocer(lista: List<Song>) {
+        val vence = android.os.SystemClock.elapsedRealtime() + 60_000L
+        for (s in lista.filter { FichasDj.de(it.uri.toString())?.entra == null }.take(12)) {
+            val queda = vence - android.os.SystemClock.elapsedRealtime()
+            if (queda <= 0 || dev.moros.onix.data.ModoLigero.motivo == dev.moros.onix.data.ModoLigero.Motivo.AHORRO) return
+            if (withContext(Dispatchers.IO) { oido.costo(s) } == CostoOir.GRATIS) oido.oir(s, queda)
+        }
+    }
+
+    /**
+     * De las que van con el tema ([lista], de la mejor a la peor), las [total] que mejor pasan de una a otra. Con pocas conocidas acomodar sería
+     * adivinar: ahí van en el orden del tema.
+     */
+    private fun acomodar(lista: List<Song>, total: Int): List<Song> {
+        val conocidas = lista.count { FichasDj.de(it.uri.toString())?.let { f -> f.entra != null || f.sale != null } == true }
+        if (lista.size < 3 || conocidas * 2 < lista.size) return sinRepetirSeguido(lista.take(total))
+        val candidatas = lista.mapIndexed { i, s ->
+            val dj = UnirDj.cancion(s)
+            CandidataDj(s, clave(s), dj.artista, dj.estilos, gusto = 1.0 - i.toDouble() / lista.size, cercania = 1.0, tuya = true)
+        }
+        return BuscadorDj.fila(candidatas, total, ficha = { FichasDj.de(it.uri.toString()) }, plazoMs = 400)
     }
 
     /** Si dos seguidas son del mismo artista, cambia la segunda por la siguiente de otro. */
@@ -839,6 +873,8 @@ class CabinaDj(
     ): Map<String, String> {
         val d = HashMap<String, String>()
         d["n"] = bloque.size.toString()
+        val juntas = bloque.map(UnirDj::cancion).map(BuscadorDj::conInicio).zipWithNext().count { (a, b) -> OrdenDj.alCompas(a, b) }
+        if (bloque.size >= 6 && juntas * 3 >= (bloque.size - 1) * 2) d["alRitmo"] = "sí"
         artistaBloque?.let { d["artistaBloque"] = it }
         pedido?.dicho?.takeIf { it.isNotBlank() }?.let { d["pedido"] = it }
         d["sonLas"] = FrasesRolo.sonLas(ins.ahora)

@@ -177,11 +177,11 @@ private fun rememberColorDePortada(song: Song, sinColor: Color): Color {
  * se mezclan, solo se funden; punteada y apagada = Foster todavía no las conoce. [retraso] = para que se dibujen una tras otra al unir la lista.
  */
 @Composable
-internal fun UnionDj(a: Song, b: Song, margen: Dp = 16.dp, retraso: Int = 0) {
+internal fun UnionDj(a: Song, b: Song, margen: Dp = 16.dp, retraso: Int = 0, estimar: Boolean = false) {
     val e = Onix.modoDj
     val o = Onix.current
     val version by FichasDj.version.collectAsState()
-    val union = remember(a.id, b.id, version) { UnirDj.union(UnirDj.cancion(a), UnirDj.cancion(b)) }
+    val union = remember(a.id, b.id, version) { UnirDj.union(UnirDj.cancion(a), UnirDj.cancion(b), estimar) }
     val arriba = rememberColorDePortada(a, e.sinColor)
     val abajo = rememberColorDePortada(b, e.sinColor)
     val sale = remember { Animatable(if (retraso > 0) 0f else 1f) }
