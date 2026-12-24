@@ -1,5 +1,8 @@
 package dev.moros.onix.ui
 
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.ui.layout.boundsInRoot
 import dev.moros.onix.theme.fondoDe
 import dev.moros.onix.theme.inicio
 import android.content.Context
@@ -426,7 +429,7 @@ fun ReproductorOnix(
             if (fondoDisco != null) Box(Modifier.fillMaxSize().drawBehind { drawRect(fondoDisco.value) }) else FondoDeLaPortada(song)
         }
         val alto = maxHeight
-        val arribaInset = altoDeLaHora()
+        val arribaInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
         val abajoInset = with(densidad) { WindowInsets.navigationBars.getBottom(this).toDp() }
 
         // ── El reproductor (detrás de la cola) ──
@@ -907,13 +910,12 @@ private fun Contenido(
             }
         } else {
             // Ancha / Enfoque: la portada se transforma en la caja de la letra, de orilla a orilla.
-            val enLaApp = rememberLugarEnLaApp()
             Box(
                 Modifier
                     .padding(horizontal = e.margen.dp)
                     .width(lerp(lado, ancho, ap))
                     .height(lerp(region, cajaFinal, ap))
-                    .onGloballyPositioned { onCaja(enLaApp(it)) }
+                    .onGloballyPositioned { onCaja(it.boundsInRoot()) }
                     .graphicsLayer { alpha = if (ocultarCaja()) 0f else 1f },
             ) {
                 LetraCaja(

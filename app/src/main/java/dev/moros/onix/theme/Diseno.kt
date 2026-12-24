@@ -13,7 +13,7 @@ import dev.moros.onix.BuildConfig
  * y lo que ella había escogido se queda guardado para cuando regrese.
  */
 enum class Diseno(val clave: String, val nombre: String, val letras: LetrasElegidas? = null) {
-    FOSTER("foster", "Foster de siempre"),
+    FOSTER("foster", "Foster"),
     /** Todo son discos, y los colores salen de la portada que suena. */
     DISCO("disco", "Disco", LetrasElegidas(titulos = Letra.ARCHIVO, texto = Letra.ARCHIVO, canciones = Letra.ARCHIVO)),
     ;
@@ -35,16 +35,9 @@ object DisenoElegido {
     private const val CLAVE_COLOR = "disco_color"
     private const val CLAVE_LUGAR = "disco_lugar"
 
-    /** El que la persona trae puesto. */
-    var puesto by mutableStateOf(Diseno.FOSTER)
+    /** El que la persona trae puesto. Es estado de Compose: al cambiarlo, toda la app cambia al momento. */
+    var diseno by mutableStateOf(Diseno.FOSTER)
         private set
-
-    /** El que está probando, que se ve en lugar del suyo. No se guarda: cerrar la app a media prueba regresa al que traía. */
-    var prueba by mutableStateOf<Diseno?>(null)
-        private set
-
-    /** El que se ve. Es estado de Compose: al cambiarlo, toda la app cambia al momento. */
-    val diseno: Diseno get() = prueba ?: puesto
 
     /** El color de la última portada: al abrir la app, Disco sale con él y no con uno neutro que luego brinca. */
     var ultimoColor: Color? = null
@@ -54,23 +47,16 @@ object DisenoElegido {
     var discoSuelto by mutableStateOf<DiscoSuelto?>(null)
         private set
 
-    /** [abriendo] = la app empieza de cero. Con la música sonando el proceso sigue vivo aunque se cierre la app, y la prueba con él. */
-    fun iniciar(context: Context, abriendo: Boolean = true) {
+    fun iniciar(context: Context) {
         val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        puesto = Diseno.de(p.getString(CLAVE, null))
-        if (abriendo) prueba = null
+        diseno = Diseno.de(p.getString(CLAVE, null))
         ultimoColor = if (p.contains(CLAVE_COLOR)) Color(p.getInt(CLAVE_COLOR, 0)) else null
         // Positivo = a la derecha, negativo = a la izquierda; se guarda de 1 a 2 para que arriba (0) también tenga signo.
         discoSuelto = p.getFloat(CLAVE_LUGAR, 0f).takeIf { it != 0f }?.let { DiscoSuelto(izquierda = it < 0f, altura = kotlin.math.abs(it) - 1f) }
     }
 
-    fun probar(d: Diseno) { prueba = d }
-
-    fun dejarPrueba() { prueba = null }
-
     fun elegir(context: Context, d: Diseno) {
-        puesto = d
-        prueba = null
+        diseno = d
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(CLAVE, d.clave).apply()
     }
 

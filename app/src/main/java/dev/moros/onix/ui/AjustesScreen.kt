@@ -1,5 +1,6 @@
 package dev.moros.onix.ui
 
+import dev.moros.onix.theme.ConTema
 import dev.moros.onix.theme.Diseno
 import dev.moros.onix.theme.DisenoElegido
 import dev.moros.onix.theme.tarjeta
@@ -113,7 +114,7 @@ private class Buscable(val texto: String, val categoria: Categoria? = null, val 
  */
 @androidx.annotation.OptIn(UnstableApi::class)
 @Composable
-fun AjustesScreen(
+internal fun AjustesScreen(
     current: OnixTheme,
     acciones: MenuActions,
     perfil: Perfil,
@@ -139,23 +140,20 @@ fun AjustesScreen(
     onDuplicados: () -> Unit = {},
     /** Lo que suena: las muestras de la barra usan su portada. */
     sonando: dev.moros.onix.data.Song? = null,
-    /** Con qué páginas empieza (ver [paginasHasta]); vacío = desde el índice. */
-    abrirEn: String = "",
-    onProbarTema: (Diseno) -> Unit = {},
-    onUsarTema: (Diseno) -> Unit = {},
+    onPonerTema: (Atuendo) -> Unit = {},
 ) {
     MedirCuadros("Ajustes")
     val e = Onix.inicio
     val context = LocalContext.current
     val densidad = LocalDensity.current
     // Las páginas abiertas, una encima de otra (Ayuda → Diagnóstico…). Se guarda como texto para sobrevivir al girar.
-    var pilaTexto by rememberSaveable(abrirEn) { mutableStateOf(abrirEn) }
+    var pilaTexto by rememberSaveable { mutableStateOf("") }
     val pila = if (pilaTexto.isEmpty()) emptyList() else pilaTexto.split('\n')
     // Leen el texto y no `pila`: el buscador guarda estas funciones y se quedaría con las páginas de cuando se abrió Ajustes.
     fun ir(pagina: String) { pilaTexto = if (pilaTexto.isEmpty()) pagina else "$pilaTexto\n$pagina" }
     fun atras() { pilaTexto = pilaTexto.substringBeforeLast('\n', "") }
-    /** Con un tema que trae su barra y su letra no hay nada que escoger ahí: se llega a donde lo dice. */
-    fun irSiEsTuya(pagina: String) = ir(if (DisenoElegido.diseno == Diseno.FOSTER) pagina else Categoria.APARIENCIA.name)
+    /** La barra y la letra son de Foster: con otro tema puesto, primero se ve de quién son. */
+    fun irSiEsTuya(pagina: String) = ir(if (DisenoElegido.diseno == Diseno.FOSTER) pagina else PAGINA_TEMA + Diseno.FOSTER.clave)
     var consulta by rememberSaveable { mutableStateOf("") }
     BackHandler {
         when {
@@ -167,8 +165,8 @@ fun AjustesScreen(
 
     val buscables = remember {
         listOf(
-            *(if (Diseno.disponibles.size > 1) arrayOf(Buscable("Temas", Categoria.APARIENCIA) { ir(PAGINA_TEMAS) }, Buscable("Color de la app", Categoria.APARIENCIA))
-                else arrayOf(Buscable("Tema y color", Categoria.APARIENCIA))),
+            Buscable("Temas", Categoria.APARIENCIA),
+            Buscable("Color de la app", Categoria.APARIENCIA) { ir(PAGINA_TEMA + Diseno.FOSTER.clave) },
             *Diseno.disponibles.drop(1).map { d -> Buscable("Tema ${d.nombre}", Categoria.APARIENCIA) { ir(PAGINA_TEMA + d.clave) } }.toTypedArray(),
             Buscable("Barra de abajo", Categoria.APARIENCIA) { irSiEsTuya(PAGINA_BARRA) },
             Buscable("Letra de la app", Categoria.APARIENCIA) { irSiEsTuya(PAGINA_LETRA) },
@@ -258,12 +256,16 @@ fun AjustesScreen(
                         onLicencias = { ir(PAGINA_LICENCIAS) },
                         onBack = onBack,
                     )
+                    cat == Categoria.APARIENCIA || arriba.startsWith(PAGINA_TEMA) -> Vestidor(
+                        current, abrirEn = arriba.takeIf { cat == null }?.let { Diseno.de(it.removePrefix(PAGINA_TEMA)) }, onAtras = ::atras, onPoner = onPonerTema,
+                        onBarra = { ir(PAGINA_BARRA) }, onLetra = { ir(PAGINA_LETRA) }, onMixes = { ir(PAGINA_MIXES) }, onLigero = { ir(PAGINA_LIGERO) },
+                    )
                     cat != null -> PaginaAjuste(cat.nombre, onAtras = ::atras) {
                         when (cat) {
                             Categoria.REPRODUCCION -> Reproduccion(entre, onEntre, fundido, onFundido, alTerminar, onAlTerminar,
                                 detenerAlCerrar, acciones.onDetenerAlCerrar, incluirWhatsApp, acciones.onIncluirWhatsApp)
-                            Categoria.APARIENCIA -> Apariencia(current, acciones.onSelectTheme, onTemas = { ir(PAGINA_TEMAS) }, onBarra = { ir(PAGINA_BARRA) },
-                                onLetra = { ir(PAGINA_LETRA) }, onMixes = { ir(PAGINA_MIXES) }, onLigero = { ir(PAGINA_LIGERO) })
+                            // Tiene su propia pantalla.
+                            Categoria.APARIENCIA -> Unit
                             Categoria.LETRAS -> LetrasAjuste { onIr(DestinoAjuste.LETRA) }
                             Categoria.ESPACIO -> Espacio(idsMusica, respaldoAuto, onPerfilYRespaldo, onDuplicados)
                             Categoria.PRIVACIDAD -> Privacidad()
@@ -274,14 +276,13 @@ fun AjustesScreen(
                             )
                         }
                     }
-                    arriba == PAGINA_TEMAS -> PaginaAjuste("Temas", onAtras = ::atras) { PaginaTemas(current) { ir(PAGINA_TEMA + it.clave) } }
-                    arriba.startsWith(PAGINA_TEMA) -> Diseno.de(arriba.removePrefix(PAGINA_TEMA)).let { d ->
-                        PaginaTema(d, current, onAtras = ::atras, onProbar = { onProbarTema(d) }, onUsar = { onUsarTema(d) })
+                    // De Foster, con sus colores aunque traigas otro tema.
+                    arriba == PAGINA_BARRA -> ConTema(rememberTemaDe(Atuendo(Diseno.FOSTER, current))) {
+                        PaginaAjuste("Barra de abajo", onAtras = ::atras) { PaginaBarra(sonando) }
                     }
-                    arriba == PAGINA_BARRA -> PaginaAjuste("Barra de abajo", onAtras = ::atras) { PaginaBarra(sonando) }
                     arriba == PAGINA_MIXES -> PaginaAjuste("Mixes por dentro", onAtras = ::atras) { PaginaMixes() }
                     arriba == PAGINA_LIGERO -> PaginaAjuste("Modo ligero", onAtras = ::atras) { PaginaModoLigero() }
-                    arriba == PAGINA_LETRA -> PaginaLetra(perfil.nombre, idsMusica, onAtras = ::atras)
+                    arriba == PAGINA_LETRA -> ConTema(rememberTemaDe(Atuendo(Diseno.FOSTER, current))) { PaginaLetra(perfil.nombre, idsMusica, onAtras = ::atras) }
                     arriba == PAGINA_PROBLEMAS -> ProblemasComunes(onBack = ::atras, alReleer = onReleerMusica, alActualizar = onBuscarActualizacion)
                     arriba == PAGINA_DIAGNOSTICO -> PaginaAjuste("Diagnóstico", onAtras = ::atras) { Diagnostico() }
                     arriba == PAGINA_LICENCIAS -> Licencias(onBack = ::atras, onAbrir = { ir(PAGINA_LICENCIA + it) })
@@ -301,16 +302,13 @@ private const val PAGINA_LIGERO = "modo_ligero"
 private const val PAGINA_DIAGNOSTICO = "diagnostico"
 private const val PAGINA_LICENCIAS = "licencias"
 private const val PAGINA_LICENCIA = "licencia:"
-private const val PAGINA_TEMAS = "temas"
+/** El vestidor con un tema enfrente, aunque no sea el que traes. */
 private const val PAGINA_TEMA = "tema:"
-
-/** Las páginas que hay que pasar para llegar a la de [d]: al dejar de probarlo se regresa ahí, y atrás funciona como siempre. */
-internal fun paginasHasta(d: Diseno) = listOf(Categoria.APARIENCIA.name, PAGINA_TEMAS, PAGINA_TEMA + d.clave).joinToString("\n")
 
 /** Arranca rápido y se asienta suave: la página "llega" en vez de deslizarse pareja. */
 private val SALIDA = androidx.compose.animation.core.CubicBezierEasing(0.2f, 0f, 0f, 1f)
 
-const val VERSION_ONIX = "v4.43.0 · Foster"
+const val VERSION_ONIX = "v4.44.0 · Foster"
 
 private fun nombreEntre(m: EntreCanciones) = when (m) {
     EntreCanciones.CORTE -> "Corte"
@@ -914,6 +912,8 @@ internal object IconosAjustes {
     val reporte = linea("M5 20.5V4M5 4.5h11l-2 4 2 4H5")
     val pausa = linea("M3.5 12a8.5 8.5 0 1 0 17 0a8.5 8.5 0 1 0 -17 0 M10 9v6M14 9v6")
     val cierre = linea("M12 4l9 16H3z M12 10v4.5M12 17.3v.1")
+    val controles = linea("M4 7h10M18 7h2M14 7a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M4 17h2M10 17h10M6 17a2 2 0 1 0 4 0a2 2 0 1 0 -4 0")
+    val disco = linea("$CIRCULO M9.5 12a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0")
     val estrella = linea("M12 3.5l2.5 5.3 5.7.7-4.2 3.9 1.1 5.6L12 16.2 6.9 19l1.1-5.6-4.2-3.9 5.7-.7z")
     val claude = linea("M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6L5.6 18.4")
     val codigo = linea("M8.5 8L4.5 12l4 4M15.5 8l4 4-4 4M13.5 5.5l-3 13")

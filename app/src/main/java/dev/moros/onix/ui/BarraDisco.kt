@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
@@ -286,7 +287,7 @@ internal fun DiscoDeAbajo(
 /** El de esta pantalla, con lo que ocupan las barras de Android. */
 @Composable
 internal fun lugarDelDisco(ancho: Float, alto: Float, densidad: Density): LugarDelDisco {
-    val arriba = with(densidad) { altoDeLaHora().toPx() }
+    val arriba = with(densidad) { WindowInsets.statusBars.asPaddingValues().calculateTopPadding().toPx() }
     val abajo = WindowInsets.navigationBars.getBottom(densidad).toFloat()
     return remember(ancho, alto, arriba, abajo, densidad.density) { LugarDelDisco(ancho, alto, arriba, abajo, densidad.density) }
 }

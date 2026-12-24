@@ -580,16 +580,13 @@ fun OnixApp(
     var miniCreciendo by remember { mutableStateOf(false) }
     var showMenu by remember { mutableStateOf(false) }
     var showAjustes by rememberSaveable { mutableStateOf(false) }
-    /** Las páginas con que se abre Ajustes al dejar de probar un tema; vacío = desde su índice, como siempre. */
-    var ajustesEn by remember { mutableStateOf("") }
-    LaunchedEffect(showAjustes) { if (!showAjustes) ajustesEn = "" }
     var showEstadisticas by rememberSaveable { mutableStateOf(false) }
     var estadisticasSobrePerfil by rememberSaveable { mutableStateOf(false) }
     var estadisticasSong by remember { mutableStateOf<Song?>(null) }
     var showEcualizador by remember { mutableStateOf(false) }
     // El Grimorio (pantalla completa aparte) y la página suya que está sonando.
     var grimorioAbierto by rememberSaveable { mutableStateOf(false) }
-    /** Cierra lo que se abre encima de las pestañas (al empezar o dejar de probar un tema). */
+    /** Cierra lo que se abre encima de las pestañas (al ponerse otro tema). */
     fun soloLaApp() {
         showAjustes = false; showPlayer = false; showPerfil = false; showEstadisticas = false; estadisticasSobrePerfil = false; grimorioAbierto = false
     }
@@ -1385,6 +1382,23 @@ fun OnixApp(
 
     // Aviso con "Deshacer" (al deslizar para quitar).
     var avisoDeshacer by remember { mutableStateOf<AvisoDeshacer?>(null) }
+    /** Otro tema, u otro color de Foster: se cierra lo que haya encima y se llega al Inicio, ya vestido, con cómo regresar. */
+    fun ponerTema(a: Atuendo, regreso: Boolean = true) {
+        val antes = Atuendo(dev.moros.onix.theme.DisenoElegido.diseno, theme)
+        scope.launch {
+            // Con otro tema puesto el color no se ve: se deja listo antes, para que Foster salga ya con él.
+            if (antes.diseno != dev.moros.onix.theme.Diseno.FOSTER) themes.select(a.color.id)
+            CambioDeTema.deGolpe {
+                scope.launch { themes.select(a.color.id) }
+                dev.moros.onix.theme.DisenoElegido.elegir(context, a.diseno)
+                soloLaApp()
+                // Dos veces: la primera llega al Inicio y la segunda cierra lo que tuviera abierto.
+                if (pestana != Pestana.INICIO) irA(Pestana.INICIO)
+                irA(Pestana.INICIO)
+                avisoDeshacer = if (regreso) AvisoDeshacer("Quedó ${a.nombre}", "Regresar a ${antes.nombre}", dura = 15_000) { ponerTema(antes, regreso = false) } else null
+            }
+        }
+    }
 
     // Avisos de fallos: con el reproductor abierto y si es la que suena, tarjeta sobre la portada;
     // si no, tarjeta arriba como notificación. "¿Cómo lo soluciono?" abre la guía.
@@ -1447,25 +1461,6 @@ fun OnixApp(
                 onEstadisticas = { showEstadisticas = true },
                 onAjustes = { showAjustes = true },
             )
-        },
-    ) {
-    ConTiraDePrueba(
-        // De vuelta a la página del tema, por si quieres ver otro o ponerte este al final.
-        onRegresar = {
-            dev.moros.onix.theme.DisenoElegido.prueba?.let { d ->
-                CambioDeTema.deGolpe {
-                    dev.moros.onix.theme.DisenoElegido.dejarPrueba()
-                    soloLaApp()
-                    ajustesEn = paginasHasta(d)
-                    showAjustes = true
-                }
-            }
-        },
-        onQuedarse = {
-            dev.moros.onix.theme.DisenoElegido.prueba?.let { d ->
-                dev.moros.onix.theme.DisenoElegido.elegir(context, d)
-                aviso = "${d.nombre} quedó puesto. Lo cambias en Ajustes, en Apariencia."
-            }
         },
     ) {
     Box(Modifier.fillMaxSize().background(Onix.current.palette.background).observarDedo()) {
@@ -2095,20 +2090,7 @@ fun OnixApp(
                     onBuscarActualizacion = { revisarActualizacion++ },
                     onReleerMusica = { recargas++ },
                     onDuplicados = { verDuplicados = true },
-                    abrirEn = ajustesEn,
-                    onProbarTema = { d ->
-                        CambioDeTema.deGolpe {
-                            dev.moros.onix.theme.DisenoElegido.probar(d)
-                            soloLaApp()
-                            // Dos veces: la primera llega al Inicio y la segunda cierra lo que tuviera abierto.
-                            if (pestana != Pestana.INICIO) irA(Pestana.INICIO)
-                            irA(Pestana.INICIO)
-                        }
-                    },
-                    onUsarTema = { d ->
-                        CambioDeTema.deGolpe { dev.moros.onix.theme.DisenoElegido.elegir(context, d) }
-                        aviso = "${d.nombre} quedó puesto"
-                    },
+                    onPonerTema = { ponerTema(it) },
                     onBack = { showAjustes = false },
                     onIr = { destino ->
                         when (destino) {
@@ -2132,7 +2114,7 @@ fun OnixApp(
         // A dónde regresa el grande al cerrarlo con pellizco: la cápsula si está fuera, si no la mini barra.
         val densidadApp = androidx.compose.ui.platform.LocalDensity.current
         val barraSistemaPx = WindowInsets.navigationBars.getBottom(densidadApp).toFloat()
-        val barraEstadoPx = with(densidadApp) { altoDeLaHora().toPx() }
+        val barraEstadoPx = with(densidadApp) { WindowInsets.statusBars.asPaddingValues().calculateTopPadding().toPx() }
         fun destinoMini(w: Float, h: Float): androidx.compose.ui.geometry.Rect = with(densidadApp) {
             if (enDisco) {
                 LugarDelDisco(w, h, barraEstadoPx, barraSistemaPx, density).caja(dev.moros.onix.theme.DisenoElegido.discoSuelto)
@@ -2862,7 +2844,6 @@ fun OnixApp(
                 onOpcionesCancion = state.song?.takeIf { infoMiniGrimorio?.velada != true }?.let { s -> { showMenu = false; menuSong = s } },
             )
         }
-    }
     }
     }
 }

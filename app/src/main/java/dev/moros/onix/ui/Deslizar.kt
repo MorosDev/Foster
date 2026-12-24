@@ -165,7 +165,7 @@ internal fun Deslizable(
 }
 
 /** Un aviso abajo con "Deshacer" (por si deslizaste sin querer). Desaparece solo a los 4 s. */
-internal class AvisoDeshacer(val texto: String, val deshacer: () -> Unit)
+internal class AvisoDeshacer(val texto: String, val boton: String = "Deshacer", val dura: Long = 4000, val deshacer: () -> Unit)
 
 @Composable
 internal fun BarraDeshacer(aviso: AvisoDeshacer?, onCerrar: () -> Unit, modifier: Modifier = Modifier) {
@@ -173,7 +173,7 @@ internal fun BarraDeshacer(aviso: AvisoDeshacer?, onCerrar: () -> Unit, modifier
     val o = Onix.current
     val p = o.palette
     LaunchedEffect(aviso) {
-        if (aviso != null) { delay(4000); onCerrar() }
+        if (aviso != null) { delay(aviso.dura); onCerrar() }
     }
     AnimatedVisibility(
         visible = aviso != null,
@@ -203,7 +203,8 @@ internal fun BarraDeshacer(aviso: AvisoDeshacer?, onCerrar: () -> Unit, modifier
                 Modifier.height(40.dp).clip(RoundedCornerShape(20.dp)).clickableSinOnda { a.deshacer(); onCerrar() }.padding(horizontal = 12.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                OnixText("Deshacer", size = o.text(14), color = e.corazon, weight = FontWeight.Bold, numerosFijos = false)
+                // El rojo se pierde sobre el color de algunas portadas.
+                OnixText(a.boton, size = o.text(14), color = if (e.caracter.deLaPortada) e.texto else e.corazon, weight = FontWeight.Bold, numerosFijos = false)
             }
         }
     }

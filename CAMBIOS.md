@@ -3,6 +3,13 @@
 Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>` se publica sola como descripción de su
 Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
 
+## 4.44.0 — 24 dic 2026
+- **Apariencia es otra.** Ajustes, en Apariencia, abre directo una sola pantalla: la app en grande y, debajo, los colores. Al escoger uno, toda la pantalla se viste con él antes de que lo pongas.
+- **Se ve antes de ponerlo.** Toca el teléfono, o los nombres de abajo, para ver el reproductor, el Inicio, la Biblioteca y más.
+- **Un solo botón: «Poner».** El teléfono crece hasta volverse la app. Si te arrepientes, abajo sale «Regresar» unos segundos.
+- La barra de abajo, la letra, los mixes por dentro y el modo ligero ahora están en el botón de los controles, junto a «Poner».
+- En Foster Lab los temas se deslizan de lado. Ya no están «Probar» ni la tira de arriba, y cada tema trae sus propias opciones: nada sale apagado.
+
 ## 4.43.0 — 24 dic 2026
 - **Ponle tu propio fondo al reproductor.** En el ⋮ de una canción, en «Cambiar portada», hay una pestaña nueva: «Fondo». Puede ser una foto, un GIF, un pedazo de video tuyo o una de las escenas de Foster (las escenas, con Android 13 o más nuevo).
 - **Para una canción o para todas.** El de una canción siempre le gana al de todas, y una canción se puede quedar con el fondo de siempre aunque las demás lleven el tuyo.
