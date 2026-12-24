@@ -68,11 +68,12 @@ internal fun SugerenciasPlaylist(
     // Agregar una canción no vuelve a pedir: cada vuelta son varias búsquedas a YouTube y además cambiaba la lista
     // que estabas viendo. Las semillas nuevas entran en la siguiente ronda.
     val semillas by rememberUpdatedState(canciones)
+    val titulo by rememberUpdatedState(nombre)
     val traida = remember(playlistId) { intArrayOf(-1) }
     val pool by produceState<List<Recomendacion>?>(SugerenciasDePlaylist.enMemoria(playlistId), playlistId, ronda, hayRed, canciones.isEmpty()) {
         if (ronda == 0) SugerenciasDePlaylist.enMemoria(playlistId)?.let { value = it; return@produceState }
         if (!hayRed || traida[0] == ronda) return@produceState
-        val nuevas = SugerenciasDePlaylist.pedir(context, playlistId, semillas, ronda)
+        val nuevas = SugerenciasDePlaylist.pedir(context, playlistId, titulo, semillas, ronda)
         value = nuevas
         if (nuevas.isNotEmpty()) traida[0] = ronda
     }

@@ -29,4 +29,25 @@ class SugerenciasDePlaylistTest {
         assertEquals(2, res.count { it.artista == "X" })
         assertTrue(res.isNotEmpty())
     }
+
+    @Test fun hallaLaRolaAunqueSeaOtraVersionOLaSubieraOtroCanal() {
+        val res = listOf(r("Funk Universo", "Otro"), r("NO BATIDAO (Super Slowed)", "Quien la hizo"))
+        assertEquals("Quien la hizo", semillaSuelta("NO BATIDÃO (Slowed)", "Phonk Myst", res)?.artista)
+        assertEquals("Quien la hizo", semillaSuelta("NO BATIDÃO Slowed", "Phonk Myst", res)?.artista)
+    }
+
+    @Test fun conUnaSolaPalabraSiPideElArtista() {
+        val res = listOf(r("Suzuki", "Otro"), r("Suzuki", "El Bueno"))
+        assertEquals("El Bueno", semillaSuelta("Suzuki", "El Bueno", res)?.artista)
+        assertEquals(null, semillaSuelta("Suzuki", "Nadie", res))
+    }
+
+    @Test fun sacaElEstiloDelNombreYDeLosTitulos() {
+        val canciones = listOf("QUIERA VOLVER" to "Phonk Myst", "SALESMAN FUNK (Extended)" to "Phonk Myst", "NO FEAR FUNK" to "Phonk Myst")
+        assertEquals(setOf("Phonk", "Funk"), estilosDePlaylist("TOP 100 MOST VIRAL PHONKFUNK", canciones) { emptyList() }.toSet())
+        // Sin estilo a la vista: los géneros de sus artistas.
+        assertEquals(listOf("bachata"), estilosDePlaylist("Carretera", listOf("Una" to "A", "Dos" to "B")) { listOf("bachata") })
+        // "trap" no es "rap".
+        assertEquals(listOf("Trap"), estilosDePlaylist("Puro trap", listOf("Una" to "A")) { emptyList() })
+    }
 }
