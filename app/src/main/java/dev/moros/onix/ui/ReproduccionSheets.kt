@@ -153,39 +153,29 @@ fun GananciaSheet(song: Song, onDismiss: () -> Unit) {
 }
 
 /**
- * Editar título, artista, álbum y portada de una canción. Se guarda en Foster (no en el archivo):
- * las demás apps siguen viendo lo original.
+ * Editar título, artista y álbum de una canción (la portada tiene su propia página: [onPortada]). Se guarda en Foster, no en el
+ * archivo: las demás apps siguen viendo lo original.
  */
 @Composable
-fun EditarCancionSheet(song: Song, onGuardado: () -> Unit, onDismiss: () -> Unit) {
+fun EditarCancionSheet(song: Song, onPortada: () -> Unit, onGuardado: () -> Unit, onDismiss: () -> Unit) {
     val o = Onix.hoja
     val p = o.palette
     val context = LocalContext.current
-    val ajuste = remember(song.id) { Metadatos.de(context, song.id) }
+    // Con la versión: la portada se puede cambiar con esta hoja abierta.
+    val version by Metadatos.version.collectAsState()
+    val ajuste = remember(song.id, version) { Metadatos.de(context, song.id) }
     var titulo by remember { mutableStateOf(song.title) }
     var artista by remember { mutableStateOf(song.artist) }
     var album by remember { mutableStateOf(song.album) }
-    var nuevaPortada by remember { mutableStateOf<Uri?>(null) }
-    var quitarPortada by remember { mutableStateOf(false) }
-    val elegir = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> if (uri != null) { nuevaPortada = uri; quitarPortada = false } }
-    val vista = remember(nuevaPortada) {
-        nuevaPortada?.let { u -> runCatching { context.contentResolver.openInputStream(u)?.use { android.graphics.BitmapFactory.decodeStream(it) }?.asImageBitmap() }.getOrNull() }
-    }
     OnixSheet(onDismiss) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
             TituloSeccion("EDITAR INFORMACIÓN")
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(80.dp).clip(RoundedCornerShape(o.coverRadius)).background(p.surface).border(1.dp, p.border, RoundedCornerShape(o.coverRadius))) {
-                    if (vista != null) Image(vista, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                    else if (!quitarPortada) ArtThumb(song, 80.dp)
+                    ArtThumb(song, 80.dp)
                 }
                 Spacer(Modifier.width(16.dp))
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    BotonOpcion("Cambiar portada", Modifier.fillMaxWidth()) { elegir.launch("image/*") }
-                    if (ajuste.portada || nuevaPortada != null) {
-                        BotonOpcion("Usar la original", Modifier.fillMaxWidth()) { nuevaPortada = null; quitarPortada = true }
-                    }
-                }
+                BotonOpcion("Cambiar portada", Modifier.weight(1f), onClick = onPortada)
             }
             Spacer(Modifier.height(16.dp))
             OnixField(titulo, { titulo = it }, "Título")
@@ -199,17 +189,12 @@ fun EditarCancionSheet(song: Song, onGuardado: () -> Unit, onDismiss: () -> Unit
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (!ajuste.vacio) {
                     BotonDialogo("Restablecer", principal = false, modifier = Modifier.weight(1f)) {
+                        Metadatos.quitarPortada(context, listOf(song.id))
                         Metadatos.guardar(context, song.id, AjusteCancion(ganancia = ajuste.ganancia))
-                        Metadatos.archivoPortada(context, song.id).delete()
                         onGuardado()
                     }
                 }
                 BotonDialogo("Guardar", principal = true, modifier = Modifier.weight(1f)) {
-                    val conPortada = when {
-                        nuevaPortada != null -> Metadatos.guardarPortada(context, song.id, nuevaPortada!!)
-                        quitarPortada -> { Metadatos.archivoPortada(context, song.id).delete(); false }
-                        else -> ajuste.portada
-                    }
                     Metadatos.guardar(
                         context, song.id,
                         ajuste.copy(
@@ -217,7 +202,6 @@ fun EditarCancionSheet(song: Song, onGuardado: () -> Unit, onDismiss: () -> Unit
                             titulo = if (titulo.trim() != song.title) titulo.trim().ifEmpty { null } else ajuste.titulo,
                             artista = if (artista.trim() != song.artist) artista.trim() else ajuste.artista,
                             album = if (album.trim() != song.album) album.trim() else ajuste.album,
-                            portada = conPortada,
                         ),
                     )
                     onGuardado()

@@ -1,0 +1,199 @@
+package dev.moros.onix.ui
+
+import android.graphics.drawable.AnimatedImageDrawable
+import android.graphics.drawable.Drawable
+import android.net.Uri
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.view.TextureView
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.ExoPlayer
+import dev.moros.onix.data.Metadatos
+import dev.moros.onix.data.ModoLigero
+import dev.moros.onix.data.PortadasVivas
+import dev.moros.onix.data.PrepararPortada
+import dev.moros.onix.data.Song
+import dev.moros.onix.data.Viva
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import java.io.File
+
+/**
+ * true solo en la carta de enfrente de una playlist: ahí la portada sí se puede mover. En todo lo demás (listas, mini, cartas de
+ * los lados) es una foto: veinte portadas moviéndose cansan y se comen la batería.
+ */
+internal val LocalAlFrente = compositionLocalOf { false }
+
+/**
+ * Mientras se cambia una portada, las de atrás se quitan: el celular solo puede abrir unos cuantos videos a la vez, y ahí ya hacen
+ * falta el que se está viendo y los que lo cortan.
+ */
+internal object EditandoPortada { var abierto by mutableStateOf(false) }
+
+/** Lo que se mueve en la portada de [song], si le pusiste un GIF o un video. */
+@Composable
+internal fun rememberViva(song: Song?): Viva? {
+    val context = LocalContext.current
+    val version by Metadatos.version.collectAsState()
+    return remember(song?.id, version) { song?.let { Metadatos.vivaDe(context, it.id) } }
+}
+
+/** Lo mismo para una imagen propia de una playlist (por el nombre de su foto). */
+@Composable
+internal fun rememberVivaDeFoto(foto: String?): Viva? {
+    val context = LocalContext.current
+    val version by PortadasVivas.version.collectAsState()
+    return remember(foto, version) { PortadasVivas.de(context, foto) }
+}
+
+/**
+ * Lo que se mueve, encima de la foto fija (que ya debe estar dibujada debajo): aparece con un fundido cuando su primera imagen
+ * está lista. [anda] = que avance; si no, se queda en donde iba. Con el modo ligero no se carga nada y queda la foto.
+ */
+@Composable
+internal fun MovimientoDePortada(viva: Viva?, anda: Boolean, modifier: Modifier = Modifier, enElEditor: Boolean = false) {
+    if (viva == null || ModoLigero.activo || (EditandoPortada.abierto && !enElEditor)) return
+    val context = LocalContext.current
+    val avanza = anda && !quieto()
+    key(viva) {
+        // Un momento antes de cargarla: al pasar canciones rápido no se abre un video por cada una.
+        var toca by remember { mutableStateOf(false) }
+        var lista by remember { mutableStateOf(false) }
+        LaunchedEffect(Unit) { delay(350); toca = true }
+        val alfa by animateFloatAsState(if (lista) 1f else 0f, tween(260), label = "viva")
+        if (toca) Box(modifier.fillMaxSize().graphicsLayer { alpha = alfa }) {
+            val archivo = remember { PortadasVivas.archivo(context, viva) }
+            if (viva.esVideo) VideoEnVuelta(archivo, avanza) { lista = true }
+            else Animacion(viva, archivo, avanza) { lista = true }
+        }
+    }
+}
+
+/** El lado con que se abre un GIF: lo que mide la portada del reproductor en un celular común; más grande no se nota. */
+private const val LADO_ANIMACION = 720
+
+@Composable
+private fun Animacion(viva: Viva, archivo: File, anda: Boolean, alEstar: () -> Unit) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return
+    var dibujo by remember { mutableStateOf<Drawable?>(null) }
+    LaunchedEffect(viva) {
+        dibujo = withContext(Dispatchers.IO) { PrepararPortada.animacion(archivo, viva.encuadre, LADO_ANIMACION) }
+        if (dibujo != null) alEstar()
+    }
+    dibujo?.let { DibujoAnimado(it, anda) }
+}
+
+/**
+ * Un [Drawable] animado dentro de Compose. Una vez dibujado lo mueve el hilo que pinta la pantalla, a la velocidad del propio
+ * GIF: ni recompone ni pide cuadros de más.
+ */
+@Composable
+internal fun DibujoAnimado(dibujo: Drawable, anda: Boolean, modifier: Modifier = Modifier) {
+    var cambios by remember(dibujo) { mutableIntStateOf(0) }
+    DisposableEffect(dibujo) {
+        val hilo = Handler(Looper.getMainLooper())
+        dibujo.callback = object : Drawable.Callback {
+            override fun invalidateDrawable(who: Drawable) { cambios++ }
+            override fun scheduleDrawable(who: Drawable, what: Runnable, cuando: Long) { hilo.postAtTime(what, who, cuando) }
+            override fun unscheduleDrawable(who: Drawable, what: Runnable) = hilo.removeCallbacks(what, who)
+        }
+        onDispose {
+            dibujo.callback = null
+            hilo.removeCallbacksAndMessages(dibujo)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) (dibujo as? AnimatedImageDrawable)?.stop()
+        }
+    }
+    LaunchedEffect(dibujo, anda) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P || dibujo !is AnimatedImageDrawable) return@LaunchedEffect
+        // Algunos GIF vienen hechos para dar una sola vuelta.
+        dibujo.repeatCount = AnimatedImageDrawable.REPEAT_INFINITE
+        if (anda) dibujo.start() else dibujo.stop()
+    }
+    Box(modifier.fillMaxSize().drawBehind {
+        cambios
+        drawIntoCanvas {
+            dibujo.setBounds(0, 0, size.width.toInt(), size.height.toInt())
+            dibujo.draw(it.nativeCanvas)
+        }
+    })
+}
+
+/**
+ * Un video corto dando vueltas, sin sonido, en su propio reproductor (el de la música ni se entera). Al salir de la app o apagar
+ * la pantalla suelta el decodificador del celular; al volver sigue.
+ */
+@androidx.annotation.OptIn(UnstableApi::class)
+@Composable
+private fun VideoEnVuelta(archivo: File, anda: Boolean, alEstar: () -> Unit) {
+    val context = LocalContext.current
+    val avisar by rememberUpdatedState(alEstar)
+    val motor = remember(archivo) {
+        motorSinSonido(context).apply {
+            setMediaItem(MediaItem.fromUri(Uri.fromFile(archivo)))
+            repeatMode = Player.REPEAT_MODE_ONE
+            addListener(object : Player.Listener {
+                override fun onRenderedFirstFrame() = avisar()
+            })
+            prepare()
+        }
+    }
+    LaunchedEffect(motor, anda) { motor.playWhenReady = anda }
+    VistaDeVideo(motor)
+}
+
+/** Un reproductor aparte que ni abre el sonido ni le pide a Android que calle a los demás. */
+@androidx.annotation.OptIn(UnstableApi::class)
+internal fun motorSinSonido(context: android.content.Context): ExoPlayer = ExoPlayer.Builder(context.applicationContext).build().apply {
+    trackSelectionParameters = trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true).build()
+    volume = 0f
+}
+
+/** Donde se ve [motor], que se suelta al quitar esta vista. */
+@Composable
+internal fun VistaDeVideo(motor: ExoPlayer, modifier: Modifier = Modifier) {
+    val ciclo = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(motor, ciclo) {
+        val vigia = LifecycleEventObserver { _, e ->
+            if (e == Lifecycle.Event.ON_STOP) motor.stop()
+            if (e == Lifecycle.Event.ON_START && motor.playbackState == Player.STATE_IDLE) motor.prepare()
+        }
+        ciclo.addObserver(vigia)
+        onDispose { ciclo.removeObserver(vigia); motor.release() }
+    }
+    AndroidView(
+        // Transparente hasta su primera imagen: opaca, tapaba la foto con un cuadro negro.
+        factory = { TextureView(it).apply { isOpaque = false; motor.setVideoTextureView(this) } },
+        modifier = modifier.fillMaxSize(),
+    )
+}

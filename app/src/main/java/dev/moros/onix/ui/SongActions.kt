@@ -114,8 +114,10 @@ fun SongMenuSheet(
     onDismiss: () -> Unit,
     /** Solo para canciones de internet (sin archivo). */
     onDescargar: (() -> Unit)? = null,
-    /** Editar título, artista, álbum y portada (solo tus archivos). */
+    /** Editar título, artista y álbum (solo tus archivos). */
     onEditar: (() -> Unit)? = null,
+    /** Ponerle otra portada: foto, GIF o video. También a las de internet. */
+    onPortada: (() -> Unit)? = null,
     /** Volumen propio de la canción. */
     onVolumen: (() -> Unit)? = null,
     /** Abrir la página del artista. */
@@ -198,6 +200,7 @@ fun SongMenuSheet(
                 onRadio?.let { FilaMenu(IconosMenu.radio, "Comenzar radio", it) },
                 onIrAlArtista?.takeIf { song.artist.isNotBlank() }?.let { FilaMenu(IconosMenu.artista, "Ir al artista", it) },
                 onDescargar?.takeIf { song.id < 0 }?.let { FilaMenu(IconosMenu.descargar, "Descargar", it) },
+                onPortada?.let { FilaMenu(IconosMenu.portada, "Cambiar portada", it) },
                 onEstadisticas?.let { FilaMenu(IconosMenu.numeros, "Tus números", it, valor = if (veces > 0) veces(veces) else null) },
             ))
             // Lo del archivo, plegado.

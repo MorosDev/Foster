@@ -359,7 +359,7 @@ class PlaybackService : MediaSessionService() {
             .setSessionActivity(abrirApp)
             .setCallback(Callback({ player }, ::cambiarAutomix, { automix.entregarSiYaManda() }) { accion -> botones?.atender(accion) == true })
             // Portadas de internet en grande y cuadradas para la notificación y la pantalla de bloqueo.
-            .setBitmapLoader(androidx.media3.session.CacheBitmapLoader(CargadorPortadas(this, scope)))
+            .setBitmapLoader(PortadaPropiaPrimero(this, scope, androidx.media3.session.CacheBitmapLoader(CargadorPortadas(this, scope))) { player.currentMediaItem?.mediaId })
             .build()
         // Corazón / ⬇ y aleatorio en la notificación y la pantalla de bloqueo.
         botones = session?.let { BotonesNotificacion(this, it, { player }, scope) }

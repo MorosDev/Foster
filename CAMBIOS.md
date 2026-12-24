@@ -3,6 +3,14 @@
 Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>` se publica sola como descripción de su
 Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
 
+## 4.41.0 — 23 dic 2026
+- **Ponle tu portada a cualquier canción: una foto, un GIF o un pedazo de un video tuyo.** Está en el ⋮ de la canción, en «Cambiar portada». También sirve con las que no has descargado, y si luego las descargas, la portada se queda.
+- **Se acomoda ahí mismo:** arrastra, acerca con dos dedos y, si es un video largo, escoge qué pedazo de 8 segundos. Foster lo recorta, lo hace ligero y le quita el sonido solo; no sale de tu celular.
+- **El GIF o el video se mueve en el reproductor** mientras suena la canción (en Disco gira con la etiqueta) y al frente de tus playlists. En las listas, la mini y la notificación se queda quieta para no gastar batería, y con el Modo ligero también.
+- Puedes ponérsela solo a esa canción o a todo su álbum, y regresar a la original cuando quieras.
+- **La portada de una playlist también puede ser un GIF o un video,** y ahora la acomodas antes de guardarla.
+- La notificación y la pantalla de bloqueo ya usan la portada que tú pusiste. Si se la cambias a la que está sonando, ahí se ve hasta la próxima vez que la pongas.
+
 ## 4.40.1 — 23 dic 2026
 - **En el reproductor de Disco, el botón de video ya no queda debajo del título.** Pasaba con nombres de dos renglones o con la letra del celular en grande; la letra de la canción y los avisos también se acomodan.
 - En las playlists ya no salen picos oscuros debajo de las portadas de los lados.

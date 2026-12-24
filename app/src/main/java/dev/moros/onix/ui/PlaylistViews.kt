@@ -73,6 +73,7 @@ import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -198,7 +199,10 @@ internal fun PortadaDePlaylistAdentro(
     }
     Box(modifier.background(fondo), contentAlignment = Alignment.Center) {
         when {
-            propia != null -> Image(propia, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            propia != null -> {
+                Image(propia, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                if (LocalAlFrente.current) MovimientoDePortada(rememberVivaDeFoto((elegida as? PortadaElegida.Imagen)?.nombre), anda = true)
+            }
             usarMosaico && collage.size >= 4 -> Column(Modifier.fillMaxSize()) {
                 listOf(0, 2).forEach { fila ->
                     Row(Modifier.weight(1f).fillMaxWidth()) {
@@ -208,7 +212,10 @@ internal fun PortadaDePlaylistAdentro(
                     }
                 }
             }
-            cancion != null -> ImagenSuave(rememberArtwork(cancion.uri, lado), Modifier.fillMaxSize())
+            cancion != null -> {
+                ImagenSuave(rememberArtwork(cancion.uri, lado), Modifier.fillMaxSize())
+                if (LocalAlFrente.current) MovimientoDePortada(rememberViva(cancion), anda = true)
+            }
             else -> OnixText(
                 dev.moros.onix.data.inicial(playlist.nombre),
                 size = (lado.value * .4f).coerceIn(12f, 96f).sp,
@@ -236,6 +243,7 @@ private fun PortadaSimple(song: Song?, fondo: Color, lado: Dp) {
 @Composable
 internal fun PortadaDeAbanico(song: Song, lado: Dp) {
     PortadaSimple(song, Onix.current.palette.surface, lado)
+    if (LocalAlFrente.current) MovimientoDePortada(rememberViva(song), anda = true)
 }
 
 /**
@@ -1703,7 +1711,7 @@ private fun BotonSimple(icono: ImageVector, descripcion: String, onClick: () -> 
  * con portadas claras el velo sube, como en el reproductor, para que el título se siga leyendo.
  */
 @Composable
-private fun FondoDeAbanico(portada: androidx.compose.ui.graphics.ImageBitmap?, fondo: Color, tono: Color?, desplazado: () -> Float) {
+internal fun FondoDeAbanico(portada: androidx.compose.ui.graphics.ImageBitmap?, fondo: Color, tono: Color?, desplazado: () -> Float) {
     val claridad by produceState(0f, portada) {
         val img = portada
         if (img != null) value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { luminanciaMedia(img) }
@@ -1926,16 +1934,28 @@ fun PlaylistEditor(
     // La última imagen de galería que elegiste aquí (o la que ya tenía): para volver a ella sin abrir la galería otra vez.
     var imagenGaleria by remember { mutableStateOf(original?.imagenPropia) }
 
+    // Lo escogido para la portada, mientras se acomoda (foto, GIF o video), o por qué no se pudo abrir.
+    var porAcomodar by remember { mutableStateOf<dev.moros.onix.data.Material?>(null) }
+    var recadoPortada by remember { mutableStateOf<String?>(null) }
+
     val elegirImagen = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) {
+            recadoPortada = "Abriendo…"
             scope.launch {
-                PortadasDePlaylist.guardar(context, uri, id)?.let { nombreArchivo ->
-                    temporales = temporales + nombreArchivo
-                    imagenGaleria = nombreArchivo
-                    elegida = PortadaElegida.Imagen(nombreArchivo)
+                recadoPortada = when (val l = dev.moros.onix.data.PrepararPortada.leer(context, uri)) {
+                    is dev.moros.onix.data.Lectura.Lista -> { porAcomodar = l.material; null }
+                    is dev.moros.onix.data.Lectura.No -> l.porQue
                 }
             }
         }
+    }
+    porAcomodar?.let { m ->
+        AcomodarPortada(m, id, onLista = { nombreArchivo ->
+            temporales = temporales + nombreArchivo
+            imagenGaleria = nombreArchivo
+            elegida = PortadaElegida.Imagen(nombreArchivo)
+            porAcomodar = null
+        }, onCerrar = { porAcomodar = null })
     }
 
     // Varias de una vez (hasta las que falten para el tope).
@@ -1978,7 +1998,9 @@ fun PlaylistEditor(
                     .padding(16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                PortadaDePlaylistAdentro(vista, canciones, 88.dp, Modifier.size(88.dp).shadow(12.dp, RoundedCornerShape(10.dp)).clip(RoundedCornerShape(10.dp)), elegida = elegida)
+                CompositionLocalProvider(LocalAlFrente provides true) {
+                  PortadaDePlaylistAdentro(vista, canciones, 88.dp, Modifier.size(88.dp).shadow(12.dp, RoundedCornerShape(10.dp)).clip(RoundedCornerShape(10.dp)), elegida = elegida)
+                }
                 Spacer(Modifier.width(16.dp))
                 Column(Modifier.weight(1f)) {
                     OnixText(nombre.ifBlank { "Sin nombre" }, size = o.text(20), color = e.texto, weight = FontWeight.ExtraBold,
@@ -2020,7 +2042,7 @@ fun PlaylistEditor(
                     Column(
                         Modifier.weight(1f).clickableSinOnda {
                             if (opcion == null || (opcion is PortadaElegida.Imagen && si)) {
-                                elegirImagen.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                                elegirImagen.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
                             } else elegida = opcion
                         },
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -2043,6 +2065,8 @@ fun PlaylistEditor(
                     }
                 }
             }
+            OnixText(recadoPortada ?: "De tu galería puede ser una foto, un GIF o un video corto.", size = o.text(12), color = if (recadoPortada != null) e.texto else e.tenue,
+                align = TextAlign.Start, maxLines = 3, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
             Spacer(Modifier.height(16.dp))
             OnixText("Hechas por Foster", size = o.text(12), color = e.tenue, weight = FontWeight.SemiBold,
                 align = TextAlign.Start, modifier = Modifier.fillMaxWidth())

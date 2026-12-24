@@ -70,6 +70,11 @@ workflow la usa como descripción del Release.
   `Gusto`/`Nucleos`/`Aciertos` (recomendaciones), `Letras` (LRCLIB → InnerTube), `Compartir`, `Descargas`, `Avisos`,
   `Reportes`, `Servicios` (a qué se conecta la app). Lo que la app promete "cada día" se fija con `DelDia` (el día empieza a
   las 5); `OrigenCola` recuerda de qué lista viene la cola aunque se cierre la pantalla.
+- Portadas propias: siempre hay una foto fija (`filesDir/portadas/`; la de una canción la apunta `Metadatos`, también con el ID de las de internet) y, si se mueve,
+  `PortadasVivas` anota por el nombre de esa foto qué GIF o video va encima. `PrepararPortada` lee lo escogido y lo corta (el video con Transformer);
+  `EditorPortada` es la página y `MovimientoDePortada` lo que se mueve. Solo se mueve en el reproductor y donde `LocalAlFrente` es true (la carta de
+  enfrente de una playlist): en listas, mini y notificación va la foto. La portada propia NO se pone como dirección en la cola: `PortadaPropiaPrimero` se la da
+  a la notificación.
 - Internet: datos con InnerTube → NewPipe → yt-dlp; links de audio/video con la cadena de `Enlaces` (cliente propio
   `ClienteYt` → NewPipe → yt-dlp). Todo lo de YouTube pasa por `NewPipeYt.Red.execute`; `ContadorYt` cuenta y frena lo
   de fondo. `NewPipeYt.kt` y `YtDlp.kt` son los únicos lugares que usan esas bibliotecas.

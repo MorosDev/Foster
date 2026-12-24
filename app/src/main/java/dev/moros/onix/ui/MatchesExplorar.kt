@@ -173,7 +173,7 @@ internal fun MatchesExplorar(
         }
     }
     if (!abierta) { panelDestino(); return }
-    DialogoMatches(::cerrar) { barras ->
+    DialogoCompleto(::cerrar) { barras ->
         val muestra = rememberMuestraMatch()
         DisposableEffect(c?.clave) { onDispose { muestra.detener() } }
         fun escuchar(repetir: Boolean = false) {

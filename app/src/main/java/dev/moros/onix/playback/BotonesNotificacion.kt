@@ -18,6 +18,7 @@ import dev.moros.onix.R
 import dev.moros.onix.data.Descargador
 import dev.moros.onix.data.ImagenRemota
 import dev.moros.onix.data.LibraryPrefs
+import dev.moros.onix.data.Metadatos
 import dev.moros.onix.data.MusicLibrary
 import dev.moros.onix.data.Radios
 import dev.moros.onix.data.Remotas
@@ -166,6 +167,34 @@ internal class CargadorPortadas(context: Context, private val scope: CoroutineSc
                 futuro.set(cuadrada)
             }
         }
+        return futuro
+    }
+}
+
+/**
+ * La notificación y la pantalla de bloqueo con la portada que tú le pusiste a la canción. Se resuelve aquí, y no como dirección de
+ * portada en la cola, porque esa se guarda como la portada de la canción de internet.
+ */
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+internal class PortadaPropiaPrimero(
+    private val context: Context, private val scope: CoroutineScope, private val base: BitmapLoader,
+    /** La que suena (se pregunta desde el hilo principal, que es donde la sesión pide la imagen). */
+    private val sonando: () -> String?,
+) : BitmapLoader by base {
+    private var ultima: Pair<String, ListenableFuture<Bitmap>>? = null
+
+    override fun loadBitmapFromMetadata(metadata: androidx.media3.common.MediaMetadata): ListenableFuture<Bitmap>? {
+        val id = sonando()?.let(Metadatos::idDeMedia)?.takeIf { Metadatos.de(context, it).portada } ?: return base.loadBitmapFromMetadata(metadata)
+        val foto = Metadatos.archivoPortada(context, id)
+        // Se pide de nuevo en cada pausa: la misma respuesta mientras la foto sea la misma.
+        val clave = "$id@${foto.lastModified()}"
+        ultima?.takeIf { it.first == clave }?.let { return it.second }
+        val futuro = SettableFuture.create<Bitmap>()
+        scope.launch(Dispatchers.IO) {
+            val bmp = runCatching { android.graphics.BitmapFactory.decodeFile(foto.path) }.getOrNull()
+            if (bmp == null) futuro.setException(java.io.IOException("No se pudo leer la portada")) else futuro.set(bmp)
+        }
+        ultima = clave to futuro
         return futuro
     }
 }

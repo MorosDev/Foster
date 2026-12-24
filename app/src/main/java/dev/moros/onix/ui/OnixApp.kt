@@ -608,6 +608,7 @@ fun OnixApp(
     // Menú de canción (y desde qué playlist se abrió, si fue dentro de una), borrar e información
     var menuSong by remember { mutableStateOf<Song?>(null) }
     var editarSong by remember { mutableStateOf<Song?>(null) }
+    var portadaSong by remember { mutableStateOf<Song?>(null) }
     var volumenSong by remember { mutableStateOf<Song?>(null) }
     var showTemporizador by remember { mutableStateOf(false) }
     var showVelocidad by remember { mutableStateOf(false) }
@@ -618,8 +619,12 @@ fun OnixApp(
     var aviso by remember { mutableStateOf<String?>(null) }
     var seleccion by remember { mutableStateOf<Set<Long>?>(null) }
 
+    /** Lo que se está borrando ya no va a volver (de la papelera sí puede, y ahí se le guarda su portada). */
+    var paraSiempre by remember { mutableStateOf(false) }
+
     fun quitarDeLaLista(eliminadas: List<Song>) {
         val ids = eliminadas.map { it.id }.toSet()
+        if (paraSiempre) dev.moros.onix.data.Metadatos.quitarPortada(context, ids.toList())
         songs = songs?.filterNot { it.id in ids }
         player.removeSongs(ids)
         store.quitarDeTodas(ids)
@@ -2352,6 +2357,7 @@ fun OnixApp(
                 onDelete = { cerrar(); borrar = listOf(song) },
                 onDismiss = { cerrar() },
                 onEditar = if (song.esRemota) null else ({ cerrar(); editarSong = song }),
+                onPortada = if (dev.moros.onix.data.Radios.esRadio(song)) null else ({ cerrar(); portadaSong = song }),
                 onVolumen = if (song.esRemota) null else ({ cerrar(); volumenSong = song }),
                 onIrAlArtista = { cerrar(); irAlArtistaDe(song) },
                 onEstadisticas = if (dev.moros.onix.data.Radios.esRadio(song)) null else ({ cerrar(); estadisticasSong = song }),
@@ -2395,7 +2401,15 @@ fun OnixApp(
             )
         }
         editarSong?.let { s ->
-            EditarCancionSheet(s, onGuardado = { editarSong = null; recargas++ }, onDismiss = { editarSong = null })
+            EditarCancionSheet(s, onPortada = { portadaSong = s }, onGuardado = { editarSong = null; recargas++ }, onDismiss = { editarSong = null })
+        }
+        portadaSong?.let { s ->
+            // Su álbum como lo arma la Biblioteca: una carpeta con música revuelta no cuenta como álbum.
+            val delAlbum = remember(s.id) {
+                if (s.esRemota || s.album.isBlank()) emptyList()
+                else agrupar(songs.orEmpty().filter { it.album == s.album }, porArtista = false).firstOrNull()?.canciones.orEmpty()
+            }
+            EditorPortada(s, delAlbum, onAviso = { aviso = it }, onCerrar = { portadaSong = null })
         }
         volumenSong?.let { s -> GananciaSheet(s, onDismiss = { volumenSong = null }) }
         estadisticasSong?.let { s -> EstadisticasCancionSheet(s, onDismiss = { estadisticasSong = null }) }
@@ -2778,8 +2792,8 @@ fun OnixApp(
         borrar?.let { lista ->
             DeleteDialog(
                 songs = lista,
-                onTrash = { borrar = null; ejecutar(FileOps.trash(context, lista), lista) },
-                onDelete = { borrar = null; ejecutar(FileOps.delete(context, lista), lista) },
+                onTrash = { borrar = null; paraSiempre = false; ejecutar(FileOps.trash(context, lista), lista) },
+                onDelete = { borrar = null; paraSiempre = true; ejecutar(FileOps.delete(context, lista), lista) },
                 onDismiss = { borrar = null },
             )
         }

@@ -362,9 +362,10 @@ class PlaylistStore private constructor(context: Context) {
 object PortadasDePlaylist {
     private const val LADO = 640
 
-    private fun carpeta(context: Context) = File(context.filesDir, "portadas").apply { mkdirs() }
+    fun archivo(context: Context, nombre: String) = File(PortadasVivas.carpeta(context), nombre)
 
-    fun archivo(context: Context, nombre: String) = File(carpeta(context), nombre)
+    /** Un nombre nuevo cada vez (con la hora), para que la imagen nueva no se confunda con la vieja en caché. */
+    fun nombreNuevo(playlistId: String) = "$playlistId-${System.currentTimeMillis()}.jpg"
 
     /** Copia la imagen elegida, reducida a 640 px. Devuelve el nombre del archivo guardado. */
     suspend fun guardar(context: Context, uri: Uri, playlistId: String): String? = withContext(Dispatchers.IO) {
@@ -376,8 +377,7 @@ object PortadasDePlaylist {
             val bmp = context.contentResolver.openInputStream(uri)?.use {
                 BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = muestra })
             } ?: return@runCatching null
-            // Nombre con hora para que la imagen nueva no se confunda con la vieja en caché.
-            val nombre = "$playlistId-${System.currentTimeMillis()}.jpg"
+            val nombre = nombreNuevo(playlistId)
             archivo(context, nombre).outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, 90, it) }
             bmp.recycle()
             nombre
@@ -385,7 +385,7 @@ object PortadasDePlaylist {
     }
 
     fun borrar(context: Context, nombre: String?) {
-        if (nombre != null) runCatching { archivo(context, nombre).delete() }
+        if (nombre != null) runCatching { archivo(context, nombre).delete(); PortadasVivas.poner(context, nombre, null) }
     }
 }
 

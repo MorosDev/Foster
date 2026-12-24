@@ -43,18 +43,22 @@ object Artwork {
      * las portadas que ya se vieron aparecen de una, sin parpadear.
      */
     fun enMemoria(uri: Uri, sizePx: Int): ImageBitmap? {
-        Remotas.portadaDe(uri)?.let { url -> return ImagenRemota.enMemoria(url, grande(sizePx)) }
+        deInternet(uri)?.let { url -> return ImagenRemota.enMemoria(url, grande(sizePx)) }
         return listas.get(clave(uri, sizePx))
     }
 
+    /** Su portada de internet, si no le pusiste una tú. */
+    private fun deInternet(uri: Uri): String? = if (Metadatos.conPortada(uri)) null else Remotas.portadaDe(uri)
+
     /** Algo que mostrar mientras llega la de verdad (la chica de una canción de internet). */
-    fun provisional(uri: Uri): ImageBitmap? = Remotas.portadaDe(uri)?.let { ImagenRemota.enMemoria(it) }
+    fun provisional(uri: Uri): ImageBitmap? = deInternet(uri)?.let { ImagenRemota.enMemoria(it) }
 
     /** ¿Ya se sabe que no tiene portada? (para no mostrar un hueco mientras "carga" algo que no existe). */
     fun sinPortadaSabido(uri: Uri, sizePx: Int): Boolean = clave(uri, sizePx) in sinPortada
 
     suspend fun cargarLista(context: Context, uri: Uri, sizePx: Int): ImageBitmap? {
         enMemoria(uri, sizePx)?.let { return it }
+        if (Metadatos.conPortada(uri)) cargarLocal(context, uri, sizePx)?.let { return it }
         Remotas.portadaDe(uri)?.let { url -> return ImagenRemota.cargarLista(url, grande(sizePx)) }
         // Radio en vivo: su logo (nunca se intenta leer el stream como si fuera un archivo).
         if (uri.scheme == "http" || uri.scheme == "https") return Radios.logoDeUri(uri)?.let { ImagenRemota.cargarLista(it, grande(sizePx)) }
@@ -65,6 +69,7 @@ object Artwork {
     private fun clave(uri: Uri, sizePx: Int) = "$uri@$sizePx#${Metadatos.version.value}"
 
     suspend fun load(context: Context, uri: Uri, sizePx: Int): Bitmap? {
+        if (Metadatos.conPortada(uri)) cargarLista(context, uri, sizePx)?.let { return it.asAndroidBitmap() }
         Remotas.portadaDe(uri)?.let { url -> return ImagenRemota.cargarLista(url, grande(sizePx))?.asAndroidBitmap() }
         if (uri.scheme == "http" || uri.scheme == "https") return Radios.logoDeUri(uri)?.let { ImagenRemota.cargarLista(it, grande(sizePx)) }?.asAndroidBitmap()
         return (enMemoria(uri, sizePx) ?: cargarLocal(context, uri, sizePx))?.asAndroidBitmap()
@@ -78,12 +83,9 @@ object Artwork {
         runCatching { Metadatos.portadaPropia(context, uri, sizePx) }.getOrNull()?.let { bmp ->
             return@withContext Rendimiento.ajustar(bmp, sizePx).asImageBitmap().also { listas.put(key, it) }
         }
-        val bmp = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            runCatching { context.contentResolver.loadThumbnail(uri, Size(sizePx, sizePx), null) }.getOrNull()
-                ?: fromFile(context, uri, sizePx)
-        } else {
-            fromFile(context, uri, sizePx)
-        }
+        // Una de internet no tiene archivo donde buscar otra.
+        if (uri.scheme == Remotas.ESQUEMA) return@withContext null
+        val bmp = delArchivo(context, uri, sizePx)
         if (bmp == null) {
             sinPortada += key
             null
@@ -92,6 +94,16 @@ object Artwork {
             Rendimiento.ajustar(bmp, sizePx).asImageBitmap().also { listas.put(key, it) }
         }
     }
+
+    /** La suya de siempre, aunque le hayas puesto otra (para enseñarla en el editor). No se guarda en memoria. */
+    suspend fun original(context: Context, uri: Uri, sizePx: Int): ImageBitmap? =
+        Remotas.portadaDe(uri)?.let { ImagenRemota.cargarLista(it, grande(sizePx)) }
+            ?: if (uri.scheme != "content") null
+            else withContext(Dispatchers.IO) { delArchivo(context, uri, sizePx)?.let { Rendimiento.ajustar(it, sizePx).asImageBitmap() } }
+
+    private fun delArchivo(context: Context, uri: Uri, sizePx: Int): Bitmap? =
+        (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) runCatching { context.contentResolver.loadThumbnail(uri, Size(sizePx, sizePx), null) }.getOrNull() else null)
+            ?: fromFile(context, uri, sizePx)
 
     private fun fromFile(context: Context, uri: Uri, sizePx: Int): Bitmap? {
         val retriever = MediaMetadataRetriever()

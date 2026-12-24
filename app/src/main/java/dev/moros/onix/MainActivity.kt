@@ -70,6 +70,8 @@ class MainActivity : ComponentActivity() {
         // Solo en Lab: cuenta los cuadros trabados por pantalla (Ayuda → Diagnóstico).
         if (BuildConfig.LAB) dev.moros.onix.data.Cuadros.escuchar(this)
         dev.moros.onix.data.ImagenRemota.iniciar(applicationContext)
+        // Antes de dibujar: si no, una canción de internet con portada propia sale un instante con la de siempre.
+        dev.moros.onix.data.Metadatos.cargar(applicationContext)
         dev.moros.onix.data.EstadoFuentes.iniciar(applicationContext)
         dev.moros.onix.data.Fallos.instalar(applicationContext, dev.moros.onix.ui.VERSION_ONIX)
         // Avisos de fallos: si Foster se cerró solo hace poco, lo dice al abrir.

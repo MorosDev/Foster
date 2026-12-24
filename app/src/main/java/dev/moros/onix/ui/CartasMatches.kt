@@ -44,6 +44,7 @@ import kotlinx.coroutines.withContext
 import kotlin.math.abs
 
 internal val rosaMatch = Color(0xffffb7be)
+private val noche = Color(0xff121215)
 private val vinoMatch = Color(0xff511932)
 private val cristal = Color.White.copy(alpha = .075f)
 private val borde = Color.White.copy(alpha = .14f)
@@ -199,8 +200,9 @@ private fun CartaMatch(
     }
 }
 
+/** Una pantalla completa encima de todo, hasta de las hojas. [fondo] se ve también detrás de la hora y la barra de abajo. */
 @Composable
-internal fun DialogoMatches(cerrar: () -> Unit, contenido: @Composable (WindowInsets) -> Unit) {
+internal fun DialogoCompleto(cerrar: () -> Unit, fondo: Color = noche, claro: Boolean = false, contenido: @Composable (WindowInsets) -> Unit) {
     // Algunos teléfonos reportan barras de tamaño cero dentro del diálogo.
     val barras = WindowInsets.systemBars.union(WindowInsets.displayCutout)
     Dialog(onDismissRequest = cerrar, properties = DialogProperties(
@@ -208,10 +210,10 @@ internal fun DialogoMatches(cerrar: () -> Unit, contenido: @Composable (WindowIn
     )) {
         val vista = LocalView.current
         val ventana = (vista.parent as? DialogWindowProvider)?.window
-        LaunchedEffect(ventana) {
+        LaunchedEffect(ventana, fondo, claro) {
             if (ventana == null) return@LaunchedEffect
             // El fondo cubre también la cámara y las barras. Solo el contenido reserva esos márgenes.
-            ventana.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(0xff121215.toInt()))
+            ventana.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(fondo.toArgb()))
             ventana.attributes = ventana.attributes.apply {
                 width = LayoutParams.MATCH_PARENT
                 height = LayoutParams.MATCH_PARENT
@@ -223,8 +225,8 @@ internal fun DialogoMatches(cerrar: () -> Unit, contenido: @Composable (WindowIn
                 }
             }
             WindowCompat.getInsetsController(ventana, vista).apply {
-                isAppearanceLightStatusBars = false
-                isAppearanceLightNavigationBars = false
+                isAppearanceLightStatusBars = claro
+                isAppearanceLightNavigationBars = claro
             }
         }
         contenido(barras)
@@ -250,7 +252,7 @@ internal fun PantallaMatches(
     }
     var salida by remember(c, numero) { mutableIntStateOf(0) }
     fun elegir(direccion: Int) { if (salida == 0) salida = direccion }
-    BoxWithConstraints(Modifier.fillMaxSize().background(Color(0xff121215)).background(
+    BoxWithConstraints(Modifier.fillMaxSize().background(noche).background(
         Brush.verticalGradient(0f to tono.copy(alpha = .12f), .31f to tono.copy(alpha = .45f), .92f to Color.Transparent)
     ).windowInsetsPadding(WindowInsets.safeDrawing.union(barras)), contentAlignment = Alignment.TopCenter) {
         val corto = maxHeight < 735.dp

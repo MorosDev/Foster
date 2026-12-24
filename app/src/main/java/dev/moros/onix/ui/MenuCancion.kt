@@ -70,6 +70,7 @@ internal object IconosMenu {
     val artista = linea("M8 8a4 4 0 1 0 8 0a4 4 0 1 0-8 0M4.5 20.5a7.5 7.5 0 0 1 15 0")
     val descargar = linea("M12 3v12M7 10l5 5 5-5M5 20h14")
     val numeros = linea("M5 20V10M12 20V4M19 20v-7")
+    val portada = linea("M6 4h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM4 16l4.5-4.5L16 19M14 14.5l2-2 4 4M14.5 8.5h.01")
     val editar = linea("M14.5 5.5l4 4M4 20l1-5L15.5 4.5a2.1 2.1 0 0 1 3 3L8 18z")
     val volumen = linea("M4 9v6h4l5 4V5L8 9zM16.5 8.5a5 5 0 0 1 0 7")
     val recortar = linea("M3 6a3 3 0 1 0 6 0a3 3 0 1 0-6 0M3 18a3 3 0 1 0 6 0a3 3 0 1 0-6 0M8.5 7.5L20 18M8.5 16.5L20 6")

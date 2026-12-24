@@ -22,6 +22,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -210,7 +211,7 @@ internal fun <T> PasilloDeCartas(
                             .clickableSinOnda { if (!girando) { if (i == centro) tocar(song) else desplazar(i - centro) } }
                             .semantics { contentDescription = descripcion(song) },
                     ) {
-                        carta(real, song, lado)
+                        CompositionLocalProvider(LocalAlFrente provides (i == centro && !girando)) { carta(real, song, lado) }
                         // Las de los lados, un poco más oscuras (como en la maqueta).
                         Box(Modifier.matchParentSize().drawBehind {
                             val ad = abs(i - fase.value)

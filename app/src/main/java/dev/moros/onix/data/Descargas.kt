@@ -329,6 +329,7 @@ object Descargador {
                 val yt = d.ytId
                 if (!lista && yt != null && archivo.nameWithoutExtension.substringAfter('-') == yt) {
                     dev.moros.onix.playback.VolumenParejo.vincular(context, id, yt)
+                    Metadatos.heredarPortada(context, internet = Remotas.idDe(yt), archivo = id)
                 }
             }
         }

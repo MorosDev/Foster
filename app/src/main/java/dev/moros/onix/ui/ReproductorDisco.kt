@@ -293,7 +293,7 @@ internal fun EscenaDisco(
                 },
             )
         }
-        Etiqueta(state, m, fondo) { giro.floatValue + dedo.floatValue }
+        Etiqueta(state, m, fondo, viva = state.isPlaying && !showLyrics) { giro.floatValue + dedo.floatValue }
         Brazo(m, levantado = moviendoAguja) { m.angulo(radioAguja.value) }
         ToquesDelDisco(
             m = m, state = state, actions = actions, enVivo = enVivo, activo = !showLyrics && song != null, altoTope = tope,
@@ -397,14 +397,14 @@ private fun Acetato(m: MedidasDisco) {
 
 /** La portada recortada en círculo: lo único que gira (en los surcos la vuelta no se nota). */
 @Composable
-private fun Etiqueta(state: PlayerState, m: MedidasDisco, fondo: () -> Color, giro: () -> Float) {
+private fun Etiqueta(state: PlayerState, m: MedidasDisco, fondo: () -> Color, viva: Boolean, giro: () -> Float) {
     val e = Onix.reproductor
     val song = state.song
     val lado = (m.etiqueta * 2f).dp
     val momento = LocalMomentoCruce.current
     Box(Modifier.offset((m.centro.x - m.etiqueta).dp, (m.centro.y - m.etiqueta).dp).size(lado), contentAlignment = Alignment.Center) {
         Box(Modifier.fillMaxSize().graphicsLayer { rotationZ = giro(); clip = true; shape = CircleShape }.background(e.hueco)) {
-            PortadaDeEtiqueta(song, momento, lado)
+            PortadaDeEtiqueta(song, momento, lado) { s -> MovimientoDePortada(rememberViva(s), anda = viva && momento == null && s?.id == song?.id) }
         }
         Spacer(
             Modifier.fillMaxSize().drawBehind {
@@ -416,9 +416,12 @@ private fun Etiqueta(state: PlayerState, m: MedidasDisco, fondo: () -> Color, gi
     }
 }
 
-/** La portada de la etiqueta (de [lado]): cambia con un fundido y, en una mezcla, deja pasar a la que entra al ritmo de la música. */
+/**
+ * La portada de la etiqueta (de [lado]): cambia con un fundido y, en una mezcla, deja pasar a la que entra al ritmo de la música.
+ * [encima] = lo que se mueve sobre ella; solo en el reproductor (el disco de abajo la lleva quieta).
+ */
 @Composable
-internal fun PortadaDeEtiqueta(song: Song?, momento: MomentoCruce?, lado: Dp) {
+internal fun PortadaDeEtiqueta(song: Song?, momento: MomentoCruce?, lado: Dp, encima: @Composable (Song?) -> Unit = {}) {
     val e = Onix.reproductor
     AnimatedContent(
         targetState = song, contentKey = { it?.id },
@@ -430,6 +433,7 @@ internal fun PortadaDeEtiqueta(song: Song?, momento: MomentoCruce?, lado: Dp) {
             // Arriba y no al centro: ahí va el hoyo del disco.
             Icon(IconosRepro.cancion, null, tint = e.tenue, modifier = Modifier.padding(top = lado * 0.16f).size((lado * 0.2f).coerceIn(8.dp, 32.dp)))
         }
+        encima(s)
     }
     if (momento != null) ArteEntranteAutomix(momento.cruce, lado, alfa = { momento.escena(carrusel = false).entra.alfa })
     else ArteEntranteAutomix(vistaCrucePara(song)?.takeIf { it.plan == null || it.mezcla == 1f }, lado)

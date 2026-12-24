@@ -176,7 +176,7 @@ private fun MatchesDePlaylist(
     var guardadas by remember { mutableIntStateOf(0) }
     var regresar by remember { mutableStateOf(false) }
     val c = ronda.getOrNull(indice)
-    DialogoMatches(cerrar) { barras ->
+    DialogoCompleto(cerrar) { barras ->
         val muestra = rememberMuestraMatch()
         DisposableEffect(c?.clave) { onDispose { muestra.detener() } }
         PantallaMatches(

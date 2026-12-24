@@ -38,6 +38,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -127,6 +128,7 @@ internal fun PintarImagenArriba(img: ImagenArriba, playlist: Playlist, orden: Li
         ImagenArriba.Portada -> PortadaDePlaylistAdentro(playlist, orden, lado, modifier)
         is ImagenArriba.DeCancion -> Box(modifier.background(e.linea)) {
             ImagenSuave(rememberArtwork(img.song.uri, lado), Modifier.fillMaxSize())
+            if (LocalAlFrente.current) MovimientoDePortada(rememberViva(img.song), anda = true)
         }
         is ImagenArriba.Foto -> Box(modifier.background(e.linea)) {
             ImagenSuave(rememberPortadaDePlaylist(img.nombre), Modifier.fillMaxSize())
@@ -418,16 +420,18 @@ private fun CapaSangre(
                 )
             },
     ) {
-        PintarImagenArriba(
-            img, playlist, orden, ancho,
-            Modifier.fillMaxSize().graphicsLayer {
-                val t = transformacion()
-                scaleX = t.escala
-                scaleY = t.escala
-                translationX = t.corrimiento * size.width
-                translationY = t.corrimiento * size.height
-            },
-        )
+        CompositionLocalProvider(LocalAlFrente provides true) {
+            PintarImagenArriba(
+                img, playlist, orden, ancho,
+                Modifier.fillMaxSize().graphicsLayer {
+                    val t = transformacion()
+                    scaleX = t.escala
+                    scaleY = t.escala
+                    translationX = t.corrimiento * size.width
+                    translationY = t.corrimiento * size.height
+                },
+            )
+        }
     }
 }
 
@@ -486,7 +490,7 @@ internal fun ArribaPortadaSola(imagen: ImagenArriba, sonando: Boolean, playlist:
                     shape = forma
                     clip = true
                 }.clickableSinOnda(onTocar),
-            ) { PintarImagenArriba(img, playlist, orden, 232.dp, Modifier.fillMaxSize()) }
+            ) { CompositionLocalProvider(LocalAlFrente provides true) { PintarImagenArriba(img, playlist, orden, 232.dp, Modifier.fillMaxSize()) } }
         }
     }
 }
@@ -533,7 +537,11 @@ internal fun ArribaAbanico(
                             clip = true
                         }
                         .clickableSinOnda { onTocar(i, abs(lugar(i)) < .5f) },
-                ) { PintarImagenArriba(imagenes[i], playlist, orden, 176.dp, Modifier.fillMaxSize()) }
+                ) {
+                    CompositionLocalProvider(LocalAlFrente provides (i == Math.floorMod(centro, n))) {
+                        PintarImagenArriba(imagenes[i], playlist, orden, 176.dp, Modifier.fillMaxSize())
+                    }
+                }
             }
         }
     }

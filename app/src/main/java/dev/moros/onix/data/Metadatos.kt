@@ -13,7 +13,8 @@ import kotlinx.serialization.json.Json
 import java.io.File
 
 /**
- * Lo que editaste de una canción en Foster: título, artista, álbum, portada propia y volumen (dB).
+ * Lo que editaste de una canción en Foster: título, artista, álbum, portada propia y volumen (dB). Las de internet solo llevan
+ * portada: su ID sale del de YouTube ([Remotas.idDe]), así que es el mismo cada vez que la canción aparece.
  * Se guarda en Foster (`filesDir/metadatos.json` y `filesDir/portadas/cancion-<id>.jpg`), NO en el archivo:
  * así no hace falta permiso para tocar tus archivos y no se rompe nada. Las demás apps siguen viendo lo original.
  */
@@ -32,40 +33,63 @@ data class AjusteCancion(
 object Metadatos {
     private val json = Json { ignoreUnknownKeys = true }
     private var mapa: MutableMap<String, AjusteCancion>? = null
+    /** Las que llevan portada propia, aparte: se pregunta por cada miniatura al dibujar y ahí no se puede esperar a [mapa]. */
+    @Volatile private var conFoto: Set<String> = emptySet()
 
     /** Cambia cada vez que se edita algo (para recargar portadas y la biblioteca). */
     private val _version = MutableStateFlow(0)
     val version: StateFlow<Int> = _version
 
     private fun archivo(context: Context) = File(context.filesDir, "metadatos.json")
-    fun archivoPortada(context: Context, id: Long) = File(File(context.filesDir, "portadas").apply { mkdirs() }, "cancion-$id.jpg")
+    fun nombreDePortada(id: Long) = "cancion-$id.jpg"
+    fun archivoPortada(context: Context, id: Long) = File(PortadasVivas.carpeta(context), nombreDePortada(id))
 
     @Synchronized
     fun cargar(context: Context): Map<String, AjusteCancion> =
         mapa ?: (runCatching { json.decodeFromString<Map<String, AjusteCancion>>(archivo(context).readText()) }.getOrNull()
-            .orEmpty().toMutableMap()).also { mapa = it }
+            .orEmpty().toMutableMap()).also { mapa = it; contarFotos(it) }
+
+    private fun contarFotos(m: Map<String, AjusteCancion>) { conFoto = m.filterValues { it.portada }.keys.toSet() }
 
     fun de(context: Context, id: Long): AjusteCancion = cargar(context)[id.toString()] ?: AjusteCancion()
 
+    fun guardar(context: Context, id: Long, ajuste: AjusteCancion) = guardarVarias(context, mapOf(id to ajuste))
+
     @Synchronized
-    fun guardar(context: Context, id: Long, ajuste: AjusteCancion) {
+    private fun guardarVarias(context: Context, ajustes: Map<Long, AjusteCancion>) {
         val m = cargar(context) as MutableMap
-        if (ajuste.vacio) m.remove(id.toString()) else m[id.toString()] = ajuste
+        ajustes.forEach { (id, ajuste) -> if (ajuste.vacio) m.remove(id.toString()) else m[id.toString()] = ajuste }
         val tmp = File(context.filesDir, "metadatos.json.tmp")
         tmp.writeText(json.encodeToString(m.toMap()))
         tmp.renameTo(archivo(context))
+        contarFotos(m)
         _version.value++
     }
 
-    /** Guarda una portada propia (reducida a 800 px). */
-    fun guardarPortada(context: Context, id: Long, uri: Uri): Boolean = runCatching {
-        val bmp = context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) } ?: return false
-        val lado = minOf(bmp.width, bmp.height)
-        val cuadrada = Bitmap.createBitmap(bmp, (bmp.width - lado) / 2, (bmp.height - lado) / 2, lado, lado)
-        val final = if (lado > 800) Bitmap.createScaledBitmap(cuadrada, 800, 800, true) else cuadrada
-        archivoPortada(context, id).outputStream().use { final.compress(Bitmap.CompressFormat.JPEG, 90, it) }
-        true
-    }.getOrDefault(false)
+    /** Pone la misma portada a [ids]: [foto] ya cortada a cuadro y, si se mueve, [viva]. */
+    fun ponerPortada(context: Context, ids: List<Long>, foto: File, viva: Viva?) {
+        ids.forEach { foto.copyTo(archivoPortada(context, it), overwrite = true) }
+        PortadasVivas.poner(context, ids.map(::nombreDePortada), viva)
+        guardarVarias(context, ids.associateWith { de(context, it).copy(portada = true) })
+    }
+
+    fun quitarPortada(context: Context, ids: List<Long>) {
+        val con = ids.filter { de(context, it).portada }
+        if (con.isEmpty()) return
+        con.forEach { archivoPortada(context, it).delete() }
+        PortadasVivas.poner(context, con.map(::nombreDePortada), null)
+        guardarVarias(context, con.associateWith { de(context, it).copy(portada = false) })
+    }
+
+    /** Al descargar una de internet a la que ya le habías puesto portada, el archivo se queda con ella. */
+    fun heredarPortada(context: Context, internet: Long, archivo: Long) {
+        if (!de(context, internet).portada || de(context, archivo).portada) return
+        val foto = archivoPortada(context, internet).takeIf { it.exists() } ?: return
+        runCatching { ponerPortada(context, listOf(archivo), foto, PortadasVivas.de(context, foto.name)) }
+    }
+
+    /** Lo que se mueve en la portada de una canción, si le pusiste un GIF o un video. */
+    fun vivaDe(context: Context, id: Long): Viva? = if (de(context, id).portada) PortadasVivas.de(context, nombreDePortada(id)) else null
 
     /** La canción con lo que editaste encima. */
     fun aplicar(context: Context, song: Song): Song {
@@ -77,8 +101,18 @@ object Metadatos {
         )
     }
 
-    /** ID de una canción por su uri de MediaStore (…/media/<id>). */
-    fun idDeUri(uri: Uri): Long? = if (uri.scheme == "content") uri.lastPathSegment?.toLongOrNull() else null
+    /** ID de una canción por su uri: la de MediaStore (…/media/<id>) o la de una de internet. */
+    fun idDeUri(uri: Uri): Long? = when (uri.scheme) {
+        "content" -> uri.lastPathSegment?.toLongOrNull()
+        Remotas.ESQUEMA -> uri.host?.let(Remotas::idDe)
+        else -> null
+    }
+
+    /** Lo mismo por como viaja en la cola ([Remotas.mediaIdDe]). */
+    fun idDeMedia(mediaId: String): Long? = if (mediaId.startsWith(Remotas.PREFIJO)) Remotas.idDe(mediaId.removePrefix(Remotas.PREFIJO)) else mediaId.toLongOrNull()
+
+    /** ¿Le pusiste portada? Solo mira la memoria (se llena al abrir la app), para poder preguntarlo al dibujar. */
+    fun conPortada(uri: Uri): Boolean = conFoto.isNotEmpty() && idDeUri(uri)?.toString() in conFoto
 
     /** Portada propia de una canción, si le pusiste una. */
     fun portadaPropia(context: Context, uri: Uri, sizePx: Int): Bitmap? {
