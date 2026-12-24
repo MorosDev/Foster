@@ -310,7 +310,7 @@ internal fun paginasHasta(d: Diseno) = listOf(Categoria.APARIENCIA.name, PAGINA_
 /** Arranca rápido y se asienta suave: la página "llega" en vez de deslizarse pareja. */
 private val SALIDA = androidx.compose.animation.core.CubicBezierEasing(0.2f, 0f, 0f, 1f)
 
-const val VERSION_ONIX = "v4.41.0 · Foster"
+const val VERSION_ONIX = "v4.42.0 · Foster"
 
 private fun nombreEntre(m: EntreCanciones) = when (m) {
     EntreCanciones.CORTE -> "Corte"
@@ -565,7 +565,7 @@ internal fun NotaA(texto: String, arriba: Boolean = true, extra: (@Composable ()
 
 /** Botones pegados (uno elegido en blanco). [vertical] = uno abajo del otro, alineados a la izquierda. */
 @Composable
-internal fun <T> Seg(opciones: List<Pair<T, String>>, elegido: T?, vertical: Boolean = false, onElegir: (T) -> Unit) {
+internal fun <T> Seg(opciones: List<Pair<T, String>>, elegido: T?, vertical: Boolean = false, caja: Color = Onix.inicio.fondo, onElegir: (T) -> Unit) {
     val e = Onix.inicio
     val o = Onix.current
     val cuerpo: @Composable (Modifier, T, String) -> Unit = { m, v, nombre ->
@@ -577,7 +577,7 @@ internal fun <T> Seg(opciones: List<Pair<T, String>>, elegido: T?, vertical: Boo
             OnixText(nombre, size = o.text(13), color = if (si) e.fondo else e.tenue, weight = FontWeight.SemiBold, maxLines = 1, numerosFijos = false)
         }
     }
-    val forma = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(e.fondo).padding(4.dp)
+    val forma = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(caja).padding(4.dp)
     if (vertical) {
         Column(forma, verticalArrangement = Arrangement.spacedBy(4.dp)) { opciones.forEach { (v, n) -> cuerpo(Modifier.fillMaxWidth(), v, n) } }
     } else {

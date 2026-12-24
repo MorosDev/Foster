@@ -25,6 +25,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
@@ -61,11 +62,11 @@ internal val LocalAlFrente = compositionLocalOf { false }
  */
 internal object EditandoPortada { var abierto by mutableStateOf(false) }
 
-/** Lo que se mueve en la portada de [song], si le pusiste un GIF o un video. */
+/** Lo que se mueve en la portada de [song], si le pusiste algo. */
 @Composable
 internal fun rememberViva(song: Song?): Viva? {
     val context = LocalContext.current
-    val version by Metadatos.version.collectAsState()
+    val version by PortadasVivas.version.collectAsState()
     return remember(song?.id, version) { song?.let { Metadatos.vivaDe(context, it.id) } }
 }
 
@@ -77,13 +78,24 @@ internal fun rememberVivaDeFoto(foto: String?): Viva? {
     return remember(foto, version) { PortadasVivas.de(context, foto) }
 }
 
+/** Lo que se mueve en la portada de la canción en el reproductor: ahí sí puede seguir su golpe. */
+@Composable
+internal fun MovimientoDeLaCancion(song: Song?, foto: ImageBitmap?, anda: Boolean) {
+    val viva = rememberViva(song) ?: return
+    val golpe = if (viva.dibujo?.ritmo == true && puedeDibujarse && !ModoLigero.activo) rememberGolpe(song) else SIN_GOLPE
+    MovimientoDePortada(viva, foto, anda, golpe = golpe)
+}
+
 /**
- * Lo que se mueve, encima de la foto fija (que ya debe estar dibujada debajo): aparece con un fundido cuando su primera imagen
- * está lista. [anda] = que avance; si no, se queda en donde iba. Con el modo ligero no se carga nada y queda la foto.
+ * Lo que se mueve, encima de la foto fija [foto] (que ya debe estar dibujada debajo): aparece con un fundido cuando su primera
+ * imagen está lista. [anda] = que avance; si no, se queda en donde iba. Con el modo ligero no se carga nada y queda la foto.
  */
 @Composable
-internal fun MovimientoDePortada(viva: Viva?, anda: Boolean, modifier: Modifier = Modifier, enElEditor: Boolean = false) {
+internal fun MovimientoDePortada(
+    viva: Viva?, foto: ImageBitmap?, anda: Boolean, modifier: Modifier = Modifier, enElEditor: Boolean = false, golpe: () -> Float = SIN_GOLPE,
+) {
     if (viva == null || ModoLigero.activo || (EditandoPortada.abierto && !enElEditor)) return
+    if (viva.dibujo != null && !puedeDibujarse) return
     val context = LocalContext.current
     val avanza = anda && !quieto()
     key(viva) {
@@ -94,8 +106,13 @@ internal fun MovimientoDePortada(viva: Viva?, anda: Boolean, modifier: Modifier 
         val alfa by animateFloatAsState(if (lista) 1f else 0f, tween(260), label = "viva")
         if (toca) Box(modifier.fillMaxSize().graphicsLayer { alpha = alfa }) {
             val archivo = remember { PortadasVivas.archivo(context, viva) }
-            if (viva.esVideo) VideoEnVuelta(archivo, avanza) { lista = true }
-            else Animacion(viva, archivo, avanza) { lista = true }
+            when {
+                viva.dibujo != null -> DibujoVivo(
+                    viva.dibujo, foto, avanza, if (Escena.de(viva.dibujo.cual) != null) PUNTOS_ESCENA else PUNTOS_FOTO, alEstar = { lista = true }, golpe = golpe,
+                )
+                viva.esVideo -> VideoEnVuelta(archivo, avanza) { lista = true }
+                else -> Animacion(viva, archivo, avanza) { lista = true }
+            }
         }
     }
 }

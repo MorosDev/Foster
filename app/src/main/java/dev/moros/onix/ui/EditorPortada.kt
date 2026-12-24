@@ -1,6 +1,8 @@
 package dev.moros.onix.ui
 
+import android.graphics.Bitmap
 import android.net.Uri
+import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -42,6 +44,7 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -56,6 +59,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -74,17 +78,22 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.SeekParameters
 import dev.moros.onix.data.Artwork
+import dev.moros.onix.data.Dibujo
 import dev.moros.onix.data.Encuadre
 import dev.moros.onix.data.Lectura
 import dev.moros.onix.data.Material
 import dev.moros.onix.data.Metadatos
 import dev.moros.onix.data.ModoLigero
+import dev.moros.onix.data.PaletaDePortada
 import dev.moros.onix.data.PortadasDePlaylist
 import dev.moros.onix.data.PortadasVivas
 import dev.moros.onix.data.PrepararPortada
 import dev.moros.onix.data.Song
+import dev.moros.onix.data.Viva
 import dev.moros.onix.data.esRemota
 import dev.moros.onix.data.rememberArtwork
+import dev.moros.onix.playback.FichasDj
+import dev.moros.onix.playback.RitmoDeCancion
 import dev.moros.onix.theme.ConTema
 import dev.moros.onix.theme.Onix
 import dev.moros.onix.theme.inicio
@@ -97,7 +106,9 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import kotlin.math.roundToInt
 
-private enum class CualPortada { ORIGINAL, FOTO, SE_MUEVE }
+private enum class CualPortada { ORIGINAL, FOTO, SE_MUEVE, ESCENA }
+
+private enum class ParteDePortada(val nombre: String) { PORTADA("Portada"), MOVIMIENTO("Movimiento") }
 
 /** Lo escogido de la galería con su acomodo: se conserva al ir y venir entre las opciones. */
 private class Acomodo(val material: Material) {
@@ -105,21 +116,46 @@ private class Acomodo(val material: Material) {
     var desde by mutableStateOf(0L)
 }
 
+/** Lo que va a pintar el celular, como se va escogiendo: una escena o la forma en que se mueve la foto. */
+private class Pintado(antes: Dibujo?) {
+    var escena by mutableStateOf(Escena.de(antes?.cual))
+    var movimiento by mutableStateOf(Movimiento.de(antes?.cual))
+    /** Una escena con sus propios colores, no con los de la portada. */
+    var suyos by mutableStateOf(escena != null && antes?.colores == null)
+    var fuerza by mutableFloatStateOf(antes?.fuerza ?: 1f)
+    var ritmo by mutableStateOf(antes?.ritmo ?: true)
+
+    fun escena(colores: List<Int>?) = escena?.let { Dibujo(it.clave, colores.takeUnless { suyos }, fuerza, ritmo) }
+    fun movimiento(colores: List<Int>?) = movimiento?.let { Dibujo(it.clave, colores, fuerza, ritmo) }
+}
+
+/** Los tres colores de una portada, para las escenas y las luces ([PaletaDePortada]). */
+@Composable
+private fun rememberPaleta(imagen: ImageBitmap?): List<Int>? {
+    val paleta by produceState<List<Int>?>(null, imagen) { value = imagen?.let { withContext(Dispatchers.Default) { paletaDe(it) } } }
+    return paleta
+}
+
+internal fun paletaDe(imagen: ImageBitmap): List<Int>? = runCatching {
+    val b = imagen.asAndroidBitmap().let { if (it.config == Bitmap.Config.HARDWARE) it.copy(Bitmap.Config.ARGB_8888, false) else it }
+    IntArray(32 * 32).also { Bitmap.createScaledBitmap(b, 32, 32, true).getPixels(it, 0, 32, 0, 0, 32, 32) }.let(PaletaDePortada::de)
+}.getOrNull()
+
 /**
- * Cambiar la portada de una canción (del celular o de internet): la suya, una foto, o un GIF o video corto que se mueve en el
- * reproductor. [album] = las canciones de su álbum, para ponérsela a todas de una vez.
+ * Cambiar la portada de una canción (del celular o de internet): la suya, una foto, un GIF o video corto, o una escena de Foster; y
+ * cómo se mueve la que es quieta. [album] = las canciones de su álbum, para ponérsela a todas de una vez; [sonando] = es la que suena.
  */
 @Composable
-internal fun EditorPortada(song: Song, album: List<Song>, onAviso: (String) -> Unit, onCerrar: () -> Unit) {
+internal fun EditorPortada(song: Song, album: List<Song>, sonando: Boolean, onAviso: (String) -> Unit, onCerrar: () -> Unit) {
     ConTema(temaDeHoja()) {
         val e = Onix.inicio
-        DialogoCompleto(onCerrar, e.fondo, claro = !e.oscuro) { barras -> PaginaPortada(song, album, barras, onAviso, onCerrar) }
+        DialogoCompleto(onCerrar, e.fondo, claro = !e.oscuro) { barras -> PaginaPortada(song, album, barras, onAviso, onCerrar, sonando) }
     }
 }
 
 @Composable
 internal fun PaginaPortada(
-    song: Song, album: List<Song>, barras: WindowInsets, onAviso: (String) -> Unit, onCerrar: () -> Unit,
+    song: Song, album: List<Song>, barras: WindowInsets, onAviso: (String) -> Unit, onCerrar: () -> Unit, sonando: Boolean = false,
     /** Ya escogido (para las pruebas; en la app sale de la galería). */
     alEmpezar: Material? = null,
 ) {
@@ -129,11 +165,18 @@ internal fun PaginaPortada(
     val alcance = rememberCoroutineScope()
     val tenia = remember(song.id) { Metadatos.de(context, song.id).portada }
     val vivaDeAntes = remember(song.id) { Metadatos.vivaDe(context, song.id) }
-    val antes = when { !tenia -> CualPortada.ORIGINAL; vivaDeAntes != null -> CualPortada.SE_MUEVE; else -> CualPortada.FOTO }
+    val antes = when {
+        !tenia -> CualPortada.ORIGINAL
+        Escena.de(vivaDeAntes?.dibujo?.cual) != null -> CualPortada.ESCENA
+        vivaDeAntes != null && vivaDeAntes.dibujo == null -> CualPortada.SE_MUEVE
+        else -> CualPortada.FOTO
+    }
     fun lugarDe(m: Material) = if (m.tipo == Material.Tipo.FOTO) CualPortada.FOTO else CualPortada.SE_MUEVE
 
     var cual by remember { mutableStateOf(alEmpezar?.let(::lugarDe) ?: antes) }
     var elegidas by remember { mutableStateOf<Map<CualPortada, Acomodo>>(alEmpezar?.let { mapOf(lugarDe(it) to Acomodo(it)) }.orEmpty()) }
+    val pintado = remember { Pintado(vivaDeAntes?.dibujo) }
+    var parte by remember { mutableStateOf(ParteDePortada.PORTADA) }
     var todoElAlbum by remember { mutableStateOf(false) }
     var recado by remember { mutableStateOf<String?>(null) }
     var trabajo by remember { mutableStateOf<Job?>(null) }
@@ -162,28 +205,65 @@ internal fun PaginaPortada(
     val pedirFoto = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { abrir(it, CualPortada.FOTO) }
     val pedirMovil = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { abrir(it, CualPortada.SE_MUEVE) }
 
+    var sinPortada by remember { mutableStateOf(false) }
+    val original by produceState<ImageBitmap?>(null, song.id) { value = Artwork.original(context, song.uri, 640).also { sinPortada = it == null } }
+    val actual = rememberArtwork(song.uri, 232.dp)
+    val recortada by produceState<ImageBitmap?>(null, acomodo, acomodo?.encuadre, parte) {
+        // En la otra pestaña se está acomodando con el dedo: ahí no hace falta.
+        val a = acomodo?.takeIf { parte == ParteDePortada.MOVIMIENTO && it.material.tipo == Material.Tipo.FOTO }
+        value = a?.let { PrepararPortada.recorte(it.material, it.encuadre, PUNTOS_FOTO).asImageBitmap() }
+    }
+    val quieta = when {
+        cual == CualPortada.ORIGINAL -> original
+        cual == CualPortada.FOTO && acomodo != null -> recortada
+        else -> actual
+    }
+    // Mientras se sacan los colores valen los que ya tenía: si no, guardar enseguida la dejaría sin ellos.
+    val coloresDeAntes = vivaDeAntes?.dibujo?.colores.takeIf { cual == antes && acomodo == null }
+    val coloresDeLaCancion = rememberPaleta(original) ?: coloresDeAntes
+    val coloresDeLaFoto = rememberPaleta(quieta) ?: coloresDeAntes
+    val dibujo = when (cual) {
+        CualPortada.ESCENA -> pintado.escena(coloresDeLaCancion)
+        CualPortada.ORIGINAL, CualPortada.FOTO -> pintado.movimiento(coloresDeLaFoto)
+        CualPortada.SE_MUEVE -> null
+    }
+    // El botón se queda con la función de la primera vez: lo que no es estado, `guardar` lo lee de aquí.
+    val dibujoAhora by rememberUpdatedState(dibujo)
+
     fun guardar() {
         if (ocupado) return
+        val dibujo = dibujoAhora
         val ids = if (todoElAlbum) album.map { it.id } else listOf(song.id)
         val a = acomodo
         // Nada que cambiar.
-        if (a == null && cual == antes && !todoElAlbum) { onCerrar(); return }
+        if (a == null && cual == antes && dibujo == vivaDeAntes?.dibujo && !todoElAlbum) { onCerrar(); return }
         recado = null
         avance = 0f
         trabajo = alcance.launch {
             try {
+                val viva = dibujo?.let { Viva(dibujo = it) }
                 when {
-                    cual == CualPortada.ORIGINAL -> withContext(Dispatchers.IO) { Metadatos.quitarPortada(context, ids) }
+                    cual == CualPortada.ORIGINAL -> withContext(Dispatchers.IO) { Metadatos.dejarOriginal(context, ids, viva) }
+                    cual == CualPortada.ESCENA && dibujo != null && puedeDibujarse -> {
+                        val foto = PrepararPortada.guardada(context, withContext(Dispatchers.Default) { fotoDeEscena(dibujo, 800) })
+                        withContext(Dispatchers.IO) { Metadatos.ponerPortada(context, ids, foto, viva); foto.delete() }
+                    }
                     a != null -> {
                         val hecha = PrepararPortada.hacer(context, a.material, a.encuadre, a.desde) { avance = it }
-                        withContext(Dispatchers.IO) { Metadatos.ponerPortada(context, ids, hecha.foto, hecha.viva); hecha.foto.delete() }
+                        withContext(Dispatchers.IO) { Metadatos.ponerPortada(context, ids, hecha.foto, hecha.viva ?: viva); hecha.foto.delete() }
                     }
-                    // La que ya tenía, ahora también para las demás de su álbum.
+                    // La que ya tenía: para las demás de su álbum, o con otro movimiento.
                     else -> withContext(Dispatchers.IO) {
-                        Metadatos.ponerPortada(context, ids - song.id, Metadatos.archivoPortada(context, song.id), vivaDeAntes)
+                        Metadatos.ponerPortada(context, ids, Metadatos.archivoPortada(context, song.id), if (cual == CualPortada.SE_MUEVE) vivaDeAntes else viva)
                     }
                 }
-                onAviso(if (cual == CualPortada.ORIGINAL) "Regresó la portada original" else if (todoElAlbum) "Portada puesta en ${cuantas(ids.size)}" else "Portada cambiada")
+                onAviso(
+                    when {
+                        todoElAlbum -> "Portada puesta en ${cuantas(ids.size)}"
+                        cual == CualPortada.ORIGINAL && dibujo == null -> "Regresó la portada original"
+                        else -> "Portada cambiada"
+                    },
+                )
                 onCerrar()
             } catch (c: CancellationException) {
                 throw c
@@ -196,22 +276,40 @@ internal fun PaginaPortada(
     }
     fun salir() { trabajo?.cancel(); onCerrar() }
 
-    val original by produceState<ImageBitmap?>(null, song.id) { value = Artwork.original(context, song.uri, 400) }
-    val actual = rememberArtwork(song.uri, 232.dp)
-    val quieta = if (cual == CualPortada.ORIGINAL) original else actual
+    val luzDeEscena by produceState<ImageBitmap?>(null, cual, dibujo?.cual, dibujo?.colores) {
+        val d = dibujo?.takeIf { cual == CualPortada.ESCENA } ?: return@produceState
+        value = withContext(Dispatchers.Default) { runCatching { if (puedeDibujarse) fotoDeEscena(d, 96).asImageBitmap() else null }.getOrNull() }
+    }
+    val golpe = if (dibujo?.ritmo == true) rememberGolpeDePrueba(song, sonando) else SIN_GOLPE
     MarcoPortada(
-        titulo = "Portada", barras = barras, luz = acomodo?.material?.foto?.asImageBitmap() ?: quieta,
+        titulo = "Portada", barras = barras, luz = if (cual == CualPortada.ESCENA) luzDeEscena else acomodo?.material?.foto?.asImageBitmap() ?: quieta,
         avance = if (ocupado) (if (acomodo?.material?.tipo == Material.Tipo.VIDEO) avance else -1f) else null,
-        onListo = ::guardar, onCerrar = ::salir,
+        onListo = { guardar() }, onCerrar = { salir() },
         vista = { lado ->
-            if (acomodo != null) VistaDeMaterial(acomodo, lado, !ocupado)
-            else {
-                if (quieta != null) Image(quieta, "Portada", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                else Icon(IconosRepro.cancion, "Sin portada", tint = e.tenue, modifier = Modifier.align(Alignment.Center).size(48.dp))
-                if (cual == CualPortada.SE_MUEVE) MovimientoDePortada(vivaDeAntes, anda = true, enElEditor = true)
+            when {
+                cual == CualPortada.ESCENA && dibujo != null -> DibujoVivo(dibujo, null, anda = true, puntos = PUNTOS_ESCENA, golpe = golpe)
+                acomodo != null && (parte == ParteDePortada.PORTADA || cual == CualPortada.SE_MUEVE) -> VistaDeMaterial(acomodo, lado, !ocupado)
+                else -> {
+                    if (quieta != null) Image(quieta, "Portada", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                    else if (acomodo == null) Icon(IconosRepro.cancion, "Sin portada", tint = e.tenue, modifier = Modifier.align(Alignment.Center).size(48.dp))
+                    if (cual == CualPortada.SE_MUEVE) MovimientoDePortada(vivaDeAntes, null, anda = true, enElEditor = true)
+                    else if (dibujo != null) DibujoVivo(dibujo, quieta, anda = true, puntos = PUNTOS_FOTO, golpe = golpe)
+                }
             }
         },
+        partes = if (puedeDibujarse) { { Partes(parte) { parte = it } } } else null,
     ) {
+        if (parte == ParteDePortada.MOVIMIENTO) {
+            // Sin foto no hay qué mover (o es de internet y no hay red): lo que ya tenía no se pierde.
+            val sinFoto = cual == CualPortada.ORIGINAL && sinPortada
+            when (cual) {
+                CualPortada.SE_MUEVE -> Nota("Tu GIF o video ya se mueve solo. Los movimientos son para la original o para una foto.")
+                CualPortada.ESCENA -> Nota("Las escenas ya se mueven solas.")
+                else -> if (sinFoto) Nota("No hay una portada que mover. Ponle una foto tuya o una escena de Foster.") else Movimientos(pintado, quieta, coloresDeLaFoto)
+            }
+            if (dibujo != null && !sinFoto) ComoSeSiente(pintado, song, conRitmo = true)
+            return@MarcoPortada
+        }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OpcionPortada("La original", original, null, cual == CualPortada.ORIGINAL, Modifier.weight(1f)) { if (!ocupado) { cual = CualPortada.ORIGINAL; recado = null } }
             listOf(
@@ -230,8 +328,24 @@ internal fun PaginaPortada(
             }
         }
         recado?.let { Nota(it, fuerte = true) }
-        if (recado == null) Nota(if (cual == CualPortada.ORIGINAL && elegidas.isEmpty()) "Ponle una foto, un GIF o un pedazo de un video tuyo." else if (cual == CualPortada.ORIGINAL) "Va a quedar como venía." else "Tócala otra vez para escoger otra.")
+        if (recado == null && cual != CualPortada.ESCENA) Nota(
+            when {
+                cual != CualPortada.ORIGINAL -> "Tócala otra vez para escoger otra."
+                antes == CualPortada.ORIGINAL -> "Ponle una foto, un GIF o un pedazo de un video tuyo."
+                else -> "Va a quedar como venía."
+            },
+        )
         acomodo?.let { AjustesDeMaterial(it, !ocupado) }
+        if (puedeDibujarse) {
+            TituloDeAjuste("Escenas de Foster", "Las dibuja tu celular")
+            Escenas(if (cual == CualPortada.ESCENA) pintado.escena else null, if (pintado.suyos) null else coloresDeLaCancion) {
+                if (!ocupado) { pintado.escena = it; cual = CualPortada.ESCENA; recado = null }
+            }
+            if (cual == CualPortada.ESCENA && coloresDeLaCancion != null) {
+                TituloDeAjuste("Color", null)
+                Seg(listOf(false to "El de la canción", true to "El suyo"), pintado.suyos, caja = e.tarjeta) { pintado.suyos = it }
+            }
+        } else Nota("Las escenas y los movimientos de Foster necesitan Android 13 o más nuevo.")
         if (album.size > 1) {
             TituloDeAjuste("Ponerla en", null)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -240,7 +354,7 @@ internal fun PaginaPortada(
             }
         }
         Spacer(Modifier.height(16.dp))
-        if (cual == CualPortada.SE_MUEVE) Nota(notaDeMovimiento("Se mueve en el reproductor mientras suena la canción. En las listas, la mini y la notificación se queda quieta."))
+        if (cual == CualPortada.SE_MUEVE || dibujo != null) Nota(notaDeMovimiento("Se mueve en el reproductor mientras suena la canción. En las listas, la mini y la notificación se queda quieta."))
         Nota(
             if (song.esRemota) "Se guarda en Foster y sale cada vez que pongas esta canción, también si luego la descargas."
             else "Se guarda en Foster. Tu archivo no se toca y las demás apps siguen viendo la original.",
@@ -269,6 +383,15 @@ internal fun PaginaAcomodar(material: Material, playlistId: String, barras: Wind
     var avance by remember { mutableFloatStateOf(0f) }
     var recado by remember { mutableStateOf<String?>(null) }
     val ocupado = trabajo != null
+    val esFoto = material.tipo == Material.Tipo.FOTO
+    val pintado = remember(material) { Pintado(null) }
+    var parte by remember(material) { mutableStateOf(ParteDePortada.PORTADA) }
+    val recortada by produceState<ImageBitmap?>(null, acomodo.encuadre, parte) {
+        value = if (esFoto && parte == ParteDePortada.MOVIMIENTO) PrepararPortada.recorte(material, acomodo.encuadre, PUNTOS_FOTO).asImageBitmap() else null
+    }
+    val colores = rememberPaleta(remember(material) { material.foto.asImageBitmap() })
+    // Una playlist no tiene golpe: es de muchas canciones.
+    val dibujo = if (esFoto) pintado.movimiento(colores)?.copy(ritmo = false) else null
     MarcoPortada(
         titulo = "Portada", barras = barras, luz = remember(material) { material.foto.asImageBitmap() },
         avance = if (ocupado) (if (material.tipo == Material.Tipo.VIDEO) avance else -1f) else null,
@@ -283,7 +406,7 @@ internal fun PaginaAcomodar(material: Material, playlistId: String, barras: Wind
                         withContext(Dispatchers.IO) {
                             hecha.foto.copyTo(PortadasDePlaylist.archivo(context, nombre), overwrite = true)
                             hecha.foto.delete()
-                            if (hecha.viva != null) PortadasVivas.poner(context, nombre, hecha.viva)
+                            (hecha.viva ?: dibujo?.let { Viva(dibujo = it) })?.let { PortadasVivas.poner(context, nombre, it) }
                         }
                         onLista(nombre)
                     } catch (c: CancellationException) {
@@ -297,12 +420,23 @@ internal fun PaginaAcomodar(material: Material, playlistId: String, barras: Wind
             }
         },
         onCerrar = { trabajo?.cancel(); onCerrar() },
-        vista = { lado -> VistaDeMaterial(acomodo, lado, !ocupado) },
+        vista = { lado ->
+            val r = recortada
+            if (parte == ParteDePortada.PORTADA || r == null) VistaDeMaterial(acomodo, lado, !ocupado)
+            else {
+                Image(r, "Portada", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                if (dibujo != null) DibujoVivo(dibujo, r, anda = true, puntos = PUNTOS_FOTO)
+            }
+        },
+        partes = if (esFoto && puedeDibujarse) { { Partes(parte) { parte = it } } } else null,
     ) {
         recado?.let { Nota(it, fuerte = true) }
-        AjustesDeMaterial(acomodo, !ocupado)
+        if (parte == ParteDePortada.MOVIMIENTO) {
+            Movimientos(pintado, recortada, colores)
+            if (dibujo != null) ComoSeSiente(pintado, null, conRitmo = false)
+        } else AjustesDeMaterial(acomodo, !ocupado)
         Spacer(Modifier.height(16.dp))
-        if (material.tipo != Material.Tipo.FOTO) Nota(notaDeMovimiento("Se mueve al abrir la playlist. En la Biblioteca y el Inicio se queda quieta."))
+        if (!esFoto || dibujo != null) Nota(notaDeMovimiento("Se mueve al abrir la playlist. En la Biblioteca y el Inicio se queda quieta."))
     }
 }
 
@@ -313,13 +447,82 @@ private fun porQueNo(m: Material?): String =
 private fun notaDeMovimiento(normal: String): String =
     if (ModoLigero.activo) "El Modo ligero está prendido: se va a ver quieta. Se cambia en Ajustes, en Apariencia." else normal
 
+// ───────── Lo que dibuja el celular ─────────
+
+@Composable
+private fun Partes(actual: ParteDePortada, onElegir: (ParteDePortada) -> Unit) =
+    Seg(ParteDePortada.entries.map { it to it.nombre }, actual, caja = Onix.inicio.tarjeta, onElegir = onElegir)
+
+/** [n] cuadros en renglones de [columnas], todos del mismo ancho aunque el último renglón no se llene. */
+@Composable
+private fun Rejilla(n: Int, columnas: Int, cuadro: @Composable (Int, Modifier) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        for (fila in 0 until (n + columnas - 1) / columnas) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (k in 0 until columnas) {
+                val i = fila * columnas + k
+                if (i < n) cuadro(i, Modifier.weight(1f)) else Spacer(Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+@Composable
+internal fun Escenas(elegida: Escena?, colores: List<Int>?, onElegir: (Escena) -> Unit) = Rejilla(Escena.entries.size, 4) { i, m ->
+    val escena = Escena.entries[i]
+    OpcionPortada(escena.nombre, null, null, elegida == escena, m, muestra = { Muestra(i, Dibujo(escena.clave, colores), null) }) { onElegir(escena) }
+}
+
+@Composable
+private fun Movimientos(p: Pintado, foto: ImageBitmap?, colores: List<Int>?) {
+    Rejilla(Movimiento.entries.size + 1, 3) { i, m ->
+        val mov = Movimiento.entries.getOrNull(i - 1)
+        OpcionPortada(
+            mov?.nombre ?: "Quieta", foto, null, p.movimiento == mov, m,
+            muestra = if (mov != null && foto != null) { { Muestra(i, Dibujo(mov.clave, colores), foto) } } else null,
+        ) { p.movimiento = mov }
+    }
+    Nota(p.movimiento?.detalle ?: "Se queda como está.")
+}
+
+/** Una muestra chica que se mueve. Van apareciendo de una en una: el celular arma cada programa la primera vez, y todos juntos se sentirían. */
+@Composable
+private fun Muestra(turno: Int, dibujo: Dibujo, foto: ImageBitmap?) {
+    var toca by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { delay(120L + turno * 90L); toca = true }
+    if (toca) DibujoVivo(dibujo, foto, anda = true, puntos = PUNTOS_MUESTRA, cuadros = 15)
+}
+
+@Composable
+private fun ComoSeSiente(p: Pintado, song: Song?, conRitmo: Boolean) {
+    val e = Onix.inicio
+    Spacer(Modifier.height(24.dp))
+    if (conRitmo) {
+        val version by FichasDj.version.collectAsState()
+        val sabe = remember(version, song?.id) { song != null && RitmoDeCancion.de(FichasDj.de(song.uri.toString())) != null }
+        Interruptor(
+            "Al ritmo de la canción",
+            if (sabe) "Foster ya conoce su golpe: lo sigue mientras suena." else "Foster aprende su golpe la primera vez que la veas sonar. Si no tiene uno claro, se mueve a su paso.",
+            p.ritmo,
+        ) { p.ritmo = it }
+        // En una escena la fuerza es la del golpe: sin él no cambia nada.
+        if (p.movimiento == null && !p.ritmo) return
+    }
+    TituloDeAjuste("Fuerza", null)
+    Seg(listOf(0.5f to "Suave", 1f to "Normal", 1.6f to "Fuerte"), p.fuerza, caja = e.tarjeta) { p.fuerza = it }
+}
+
+/** Si no es la que suena, un golpe parejo de muestra. */
+@Composable
+private fun rememberGolpeDePrueba(song: Song, sonando: Boolean): () -> Float =
+    if (sonando) rememberGolpe(song) else remember { { RitmoDeCancion.empuje(SystemClock.uptimeMillis() / 600.0) } }
+
 // ───────── Piezas ─────────
 
 /** La página: lo que se está haciendo arriba (no se va al bajar) y las opciones abajo. [avance]: null = nada, −1 = guardando, 0..1. */
 @Composable
 private fun MarcoPortada(
     titulo: String, barras: WindowInsets, luz: ImageBitmap?, avance: Float?, onListo: () -> Unit, onCerrar: () -> Unit,
-    vista: @Composable BoxScope.(Dp) -> Unit, opciones: @Composable ColumnScope.() -> Unit,
+    vista: @Composable BoxScope.(Dp) -> Unit, partes: (@Composable () -> Unit)? = null, opciones: @Composable ColumnScope.() -> Unit,
 ) {
     val e = Onix.inicio
     val o = Onix.current
@@ -350,6 +553,10 @@ private fun MarcoPortada(
             val forma = RoundedCornerShape(16.dp)
             Box(Modifier.size(lado).shadow(16.dp, forma).clip(forma).background(e.linea)) { vista(lado) }
             Spacer(Modifier.height(24.dp))
+            if (partes != null) {
+                Box(Modifier.padding(horizontal = 16.dp)) { partes() }
+                Spacer(Modifier.height(16.dp))
+            }
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
                 opciones()
                 Spacer(Modifier.height(24.dp))
@@ -489,7 +696,9 @@ private fun Pastilla(texto: String, elegida: Boolean, onClick: () -> Unit) {
 
 /** Un cuadro para escoger, con su imagen o (si todavía no hay) el ícono de lo que va ahí. */
 @Composable
-private fun OpcionPortada(nombre: String, imagen: ImageBitmap?, icono: ImageVector?, elegida: Boolean, modifier: Modifier, onClick: () -> Unit) {
+private fun OpcionPortada(
+    nombre: String, imagen: ImageBitmap?, icono: ImageVector?, elegida: Boolean, modifier: Modifier, muestra: (@Composable () -> Unit)? = null, onClick: () -> Unit,
+) {
     val e = Onix.inicio
     Column(modifier.tocableHundido(onClick, 0.96f).semantics { selected = elegida }, horizontalAlignment = Alignment.CenterHorizontally) {
         val forma = RoundedCornerShape(16.dp)
@@ -499,7 +708,8 @@ private fun OpcionPortada(nombre: String, imagen: ImageBitmap?, icono: ImageVect
             contentAlignment = Alignment.Center,
         ) {
             if (imagen != null) Image(imagen, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-            else Icon(icono ?: IconosRepro.cancion, null, tint = e.tenue, modifier = Modifier.size(24.dp))
+            else if (muestra == null) Icon(icono ?: IconosRepro.cancion, null, tint = e.tenue, modifier = Modifier.size(24.dp))
+            muestra?.invoke()
         }
         Spacer(Modifier.height(8.dp))
         OnixText(nombre, size = Onix.current.text(12), color = if (elegida) e.texto else e.tenue, weight = if (elegida) FontWeight.SemiBold else FontWeight.Medium, maxLines = 2)

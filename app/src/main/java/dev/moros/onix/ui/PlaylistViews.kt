@@ -121,6 +121,7 @@ import dev.moros.onix.data.PortadasDePlaylist
 import dev.moros.onix.data.Song
 import dev.moros.onix.data.tonosDePlaylist
 import dev.moros.onix.data.PortadaElegida
+import dev.moros.onix.data.PortadasVivas
 import dev.moros.onix.data.EstiloPortada
 import dev.moros.onix.data.portadaElegida
 import dev.moros.onix.data.imagenPropia
@@ -201,7 +202,7 @@ internal fun PortadaDePlaylistAdentro(
         when {
             propia != null -> {
                 Image(propia, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                if (LocalAlFrente.current) MovimientoDePortada(rememberVivaDeFoto((elegida as? PortadaElegida.Imagen)?.nombre), anda = true)
+                if (LocalAlFrente.current) MovimientoDePortada(rememberVivaDeFoto((elegida as? PortadaElegida.Imagen)?.nombre), propia, anda = true)
             }
             usarMosaico && collage.size >= 4 -> Column(Modifier.fillMaxSize()) {
                 listOf(0, 2).forEach { fila ->
@@ -213,8 +214,9 @@ internal fun PortadaDePlaylistAdentro(
                 }
             }
             cancion != null -> {
-                ImagenSuave(rememberArtwork(cancion.uri, lado), Modifier.fillMaxSize())
-                if (LocalAlFrente.current) MovimientoDePortada(rememberViva(cancion), anda = true)
+                val arte = rememberArtwork(cancion.uri, lado)
+                ImagenSuave(arte, Modifier.fillMaxSize())
+                if (LocalAlFrente.current) MovimientoDePortada(rememberViva(cancion), arte, anda = true)
             }
             else -> OnixText(
                 dev.moros.onix.data.inicial(playlist.nombre),
@@ -243,7 +245,7 @@ private fun PortadaSimple(song: Song?, fondo: Color, lado: Dp) {
 @Composable
 internal fun PortadaDeAbanico(song: Song, lado: Dp) {
     PortadaSimple(song, Onix.current.palette.surface, lado)
-    if (LocalAlFrente.current) MovimientoDePortada(rememberViva(song), anda = true)
+    if (LocalAlFrente.current) MovimientoDePortada(rememberViva(song), rememberArtwork(song.uri, lado), anda = true)
 }
 
 /**
@@ -1931,12 +1933,26 @@ fun PlaylistEditor(
     var dentro by remember { mutableStateOf(original?.dentro ?: DentroPlaylist()) }
     // Imágenes elegidas en esta ventana: si cancelas, se borran.
     var temporales by remember { mutableStateOf(listOf<String>()) }
-    // La última imagen de galería que elegiste aquí (o la que ya tenía): para volver a ella sin abrir la galería otra vez.
-    var imagenGaleria by remember { mutableStateOf(original?.imagenPropia) }
-
     // Lo escogido para la portada, mientras se acomoda (foto, GIF o video), o por qué no se pudo abrir.
     var porAcomodar by remember { mutableStateOf<dev.moros.onix.data.Material?>(null) }
     var recadoPortada by remember { mutableStateOf<String?>(null) }
+    // La última imagen de galería que elegiste aquí (o la que ya tenía): para volver a ella sin abrir la galería otra vez.
+    fun escenaDe(imagen: String?) = Escena.de(PortadasVivas.de(context, imagen)?.dibujo?.cual)
+    var imagenGaleria by remember { mutableStateOf(original?.imagenPropia?.takeIf { escenaDe(it) == null }) }
+    // Las escenas de Foster ya hechas en esta ventana, para no volver a hacer una al regresar a ella.
+    var escenas by remember { mutableStateOf(original?.imagenPropia?.let { n -> escenaDe(n)?.let { mapOf(it to n) } }.orEmpty()) }
+    fun ponerEscena(escena: Escena) {
+        escenas[escena]?.let { elegida = PortadaElegida.Imagen(it); return }
+        scope.launch {
+            val nueva = runCatching { if (puedeDibujarse) portadaDeEscena(context, escena, id) else null }.getOrNull()
+            if (nueva == null) { recadoPortada = "Tu celular no pudo dibujar esa escena."; return@launch }
+            temporales = temporales + nueva
+            escenas = escenas + (escena to nueva)
+            elegida = PortadaElegida.Imagen(nueva)
+            recadoPortada = null
+        }
+    }
+
 
     val elegirImagen = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) {
@@ -2036,7 +2052,6 @@ fun PlaylistEditor(
                     val si = when (opcion) {
                         null -> false
                         is PortadaElegida.DeCancion -> elegida is PortadaElegida.DeCancion
-                        is PortadaElegida.Imagen -> elegida is PortadaElegida.Imagen
                         else -> elegida == opcion
                     }
                     Column(
@@ -2101,10 +2116,17 @@ fun PlaylistEditor(
                 OnixText(explicacion, size = o.text(12), color = e.tenue, align = TextAlign.Start, maxLines = 3,
                     modifier = Modifier.fillMaxWidth())
             }
-            if (elegida is PortadaElegida.Imagen) {
+            if (imagenGaleria != null && elegida == PortadaElegida.Imagen(imagenGaleria.orEmpty())) {
                 Spacer(Modifier.height(8.dp))
                 OnixText("Toca otra vez \"De tu galería\" para elegir otra imagen.", size = o.text(12), color = e.tenue,
                     align = TextAlign.Start, modifier = Modifier.fillMaxWidth())
+            }
+            if (puedeDibujarse) {
+                Spacer(Modifier.height(16.dp))
+                OnixText("Escenas que se mueven", size = o.text(12), color = e.tenue, weight = FontWeight.SemiBold,
+                    align = TextAlign.Start, modifier = Modifier.fillMaxWidth())
+                Spacer(Modifier.height(8.dp))
+                Escenas((elegida as? PortadaElegida.Imagen)?.let { n -> escenas.entries.firstOrNull { it.value == n.nombre }?.key }, null, ::ponerEscena)
             }
             val cancionElegida = elegida as? PortadaElegida.DeCancion
             if (cancionElegida != null && canciones.isNotEmpty()) {

@@ -2409,7 +2409,7 @@ fun OnixApp(
                 if (s.esRemota || s.album.isBlank()) emptyList()
                 else agrupar(songs.orEmpty().filter { it.album == s.album }, porArtista = false).firstOrNull()?.canciones.orEmpty()
             }
-            EditorPortada(s, delAlbum, onAviso = { aviso = it }, onCerrar = { portadaSong = null })
+            EditorPortada(s, delAlbum, sonando = state.isPlaying && state.song?.id == s.id, onAviso = { aviso = it }, onCerrar = { portadaSong = null })
         }
         volumenSong?.let { s -> GananciaSheet(s, onDismiss = { volumenSong = null }) }
         estadisticasSong?.let { s -> EstadisticasCancionSheet(s, onDismiss = { estadisticasSong = null }) }

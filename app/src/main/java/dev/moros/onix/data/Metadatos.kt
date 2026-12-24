@@ -68,28 +68,36 @@ object Metadatos {
 
     /** Pone la misma portada a [ids]: [foto] ya cortada a cuadro y, si se mueve, [viva]. */
     fun ponerPortada(context: Context, ids: List<Long>, foto: File, viva: Viva?) {
-        ids.forEach { foto.copyTo(archivoPortada(context, it), overwrite = true) }
+        // La suya no se copia sobre sí misma: `copyTo` borra primero el destino.
+        ids.map { archivoPortada(context, it) }.filter { it != foto }.forEach { foto.copyTo(it, overwrite = true) }
         PortadasVivas.poner(context, ids.map(::nombreDePortada), viva)
         guardarVarias(context, ids.associateWith { de(context, it).copy(portada = true) })
     }
 
-    fun quitarPortada(context: Context, ids: List<Long>) {
+    fun quitarPortada(context: Context, ids: List<Long>) = dejarOriginal(context, ids, null)
+
+    /** Regresa a [ids] su portada original; [viva] = lo que se mueve sobre ella (null = quieta). */
+    fun dejarOriginal(context: Context, ids: List<Long>, viva: Viva?) {
+        PortadasVivas.poner(context, ids.map(::nombreDePortada), viva)
         val con = ids.filter { de(context, it).portada }
         if (con.isEmpty()) return
         con.forEach { archivoPortada(context, it).delete() }
-        PortadasVivas.poner(context, con.map(::nombreDePortada), null)
         guardarVarias(context, con.associateWith { de(context, it).copy(portada = false) })
     }
 
     /** Al descargar una de internet a la que ya le habías puesto portada, el archivo se queda con ella. */
     fun heredarPortada(context: Context, internet: Long, archivo: Long) {
-        if (!de(context, internet).portada || de(context, archivo).portada) return
-        val foto = archivoPortada(context, internet).takeIf { it.exists() } ?: return
-        runCatching { ponerPortada(context, listOf(archivo), foto, PortadasVivas.de(context, foto.name)) }
+        if (de(context, archivo).portada) return
+        val foto = archivoPortada(context, internet)
+        val viva = vivaDe(context, internet)
+        runCatching {
+            if (de(context, internet).portada && foto.exists()) ponerPortada(context, listOf(archivo), foto, viva)
+            else if (viva != null) dejarOriginal(context, listOf(archivo), viva)
+        }
     }
 
-    /** Lo que se mueve en la portada de una canción, si le pusiste un GIF o un video. */
-    fun vivaDe(context: Context, id: Long): Viva? = if (de(context, id).portada) PortadasVivas.de(context, nombreDePortada(id)) else null
+    /** Lo que se mueve en la portada de una canción, si le pusiste algo. */
+    fun vivaDe(context: Context, id: Long): Viva? = PortadasVivas.de(context, nombreDePortada(id))
 
     /** La canción con lo que editaste encima. */
     fun aplicar(context: Context, song: Song): Song {

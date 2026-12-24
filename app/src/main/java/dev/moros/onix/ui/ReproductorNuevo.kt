@@ -1628,7 +1628,7 @@ private fun PortadaConGestos(
                 Box(Modifier.fillMaxSize()) {
                     if (portada != null) Image(portada, "Portada", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) else vacia()
                     // En una mezcla se queda en el cuadro que iba: ahí la portada ya se mueve con la música.
-                    if (!enVideo) MovimientoDePortada(rememberViva(s), anda = state.isPlaying && momento == null && s?.id == song?.id)
+                    if (!enVideo) MovimientoDeLaCancion(s, portada, anda = state.isPlaying && momento == null && s?.id == song?.id)
                 }
             }
             if (!enVideo && momento == null) ArteEntranteAutomix(vistaCrucePara(song)?.takeIf { it.plan == null || it.mezcla == 1f }, ladoArte)

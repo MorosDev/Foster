@@ -5,6 +5,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.json.Json
 
 class PortadasVivasTest {
     // ───────── Encuadre ─────────
@@ -80,5 +83,19 @@ class PortadasVivasTest {
     @Test fun seSabeCualEsVideo() {
         assertTrue(video.esVideo)
         assertFalse(gif.esVideo)
+    }
+
+    @Test fun loGuardadoAntesDeLosDibujosSeSigueLeyendo() {
+        val json = Json { ignoreUnknownKeys = true }
+        val antes = """{"cancion-7.jpg":{"archivo":"viva-1.anim","encuadre":{"x":0.2,"zoom":2.0}},"p.jpg":{"archivo":"viva-2.mp4"}}"""
+        assertEquals(mapOf("cancion-7.jpg" to gif, "p.jpg" to video), json.decodeFromString<Map<String, Viva>>(antes))
+        val dibujada = mapOf("a.jpg" to Viva(dibujo = Dibujo("mar", listOf(1, 2, 3), 1.6f, ritmo = false)), "b.jpg" to Viva(dibujo = Dibujo("agua")))
+        assertEquals(dibujada, json.decodeFromString<Map<String, Viva>>(json.encodeToString(dibujada)))
+    }
+
+    @Test fun unDibujoNoTieneArchivoQueBorrar() {
+        val antes = mapOf("a.jpg" to Viva(dibujo = Dibujo("mar")), "b.jpg" to gif)
+        assertEquals(emptySet<String>(), PortadasVivas.sobrantes(antes, antes - "a.jpg"))
+        assertEquals(setOf("viva-1.anim"), PortadasVivas.sobrantes(antes, emptyMap()))
     }
 }

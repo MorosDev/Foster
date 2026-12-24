@@ -75,6 +75,10 @@ workflow la usa como descripción del Release.
   `EditorPortada` es la página y `MovimientoDePortada` lo que se mueve. Solo se mueve en el reproductor y donde `LocalAlFrente` es true (la carta de
   enfrente de una playlist): en listas, mini y notificación va la foto. La portada propia NO se pone como dirección en la cola: `PortadaPropiaPrimero` se la da
   a la notificación.
+- Escenas y movimientos de portada (Android 13+): `DibujosDePortada` son los programas (AGSL, uno por entrada de `Escena` o `Movimiento`), `Pincel` los arma y
+  `DibujoVivo` los mueve con menos puntos de los que ocupan. Se anotan en `Viva.dibujo`; una escena guarda además su foto fija (`fotoDeEscena`, que pasa por la
+  tarjeta gráfica). Dentro de un programa van `ex`/`pw`/`cua` en vez de `exp`/`pow` (dan manchas negras), y los valores se le pasan en arreglo. Cambiarle la clave a uno
+  deja sin él a quien ya lo puso. El golpe sale de `RitmoDeCancion`, que cuenta desde los golpes que guarda la `FichaDj`; si no hay ficha, `rememberGolpe` pide oírla.
 - Internet: datos con InnerTube → NewPipe → yt-dlp; links de audio/video con la cadena de `Enlaces` (cliente propio
   `ClienteYt` → NewPipe → yt-dlp). Todo lo de YouTube pasa por `NewPipeYt.Red.execute`; `ContadorYt` cuenta y frena lo
   de fondo. `NewPipeYt.kt` y `YtDlp.kt` son los únicos lugares que usan esas bibliotecas.
@@ -87,7 +91,7 @@ workflow la usa como descripción del Release.
   luce el cambio (`TrucoDj`: discreta, larga o con subida) según qué tanto se parecen: `TimbreAutomix`, el dibujo del compás y las
   etiquetas del artista. En pantalla: `EscenaCruce` (ui) calcula las portadas, la luz y el brillo
   a partir del plan y de `EstadoAutomix.reloj`. `AnalisisGuardado` evita analizar dos veces la misma canción: subir su
-  `VERSION` al cambiar lo que se mide. De ahí sale la `FichaDj` de cada canción (tempo, tono y fuerza de sus dos orillas),
+  `VERSION` al cambiar lo que se mide. De ahí sale la `FichaDj` de cada canción (tempo, golpe, tono y fuerza de sus dos orillas),
   `OrdenDj` acomoda una lista con ellas y `AnalistaDj` las completa mientras el celular carga (`AprendizDj` hace una
   oída rápida cuando la piden). El Modo DJ (`UnirDj`, `ui/ModoDjPlaylist.kt`) entra por la puerta de la
   ruleta (`MezclasPlaylist` y `ORDEN_RULETA`): cambia la cola, nunca la playlist. Si no hay plan, queda el fundido de `FundidoAutomix`/`MezclaDjAutomix`.
@@ -117,5 +121,7 @@ workflow la usa como descripción del Release.
   `withContext(Dispatchers.IO)` cierra la app. `HiloDelReproductorTest` lo busca en el código.
 - Un `pointerInput` con la misma clave se queda con las funciones de la primera vez: pasarlas por `rememberUpdatedState` (si no, tocar
   la rueda abre siempre el día en que se entró).
+- Una función local pasada como `::guardar` le parece siempre la misma a Compose: el botón se queda con la de la primera vez y con los valores (los que no son estado) de
+  ese momento. Pasarla como `{ guardar() }` y leer lo que cambia con `rememberUpdatedState`.
 - Algo que nace en una pantalla pero va encima de todas (mini barra y pestañas incluidas) se pone en `LocalEncima`.
 - Un `pathData` de un vector debe medir menos de 32 767 caracteres: con más, la app se cierra al abrir.

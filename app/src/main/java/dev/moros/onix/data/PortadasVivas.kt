@@ -39,16 +39,24 @@ data class Encuadre(val x: Float = 0.5f, val y: Float = 0.5f, val zoom: Float = 
     companion object { const val ZOOM_MAXIMO = 4f }
 }
 
-/** Lo que se mueve encima de una portada: un GIF o WebP como llegó (con su [encuadre]) o un video ya cortado a cuadro. */
+/**
+ * Lo que pinta el celular en una portada: una escena de Foster o la forma en que se mueve la foto ([cual] es su clave).
+ * [colores] = oscuro, color y luz; null en una escena que se quedó con los suyos.
+ */
 @Serializable
-data class Viva(val archivo: String, val encuadre: Encuadre = Encuadre()) {
+data class Dibujo(val cual: String, val colores: List<Int>? = null, val fuerza: Float = 1f, val ritmo: Boolean = true)
+
+/** Lo que se mueve encima de una portada: un GIF o WebP como llegó (con su [encuadre]), un video ya cortado a cuadro o un [dibujo]. */
+@Serializable
+data class Viva(val archivo: String = "", val encuadre: Encuadre = Encuadre(), val dibujo: Dibujo? = null) {
     val esVideo: Boolean get() = archivo.endsWith(".mp4")
 }
 
 /**
  * Portadas que se mueven. Toda portada propia es siempre una foto fija (`portadas/<nombre>.jpg`), que es la que se ve en listas,
  * mini y notificación; aquí se anota cuáles tienen además algo que se mueve, por el nombre de esa foto. Así una playlist o una
- * canción no cambian de formato, y sin su movimiento se siguen viendo bien.
+ * canción no cambian de formato, y sin su movimiento se siguen viendo bien. Una canción con su portada original y solo un movimiento
+ * no tiene foto propia, pero se anota igual, con el nombre que tendría.
  */
 object PortadasVivas {
     private val json = Json { ignoreUnknownKeys = true }
@@ -89,5 +97,5 @@ object PortadasVivas {
 
     /** Los archivos que ya nadie usa: una animación compartida solo se borra con la última foto que la llevaba. */
     internal fun sobrantes(antes: Map<String, Viva>, ahora: Map<String, Viva>): Set<String> =
-        antes.values.map { it.archivo }.toSet() - ahora.values.map { it.archivo }.toSet()
+        antes.values.map { it.archivo }.toSet() - ahora.values.map { it.archivo }.toSet() - ""
 }

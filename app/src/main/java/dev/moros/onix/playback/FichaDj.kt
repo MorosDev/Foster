@@ -28,6 +28,8 @@ internal data class LadoDj(
     val rapida: Boolean = false,
     /** De qué está hecho su sonido ([TimbreAutomix]), en centésimas. */
     val timbre: List<Int>? = null,
+    /** Dónde cayó uno de sus golpes, en ms de la canción: con el tempo dice dónde caen los demás ([RitmoDeCancion]). */
+    val golpeMs: Double? = null,
 ) {
     val timbreReal get() = timbre?.let { t -> FloatArray(t.size) { t[it] / 100f } }
     val tono get() = tonica?.let { TonalidadAutomix(it, menor) }
@@ -55,7 +57,13 @@ private fun fuerza(e: EnergiaAutomix?, desdeMs: Long, hastaMs: Long): Double? {
 
 private fun lado(r: RejillaAutomix.Resultado?, tono: TonalidadAutomix?, fuerza: Double?, timbre: FloatArray?, rapida: Boolean = false) =
     LadoDj(r?.pulso?.periodoMs, r?.pulso?.confianza ?: 0.0, tono?.tonica, tono?.menor ?: false, fuerza, rapida,
-        timbre?.map { Math.round(it * 100) })
+        timbre?.map { Math.round(it * 100) }, r?.pulso?.let { golpeDelCentro(it) })
+
+/** El golpe de en medio de lo que se oyó: es donde el tempo medido se equivoca menos. */
+private fun golpeDelCentro(p: PulsoAutomix): Double {
+    val centro = (p.primerGolpeMs + p.ultimoGolpeMs) / 2.0
+    return p.referenciaMs + Math.round((centro - p.referenciaMs) / p.periodoMs) * p.periodoMs
+}
 
 internal fun ladoRapido(r: RejillaAutomix.Resultado?, tono: TonalidadAutomix?, e: EnergiaAutomix, timbre: FloatArray?, desdeMs: Long, hastaMs: Long) =
     lado(r, tono, fuerza(e, desdeMs, hastaMs), timbre, rapida = true)
@@ -93,7 +101,19 @@ internal object FichasDj {
     fun de(uri: String): FichaDj? = fichas[uri]
 
     /** Lo que se midió con calma no se cambia por una oída rápida, aunque llegue después. */
-    internal fun mejor(antes: LadoDj?, nuevo: LadoDj?) = if (nuevo == null || (nuevo.rapida && antes?.rapida == false)) antes else nuevo
+    internal fun mejor(antes: LadoDj?, nuevo: LadoDj?) = when {
+        nuevo == null -> antes
+        antes == null || antes.rapida || !nuevo.rapida -> nuevo
+        // Lo único que sí le falta a una de antes de que se guardaran los golpes, si las dos oyeron el mismo tempo.
+        antes.golpeMs == null && mismoTempo(antes, nuevo) -> antes.copy(golpeMs = nuevo.golpeMs)
+        else -> antes
+    }
+
+    private fun mismoTempo(a: LadoDj, b: LadoDj): Boolean {
+        val x = a.periodoMs ?: return false
+        val y = b.periodoMs ?: return false
+        return kotlin.math.abs(x / y - 1) < 0.005
+    }
     val completas get() = fichas.values.count { it.completa }
 
     fun anotar(c: Context, uri: String, entra: LadoDj? = null, sale: LadoDj? = null, fallo: Boolean = false) {

@@ -164,6 +164,7 @@ fun EditarCancionSheet(song: Song, onPortada: () -> Unit, onGuardado: () -> Unit
     // Con la versión: la portada se puede cambiar con esta hoja abierta.
     val version by Metadatos.version.collectAsState()
     val ajuste = remember(song.id, version) { Metadatos.de(context, song.id) }
+    val seMueve = rememberViva(song) != null
     var titulo by remember { mutableStateOf(song.title) }
     var artista by remember { mutableStateOf(song.artist) }
     var album by remember { mutableStateOf(song.album) }
@@ -187,7 +188,7 @@ fun EditarCancionSheet(song: Song, onPortada: () -> Unit, onGuardado: () -> Unit
             OnixText("Se guarda en Foster; el archivo no se toca", size = o.text(12), color = p.textSecondary, modifier = Modifier.fillMaxWidth())
             Spacer(Modifier.height(16.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (!ajuste.vacio) {
+                if (!ajuste.vacio || seMueve) {
                     BotonDialogo("Restablecer", principal = false, modifier = Modifier.weight(1f)) {
                         Metadatos.quitarPortada(context, listOf(song.id))
                         Metadatos.guardar(context, song.id, AjusteCancion(ganancia = ajuste.ganancia))

@@ -179,6 +179,16 @@ object PrepararPortada {
         }
     }
 
+    /** La foto de [m] como se encuadró, para verla moverse antes de guardarla. */
+    suspend fun recorte(m: Material, e: Encuadre, lado: Int): Bitmap = withContext(Dispatchers.Default) {
+        cortar(m.foto, e.cuadro(m.ancho, m.alto)).let { if (it.width > lado) Bitmap.createScaledBitmap(it, lado, lado, true) else it }
+    }
+
+    /** Una imagen que hizo la propia app, en un archivo temporal como los de [hacer]. */
+    suspend fun guardada(context: Context, bmp: Bitmap): File = withContext(Dispatchers.IO) {
+        File(File(context.cacheDir, "portada-nueva").apply { mkdirs() }, "foto-${System.currentTimeMillis()}.jpg").also { guardarFoto(bmp, it) }
+    }
+
     private fun cortar(bmp: Bitmap, c: Cuadro): Bitmap {
         val lado = c.lado.toInt().coerceIn(1, minOf(bmp.width, bmp.height))
         return Bitmap.createBitmap(bmp, c.izq.toInt().coerceIn(0, bmp.width - lado), c.arriba.toInt().coerceIn(0, bmp.height - lado), lado, lado)

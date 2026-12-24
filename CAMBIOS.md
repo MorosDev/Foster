@@ -3,6 +3,14 @@
 Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>` se publica sola como descripción de su
 Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
 
+## 4.42.0 — 24 dic 2026
+- **Ocho escenas de Foster para usar de portada:** Tren de noche, Lluvia, Mar abierto, Lámpara, Seda, Papel picado, Carretera y Bocina. No se descarga nada: las dibuja tu celular, y toman los colores de la portada de la canción (o déjales los suyos).
+- **Ponle movimiento a la portada que ya tiene:** Respira, Agua, Luces, Cinta, Rebanadas, Espejos, Película y Relieve, que sigue cómo inclinas el celular. Está en la nueva pestaña «Movimiento» de «Cambiar portada», y sirve igual con la original que con una foto tuya.
+- **Se mueven con el golpe de la canción.** Foster lo aprende la primera vez que la ves sonar; si la canción no tiene un golpe claro, se mueven a su paso. Se puede apagar, y tú escoges qué tan fuerte.
+- Las escenas y los movimientos también sirven para la portada de una playlist, al frente cuando la abres.
+- Como los GIF, solo se mueven mientras suena la canción; en las listas, la mini y la notificación se quedan quietas, y con el Modo ligero también.
+- Las escenas y los movimientos necesitan Android 13 o más nuevo.
+
 ## 4.41.0 — 23 dic 2026
 - **Ponle tu portada a cualquier canción: una foto, un GIF o un pedazo de un video tuyo.** Está en el ⋮ de la canción, en «Cambiar portada». También sirve con las que no has descargado, y si luego las descargas, la portada se queda.
 - **Se acomoda ahí mismo:** arrastra, acerca con dos dedos y, si es un video largo, escoge qué pedazo de 8 segundos. Foster lo recorta, lo hace ligero y le quita el sonido solo; no sale de tu celular.

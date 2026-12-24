@@ -51,6 +51,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.TransformOrigin
@@ -404,7 +405,7 @@ private fun Etiqueta(state: PlayerState, m: MedidasDisco, fondo: () -> Color, vi
     val momento = LocalMomentoCruce.current
     Box(Modifier.offset((m.centro.x - m.etiqueta).dp, (m.centro.y - m.etiqueta).dp).size(lado), contentAlignment = Alignment.Center) {
         Box(Modifier.fillMaxSize().graphicsLayer { rotationZ = giro(); clip = true; shape = CircleShape }.background(e.hueco)) {
-            PortadaDeEtiqueta(song, momento, lado) { s -> MovimientoDePortada(rememberViva(s), anda = viva && momento == null && s?.id == song?.id) }
+            PortadaDeEtiqueta(song, momento, lado) { s, arte -> MovimientoDeLaCancion(s, arte, anda = viva && momento == null && s?.id == song?.id) }
         }
         Spacer(
             Modifier.fillMaxSize().drawBehind {
@@ -421,7 +422,7 @@ private fun Etiqueta(state: PlayerState, m: MedidasDisco, fondo: () -> Color, vi
  * [encima] = lo que se mueve sobre ella; solo en el reproductor (el disco de abajo la lleva quieta).
  */
 @Composable
-internal fun PortadaDeEtiqueta(song: Song?, momento: MomentoCruce?, lado: Dp, encima: @Composable (Song?) -> Unit = {}) {
+internal fun PortadaDeEtiqueta(song: Song?, momento: MomentoCruce?, lado: Dp, encima: @Composable (Song?, ImageBitmap?) -> Unit = { _, _ -> }) {
     val e = Onix.reproductor
     AnimatedContent(
         targetState = song, contentKey = { it?.id },
@@ -433,7 +434,7 @@ internal fun PortadaDeEtiqueta(song: Song?, momento: MomentoCruce?, lado: Dp, en
             // Arriba y no al centro: ahí va el hoyo del disco.
             Icon(IconosRepro.cancion, null, tint = e.tenue, modifier = Modifier.padding(top = lado * 0.16f).size((lado * 0.2f).coerceIn(8.dp, 32.dp)))
         }
-        encima(s)
+        encima(s, arte)
     }
     if (momento != null) ArteEntranteAutomix(momento.cruce, lado, alfa = { momento.escena(carrusel = false).entra.alfa })
     else ArteEntranteAutomix(vistaCrucePara(song)?.takeIf { it.plan == null || it.mezcla == 1f }, lado)

@@ -127,8 +127,9 @@ internal fun PintarImagenArriba(img: ImagenArriba, playlist: Playlist, orden: Li
     when (img) {
         ImagenArriba.Portada -> PortadaDePlaylistAdentro(playlist, orden, lado, modifier)
         is ImagenArriba.DeCancion -> Box(modifier.background(e.linea)) {
-            ImagenSuave(rememberArtwork(img.song.uri, lado), Modifier.fillMaxSize())
-            if (LocalAlFrente.current) MovimientoDePortada(rememberViva(img.song), anda = true)
+            val arte = rememberArtwork(img.song.uri, lado)
+            ImagenSuave(arte, Modifier.fillMaxSize())
+            if (LocalAlFrente.current) MovimientoDePortada(rememberViva(img.song), arte, anda = true)
         }
         is ImagenArriba.Foto -> Box(modifier.background(e.linea)) {
             ImagenSuave(rememberPortadaDePlaylist(img.nombre), Modifier.fillMaxSize())
