@@ -522,12 +522,18 @@ object Recomendaciones {
      */
     internal fun semillaEnYoutube(semilla: Song): Recomendacion? {
         Remotas.recomendacion(semilla)?.takeIf { it.ytId != null }?.let { return it }
-        val artista = artistaPrincipal(semilla.artist)
+        return semillaExacta(semilla, InnerTube.buscar(consultaDeSemilla(semilla), InnerTube.SOLO_CANCIONES, 5).orEmpty())
+    }
+
+    internal fun consultaDeSemilla(semilla: Song) = "${semilla.title} ${artistaPrincipal(semilla.artist)}"
+
+    /** De lo que contestó una búsqueda, la que es ESA canción: mismo título, mismo artista y ±15 s. */
+    internal fun semillaExacta(semilla: Song, resultados: List<Recomendacion>): Recomendacion? {
         val titulo = normalTexto(semilla.title.substringBefore(" (").substringBefore(" - ").substringBefore(" ["))
-        val nArtista = normalTexto(artista)
+        val nArtista = normalTexto(artistaPrincipal(semilla.artist))
         if (titulo.isBlank() || nArtista.isBlank()) return null
         val seg = (semilla.durationMs / 1000).toInt()
-        return InnerTube.buscar("${semilla.title} $artista", InnerTube.SOLO_CANCIONES, 5).orEmpty().firstOrNull { r ->
+        return resultados.firstOrNull { r ->
             val t = normalTexto(r.titulo)
             r.ytId != null && (titulo in t || t in titulo) && t.isNotBlank() &&
                 nArtista in normalTexto(r.artista) &&
