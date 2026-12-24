@@ -675,10 +675,9 @@ private fun BurbujaRolo(texto: String) {
  * tus artistas encimadas y un play blanco. Prendido, la frase dice lo que suena y el botón es para pedirle algo.
  */
 @Composable
-internal fun CartaRoloNueva(artistas: List<Pair<String, Song?>>, modifier: Modifier = Modifier) = ConLetraDeRolo {
+internal fun CartaRoloNueva(artistas: List<Pair<String, Song?>>, modifier: Modifier = Modifier, forma: RoundedCornerShape = RoundedCornerShape(20.dp)) = ConLetraDeRolo {
     val prender = rememberPrender(Dj.Fuente.INICIO)
     val prendido = Dj.activo
-    val forma = RoundedCornerShape(20.dp)
     val tinta = Color(0xFFF2F1F4)
     val tenue = Color(0xFF9C99A2)
     val nombres = artistas.map { it.first }

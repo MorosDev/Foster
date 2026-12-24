@@ -59,6 +59,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.moros.onix.R
@@ -106,9 +107,12 @@ internal fun TocadiscosInicio(
     onOpenPerfil: () -> Unit,
     /** Con Grimorio, su disco va PRIMERO. */
     onAbrirGrimorio: (() -> Unit)?,
+    /** Cuánto dejar para la barra de la hora; null = lo que mida. Las muestras de Ajustes ya están debajo de ella. */
+    arriba: Dp? = null,
 ) {
     val extra = if (onAbrirGrimorio != null) 1 else 0
-    val estado = rememberPagerState(pageCount = { hoy.size + extra })
+    // En una muestra, una canción: es lo que va a verse casi siempre.
+    val estado = rememberPagerState(if (LocalEnMuestra.current && hoy.isNotEmpty()) extra else 0) { hoy.size + extra }
     val canciones = remember(hoy) { hoy.map { Remotas.registrar(it.rec) } }
     val grimorio = if (extra == 1) rememberGrimorioDeHoy() else null
     val fotoGrimorio = rememberImagenRemota(grimorio?.foto, grande = true)
@@ -118,9 +122,9 @@ internal fun TocadiscosInicio(
 
     Box {
         LuzDeLaPortada(portadaActual, grimorio = actual < extra, modifier = Modifier.matchParentSize())
-        Column(Modifier.windowInsetsPadding(WindowInsets.statusBars)) {
+        Column(if (arriba != null) Modifier.padding(top = arriba) else Modifier.windowInsetsPadding(WindowInsets.statusBars)) {
             CabezaInicio(perfil, onOpenPerfil)
-            AvisoConexion()
+            if (!LocalEnMuestra.current) AvisoConexion()
             if (hoy.size + extra > 0) HorizontalPager(
                 estado,
                 Modifier.fillMaxWidth().padding(top = 16.dp),
@@ -180,11 +184,34 @@ private fun rememberHoraDelDia(): Long {
     return hora
 }
 
+/** "Buenas noches", tu nombre (vacío si no lo has puesto) y "Jueves 24 de diciembre". */
+internal class Saludo(val saludo: String, val nombre: String, val fecha: String) {
+    /** En un solo renglón. */
+    val completo = if (nombre.isEmpty()) saludo else "$saludo, $nombre"
+}
+
+@Composable
+internal fun rememberSaludo(perfil: Perfil): Saludo {
+    val hora = rememberHoraDelDia()
+    return remember(hora, perfil.nombre) {
+        Saludo(
+            when (Calendar.getInstance().get(Calendar.HOUR_OF_DAY)) {
+                in 5..11 -> "Buenos días"
+                in 12..18 -> "Buenas tardes"
+                else -> "Buenas noches"
+            },
+            perfil.nombre.trim().substringBefore(' '),
+            SimpleDateFormat("EEEE d 'de' MMMM", Locale("es", "MX")).format(Date()).replaceFirstChar { it.uppercase() },
+        )
+    }
+}
+
 /** El renglón de arriba: el logo, tu foto y, si el diseño la lleva, la lupa. */
 @Composable
 internal fun FirmaInicio(perfil: Perfil, onBuscar: (() -> Unit)?, margen: Dp = 16.dp) {
     val e = Onix.inicio
-    Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = margen), verticalAlignment = Alignment.CenterVertically) {
+    // La foto se toca en 48 pero mide 40: sin descontar esos 4 quedaba metida respecto a lo de abajo.
+    Row(Modifier.fillMaxWidth().height(56.dp).padding(start = margen, end = (margen - 4.dp).coerceAtLeast(0.dp)), verticalAlignment = Alignment.CenterVertically) {
         Image(
             painterResource(R.drawable.firma_foster),
             contentDescription = "Foster",
@@ -213,25 +240,14 @@ internal fun FirmaInicio(perfil: Perfil, onBuscar: (() -> Unit)?, margen: Dp = 1
 internal fun CabezaInicio(perfil: Perfil, onOpenPerfil: () -> Unit) {
     val o = Onix.current
     val e = Onix.inicio
-    val hora = rememberHoraDelDia()
-    val fecha = remember(hora) {
-        SimpleDateFormat("EEEE d 'de' MMMM", Locale("es", "MX")).format(Date()).replaceFirstChar { it.uppercase() }
-    }
-    val saludo = remember(hora) {
-        when (Calendar.getInstance().get(Calendar.HOUR_OF_DAY)) {
-            in 5..11 -> "Buenos días"
-            in 12..18 -> "Buenas tardes"
-            else -> "Buenas noches"
-        }
-    }
-    val nombre = perfil.nombre.trim().substringBefore(' ')
+    val s = rememberSaludo(perfil)
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
         FirmaInicio(perfil, onBuscar = null, margen = 0.dp)
         Spacer(Modifier.height(8.dp))
-        OnixText(if (nombre.isEmpty()) saludo else "$saludo,\n$nombre", size = o.text(28), color = e.texto, weight = FontWeight.Bold,
+        OnixText(if (s.nombre.isEmpty()) s.saludo else "${s.saludo},\n${s.nombre}", size = o.text(28), color = e.texto, weight = FontWeight.Bold,
             letterSpacing = (-0.5).sp, maxLines = 2, align = TextAlign.Start, numerosFijos = false, modifier = Modifier.fillMaxWidth())
         Spacer(Modifier.height(4.dp))
-        OnixText(fecha, size = o.text(13), color = e.tenue, weight = FontWeight.SemiBold, align = TextAlign.Start,
+        OnixText(s.fecha, size = o.text(13), color = e.tenue, weight = FontWeight.SemiBold, align = TextAlign.Start,
             numerosFijos = false, modifier = Modifier.fillMaxWidth())
     }
 }

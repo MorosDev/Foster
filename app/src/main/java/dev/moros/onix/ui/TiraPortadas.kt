@@ -231,7 +231,8 @@ internal fun rememberDifusa(uri: Uri?, radio: Int): ImageBitmap? {
     return remember(chica, radio) { chica?.let { runCatching { difumina(it.asAndroidBitmap(), radio).asImageBitmap() }.getOrNull() } }
 }
 
-private fun difumina(original: Bitmap, radio: Int): Bitmap {
+/** [alFinal] puede cambiar los puntos ya difuminados antes de hacerlos imagen. */
+internal fun difumina(original: Bitmap, radio: Int, alFinal: (IntArray) -> Unit = {}): Bitmap {
     val suave = if (original.config == Bitmap.Config.HARDWARE) original.copy(Bitmap.Config.ARGB_8888, false) else original
     val forma = original.width.toFloat() / original.height
     val w = (PUNTOS_DIFUSA * maxOf(forma, 1f)).roundToInt()
@@ -240,6 +241,7 @@ private fun difumina(original: Bitmap, radio: Int): Bitmap {
     val px = IntArray(w * h)
     chico.getPixels(px, 0, w, 0, 0, w, h)
     difumina(px, w, h, radio)
+    alFinal(px)
     return Bitmap.createBitmap(px, w, h, Bitmap.Config.ARGB_8888)
 }
 

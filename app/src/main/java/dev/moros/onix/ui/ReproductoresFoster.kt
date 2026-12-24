@@ -46,6 +46,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -315,7 +316,7 @@ private fun Difusa(c: Carta, radio: Int, modifier: Modifier) {
 }
 
 /** Cuánto sobra de cada lado de la foto completa: es lo que se recorre al pasarla. */
-private val HOLGURA_FOTO = 64.dp
+internal val HOLGURA_FOTO = 64.dp
 
 /** Foto completa: la portada llena la pantalla, y abajo se difumina para que lo escrito se lea. */
 @Composable
@@ -471,7 +472,7 @@ private fun EscenaFoto(d: DatosRepro) {
 
 // ── Pasillo ──
 
-private const val LADO_PASILLO = 232f
+internal const val LADO_PASILLO = 232f
 /** Desde dónde se mira el pasillo, en las mismas unidades que el lado. */
 private const val MIRADA = 700f
 
@@ -504,42 +505,51 @@ private fun BoxScope.Pasillo(d: DatosRepro) {
             modifier = Modifier.align(Alignment.Center).size(lado, alto),
             orden = { c -> -abs(c.lugar + d.tira.enMedio).toFloat() },
             capa = { lugar ->
-                val c = lugar.coerceIn(-1f, 1f)
-                val x = c * 156f + (lugar - c) * 56f
-                val angulo = Math.toRadians(58.0 * c)
-                val encoge = 1f - 0.06f * abs(c)
-                // Todas se miran desde el mismo punto, enfrente de la de en medio. Android mira cada capa desde su propio centro: girarla un
-                // poco menos y ensancharla da justo el mismo dibujo.
-                val seno = sin(angulo)
-                val coseno = encoge * cos(angulo) + x * seno / MIRADA
-                transformOrigin = TransformOrigin(0.5f, (lado / alto) / 2f)
-                cameraDistance = MIRADA * k / 72f * density
-                rotationY = -Math.toDegrees(atan2(seno, coseno)).toFloat()
-                scaleX = hypot(seno, coseno).toFloat()
-                scaleY = encoge
-                translationX = x * k * density
+                enPasillo(lugar, k, (lado / alto) / 2f)
                 alpha *= (3f - abs(lugar)).coerceIn(0f, 1f)
             },
             foto = { c, arte ->
                 Column {
                     Box(Modifier.size(lado).clip(RoundedCornerShape(10.dp))) { FotoDeCarta(c, arte, d.tira, d.state.isPlaying) }
                     Spacer(Modifier.height(8.dp))
-                    Box(
-                        Modifier.width(lado).height(lado * 0.25f).graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
-                            drawContent()
-                            drawRect(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.24f), 1f to Color.Transparent), blendMode = BlendMode.DstIn)
-                        }.clipToBounds(),
-                    ) {
-                        if (arte != null) {
-                            Image(
-                                arte, null, contentScale = ContentScale.Crop,
-                                modifier = Modifier.width(lado).requiredHeight(lado).align(Alignment.TopCenter).graphicsLayer { translationY = lado.toPx() * 0.375f; scaleY = -1f }.clip(RoundedCornerShape(10.dp)),
-                            )
-                        }
-                    }
+                    Reflejo(lado) { if (arte != null) Image(arte, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
                 }
             },
         )
+    }
+}
+
+/**
+ * Acomoda una portada que está a [lugar] lugares de la de en medio: de frente si le toca, de lado si no. [k] = cuánto mide su lado entre
+ * [LADO_PASILLO] y [medio] = a qué altura de su caja queda su centro (0..1).
+ */
+internal fun GraphicsLayerScope.enPasillo(lugar: Float, k: Float, medio: Float) {
+    val c = lugar.coerceIn(-1f, 1f)
+    val x = c * 156f + (lugar - c) * 56f
+    val angulo = Math.toRadians(58.0 * c)
+    val encoge = 1f - 0.06f * abs(c)
+    // Todas se miran desde el mismo punto, enfrente de la de en medio. Android mira cada capa desde su propio centro: girarla un
+    // poco menos y ensancharla da justo el mismo dibujo.
+    val seno = sin(angulo)
+    val coseno = encoge * cos(angulo) + x * seno / MIRADA
+    transformOrigin = TransformOrigin(0.5f, medio)
+    cameraDistance = MIRADA * k / 72f * density
+    rotationY = -Math.toDegrees(atan2(seno, coseno)).toFloat()
+    scaleX = hypot(seno, coseno).toFloat()
+    scaleY = encoge
+    translationX = x * k * density
+}
+
+/** El reflejo de una portada de [lado]: su cuarta parte de abajo, de cabeza y deshaciéndose. */
+@Composable
+internal fun Reflejo(lado: Dp, foto: @Composable () -> Unit) {
+    Box(
+        Modifier.width(lado).height(lado * 0.25f).graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
+            drawContent()
+            drawRect(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.24f), 1f to Color.Transparent), blendMode = BlendMode.DstIn)
+        }.clipToBounds(),
+    ) {
+        Box(Modifier.width(lado).requiredHeight(lado).align(Alignment.TopCenter).graphicsLayer { translationY = lado.toPx() * 0.375f; scaleY = -1f }.clip(RoundedCornerShape(10.dp))) { foto() }
     }
 }
 

@@ -1,0 +1,51 @@
+package dev.moros.onix.ui
+
+import androidx.compose.ui.geometry.Rect
+import dev.moros.onix.theme.CaraInicio
+import dev.moros.onix.theme.SeccionInicio
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class IniciosFosterTest {
+    @Test fun cadaCaraTieneSuClaveYSuNombre() {
+        assertEquals(CaraInicio.entries.size, CaraInicio.entries.map { it.clave }.distinct().size)
+        assertEquals(CaraInicio.entries.size, CaraInicio.entries.map { it.nombre }.distinct().size)
+        CaraInicio.entries.forEach { assertEquals(it, CaraInicio.de(it.clave)) }
+    }
+
+    @Test fun quienNoHaEscogidoSigueConElDeSiempre() {
+        assertEquals(CaraInicio.TOCADISCOS, CaraInicio.de(null))
+        assertEquals(CaraInicio.TOCADISCOS, CaraInicio.de("no-existe"))
+        assertEquals("el de siempre no cambia de orden", SeccionInicio.entries.toList(), CaraInicio.TOCADISCOS.orden)
+    }
+
+    /** Cambiar de cara acomoda las secciones de otro modo, pero no quita ninguna ni la repite. */
+    @Test fun ningunaCaraPierdeSecciones() = CaraInicio.entries.forEach { c ->
+        assertEquals("$c", SeccionInicio.entries.toSet(), c.orden.toSet())
+        assertEquals("$c repite", SeccionInicio.entries.size, c.orden.size)
+    }
+
+    private fun Rect.area() = width * height
+
+    /** Sean cuantas sean las de hoy, el muro queda lleno: ni huecos ni una encima de otra. */
+    @Test fun elMuroNoDejaHuecos() = (1..MAXIMO_DEL_MURO).forEach { n ->
+        val l = lugaresDelMuro(n)
+        val todas = l.las + l.grimorio
+        assertEquals("con $n", n, l.las.size)
+        assertEquals("con $n", 3f * l.renglones, todas.map { it.area() }.sum(), 0.01f)
+        todas.forEachIndexed { i, a ->
+            assertTrue("$n: $a se sale", a.left >= 0f && a.top >= 0f && a.right <= 3.001f && a.bottom <= l.renglones + 0.001f)
+            todas.drop(i + 1).forEach { b -> assertTrue("$n: $a y $b se enciman", a.deflate(0.001f).intersect(b.deflate(0.001f)).let { it.width <= 0f || it.height <= 0f }) }
+        }
+        assertTrue("con $n la grande sigue siendo la mayor", l.las.drop(1).all { it.area() < l.las[0].area() })
+    }
+
+    @Test fun alTocarUnaSoloSeMuevenDos() {
+        val antes = List(10) { it }
+        val ya = cambiadas(antes, 0, 6)
+        assertEquals(6, ya[0]); assertEquals(0, ya[6])
+        assertEquals(8, antes.indices.count { antes[it] == ya[it] })
+        assertEquals("tocar otra vez la de antes la regresa", antes, cambiadas(ya, 6, 0))
+    }
+}

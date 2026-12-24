@@ -1183,7 +1183,7 @@ internal class MedidasTitulo(
 
 /** El tamaño más grande con el que [titulo] cabe en los renglones que pide [m], con [ancho] px. */
 @Composable
-private fun rememberTamanoDeTitulo(titulo: String, m: MedidasTitulo, ancho: Int, peso: FontWeight): Int {
+internal fun rememberTamanoDeTitulo(titulo: String, m: MedidasTitulo, ancho: Int, peso: FontWeight): Int {
     val o = Onix.current
     val medidor = androidx.compose.ui.text.rememberTextMeasurer()
     val densidad = LocalDensity.current

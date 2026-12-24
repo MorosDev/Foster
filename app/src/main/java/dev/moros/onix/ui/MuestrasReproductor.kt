@@ -31,7 +31,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -95,27 +94,40 @@ internal fun estadoDeMuestra(state: PlayerState, canciones: List<Song>): PlayerS
 /** El reproductor de verdad, en chico: el que ves es el que queda. */
 @Composable
 internal fun PaginaReproductor(estado: PlayerState) {
-    val e = Onix.inicio
     val context = LocalContext.current
-    // Uno por cuadro: los seis de golpe trababan la entrada a la página.
-    var listos by remember { mutableIntStateOf(0) }
-    LaunchedEffect(Unit) { while (listos < EstiloRepro.entries.size) { withFrameNanos { }; withFrameNanos { }; listos++ } }
     val conFondoPropio = rememberFondoPropio(estado.song) != null
+    MuestrasDeDos(
+        EstiloRepro.entries, ReproductorElegido.estilo, { it.nombre }, { if (it.sobreFoto && conFondoPropio) "Aquí la portada va en lugar de tu fondo" else it.corto },
+        onElegir = { ReproductorElegido.elegir(context, it) },
+    ) { r, m -> MuestraReproductor(r, estado, m) }
+}
+
+@Composable
+internal fun MuestraReproductor(estilo: EstiloRepro, estado: PlayerState, modifier: Modifier) = EnChico(modifier) { ReproductorDeMuestra(estilo, estado) }
+
+/** Pantallas para escoger, dos por renglón: tocar una la pone. [muestra] las dibuja de verdad, en chico. */
+@Composable
+internal fun <T> MuestrasDeDos(
+    todas: List<T>, elegida: T, nombre: (T) -> String, corto: (T) -> String, onElegir: (T) -> Unit, muestra: @Composable (T, Modifier) -> Unit,
+) {
+    val e = Onix.inicio
+    // Una por cuadro: todas de golpe trababan la entrada a la página.
+    var listas by remember { mutableIntStateOf(0) }
+    LaunchedEffect(Unit) { while (listas < todas.size) { withFrameNanos { }; withFrameNanos { }; listas++ } }
     Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
-        EstiloRepro.entries.chunked(2).forEach { par ->
+        todas.withIndex().chunked(2).forEach { par ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                par.forEach { r ->
-                    val si = r == ReproductorElegido.estilo
+                par.forEach { (i, una) ->
+                    val si = una == elegida
                     val forma = RoundedCornerShape(16.dp)
-                    val elegir = { ReproductorElegido.elegir(context, r) }
-                    Column(Modifier.weight(1f).semantics { selected = si; role = Role.RadioButton }.clickableSinOnda(elegir)) {
+                    Column(Modifier.weight(1f).semantics { selected = si; role = Role.RadioButton }.clickableSinOnda { onElegir(una) }) {
                         Box(Modifier.fillMaxWidth().aspectRatio(FORMA_DE_MUESTRA).clip(forma).background(e.tarjeta).border(if (si) 2.dp else 1.dp, if (si) e.texto else e.linea, forma)) {
-                            val sale by animateFloatAsState(if (r.ordinal < listos) 1f else 0f, tween(240), label = "muestra")
-                            if (r.ordinal < listos) MuestraReproductor(r, estado, Modifier.matchParentSize().padding(if (si) 2.dp else 1.dp).clip(RoundedCornerShape(if (si) 14.dp else 15.dp)).graphicsLayer { alpha = sale })
-                            // Encima: sus botones no son para tocarse, toda la muestra lo elige.
-                            Box(Modifier.matchParentSize().clickableSinOnda(elegir))
+                            val sale by animateFloatAsState(if (i < listas) 1f else 0f, tween(240), label = "muestra")
+                            if (i < listas) muestra(una, Modifier.matchParentSize().padding(if (si) 2.dp else 1.dp).clip(RoundedCornerShape(if (si) 14.dp else 15.dp)).graphicsLayer { alpha = sale })
+                            // Encima: sus botones no son para tocarse, toda la muestra la elige.
+                            Box(Modifier.matchParentSize().clickableSinOnda { onElegir(una) })
                         }
-                        NombreDeMuestra(r.nombre, if (r.sobreFoto && conFondoPropio) "Aquí la portada va en lugar de tu fondo" else r.corto, si)
+                        NombreDeMuestra(nombre(una), corto(una), si)
                     }
                 }
                 if (par.size == 1) Spacer(Modifier.weight(1f))
@@ -124,16 +136,16 @@ internal fun PaginaReproductor(estado: PlayerState) {
     }
 }
 
+/** Dibuja [contenido] como si fuera un celular y lo encoge hasta caber. Le dice qué alto le tocó. */
 @Composable
-internal fun MuestraReproductor(estilo: EstiloRepro, estado: PlayerState, modifier: Modifier) {
+internal fun EnChico(modifier: Modifier, contenido: @Composable (alto: Dp) -> Unit) {
     BoxWithConstraints(modifier.clipToBounds().clearAndSetSemantics { }) {
         val escala = maxWidth / ANCHO_DE_MUESTRA
+        val alto = maxHeight / escala
         Box(
-            Modifier.fillMaxSize().wrapContentSize(Alignment.TopStart, unbounded = true).requiredSize(ANCHO_DE_MUESTRA, maxHeight / escala)
+            Modifier.fillMaxSize().wrapContentSize(Alignment.TopStart, unbounded = true).requiredSize(ANCHO_DE_MUESTRA, alto)
                 .graphicsLayer { scaleX = escala; scaleY = escala; transformOrigin = TransformOrigin(0f, 0f) },
-        ) {
-            CompositionLocalProvider(LocalEnMuestra provides true) { ReproductorDeMuestra(estilo, estado) }
-        }
+        ) { CompositionLocalProvider(LocalEnMuestra provides true) { contenido(alto) } }
     }
 }
 

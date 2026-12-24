@@ -77,6 +77,12 @@ workflow la usa como descripción del Release.
   `DibujoVivo` los mueve con menos puntos de los que ocupan. Se anotan en `Viva.dibujo`; una escena guarda además su foto fija (`fotoDeEscena`, que pasa por la
   tarjeta gráfica). Dentro de un programa van `ex`/`pw`/`cua` en vez de `exp`/`pow` (dan manchas negras), y los valores se le pasan en arreglo. Cambiarle la clave a uno
   deja sin él a quien ya lo puso. El golpe sale de `RitmoDeCancion`, que cuenta desde los golpes que guarda la `FichaDj`; si no hay ficha, `rememberGolpe` pide oírla.
+- Inicios de Foster: `InicioElegido` dice cuál (`CaraInicio`), con el orden de sus secciones (`SeccionInicio`; `IniciosFosterTest` cuida que no falte ninguna). `InicioOnix`
+  sigue siendo la dueña de los datos y de la lista; cada cara dibuja lo de arriba (`CabezaDeInicio`), lo de atrás (`FondoDeInicio`, fuera de la lista: no se va al bajar) y las
+  cuatro secciones que cambian de forma (`PiezasDeInicios.kt`: accesos, mixes, «Hace un año» y artistas). Las demás son las mismas y siguen el molde (`LocalMoldeInicio`:
+  orilla y esquinas). `DeHoy` es «Para ti, hoy» para la cabeza y el fondo a la vez; el Grimorio es la primera. Donde el fondo lo pone la portada, sus puntos pasan por `aLaLuz` (un tope de
+  luz) y el tema por `sobreLaLuz` (tarjetas = velo): lo que necesite un fondo de verdad usa `LocalTemaSinVelo`. El Tocadiscos no pasa por nada de esto. Una cara nueva entra en `CaraInicio`,
+  `CabezaDeInicio`, `FondoDeInicio`, `moldeDe` y los `when` de `PiezasDeInicios`; en Ajustes sale sola, dibujada con `LoDelInicio` (lo último que enseñó el Inicio).
 - Reproductores de Foster: `ReproductorElegido` dice cuál (`EstiloRepro`). El Clásico es `Contenido` (`ReproductorNuevo.kt`); los otros son escenas de
   `ui/ReproductoresFoster.kt` que reciben lo mismo en `DatosRepro`. Todos viven dentro de `ReproductorOnix`, la dueña de la cola, la letra y el botón de atrás; con el
   videoclip puesto siempre es el Clásico. `Acomodo` reparte el alto de abajo hacia arriba (la foto toma lo que quede) y `Tira` dibuja las portadas: con dedo, al

@@ -68,6 +68,7 @@ class MainActivity : ComponentActivity() {
         dev.moros.onix.theme.DisenoElegido.iniciar(applicationContext)
         dev.moros.onix.theme.BarraElegida.iniciar(applicationContext)
         dev.moros.onix.theme.ReproductorElegido.iniciar(applicationContext)
+        dev.moros.onix.theme.InicioElegido.iniciar(applicationContext)
         // Solo en Lab: cuenta los cuadros trabados por pantalla (Ayuda → Diagnóstico).
         if (BuildConfig.LAB) dev.moros.onix.data.Cuadros.escuchar(this)
         dev.moros.onix.data.ImagenRemota.iniciar(applicationContext)

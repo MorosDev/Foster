@@ -170,6 +170,8 @@ fun OnixText(
     numerosFijos: Boolean = true,
     /** Sombra del texto (p. ej. sobre fotos claras). */
     sombra: androidx.compose.ui.graphics.Shadow? = null,
+    /** Alto de renglón. Un título muy grande en dos renglones se ve partido con el de siempre. */
+    alto: TextUnit = 1.3.em,
 ) {
     val o = Onix.current
     val peso = weight ?: if (title) FontWeight.Medium else FontWeight.Normal
@@ -192,7 +194,7 @@ fun OnixText(
             color = color,
             letterSpacing = letterSpacing,
             textAlign = align,
-            lineHeight = 1.3.em,
+            lineHeight = alto,
             lineHeightStyle = LineHeightStyle(
                 alignment = LineHeightStyle.Alignment.Center,
                 trim = LineHeightStyle.Trim.Both,

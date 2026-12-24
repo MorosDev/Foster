@@ -41,6 +41,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import dev.moros.onix.data.Escucha
 import dev.moros.onix.data.Mix
@@ -222,16 +223,21 @@ internal fun armarAccesos(
 }
 
 @Composable
-internal fun AccesosRapidos(accesos: List<Acceso>, onAbrir: (Acceso) -> Unit) {
+internal fun AccesosRapidos(
+    accesos: List<Acceso>,
+    onAbrir: (Acceso) -> Unit,
+    /** Cómo se dibuja cada uno, en 56 de alto. */
+    pieza: @Composable (Acceso, Modifier, () -> Unit) -> Unit = { a, m, abrir -> PildoraAcceso(a, m, abrir) },
+) {
     val e = Onix.inicio
     val paginas = remember(accesos) { accesos.chunked(POR_PAGINA) }
     val estado = rememberPagerState(pageCount = { paginas.size })
     // Alto fijo: 5 renglones de 56 con 8 entre ellos (la última página, aunque traiga menos, no brinca).
     HorizontalPager(estado, Modifier.fillMaxWidth().height(56.dp * 5 + 8.dp * 4), pageSpacing = 16.dp, verticalAlignment = Alignment.Top) { p ->
-        Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.padding(horizontal = orillaInicio()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             paginas[p].chunked(2).forEach { par ->
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    par.forEach { a -> PildoraAcceso(a, Modifier.weight(1f)) { onAbrir(a) } }
+                    par.forEach { a -> pieza(a, Modifier.weight(1f)) { onAbrir(a) } }
                     if (par.size == 1) Spacer(Modifier.weight(1f))
                 }
             }
@@ -283,7 +289,8 @@ private fun PildoraAcceso(a: Acceso, modifier: Modifier, onClick: () -> Unit) {
 internal fun TituloInicio(texto: String, sub: String? = null, accion: String? = null, onAccion: (() -> Unit)? = null) {
     val o = Onix.current
     val e = Onix.inicio
-    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 40.dp, bottom = 16.dp), verticalAlignment = Alignment.Bottom) {
+    val m = LocalMoldeInicio.current
+    Row(Modifier.fillMaxWidth().padding(start = m.margen, end = m.margen, top = m.aireArriba, bottom = m.aireAbajo), verticalAlignment = Alignment.Bottom) {
         Column(Modifier.weight(1f)) {
             OnixText(texto, size = o.text(20), color = e.texto, weight = FontWeight.Bold, letterSpacing = (-0.4).sp,
                 align = TextAlign.Start, numerosFijos = false, modifier = Modifier.fillMaxWidth())
@@ -339,7 +346,7 @@ internal fun TarjetaCancion(s: Song, player: PlayerState, veces: Int? = null, on
     val o = Onix.current
     val e = Onix.inicio
     Column(Modifier.width(144.dp).toqueSinOnda(onClick, onMantener)) {
-        Box(Modifier.size(144.dp).clip(RoundedCornerShape(8.dp)).background(e.tarjeta)) {
+        Box(Modifier.size(144.dp).clip(esquinaInicio(8.dp)).background(e.tarjeta)) {
             PortadaPlana(s, 160.dp, Modifier.fillMaxSize())
             if (veces != null) {
                 Box(Modifier.padding(8.dp).height(24.dp).clip(RoundedCornerShape(12.dp)).background(Color.Black.copy(alpha = 0.6f))
@@ -359,7 +366,8 @@ internal fun TarjetaCancion(s: Song, player: PlayerState, veces: Int? = null, on
 internal fun CabezaPorqueEscuchas(artista: String, cancion: Song?) {
     val o = Onix.current
     val e = Onix.inicio
-    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 40.dp, bottom = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+    val m = LocalMoldeInicio.current
+    Row(Modifier.fillMaxWidth().padding(start = m.margen, end = m.margen, top = m.aireArriba, bottom = m.aireAbajo), verticalAlignment = Alignment.CenterVertically) {
         CaraArtista(artista, cancion, Modifier.size(48.dp))
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
@@ -375,7 +383,7 @@ internal fun CabezaPorqueEscuchas(artista: String, cancion: Song?) {
 internal fun TarjetaEpoca(ep: Epoca, onPlay: () -> Unit) {
     val o = Onix.current
     val e = Onix.inicio
-    Column(Modifier.width(240.dp).tarjeta(RoundedCornerShape(16.dp)).tocableHundido(onPlay, 0.97f)) {
+    Column(Modifier.width(240.dp).tarjeta(esquinaInicio(16.dp)).tocableHundido(onPlay, 0.97f)) {
         Row(Modifier.fillMaxWidth().height(60.dp)) {
             ep.canciones.take(4).forEach { s -> PortadaPlana(s, 64.dp, Modifier.weight(1f).fillMaxHeight()) }
         }
@@ -394,20 +402,26 @@ internal fun TarjetaEpoca(ep: Epoca, onPlay: () -> Unit) {
     }
 }
 
+/** Lo que dice «Hace un año»: de cuándo es, qué y de quiénes. */
+internal class TextoDeHaceUnAnio(val fecha: String, val titulo: String, val artistas: String)
+
+@Composable
+internal fun rememberTextoDeHaceUnAnio(canciones: List<Song>): TextoDeHaceUnAnio = remember(canciones) {
+    val dia = java.util.Date(System.currentTimeMillis() - 365 * DIA)
+    fun con(forma: String) = java.text.SimpleDateFormat(forma, java.util.Locale("es", "MX")).format(dia)
+    val artistas = canciones.map { artistaPrincipal(it.artist) }.filter { it.isNotBlank() }.distinct()
+    TextoDeHaceUnAnio(
+        con("d MMM yyyy").replace(".", ""), "Esto sonaba en tu ${con("MMMM")} pasado",
+        if (artistas.size > 2) "${artistas[0]}, ${artistas[1]} y ${artistas.size - 2} más" else artistas.joinToString(" y "),
+    )
+}
+
 /** Hace un año: la portada desenfocada de fondo, la misma como foto instantánea a la derecha y qué sonaba. */
 @Composable
 internal fun HaceUnAnioFoto(canciones: List<Song>, onClick: () -> Unit) {
     val o = Onix.current
-    val e = Onix.inicio
     val primera = canciones.first()
-    val haceUnAnio = System.currentTimeMillis() - 365 * DIA
-    val fecha = remember { java.text.SimpleDateFormat("d MMM yyyy", java.util.Locale("es", "MX")).format(java.util.Date(haceUnAnio)).replace(".", "") }
-    val mes = remember { java.text.SimpleDateFormat("MMMM", java.util.Locale("es", "MX")).format(java.util.Date(haceUnAnio)) }
-    val artistas = canciones.map { artistaPrincipal(it.artist) }.filter { it.isNotBlank() }.distinct()
-    val linea = when {
-        artistas.size > 2 -> "${artistas[0]}, ${artistas[1]} y ${artistas.size - 2} más"
-        else -> artistas.joinToString(" y ")
-    }
+    val t = rememberTextoDeHaceUnAnio(canciones)
     Box(Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(168.dp).tarjeta(RoundedCornerShape(16.dp)).tocableHundido(onClick, 0.98f)) {
         PortadaPlana(primera, 64.dp, Modifier.fillMaxSize().graphicsLayer { scaleX = 1.2f; scaleY = 1.2f }.blur(18.dp).enGrises(0.6f))
         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.5f)))
@@ -416,12 +430,12 @@ internal fun HaceUnAnioFoto(canciones: List<Song>, onClick: () -> Unit) {
             PortadaPlana(primera, 104.dp, Modifier.fillMaxWidth().aspectRatio(1f))
         }
         Column(Modifier.align(Alignment.TopStart).padding(20.dp).width(168.dp).fillMaxHeight()) {
-            OnixText(fecha, size = o.text(12), color = Color.White.copy(alpha = 0.7f), weight = FontWeight.SemiBold, align = TextAlign.Start, numerosFijos = false)
+            OnixText(t.fecha, size = o.text(12), color = Color.White.copy(alpha = 0.7f), weight = FontWeight.SemiBold, align = TextAlign.Start, numerosFijos = false)
             Spacer(Modifier.height(8.dp))
-            OnixText("Esto sonaba en tu $mes pasado", size = o.text(22), color = Color.White, weight = FontWeight.Bold, letterSpacing = (-0.5).sp,
+            OnixText(t.titulo, size = o.text(22), color = Color.White, weight = FontWeight.Bold, letterSpacing = (-0.5).sp, maxLines = 3, alto = 1.15.em,
                 align = TextAlign.Start, numerosFijos = false, modifier = Modifier.fillMaxWidth())
             Spacer(Modifier.weight(1f))
-            OnixText(linea, size = o.text(13), color = Color.White.copy(alpha = 0.75f), align = TextAlign.Start, maxLines = 2, numerosFijos = false, modifier = Modifier.fillMaxWidth())
+            OnixText(t.artistas, size = o.text(13), color = Color.White.copy(alpha = 0.75f), align = TextAlign.Start, maxLines = 2, numerosFijos = false, modifier = Modifier.fillMaxWidth())
         }
     }
 }
@@ -433,7 +447,7 @@ internal fun TarjetaTuMes(m: TuMes, onClick: () -> Unit) {
     val e = Onix.inicio
     val horas = if (m.horas < 1f) "${(m.horas * 60).toInt()} min" else "${m.horas.toInt()} h"
     val contra = m.contraAnterior?.let { if (it >= 0) " · $it % más que ${m.anterior}" else " · ${-it} % menos que ${m.anterior}" }.orEmpty()
-    Column(Modifier.padding(horizontal = 16.dp).fillMaxWidth().tarjeta(RoundedCornerShape(16.dp)).tocableHundido(onClick, 0.98f).padding(16.dp)) {
+    Column(Modifier.padding(horizontal = orillaInicio()).fillMaxWidth().tarjeta(esquinaInicio(16.dp)).tocableHundido(onClick, 0.98f).padding(16.dp)) {
         OnixText(horas, size = 40.sp, color = e.texto, weight = FontWeight.ExtraBold, letterSpacing = (-1.2).sp, align = TextAlign.Start)
         Spacer(Modifier.height(4.dp))
         OnixText("escuchando$contra", size = o.text(13), color = e.tenue, align = TextAlign.Start, numerosFijos = false, modifier = Modifier.fillMaxWidth())
@@ -478,7 +492,7 @@ internal fun Modifier.enGrises(saturacion: Float = 0.15f): Modifier = drawWithCo
 internal fun FilaOlvidada(s: Song, cuando: String, sonando: Boolean, onClick: () -> Unit, onMantener: () -> Unit) {
     val o = Onix.current
     val e = Onix.inicio
-    Row(Modifier.fillMaxWidth().height(64.dp).toqueSinOnda(onClick, onMantener).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().height(64.dp).toqueSinOnda(onClick, onMantener).padding(horizontal = orillaInicio()), verticalAlignment = Alignment.CenterVertically) {
         PortadaPlana(s, 64.dp, Modifier.size(48.dp).clip(RoundedCornerShape(6.dp)).then(if (sonando) Modifier else Modifier.enGrises().graphicsLayer { alpha = 0.85f }))
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {

@@ -69,6 +69,18 @@ class TemasSeLeenTest {
         }
     }
 
+    /** Los Inicios que toman el color de la portada: lo escrito y las tarjetas tienen que leerse encima de cualquiera. */
+    @Test fun elInicioSeLeeSobreCualquierPortada() = BuiltInThemes.all.forEach { t ->
+        val e = t.base().sobreLaLuz().inicio()
+        (portadas.flatMap { listOf(aLaLuz(it, e.oscuro), paredDe(it, e.oscuro)) } + paredDe(null, e.oscuro)).forEach { fondo ->
+            listOf("fondo" to fondo, "tarjeta" to e.tarjeta.compositeOver(fondo), "acceso" to e.texto.copy(alpha = 0.15f).compositeOver(fondo)).forEach { (donde, f) ->
+                revisa(t.name, "texto sobre $donde $fondo", e.texto, f, if (donde == "acceso") 4.5f else 7f)
+                if (donde != "acceso") revisa(t.name, "tenue sobre $donde $fondo", e.tenue, f, 4.5f)
+            }
+            revisa(t.name, "lo de adentro del botón", e.sobrePrincipal, e.principal, 7f)
+        }
+    }
+
     @Test fun elReproductorClaroCambiaConLaCancion() = BuiltInThemes.all.filter { !it.dark }.forEach { t ->
         val r = t.base().reproductor()
         val fondos = listOf(Color.Red, Color.Blue, Color(0xFF1B8A3A), Color(0xFFE8A317)).map { r.fondoDe(it) }

@@ -172,6 +172,8 @@ internal fun AjustesScreen(
             *Diseno.disponibles.drop(1).map { d -> Buscable("Tema ${d.nombre}", Categoria.APARIENCIA) { ir(PAGINA_TEMA + d.clave) } }.toTypedArray(),
             Buscable("Reproductor", Categoria.APARIENCIA) { irSiEsTuya(PAGINA_REPRODUCTOR) },
             Buscable("Diseño del reproductor", Categoria.APARIENCIA) { irSiEsTuya(PAGINA_REPRODUCTOR) },
+            Buscable("Inicio", Categoria.APARIENCIA) { irSiEsTuya(PAGINA_INICIO) },
+            Buscable("Diseño del Inicio", Categoria.APARIENCIA) { irSiEsTuya(PAGINA_INICIO) },
             Buscable("Barra de abajo", Categoria.APARIENCIA) { irSiEsTuya(PAGINA_BARRA) },
             Buscable("Letra de la app", Categoria.APARIENCIA) { irSiEsTuya(PAGINA_LETRA) },
             Buscable("Tipografía", Categoria.APARIENCIA) { irSiEsTuya(PAGINA_LETRA) },
@@ -262,7 +264,7 @@ internal fun AjustesScreen(
                     )
                     cat == Categoria.APARIENCIA || arriba.startsWith(PAGINA_TEMA) -> Vestidor(
                         current, abrirEn = arriba.takeIf { cat == null }?.let { Diseno.de(it.removePrefix(PAGINA_TEMA)) }, onAtras = ::atras, onPoner = onPonerTema,
-                        onReproductor = { ir(PAGINA_REPRODUCTOR) }, onBarra = { ir(PAGINA_BARRA) }, onLetra = { ir(PAGINA_LETRA) }, onMixes = { ir(PAGINA_MIXES) }, onLigero = { ir(PAGINA_LIGERO) },
+                        onInicio = { ir(PAGINA_INICIO) }, onReproductor = { ir(PAGINA_REPRODUCTOR) }, onBarra = { ir(PAGINA_BARRA) }, onLetra = { ir(PAGINA_LETRA) }, onMixes = { ir(PAGINA_MIXES) }, onLigero = { ir(PAGINA_LIGERO) },
                     )
                     cat != null -> PaginaAjuste(cat.nombre, onAtras = ::atras) {
                         when (cat) {
@@ -284,6 +286,9 @@ internal fun AjustesScreen(
                     arriba == PAGINA_REPRODUCTOR -> ConTema(rememberTemaDe(Atuendo(Diseno.FOSTER, current))) {
                         PaginaAjuste("Reproductor", onAtras = ::atras) { PaginaReproductor(remember(sonando?.id) { muestra() }) }
                     }
+                    arriba == PAGINA_INICIO -> ConTema(rememberTemaDe(Atuendo(Diseno.FOSTER, current))) {
+                        PaginaAjuste("Inicio", onAtras = ::atras) { PaginaInicio(remember(sonando?.id) { muestra() }) }
+                    }
                     arriba == PAGINA_BARRA -> ConTema(rememberTemaDe(Atuendo(Diseno.FOSTER, current))) {
                         PaginaAjuste("Barra de abajo", onAtras = ::atras) { PaginaBarra(sonando) }
                     }
@@ -303,6 +308,7 @@ internal fun AjustesScreen(
 
 private const val PAGINA_PROBLEMAS = "problemas"
 private const val PAGINA_LETRA = "letra_app"
+private const val PAGINA_INICIO = "inicio"
 private const val PAGINA_REPRODUCTOR = "reproductor"
 private const val PAGINA_BARRA = "barra"
 private const val PAGINA_MIXES = "mixes"
@@ -316,7 +322,7 @@ private const val PAGINA_TEMA = "tema:"
 /** Arranca rápido y se asienta suave: la página "llega" en vez de deslizarse pareja. */
 private val SALIDA = androidx.compose.animation.core.CubicBezierEasing(0.2f, 0f, 0f, 1f)
 
-const val VERSION_ONIX = "v4.45.0 · Foster"
+const val VERSION_ONIX = "v4.46.0 · Foster"
 
 private fun nombreEntre(m: EntreCanciones) = when (m) {
     EntreCanciones.CORTE -> "Corte"

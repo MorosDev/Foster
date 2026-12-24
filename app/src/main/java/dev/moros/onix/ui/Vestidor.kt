@@ -88,6 +88,7 @@ import dev.moros.onix.theme.Diseno
 import dev.moros.onix.theme.DisenoElegido
 import dev.moros.onix.theme.IconosDelSistema
 import dev.moros.onix.theme.LetraFoster
+import dev.moros.onix.theme.InicioElegido
 import dev.moros.onix.theme.Onix
 import dev.moros.onix.theme.OnixTheme
 import dev.moros.onix.theme.ResolvedTheme
@@ -189,6 +190,7 @@ internal fun Vestidor(
     abrirEn: Diseno?,
     onAtras: () -> Unit,
     onPoner: (Atuendo) -> Unit,
+    onInicio: () -> Unit,
     onReproductor: () -> Unit,
     onBarra: () -> Unit,
     onLetra: () -> Unit,
@@ -258,7 +260,7 @@ internal fun Vestidor(
             }
         }
         if (hoja) {
-            OpcionesDelTema(enfrente.diseno, onCerrar = { hoja = false }, onReproductor = { hoja = false; onReproductor() }, onBarra = { hoja = false; onBarra() }, onLetra = { hoja = false; onLetra() },
+            OpcionesDelTema(enfrente.diseno, onCerrar = { hoja = false }, onInicio = { hoja = false; onInicio() }, onReproductor = { hoja = false; onReproductor() }, onBarra = { hoja = false; onBarra() }, onLetra = { hoja = false; onLetra() },
                 onMixes = { hoja = false; onMixes() }, onLigero = { hoja = false; onLigero() })
         }
     }
@@ -430,7 +432,7 @@ private fun BotonPoner(a: Atuendo, puesto: Boolean, modifier: Modifier, onClick:
 /** Primero las del tema y luego las que valen con cualquiera. */
 @Composable
 private fun OpcionesDelTema(
-    d: Diseno, onCerrar: () -> Unit, onReproductor: () -> Unit, onBarra: () -> Unit, onLetra: () -> Unit, onMixes: () -> Unit, onLigero: () -> Unit,
+    d: Diseno, onCerrar: () -> Unit, onInicio: () -> Unit, onReproductor: () -> Unit, onBarra: () -> Unit, onLetra: () -> Unit, onMixes: () -> Unit, onLigero: () -> Unit,
 ) {
     val delTema = Onix.current
     val context = LocalContext.current
@@ -443,6 +445,8 @@ private fun OpcionesDelTema(
                 Column {
                     when (d) {
                         Diseno.FOSTER -> {
+                            Renglon(IconosRepro.inicio, "Inicio", valor = InicioElegido.cara.nombre, onClick = onInicio)
+                            Separador()
                             Renglon(IconosAjustes.reproduccion, "Reproductor", valor = ReproductorElegido.estilo.nombre, onClick = onReproductor)
                             Separador()
                             Renglon(IconosAjustes.barra, "Barra de abajo", valor = BarraElegida.estilo.nombre, onClick = onBarra)

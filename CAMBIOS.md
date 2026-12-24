@@ -3,6 +3,20 @@
 Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>` se publica sola como descripción de su
 Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
 
+## 4.46.0 — 24 dic 2026
+- **Seis Inicios nuevos a escoger.** Además del Tocadiscos, que sigue igual:
+  - **A sangre:** la foto llega a las orillas y su color pinta toda la pantalla.
+  - **Foto completa:** la canción de hoy llena la pantalla; al bajar se queda atrás, desenfocada.
+  - **Pasillo:** las de hoy paradas en fila, con su reflejo.
+  - **Galería:** cuadros en una pared del color de la portada, con mucho aire.
+  - **Con la lista:** todas las de hoy en renglones; tocas una y suena.
+  - **Muro:** todas pegadas, de orilla a orilla. Tocas una y pasa a ser la grande.
+- **No solo cambia lo de arriba.** Cada uno tiene sus propios accesos rápidos, mixes, «Hace un año» y artistas, y acomoda las secciones a su modo. No se pierde ninguna.
+- **El fondo es la portada.** En los nuevos, toda la pantalla toma el color de la canción de enfrente, sin que se deje de leer nada, en temas oscuros y claros.
+- **Se escogen viéndolos.** En Ajustes, en Apariencia, el botón de los controles tiene «Inicio»: ahí salen los siete dibujados con lo tuyo de hoy.
+- El Grimorio va en todos: es lo primero de «Para ti, hoy» y en Muro tiene su propio cuadro.
+- «Hace un año» ya no corta su título.
+
 ## 4.45.0 — 24 dic 2026
 - **Cinco reproductores nuevos a escoger.** Además del Clásico, que sigue igual:
   - **A sangre:** la portada llega a las orillas y se deshace en su propio color.

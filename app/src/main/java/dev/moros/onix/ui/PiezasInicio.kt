@@ -31,18 +31,24 @@ import dev.moros.onix.theme.Onix
 
 // Piezas que usan el Inicio y Explorar (salieron del Inicio viejo, ya retirado).
 
-/** Un artista recomendado: su foto (la del canal de YouTube) o su inicial, y su nombre. */
+/** La foto de su canal de YouTube; null mientras llega o si no tiene. */
 @Composable
-internal fun CirculoArtista(a: ArtistaRecomendado, onClick: () -> Unit) {
-    val o = Onix.current
-    val p = o.palette
+internal fun rememberFotoDeArtista(a: ArtistaRecomendado): androidx.compose.ui.graphics.ImageBitmap? {
     val context = LocalContext.current
     val inicial = remember(a.canal) { a.canal?.let { FotosDeArtista.enMemoria(it)?.ifEmpty { null } } }
     val url by produceState(inicial, a.canal) {
         value = inicial
         if (inicial == null) a.canal?.let { value = FotosDeArtista.foto(context, it) }
     }
-    val foto = rememberImagenRemota(url)
+    return rememberImagenRemota(url)
+}
+
+/** Un artista recomendado: su foto (la del canal de YouTube) o su inicial, y su nombre. */
+@Composable
+internal fun CirculoArtista(a: ArtistaRecomendado, onClick: () -> Unit) {
+    val o = Onix.current
+    val p = o.palette
+    val foto = rememberFotoDeArtista(a)
     Column(Modifier.width(104.dp).tocableHundido(onClick, hundir = 0.95f), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.size(104.dp).clip(CircleShape).background(p.surface), contentAlignment = Alignment.Center) {
             // Mientras llega la foto: la inicial (si nunca llega, se queda la inicial).

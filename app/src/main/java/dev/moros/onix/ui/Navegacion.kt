@@ -58,9 +58,11 @@ fun DeslizarParaRefrescar(
     jalado: androidx.compose.runtime.MutableFloatState? = null,
     /** Sin el circulito de Material (la pantalla anima otra cosa). */
     sinIndicador: Boolean = false,
+    /** De dónde salen los colores del circulito: donde las tarjetas son un velo, el de aquí no taparía lo de abajo. */
+    tema: dev.moros.onix.theme.ResolvedTheme = Onix.current,
     contenido: @Composable () -> Unit,
 ) {
-    val p = Onix.current.palette
+    val p = tema.palette
     val estado = androidx.compose.material3.pulltorefresh.rememberPullToRefreshState()
     if (jalado != null) {
         androidx.compose.runtime.LaunchedEffect(estado) {
