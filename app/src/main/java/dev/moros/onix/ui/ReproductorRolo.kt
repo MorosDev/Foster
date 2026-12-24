@@ -1,5 +1,6 @@
 package dev.moros.onix.ui
 
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
@@ -347,7 +348,8 @@ private fun ControlesRolo(sonando: Boolean, actions: PlayerActions) {
 @Composable
 private fun BotonConNombre(icono: androidx.compose.ui.graphics.vector.ImageVector, nombre: String, onClick: () -> Unit) {
     Column(
-        Modifier.size(56.dp).clip(CircleShape).tocableHundido(onClick, 0.9f),
+        // Crece con la letra del celular: en un tamaño fijo se cortaba el nombre.
+        Modifier.defaultMinSize(56.dp, 56.dp).tocableHundido(onClick, 0.9f),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {

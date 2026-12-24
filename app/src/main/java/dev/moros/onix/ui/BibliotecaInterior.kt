@@ -1,5 +1,7 @@
 package dev.moros.onix.ui
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import dev.moros.onix.theme.tarjeta
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.runtime.LaunchedEffect
@@ -280,7 +282,9 @@ internal fun <T> PildorasOrden(opciones: List<T>, elegida: T, nombre: (T) -> Str
     val p = o.palette
     val e = o.biblioteca
     Row(
-        Modifier.aSangre(8.dp).fondoBib(p.background).padding(horizontal = 16.dp, vertical = 8.dp).height(48.dp),
+        // Con la letra muy grande no caben todas: se deslizan. Con título al lado no hace falta (él es el que cede).
+        Modifier.aSangre(8.dp).fondoBib(p.background).then(if (titulo == null) Modifier.horizontalScroll(rememberScrollState()) else Modifier)
+            .padding(horizontal = 16.dp, vertical = 8.dp).height(48.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {

@@ -39,6 +39,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
+import dev.moros.onix.data.Encuadre
 import dev.moros.onix.data.Metadatos
 import dev.moros.onix.data.ModoLigero
 import dev.moros.onix.data.PortadasVivas
@@ -98,34 +99,39 @@ internal fun MovimientoDePortada(
     if (viva.dibujo != null && !puedeDibujarse) return
     val context = LocalContext.current
     val avanza = anda && !quieto()
-    key(viva) {
-        // Un momento antes de cargarla: al pasar canciones rápido no se abre un video por cada una.
-        var toca by remember { mutableStateOf(false) }
-        var lista by remember { mutableStateOf(false) }
-        LaunchedEffect(Unit) { delay(350); toca = true }
-        val alfa by animateFloatAsState(if (lista) 1f else 0f, tween(260), label = "viva")
-        if (toca) Box(modifier.fillMaxSize().graphicsLayer { alpha = alfa }) {
-            val archivo = remember { PortadasVivas.archivo(context, viva) }
-            when {
-                viva.dibujo != null -> DibujoVivo(
-                    viva.dibujo, foto, avanza, if (Escena.de(viva.dibujo.cual) != null) PUNTOS_ESCENA else PUNTOS_FOTO, alEstar = { lista = true }, golpe = golpe,
-                )
-                viva.esVideo -> VideoEnVuelta(archivo, avanza) { lista = true }
-                else -> Animacion(viva, archivo, avanza) { lista = true }
-            }
+    LoQueSeMueve(viva, modifier) { alEstar ->
+        val archivo = remember { PortadasVivas.archivo(context, viva) }
+        when {
+            viva.dibujo != null -> DibujoVivo(
+                viva.dibujo, foto, avanza, if (Escena.de(viva.dibujo.cual) != null) PUNTOS_ESCENA else PUNTOS_FOTO, alEstar = alEstar, golpe = golpe,
+            )
+            viva.esVideo -> VideoEnVuelta(archivo, avanza, alEstar)
+            else -> Animacion(archivo, viva.encuadre, LADO_ANIMACION, 1f, avanza, alEstar)
         }
     }
+}
+
+/** Carga lo que se mueve un momento después, encima de su foto, y lo aparece cuando avisa que su primera imagen ya está. */
+@Composable
+internal fun LoQueSeMueve(clave: Any, modifier: Modifier = Modifier, contenido: @Composable (alEstar: () -> Unit) -> Unit) = key(clave) {
+    // Al pasar canciones rápido no se abre un video por cada una.
+    var toca by remember { mutableStateOf(false) }
+    var lista by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { delay(350); toca = true }
+    val alfa by animateFloatAsState(if (lista) 1f else 0f, tween(260), label = "viva")
+    if (toca) Box(modifier.fillMaxSize().graphicsLayer { alpha = alfa }) { contenido { lista = true } }
 }
 
 /** El lado con que se abre un GIF: lo que mide la portada del reproductor en un celular común; más grande no se nota. */
 private const val LADO_ANIMACION = 720
 
+/** Un GIF o WebP como se encuadró, a [ancho] puntos y con su [forma] (ancho entre alto). */
 @Composable
-private fun Animacion(viva: Viva, archivo: File, anda: Boolean, alEstar: () -> Unit) {
+internal fun Animacion(archivo: File, encuadre: Encuadre, ancho: Int, forma: Float, anda: Boolean, alEstar: () -> Unit) {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return
     var dibujo by remember { mutableStateOf<Drawable?>(null) }
-    LaunchedEffect(viva) {
-        dibujo = withContext(Dispatchers.IO) { PrepararPortada.animacion(archivo, viva.encuadre, LADO_ANIMACION) }
+    LaunchedEffect(archivo, encuadre) {
+        dibujo = withContext(Dispatchers.IO) { PrepararPortada.animacion(archivo, encuadre, ancho, forma) }
         if (dibujo != null) alEstar()
     }
     dibujo?.let { DibujoAnimado(it, anda) }
@@ -172,7 +178,7 @@ internal fun DibujoAnimado(dibujo: Drawable, anda: Boolean, modifier: Modifier =
  */
 @androidx.annotation.OptIn(UnstableApi::class)
 @Composable
-private fun VideoEnVuelta(archivo: File, anda: Boolean, alEstar: () -> Unit) {
+internal fun VideoEnVuelta(archivo: File, anda: Boolean, alEstar: () -> Unit) {
     val context = LocalContext.current
     val avisar by rememberUpdatedState(alEstar)
     val motor = remember(archivo) {

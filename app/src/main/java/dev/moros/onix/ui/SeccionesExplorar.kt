@@ -144,7 +144,7 @@ internal fun TopMexicoExplorar(
         .border(1.dp, e.texto.copy(alpha = .06f), forma).padding(horizontal = 12.dp).padding(bottom = 8.dp)) {
         Box(Modifier.fillMaxWidth().heightIn(min = 86.dp).clip(RoundedCornerShape(12.dp))) {
             OnixText(cantidad.toString(), 108.sp, acento.copy(alpha = .10f),
-                Modifier.matchParentSize().wrapContentHeight(unbounded = true).graphicsLayer { rotationZ = -10f }.padding(end = 38.dp),
+                Modifier.matchParentSize().wrapContentHeight(unbounded = true).graphicsLayer { rotationZ = -10f }.padding(end = 16.dp),
                 weight = FontWeight.ExtraBold, align = TextAlign.End, letterSpacing = (-8).sp)
             Row(Modifier.fillMaxWidth().padding(start = 4.dp, top = 16.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f).clickableSinOnda(onAbrir)) {
@@ -155,13 +155,14 @@ internal fun TopMexicoExplorar(
                     }
                     OnixText(top.autor, o.text(12), e.tenue)
                 }
-                VerMas("Ver todo", onAbrir)
             }
         }
         top.canciones.take(5).forEachIndexed { i, c ->
             val puesto = puestos[c.clave]
             PuestoExplorar(c, i + 1, puesto?.cambio, { onTocar(i) }, { onMenu(c) })
         }
+        // Abajo, no junto al número grande: arriba quedaban uno encima del otro.
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { VerMas("Ver las $cantidad", onAbrir) }
     }
 }
 
@@ -169,10 +170,10 @@ internal fun TopMexicoExplorar(
 internal fun RankingExplorar(
     titulo: String, lista: ListaYt, abrir: () -> Unit, tocar: (Int) -> Unit, menu: (Recomendacion) -> Unit,
 ) {
-    EncabezadoExplorar(titulo, lista.titulo.takeUnless { it.equals(titulo, true) }?.let { "$it · ${lista.autor}" }, onAbrir = abrir)
-    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    EncabezadoExplorar(titulo, lista.titulo.takeUnless { it.equals(titulo, true) }?.let { listOf(it, lista.autor).filter(String::isNotBlank).joinToString(" · ") }, onAbrir = abrir)
+    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(32.dp)) {
         items((lista.canciones.size + 3) / 4) { bloque ->
-            Column(Modifier.fillParentMaxWidth(.91f)) {
+            Column(Modifier.fillParentMaxWidth()) {
                 val primero = bloque * 4
                 for (i in primero until minOf(primero + 4, lista.canciones.size)) {
                     val c = lista.canciones[i]

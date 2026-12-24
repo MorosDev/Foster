@@ -1,5 +1,7 @@
 package dev.moros.onix.ui
 
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.layout.BoxWithConstraints
 import android.content.Intent
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
@@ -287,6 +289,13 @@ private fun BotonContorno(texto: String, modifier: Modifier = Modifier, alto: Dp
     }
 }
 
+/** Dos botones lado a lado o, si con la letra del celular en grande no cabe su nombre, uno abajo del otro. */
+@Composable
+private fun DosBotones(uno: @Composable (Modifier) -> Unit, otro: @Composable (Modifier) -> Unit) = BoxWithConstraints {
+    if (maxWidth / LocalDensity.current.fontScale < 272.dp) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { uno(Modifier.fillMaxWidth()); otro(Modifier.fillMaxWidth()) }
+    else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { uno(Modifier.weight(1f)); otro(Modifier.weight(1f)) }
+}
+
 /** "Regresar a lo de antes": vuelve a lo que sonaba antes de tu pedido. [vidrio] = sobre la portada. */
 @Composable
 internal fun BotonRegresar(modifier: Modifier = Modifier, vidrio: Boolean = false, corto: Boolean = false) {
@@ -381,16 +390,16 @@ internal fun CartaRoloExplorar(modifier: Modifier = Modifier) = ConLetraDeRolo {
         if (Dj.activo) {
             OnixText("Sonando: ${Dj.bloqueSonando ?: "…"}", size = 15.sp, color = DJ.texto, weight = FontWeight.SemiBold, align = TextAlign.Start,
                 numerosFijos = false)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                BotonClaro("Pídele algo", Modifier.weight(1f)) { abrirPedirARolo(Dj.Fuente.EXPLORAR) }
-                BotonContorno("Apagar DJ", Modifier.weight(1f)) { Dj.apagar() }
-            }
+            DosBotones(
+                { BotonClaro("Pídele algo", it) { abrirPedirARolo(Dj.Fuente.EXPLORAR) } },
+                { BotonContorno("Apagar DJ", it) { Dj.apagar() } },
+            )
         } else {
             FraseQueSeLlena(muestra, 15.sp, DJ.tinta, weight = FontWeight.SemiBold, alto = 1.35.em, maxLines = 3)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                BotonClaro(if (Dj.preparando) "Preparando…" else "Prender DJ", Modifier.weight(1f), conPlay = !Dj.preparando, onClick = prender)
-                BotonContorno("Pídele algo", Modifier.weight(1f), conMic = true) { abrirPedirARolo(Dj.Fuente.EXPLORAR) }
-            }
+            DosBotones(
+                { BotonClaro(if (Dj.preparando) "Preparando…" else "Prender DJ", it, conPlay = !Dj.preparando, onClick = prender) },
+                { BotonContorno("Pídele algo", it, conMic = true) { abrirPedirARolo(Dj.Fuente.EXPLORAR) } },
+            )
         }
     }
 }

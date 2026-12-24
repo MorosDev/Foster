@@ -79,6 +79,9 @@ workflow la usa como descripción del Release.
   `DibujoVivo` los mueve con menos puntos de los que ocupan. Se anotan en `Viva.dibujo`; una escena guarda además su foto fija (`fotoDeEscena`, que pasa por la
   tarjeta gráfica). Dentro de un programa van `ex`/`pw`/`cua` en vez de `exp`/`pow` (dan manchas negras), y los valores se le pasan en arreglo. Cambiarle la clave a uno
   deja sin él a quien ya lo puso. El golpe sale de `RitmoDeCancion`, que cuenta desde los golpes que guarda la `FichaDj`; si no hay ficha, `rememberGolpe` pide oírla.
+- Fondo propio del reproductor: `FondosPropios` guarda uno para todas y los de cada canción (`RegistroFondos`: el suyo le gana; uno vacío = «el de siempre» dicho a
+  propósito). `FondoDelReproductor` lo pinta con su velo y `EditorFondo` es la pestaña «Fondo» de `EditorPortada`. Los colores de una escena no se guardan: salen de la
+  canción que suena. Con un fondo propio el reproductor va oscuro en cualquier tema, y si la portada se mueve el fondo se queda quieto (`conPortada`).
 - Internet: datos con InnerTube → NewPipe → yt-dlp; links de audio/video con la cadena de `Enlaces` (cliente propio
   `ClienteYt` → NewPipe → yt-dlp). Todo lo de YouTube pasa por `NewPipeYt.Red.execute`; `ContadorYt` cuenta y frena lo
   de fondo. `NewPipeYt.kt` y `YtDlp.kt` son los únicos lugares que usan esas bibliotecas.

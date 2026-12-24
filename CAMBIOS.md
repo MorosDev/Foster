@@ -3,6 +3,18 @@
 Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>` se publica sola como descripción de su
 Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
 
+## 4.43.0 — 24 dic 2026
+- **Ponle tu propio fondo al reproductor.** En el ⋮ de una canción, en «Cambiar portada», hay una pestaña nueva: «Fondo». Puede ser una foto, un GIF, un pedazo de video tuyo o una de las escenas de Foster (las escenas, con Android 13 o más nuevo).
+- **Para una canción o para todas.** El de una canción siempre le gana al de todas, y una canción se puede quedar con el fondo de siempre aunque las demás lleven el tuyo.
+- **Tú decides qué tan oscuro va,** y lo ves en un reproductor chiquito antes de guardarlo. Si la imagen es clara, empieza más oscuro para que se lean los controles.
+- Si la portada de la canción también se mueve, el fondo se queda quieto para no gastar de más. Se puede cambiar con «Moverlo junto con la portada».
+- Si no pones nada, todo sigue igual: un fondo nunca se pone solo. El Grimorio y Rolo conservan el suyo.
+- En Explorar, el «50» grande del Top ya no queda debajo de «Ver todo», y en Tendencias ya no se asoma la columna de al lado.
+- En Descargas ya no hay un hueco grande antes de «Suenan sin conexión».
+- Con la letra del celular muy grande ya no se cortan los botones y los tiempos de Rolo, ni las opciones para ordenar tus playlists.
+- Los comentarios de YouTube se piden hasta que los abres.
+- En Licencias ya aparecen los autores de todas las letras.
+
 ## 4.42.0 — 24 dic 2026
 - **Ocho escenas de Foster para usar de portada:** Tren de noche, Lluvia, Mar abierto, Lámpara, Seda, Papel picado, Carretera y Bocina. No se descarga nada: las dibuja tu celular, y toman los colores de la portada de la canción (o déjales los suyos).
 - **Ponle movimiento a la portada que ya tiene:** Respira, Agua, Luces, Cinta, Rebanadas, Espejos, Película y Relieve, que sigue cómo inclinas el celular. Está en la nueva pestaña «Movimiento» de «Cambiar portada», y sirve igual con la original que con una foto tuya.

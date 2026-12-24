@@ -35,7 +35,7 @@ import java.io.File
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
-/** Lo que se escogió de la galería para una portada, ya leído y todavía sin guardar. */
+/** Lo que se escogió de la galería para una portada o un fondo, ya leído y todavía sin guardar. */
 class Material(
     val tipo: Tipo,
     /** Tal como se ve (ya derecho). */
@@ -101,7 +101,8 @@ object PrepararPortada {
         }
         if (!animada) return Lectura.Lista(Material(Material.Tipo.FOTO, bmp.width, bmp.height, bmp, uri))
         val copia = File(context.cacheDir, "portada-nueva").apply { mkdirs() }.let { c ->
-            c.listFiles()?.forEach { it.delete() }
+            // Las de otro día. Las de hoy no: puede haber una para la portada y otra para el fondo, las dos sin guardar.
+            c.listFiles()?.forEach { if (System.currentTimeMillis() - it.lastModified() > 86_400_000) it.delete() }
             File(c, "animada-${System.currentTimeMillis()}")
         }
         var van = 0L
@@ -152,23 +153,40 @@ object PrepararPortada {
      * Prepara [m] como se encuadró. [desdeMs] = dónde empieza la vuelta del video; [avance] va de 0 a 1 mientras se corta. Lanza si
      * no se pudo (p. ej. el celular no sabe leer ese video).
      */
-    suspend fun hacer(context: Context, m: Material, e: Encuadre, desdeMs: Long, avance: (Float) -> Unit = {}): Hecha {
+    suspend fun hacer(context: Context, m: Material, e: Encuadre, desdeMs: Long, avance: (Float) -> Unit = {}): Hecha =
+        preparar(context, m, e, desdeMs, PortadasVivas.carpeta(context), 1f, LADO_VIDEO, LADO_VIDEO, avance)
+
+    /** Lo mismo para el fondo del reproductor: más alto que ancho, y todo queda ya en su carpeta. */
+    suspend fun hacerFondo(context: Context, m: Material, e: Encuadre, desdeMs: Long, avance: (Float) -> Unit = {}): FondoPropio {
+        val carpeta = FondosPropios.carpeta(context)
+        val hecha = preparar(context, m, e, desdeMs, carpeta, FondoPropio.FORMA, FondoPropio.ANCHO, FondoPropio.ALTO, avance)
+        return withContext(Dispatchers.IO) {
+            val nombre = hecha.foto.name
+            hecha.foto.copyTo(File(carpeta, nombre), overwrite = true)
+            hecha.foto.delete()
+            FondoPropio(foto = nombre, archivo = hecha.viva?.archivo.orEmpty(), encuadre = hecha.viva?.encuadre ?: Encuadre())
+        }
+    }
+
+    private suspend fun preparar(
+        context: Context, m: Material, e: Encuadre, desdeMs: Long, carpeta: File, forma: Float, ancho: Int, alto: Int, avance: (Float) -> Unit,
+    ): Hecha {
         val ahora = System.currentTimeMillis()
         val foto = File(File(context.cacheDir, "portada-nueva").apply { mkdirs() }, "foto-$ahora.jpg")
-        val c = e.cuadro(m.ancho, m.alto)
+        val c = e.cuadro(m.ancho, m.alto, forma)
         return when (m.tipo) {
             Material.Tipo.FOTO -> withContext(Dispatchers.IO) { guardarFoto(cortar(m.foto, c), foto); Hecha(foto, null) }
             Material.Tipo.ANIMADA -> withContext(Dispatchers.IO) {
                 guardarFoto(cortar(m.foto, c), foto)
                 val viva = Viva("viva-$ahora.anim", e)
-                File(requireNotNull(m.uri.path)).copyTo(PortadasVivas.archivo(context, viva), overwrite = true)
+                File(requireNotNull(m.uri.path)).copyTo(File(carpeta, viva.archivo), overwrite = true)
                 Hecha(foto, viva)
             }
             Material.Tipo.VIDEO -> {
                 val viva = Viva("viva-$ahora.mp4")
-                val archivo = PortadasVivas.archivo(context, viva)
+                val archivo = File(carpeta, viva.archivo)
                 try {
-                    cortarVideo(context, m, c, desdeMs, archivo, avance)
+                    cortarVideo(context, m, c, desdeMs, ancho, alto, archivo, avance)
                     withContext(Dispatchers.IO) { guardarFoto(fotoDe(archivo) ?: error("sin imagen"), foto) }
                 } catch (t: Throwable) {
                     archivo.delete()
@@ -190,12 +208,15 @@ object PrepararPortada {
     }
 
     private fun cortar(bmp: Bitmap, c: Cuadro): Bitmap {
-        val lado = c.lado.toInt().coerceIn(1, minOf(bmp.width, bmp.height))
-        return Bitmap.createBitmap(bmp, c.izq.toInt().coerceIn(0, bmp.width - lado), c.arriba.toInt().coerceIn(0, bmp.height - lado), lado, lado)
+        val w = c.lado.toInt().coerceIn(1, bmp.width)
+        val h = c.alto.toInt().coerceIn(1, bmp.height)
+        return Bitmap.createBitmap(bmp, c.izq.toInt().coerceIn(0, bmp.width - w), c.arriba.toInt().coerceIn(0, bmp.height - h), w, h)
     }
 
     private fun guardarFoto(bmp: Bitmap, a: File) {
-        val f = if (bmp.width > LADO_FOTO) Bitmap.createScaledBitmap(bmp, LADO_FOTO, LADO_FOTO, true) else bmp
+        // Un fondo es más alto que ancho: con el lado de una portada pesaría el doble en memoria.
+        val tope = if (bmp.height > bmp.width) 720 else LADO_FOTO
+        val f = if (bmp.width > tope) Bitmap.createScaledBitmap(bmp, tope, (bmp.height.toLong() * tope / bmp.width).toInt(), true) else bmp
         a.outputStream().use { f.compress(Bitmap.CompressFormat.JPEG, 90, it) }
     }
 
@@ -222,10 +243,12 @@ object PrepararPortada {
     /** Un cuadro de la imagen en las coordenadas del recorte de video: de −1 a 1, con el cero al centro y hacia arriba. */
     internal fun recorteDeVideo(c: Cuadro, ancho: Int, alto: Int): FloatArray = floatArrayOf(
         c.izq / ancho * 2 - 1, (c.izq + c.lado) / ancho * 2 - 1,
-        1 - (c.arriba + c.lado) / alto * 2, 1 - c.arriba / alto * 2,
+        1 - (c.arriba + c.alto) / alto * 2, 1 - c.arriba / alto * 2,
     )
 
-    private suspend fun cortarVideo(context: Context, m: Material, c: Cuadro, desdeMs: Long, archivo: File, avance: (Float) -> Unit) {
+    private suspend fun cortarVideo(
+        context: Context, m: Material, c: Cuadro, desdeMs: Long, ancho: Int, alto: Int, archivo: File, avance: (Float) -> Unit,
+    ) {
         val (izq, der, abajo, arriba) = recorteDeVideo(c, m.ancho, m.alto).toList()
         val desde = desdeMs.coerceIn(0, (m.duracionMs - 1).coerceAtLeast(0))
         val tramo = MediaItem.ClippingConfiguration.Builder().setStartPositionMs(desde)
@@ -233,7 +256,7 @@ object PrepararPortada {
         val efectos = listOf<Effect>(
             FrameDropEffect.createDefaultFrameDropEffect(30f),
             Crop(izq, der, abajo, arriba),
-            Presentation.createForWidthAndHeight(LADO_VIDEO, LADO_VIDEO, Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP),
+            Presentation.createForWidthAndHeight(ancho, alto, Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP),
         )
         val video = EditedMediaItem.Builder(MediaItem.Builder().setUri(m.uri).setClippingConfiguration(tramo).build())
             .setRemoveAudio(true).setEffects(Effects(emptyList(), efectos)).build()
@@ -281,21 +304,22 @@ object PrepararPortada {
         }.getOrNull()
     }
 
-    /** Un GIF o WebP listo para dibujarse en un cuadro de [lado] puntos, ya recortado. null si no se pudo o el Android es muy viejo. */
-    fun animacion(archivo: File, e: Encuadre, lado: Int): android.graphics.drawable.Drawable? {
+    /** Un GIF o WebP listo para dibujarse a [lado] puntos de ancho, ya recortado a su [forma]. null si no se pudo o el Android es muy viejo. */
+    fun animacion(archivo: File, e: Encuadre, lado: Int, forma: Float = 1f): android.graphics.drawable.Drawable? {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return null
         return runCatching {
             ImageDecoder.decodeDrawable(ImageDecoder.createSource(archivo)) { d, info, _ ->
-                val c = e.cuadro(info.size.width, info.size.height)
+                val c = e.cuadro(info.size.width, info.size.height, forma)
                 // Nunca más grande de lo que viene: agrandarlo lo hace la GPU sin gastar memoria.
                 val f = (lado / c.lado).coerceAtMost(1f)
                 val ancho = (info.size.width * f).toInt().coerceAtLeast(1)
                 val alto = (info.size.height * f).toInt().coerceAtLeast(1)
                 d.setTargetSize(ancho, alto)
-                val l = (c.lado * f).toInt().coerceIn(1, minOf(ancho, alto))
-                val x = (c.izq * f).toInt().coerceIn(0, ancho - l)
-                val y = (c.arriba * f).toInt().coerceIn(0, alto - l)
-                d.crop = Rect(x, y, x + l, y + l)
+                val w = (c.lado * f).toInt().coerceIn(1, ancho)
+                val h = (c.alto * f).toInt().coerceIn(1, alto)
+                val x = (c.izq * f).toInt().coerceIn(0, ancho - w)
+                val y = (c.arriba * f).toInt().coerceIn(0, alto - h)
+                d.crop = Rect(x, y, x + w, y + h)
             }
         }.getOrNull()
     }

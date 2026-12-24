@@ -292,7 +292,8 @@ fun ReproductorOnix(
     /** El corazón de la que está entrando en una mezcla: después del golpe es el que se ve. */
     esFavorita: (dev.moros.onix.data.Song) -> Boolean = { false },
     onAlternarFavorita: (dev.moros.onix.data.Song) -> Unit = {},
-) = ConEstiloDeReproductor { ConTonoDeLaPortada(state.song, desfaseLetra(state, enVideo)) {
+// Sobre un fondo propio las letras van claras y el velo oscuro en cualquier tema: con tinta oscura no se leería sobre una foto.
+) = ConEstiloDeReproductor(siempreOscuro = rememberFondoPropio(state.song) != null && Onix.reproductor.claro) { ConTonoDeLaPortada(state.song, desfaseLetra(state, enVideo)) {
     MedirCuadros("Reproductor")
     val e = Onix.reproductor
     val song = state.song
@@ -309,6 +310,8 @@ fun ReproductorOnix(
     // Disco cambia lo de en medio; con el videoclip puesto se ve como siempre, porque ahí lo que importa es el cuadro.
     val enDisco = Onix.current.source.reproductor.diseno == dev.moros.onix.theme.DisenoReproductor.VINILO && !enVideo
     val fondoDisco = if (enDisco) rememberFondoDisco() else null
+    val fondoPropio = rememberFondoPropio(song)
+    if (fondoPropio != null) dev.moros.onix.theme.IconosDelSistemaClaros()
     var cabeSalida by remember(enDisco) { mutableStateOf(!enDisco) }
     var mostrarSalida by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     if (mostrarSalida) HojaSalida(state.isPlaying) { mostrarSalida = false }
@@ -417,7 +420,11 @@ fun ReproductorOnix(
             .fillMaxSize()
             .pointerInput(Unit) { detectTapGestures { } }, // no deja pasar toques a la biblioteca
     ) {
-        if (fondoDisco != null) Box(Modifier.fillMaxSize().drawBehind { drawRect(fondoDisco.value) }) else FondoDeLaPortada(song)
+        // Con la cola abierta por completo no se alcanza a ver: ahí no se mueve.
+        val colaTapa by remember { derivedStateOf { colaP > 0.95f } }
+        FondoDelReproductor(song, fondoPropio, anda = state.isPlaying && !colaTapa, quietoPorVideo = enVideo) {
+            if (fondoDisco != null) Box(Modifier.fillMaxSize().drawBehind { drawRect(fondoDisco.value) }) else FondoDeLaPortada(song)
+        }
         val alto = maxHeight
         val arribaInset = altoDeLaHora()
         val abajoInset = with(densidad) { WindowInsets.navigationBars.getBottom(this).toDp() }
@@ -435,7 +442,7 @@ fun ReproductorOnix(
             BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars)) {
                 if (fondoDisco != null) {
                     EscenaDisco(
-                        state = state, liked = liked, actions = actions, ancho = maxWidth, alto = maxHeight, fondo = { fondoDisco.value },
+                        state = state, liked = liked, actions = actions, ancho = maxWidth, alto = maxHeight, fondo = { fondoDisco.value }, sobreFoto = fondoPropio != null,
                         onClose = onClose, onOpenMenu = onOpenMenu, onMenuCancion = onMenuCancion, sonandoDesde = sonandoDesde,
                         remota = remota, descargada = descargada, avanceDescarga = avanceDescarga, onDescargar = onDescargar,
                         onDetenerDescarga = onDetenerDescarga, onArtista = onArtista, enVivo = enVivo, videoclip = videoclip, onVideo = onVideo,
@@ -1337,7 +1344,8 @@ internal fun BarraRepro(durationMs: Long, onSeek: (Float) -> Unit, normal: Int =
                 },
             )
         }
-        Row(Modifier.fillMaxWidth().height(16.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        // Con un alto fijo, la letra grande del celular salía cortada por abajo.
+        Row(Modifier.fillMaxWidth().heightIn(min = 16.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             val dura = if (enLaNueva && momento != null) momento.cruce.duracionMs else durationMs
             // Por segundo entero: el momento cambia en cada cuadro y el texto no.
             val nuevaMs by remember(momento) { derivedStateOf { ((momento?.posicionNueva ?: 0.0) / 1000).toLong() * 1000 } }

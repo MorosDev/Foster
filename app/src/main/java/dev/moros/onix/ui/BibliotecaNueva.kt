@@ -453,7 +453,7 @@ internal fun TarjetaDescargadas(ids: List<Long>, canciones: Int, playlistsComple
     val animada by androidx.compose.animation.core.animateFloatAsState(fraccion, androidx.compose.animation.core.tween(800, 300), label = "espacio")
     val forma = RoundedCornerShape(16.dp)
     Column(
-        Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = 24.dp)
+        Modifier.fillMaxWidth().padding(horizontal = 8.dp)
             .background(e.tarjeta, forma)
             .border(1.dp, e.lineaSuave, forma).padding(16.dp),
     ) {

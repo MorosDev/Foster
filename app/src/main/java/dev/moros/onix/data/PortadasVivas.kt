@@ -9,32 +9,36 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.io.File
 
-/** Un cuadrado dentro de una imagen, en sus propios puntos. */
-data class Cuadro(val izq: Float, val arriba: Float, val lado: Float)
+/** Un pedazo de una imagen, en sus propios puntos: [lado] de ancho y, si no es cuadrado, [alto]. */
+data class Cuadro(val izq: Float, val arriba: Float, val lado: Float, val alto: Float = lado)
 
-/** Qué pedazo cuadrado de una imagen hace de portada: su centro (0..1 de cada lado) y qué tan cerca (1 = lo más que cabe). */
+/**
+ * Qué pedazo de una imagen se usa: su centro (0..1 de cada lado) y qué tan cerca (1 = lo más que cabe). La `forma` es su ancho entre su
+ * alto: 1 en una portada; un fondo es más alto que ancho.
+ */
 @Serializable
 data class Encuadre(val x: Float = 0.5f, val y: Float = 0.5f, val zoom: Float = 1f) {
     /** El pedazo que se ve de una imagen de [ancho] × [alto]. Nunca se sale de ella. */
-    fun cuadro(ancho: Int, alto: Int): Cuadro {
-        val lado = minOf(ancho, alto) / zoom.coerceIn(1f, ZOOM_MAXIMO)
-        return Cuadro((x * ancho - lado / 2).coerceIn(0f, ancho - lado), (y * alto - lado / 2).coerceIn(0f, alto - lado), lado)
+    fun cuadro(ancho: Int, alto: Int, forma: Float = 1f): Cuadro {
+        val w = minOf(ancho.toFloat(), alto * forma) / zoom.coerceIn(1f, ZOOM_MAXIMO)
+        val h = minOf(w / forma, alto.toFloat())
+        return Cuadro((x * ancho - w / 2).coerceIn(0f, ancho - w), (y * alto - h / 2).coerceIn(0f, alto - h), w, h)
     }
 
     /**
-     * El dedo arrastró la imagen [dx], [dy] en una vista de [vista] de lado. El centro se guarda ya dentro de la imagen: si no, al
+     * El dedo arrastró la imagen [dx], [dy] en una vista de [vista] de ancho. El centro se guarda ya dentro de la imagen: si no, al
      * llegar a una orilla había que regresar todo lo jalado de más antes de que se volviera a mover.
      */
-    fun movido(dx: Float, dy: Float, vista: Float, ancho: Int, alto: Int): Encuadre {
-        val c = cuadro(ancho, alto)
+    fun movido(dx: Float, dy: Float, vista: Float, ancho: Int, alto: Int, forma: Float = 1f): Encuadre {
+        val c = cuadro(ancho, alto, forma)
         val k = c.lado / vista
-        return centrado(Cuadro((c.izq - dx * k).coerceIn(0f, ancho - c.lado), (c.arriba - dy * k).coerceIn(0f, alto - c.lado), c.lado), ancho, alto)
+        return centrado(c.copy(izq = (c.izq - dx * k).coerceIn(0f, ancho - c.lado), arriba = (c.arriba - dy * k).coerceIn(0f, alto - c.alto)), ancho, alto)
     }
 
-    fun conZoom(nuevo: Float, ancho: Int, alto: Int): Encuadre =
-        copy(zoom = nuevo.coerceIn(1f, ZOOM_MAXIMO)).let { it.centrado(it.cuadro(ancho, alto), ancho, alto) }
+    fun conZoom(nuevo: Float, ancho: Int, alto: Int, forma: Float = 1f): Encuadre =
+        copy(zoom = nuevo.coerceIn(1f, ZOOM_MAXIMO)).let { it.centrado(it.cuadro(ancho, alto, forma), ancho, alto) }
 
-    private fun centrado(c: Cuadro, ancho: Int, alto: Int) = copy(x = (c.izq + c.lado / 2) / ancho, y = (c.arriba + c.lado / 2) / alto)
+    private fun centrado(c: Cuadro, ancho: Int, alto: Int) = copy(x = (c.izq + c.lado / 2) / ancho, y = (c.arriba + c.alto / 2) / alto)
 
     companion object { const val ZOOM_MAXIMO = 4f }
 }

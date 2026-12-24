@@ -64,11 +64,6 @@ object Comentarios {
     /** Lo que ya se sabe de esta canción, sin pedir nada. */
     fun enMemoria(song: Song): Resultado? = memoria[clave(song)]
 
-    /** ¿Ya se sabe su video sin buscar? (de internet, o un archivo tuyo ya encontrado). Para pedir de antemano sin gastar. */
-    fun conIdConocido(context: Context, song: Song): Boolean =
-        Remotas.recomendacion(song)?.ytId != null ||
-            context.getSharedPreferences("ytids", Context.MODE_PRIVATE).contains(song.id.toString())
-
     /** Guarda lo que va leído (al bajar se agregan comentarios), para que al volver a abrir siga ahí. */
     fun recordar(song: Song, hilo: HiloComentarios) {
         memoria[clave(song)] = Resultado.Listo(hilo)

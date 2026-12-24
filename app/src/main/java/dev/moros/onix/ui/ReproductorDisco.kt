@@ -207,6 +207,8 @@ internal fun EscenaDisco(
     ancho: Dp,
     alto: Dp,
     fondo: () -> Color,
+    /** Hay un fondo propio detrás: lo de abajo lo deja ver. */
+    sobreFoto: Boolean,
     onClose: () -> Unit,
     onOpenMenu: () -> Unit,
     onMenuCancion: (() -> Unit)?,
@@ -314,7 +316,7 @@ internal fun EscenaDisco(
                 val t = tope.toPx()
                 val desde = t - 96.dp.toPx()
                 // Hasta la orilla del celular, también debajo de la barra de Android.
-                drawRect(Brush.verticalGradient(listOf(f.copy(alpha = 0f), f), startY = desde, endY = t), topLeft = Offset(0f, desde), size = Size(size.width, size.height * 1.5f - desde))
+                drawRect(Brush.verticalGradient(listOf(f.copy(alpha = 0f), if (sobreFoto) f.copy(alpha = 0.5f) else f), startY = desde, endY = t), topLeft = Offset(0f, desde), size = Size(size.width, size.height * 1.5f - desde))
                 if (letra > 0f) drawRect(f.copy(alpha = 0.88f * letra), topLeft = Offset(0f, -size.height * 0.2f), size = Size(size.width, t + size.height * 0.2f))
             },
         )

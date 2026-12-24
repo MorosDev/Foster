@@ -2260,17 +2260,6 @@ fun OnixApp(
             if (videoclip?.first == s.id) return@LaunchedEffect
             videoclip = s.id to dev.moros.onix.data.Videos.videoclip(context, s)
         }
-        // Con el reproductor abierto y Wi-Fi, los comentarios de lo que suena se piden antes (abrirlos es instantáneo).
-        LaunchedEffect(showPlayer, state.song?.id, enLinea) {
-            val s = state.song ?: return@LaunchedEffect
-            if (!showPlayer || !enLinea || paginaSonando != null || dev.moros.onix.data.Radios.esRadio(s)) return@LaunchedEffect
-            kotlinx.coroutines.delay(1_500)
-            if (dev.moros.onix.data.Rendimiento.conWifi(context) && dev.moros.onix.data.Comentarios.enMemoria(s) == null &&
-                dev.moros.onix.data.Comentarios.conIdConocido(context, s)
-            ) {
-                dev.moros.onix.data.Comentarios.abrir(context, s)
-            }
-        }
         buscandoRec?.let { rec ->
             OnixSheet(onDismiss = { trabajoRec?.cancel(); buscandoRec = null }) {
                 Row(
