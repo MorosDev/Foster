@@ -82,6 +82,12 @@ private fun icono(tipo: TipoSalida?, salida: SalidaAudio? = null): ImageVector =
 }
 
 @Composable
+internal fun iconoDeSalida(s: SalidaAudio?): ImageVector {
+    val a by Ecualizador.ajustes.collectAsState()
+    return icono(s?.tipo(a), s)
+}
+
+@Composable
 internal fun CapsulaSalida(tono: TonoReproductor, conLetra: Boolean = false, soloIcono: Boolean = false, abrir: () -> Unit) {
     val o = Onix.current
     val salida by EstadoSalida.actual.collectAsState()

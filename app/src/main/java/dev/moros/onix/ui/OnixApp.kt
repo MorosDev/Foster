@@ -609,6 +609,7 @@ fun OnixApp(
     var volumenSong by remember { mutableStateOf<Song?>(null) }
     var showTemporizador by remember { mutableStateOf(false) }
     var showVelocidad by remember { mutableStateOf(false) }
+    var showSalida by remember { mutableStateOf(false) }
     var menuDesde by remember { mutableStateOf<Playlist?>(null) }
     var borrar by remember { mutableStateOf<List<Song>?>(null) }
     var infoSong by remember { mutableStateOf<Song?>(null) }
@@ -893,6 +894,9 @@ fun OnixApp(
     val videoActual by player.video.collectAsState()
     /** Canción de la que se están viendo los comentarios de YouTube. */
     var comentariosDe by remember { mutableStateOf<Song?>(null) }
+    val comentariosDeLaActual: (() -> Unit)? = state.song?.takeIf { s ->
+        !dev.moros.onix.data.Radios.esRadio(s) && Remotas.recomendacion(s)?.ytId?.let { Remotas.esSoundCloud(it) } != true
+    }?.let { s -> { comentariosDe = s } }
     /** El videoclip de la canción que suena (id de la canción → id del video), cuando ya se sabe. */
     var videoclip by remember { mutableStateOf<Pair<Long, String?>?>(null) }
     /** Abre la hojita para elegir: compartir normal o oculta. */
@@ -2073,6 +2077,7 @@ fun OnixApp(
                 AjustesScreen(
                     current = theme,
                     sonando = state.song,
+                    muestra = { estadoDeMuestra(state, songs.orEmpty()) },
                     acciones = menuAcciones,
                     perfil = perfil,
                     alTerminar = alTerminar,
@@ -2210,9 +2215,7 @@ fun OnixApp(
                     },
                     onCompartir = state.song?.takeIf { !dev.moros.onix.data.Radios.esRadio(it) }?.let { s -> { compartir(s) } },
                     onAgregarAPlaylist = state.song?.takeIf { !dev.moros.onix.data.Radios.esRadio(it) }?.let { s -> { agregarAPlaylist = listOf(s) } },
-                    onComentarios = state.song?.takeIf { s ->
-                        !dev.moros.onix.data.Radios.esRadio(s) && Remotas.recomendacion(s)?.ytId?.let { Remotas.esSoundCloud(it) } != true
-                    }?.let { s -> { comentariosDe = s } },
+                    onComentarios = comentariosDeLaActual,
                     remota = state.song?.let { it.esRemota && !dev.moros.onix.data.Radios.esRadio(it) } == true,
                     enVivo = state.song?.let { dev.moros.onix.data.Radios.esRadio(it) } == true,
                     onDescargar = { descargarActual?.invoke() },
@@ -2507,6 +2510,7 @@ fun OnixApp(
             )
         }
         if (showTemporizador) TemporizadorSheet(onDismiss = { showTemporizador = false })
+        if (showSalida) HojaSalida(state.isPlaying) { showSalida = false }
         if (showVelocidad) VelocidadSheet(player.velocidad(), onElegir = { player.setVelocidad(it) }, onDismiss = { showVelocidad = false })
         agregarAPlaylist?.let { canciones ->
             AddToPlaylistSheet(
@@ -2840,6 +2844,16 @@ fun OnixApp(
                 onEcualizador = { showMenu = false; showEcualizador = true },
                 velocidad = player.velocidad(),
                 herramientasReproductor = showPlayer && paginaSonando == null,
+                sonando = state.song,
+                deMas = if (!showPlayer || paginaSonando != null) emptyList() else accionesDeMas(
+                    state, alTerminar,
+                    onAlTerminar = { m -> scope.launch { prefs.setAlTerminar(m) } },
+                    onAleatorio = acciones.onToggleShuffle,
+                    onSalida = { showMenu = false; showSalida = true },
+                    onComentarios = comentariosDeLaActual?.let { abrir -> { showMenu = false; abrir() } },
+                    onDescargar = descargarActual?.takeIf { state.song?.let { Remotas.recomendacion(it) }?.let { yaLaTienes(it) } != true && state.song?.id !in avancesPorCancion() }
+                        ?.let { bajar -> { showMenu = false; bajar() } },
+                ),
                 // En el Grimorio, una canción aún velada no abre su hoja (se vería el título).
                 onOpcionesCancion = state.song?.takeIf { infoMiniGrimorio?.velada != true }?.let { s -> { showMenu = false; menuSong = s } },
             )

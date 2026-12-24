@@ -82,6 +82,7 @@ internal fun rememberVivaDeFoto(foto: String?): Viva? {
 /** Lo que se mueve en la portada de la canción en el reproductor: ahí sí puede seguir su golpe. */
 @Composable
 internal fun MovimientoDeLaCancion(song: Song?, foto: ImageBitmap?, anda: Boolean) {
+    if (LocalEnMuestra.current) return
     val viva = rememberViva(song) ?: return
     val golpe = if (viva.dibujo?.ritmo == true && puedeDibujarse && !ModoLigero.activo) rememberGolpe(song) else SIN_GOLPE
     MovimientoDePortada(viva, foto, anda, golpe = golpe)

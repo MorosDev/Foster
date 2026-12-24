@@ -28,6 +28,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.moros.onix.data.FondoPropio
 import dev.moros.onix.data.FondosPropios
@@ -139,10 +140,17 @@ internal fun PinturaDeFondo(f: FondoPropio, colores: ColoresDeFondo, puede: Bool
     }
 }
 
-/** Mide lo que haga falta para tapar todo su lugar sin deformar algo de esa [forma] (ancho entre alto); lo que sobra no se ve. */
-private fun Modifier.cubriendo(forma: Float): Modifier = clipToBounds().layout { m, c ->
-    val w = max(c.maxWidth, (c.maxHeight * forma).roundToInt())
-    val h = max(c.maxHeight, (c.maxWidth / forma).roundToInt())
+/**
+ * Mide lo que haga falta para tapar todo su lugar sin deformar algo de esa [forma] (ancho entre alto); lo que sobra no se ve.
+ * [centro] = qué parte de lo ancho queda en medio (0..1), y [holgura] = cuánto debe sobrar siempre de cada lado, para poder moverlo.
+ */
+internal fun Modifier.cubriendo(forma: Float, holgura: Dp = 0.dp, centro: () -> Float = { 0.5f }): Modifier = clipToBounds().layout { m, c ->
+    val libre = holgura.roundToPx()
+    val w = max(c.maxWidth + 2 * libre, (c.maxHeight * forma).roundToInt())
+    val h = max(c.maxHeight, (w / forma).roundToInt())
     val p = m.measure(Constraints.fixed(w, h))
-    layout(c.maxWidth, c.maxHeight) { p.place((c.maxWidth - w) / 2, (c.maxHeight - h) / 2) }
+    layout(c.maxWidth, c.maxHeight) {
+        val x = (w * centro() - c.maxWidth / 2f).roundToInt().coerceIn(libre, w - c.maxWidth - libre)
+        p.place(-x, (c.maxHeight - h) / 2)
+    }
 }

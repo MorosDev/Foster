@@ -140,6 +140,8 @@ internal fun AjustesScreen(
     onDuplicados: () -> Unit = {},
     /** Lo que suena: las muestras de la barra usan su portada. */
     sonando: dev.moros.onix.data.Song? = null,
+    /** Con qué se pintan las muestras del reproductor. Se pide hasta abrirlas: puede tener que ordenar toda tu música. */
+    muestra: () -> dev.moros.onix.playback.PlayerState = { dev.moros.onix.playback.PlayerState() },
     onPonerTema: (Atuendo) -> Unit = {},
 ) {
     MedirCuadros("Ajustes")
@@ -152,7 +154,7 @@ internal fun AjustesScreen(
     // Leen el texto y no `pila`: el buscador guarda estas funciones y se quedaría con las páginas de cuando se abrió Ajustes.
     fun ir(pagina: String) { pilaTexto = if (pilaTexto.isEmpty()) pagina else "$pilaTexto\n$pagina" }
     fun atras() { pilaTexto = pilaTexto.substringBeforeLast('\n', "") }
-    /** La barra y la letra son de Foster: con otro tema puesto, primero se ve de quién son. */
+    /** El reproductor, la barra y la letra son de Foster: con otro tema puesto, primero se ve de quién son. */
     fun irSiEsTuya(pagina: String) = ir(if (DisenoElegido.diseno == Diseno.FOSTER) pagina else PAGINA_TEMA + Diseno.FOSTER.clave)
     var consulta by rememberSaveable { mutableStateOf("") }
     BackHandler {
@@ -168,6 +170,8 @@ internal fun AjustesScreen(
             Buscable("Temas", Categoria.APARIENCIA),
             Buscable("Color de la app", Categoria.APARIENCIA) { ir(PAGINA_TEMA + Diseno.FOSTER.clave) },
             *Diseno.disponibles.drop(1).map { d -> Buscable("Tema ${d.nombre}", Categoria.APARIENCIA) { ir(PAGINA_TEMA + d.clave) } }.toTypedArray(),
+            Buscable("Reproductor", Categoria.APARIENCIA) { irSiEsTuya(PAGINA_REPRODUCTOR) },
+            Buscable("Diseño del reproductor", Categoria.APARIENCIA) { irSiEsTuya(PAGINA_REPRODUCTOR) },
             Buscable("Barra de abajo", Categoria.APARIENCIA) { irSiEsTuya(PAGINA_BARRA) },
             Buscable("Letra de la app", Categoria.APARIENCIA) { irSiEsTuya(PAGINA_LETRA) },
             Buscable("Tipografía", Categoria.APARIENCIA) { irSiEsTuya(PAGINA_LETRA) },
@@ -258,7 +262,7 @@ internal fun AjustesScreen(
                     )
                     cat == Categoria.APARIENCIA || arriba.startsWith(PAGINA_TEMA) -> Vestidor(
                         current, abrirEn = arriba.takeIf { cat == null }?.let { Diseno.de(it.removePrefix(PAGINA_TEMA)) }, onAtras = ::atras, onPoner = onPonerTema,
-                        onBarra = { ir(PAGINA_BARRA) }, onLetra = { ir(PAGINA_LETRA) }, onMixes = { ir(PAGINA_MIXES) }, onLigero = { ir(PAGINA_LIGERO) },
+                        onReproductor = { ir(PAGINA_REPRODUCTOR) }, onBarra = { ir(PAGINA_BARRA) }, onLetra = { ir(PAGINA_LETRA) }, onMixes = { ir(PAGINA_MIXES) }, onLigero = { ir(PAGINA_LIGERO) },
                     )
                     cat != null -> PaginaAjuste(cat.nombre, onAtras = ::atras) {
                         when (cat) {
@@ -277,6 +281,9 @@ internal fun AjustesScreen(
                         }
                     }
                     // De Foster, con sus colores aunque traigas otro tema.
+                    arriba == PAGINA_REPRODUCTOR -> ConTema(rememberTemaDe(Atuendo(Diseno.FOSTER, current))) {
+                        PaginaAjuste("Reproductor", onAtras = ::atras) { PaginaReproductor(remember(sonando?.id) { muestra() }) }
+                    }
                     arriba == PAGINA_BARRA -> ConTema(rememberTemaDe(Atuendo(Diseno.FOSTER, current))) {
                         PaginaAjuste("Barra de abajo", onAtras = ::atras) { PaginaBarra(sonando) }
                     }
@@ -296,6 +303,7 @@ internal fun AjustesScreen(
 
 private const val PAGINA_PROBLEMAS = "problemas"
 private const val PAGINA_LETRA = "letra_app"
+private const val PAGINA_REPRODUCTOR = "reproductor"
 private const val PAGINA_BARRA = "barra"
 private const val PAGINA_MIXES = "mixes"
 private const val PAGINA_LIGERO = "modo_ligero"
@@ -308,7 +316,7 @@ private const val PAGINA_TEMA = "tema:"
 /** Arranca rápido y se asienta suave: la página "llega" en vez de deslizarse pareja. */
 private val SALIDA = androidx.compose.animation.core.CubicBezierEasing(0.2f, 0f, 0f, 1f)
 
-const val VERSION_ONIX = "v4.44.0 · Foster"
+const val VERSION_ONIX = "v4.45.0 · Foster"
 
 private fun nombreEntre(m: EntreCanciones) = when (m) {
     EntreCanciones.CORTE -> "Corte"

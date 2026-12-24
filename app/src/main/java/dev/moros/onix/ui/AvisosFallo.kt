@@ -353,10 +353,12 @@ internal fun TarjetaAvisoPortada(
     onGuia: () -> Unit,
     onCerrar: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Oscurecer lo de atrás; no donde la foto no tiene marco: se vería un cuadro. */
+    conVelo: Boolean = true,
 ) {
     val o = Onix.current
     val e = AVISOS
-    Box(modifier.fillMaxSize().clip(RoundedCornerShape(radio)).background(e.veloPortada), contentAlignment = Alignment.BottomCenter) {
+    Box(modifier.fillMaxSize().then(if (conVelo) Modifier.clip(RoundedCornerShape(radio)).background(e.veloPortada) else Modifier), contentAlignment = Alignment.BottomCenter) {
         Column(
             Modifier.padding(8.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(e.vidrio)
                 .border(1.dp, e.borde, RoundedCornerShape(16.dp)).clickableSinOnda {}

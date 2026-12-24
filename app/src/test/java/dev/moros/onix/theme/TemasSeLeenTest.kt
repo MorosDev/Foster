@@ -75,6 +75,23 @@ class TemasSeLeenTest {
         assertEquals("${t.name}: cada canción da su propio fondo", fondos.size, fondos.distinct().size)
     }
 
+    /** Galería se ve clara en cualquier tema: su papel y su tinta salen de la portada. */
+    @Test fun galeriaSeLeeConCualquierPortada() = (portadas + null).forEach { p ->
+        val r = baseDeGaleria(p).reproductor()
+        val tono = r.tonoDe(null)
+        listOf("papel" to r.base, "cola" to tono.cola, "píldora" to tono.pildora.compositeOver(r.base)).forEach { (donde, fondo) ->
+            revisa("Galería con $p", "título sobre $donde", r.tinta, fondo, 7f)
+            revisa("Galería con $p", "artista sobre $donde", r.tenue, fondo, 4.5f)
+        }
+        revisa("Galería con $p", "apagado", r.apagado, r.base, 3f)
+        assertTrue("con $p el papel sigue claro", r.base.luminance() > 0.6f)
+    }
+
+    @Test fun elPapelCambiaConLaCancion() {
+        val papeles = listOf(Color.Red, Color.Blue, Color(0xFF1B8A3A), Color(0xFFE8A317), Color.White).map { papelDe(it) }
+        assertEquals(papeles.size, papeles.distinct().size)
+    }
+
     @Test fun onixNoLlevaAcento() {
         val e = BuiltInThemes.Negro.base().inicio()
         assertEquals(e.texto, e.acento)

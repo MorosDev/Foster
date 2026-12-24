@@ -31,6 +31,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import dev.moros.onix.theme.BuiltInThemes
 import dev.moros.onix.theme.ConLetraElegida
+import dev.moros.onix.theme.EstiloRepro
+import dev.moros.onix.theme.ReproductorElegido
 import dev.moros.onix.theme.Onix
 import dev.moros.onix.theme.inicio
 import androidx.compose.ui.draw.clip
@@ -44,10 +46,13 @@ class MenuActions(
     val onDetenerAlCerrar: (Boolean) -> Unit,
 )
 
+/** Una acción de la canción que suena que el diseño puesto no trae a la vista. */
+class AccionMenu(val icono: androidx.compose.ui.graphics.vector.ImageVector, val nombre: String, val valor: String, val alTocar: () -> Unit)
+
 /**
- * El ⋮ del reproductor: solo lo del reproductor. Arriba temporizador, velocidad y ecualizador con su valor; luego cómo
- * se ve (herramientas y letra, solo en el reproductor predeterminado) y un paso a las opciones de la canción, que también
- * salen tocando el título (o la rueda, manteniéndolo). El tema y lo demás viven en Ajustes.
+ * El ⋮ del reproductor: solo lo del reproductor. Arriba temporizador, velocidad y ecualizador con su valor, y lo que el diseño puesto
+ * no enseña ([deMas]); luego el diseño, cómo se ve y un paso a las opciones de la canción, que también salen tocando el título (o la
+ * rueda, manteniéndolo). El tema y lo demás viven en Ajustes.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -60,6 +65,8 @@ fun MenuSheet(
     /** Reproductor predeterminado: dónde van las herramientas y cómo se ve la letra. */
     herramientasReproductor: Boolean = false,
     onOpcionesCancion: (() -> Unit)? = null,
+    sonando: dev.moros.onix.data.Song? = null,
+    deMas: List<AccionMenu> = emptyList(),
 ) {
     val e = Onix.inicio
     val o = Onix.current
@@ -85,23 +92,41 @@ fun MenuSheet(
                     CuadroMenu(IconosAjustes.velocidad, "Velocidad", if (velocidad == 1f) "1×" else "${velocidad}×", Modifier.weight(1f), onVelocidad)
                     CuadroMenu(IconosAjustes.ecualizador, "Ecualizador", textoEcualizador().substringAfter(" · "), Modifier.weight(1f), onEcualizador)
                 }
+                // De tres en tres; si el último renglón trae menos, se ensanchan para que no quede un hueco.
+                deMas.chunked(3).forEach { tres ->
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        tres.forEach { CuadroMenu(it.icono, it.nombre, it.valor, Modifier.weight(1f), it.alTocar) }
+                    }
+                }
                 if (herramientasReproductor) {
                     // En Disco la letra va siempre encima del vinilo y las herramientas no tienen otro lugar: solo queda el tamaño.
                     val enDisco = o.source.reproductor.diseno == dev.moros.onix.theme.DisenoReproductor.VINILO
-                    Sec("Cómo se ve")
-                    Caja {
-                        if (!enDisco) {
+                    val clasico = !enDisco && ReproductorElegido.estilo == EstiloRepro.CLASICO
+                    if (!enDisco) {
+                        Sec("Diseño")
+                        ElegirReproductor(sonando)
+                    }
+                    // Las herramientas y los estilos de letra son del Clásico: los demás diseños (y Disco) ya traen los suyos.
+                    val tamano: @Composable (androidx.compose.ui.graphics.Color) -> Unit = { caja ->
+                        Seg(LetraReproductor.TAMANOS.indices.map { it to LetraReproductor.TAMANOS[it] }, LetraReproductor.tamano.intValue, caja = caja) {
+                            LetraReproductor.ponerTamano(context, it)
+                        }
+                    }
+                    if (clasico) {
+                        Sec("Cómo se ve")
+                        Caja {
                             EtiquetaMenu("Herramientas", primera = true)
                             Seg(listOf(true to "Abajo", false to "Lateral"), HerramientasReproductor.abajo.value) { HerramientasReproductor.poner(context, it) }
                             EtiquetaMenu("Salida de audio")
                             Seg(VistaSalida.entries.map { it to it.titulo }, VistaSalida.actual.value) { VistaSalida.poner(context, it) }
                             EtiquetaMenu("Letra")
                             Seg(EstiloLetraRepro.entries.map { it to it.nombre }, LetraReproductor.estilo.value) { LetraReproductor.ponerEstilo(context, it) }
+                            EtiquetaMenu("Tamaño de la letra")
+                            tamano(e.fondo)
                         }
-                        EtiquetaMenu("Tamaño de la letra", primera = enDisco)
-                        Seg(LetraReproductor.TAMANOS.indices.map { it to LetraReproductor.TAMANOS[it] }, LetraReproductor.tamano.intValue) {
-                            LetraReproductor.ponerTamano(context, it)
-                        }
+                    } else {
+                        Sec("Tamaño de la letra")
+                        Box(Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp)) { tamano(e.grupoHoja) }
                     }
                 }
                 onOpcionesCancion?.let { abrir ->

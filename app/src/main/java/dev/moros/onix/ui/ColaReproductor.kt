@@ -39,6 +39,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -79,6 +80,8 @@ internal fun ColumnScope.ColaRepro(
     fondo: Color,
     /** Con la cola puesta como DJ, apagar el aleatorio la regresa al orden de la playlist. */
     onAleatorio: () -> Unit = {},
+    /** Siempre a la vista en el reproductor: sin los ajustes de Automix (están en Ajustes) y con las orillas fundidas. */
+    aLaVista: Boolean = false,
 ) {
     val e = Onix.reproductor
     val o = Onix.current
@@ -116,11 +119,11 @@ internal fun ColumnScope.ColaRepro(
     val unida = if (listaDj != null) rememberColaUnida(state.song, orden.take(tuyas)) else null
 
     LazyColumn(
-        Modifier.fillMaxWidth().weight(1f),
+        Modifier.fillMaxWidth().weight(1f).then(if (aLaVista) Modifier.orillasFundidas() else Modifier),
         state = listState,
-        contentPadding = PaddingValues(bottom = 24.dp),
+        contentPadding = if (aLaVista) PaddingValues(top = 8.dp, bottom = 24.dp) else PaddingValues(bottom = 24.dp),
     ) {
-        item(key = "automix") { AutomixCola(state) }
+        if (!aLaVista) item(key = "automix") { AutomixCola(state) }
         if (listaDj != null && tuyas > 0) item(key = "modo-dj") {
             ModoDjEnCola(state.song, orden.take(tuyas), unida, onOrden = { nuevo -> onReorderShuffled(nuevo + orden.drop(tuyas).map { it.index }) }) {
                 MezclasPlaylist.poner(listaDj, null)
@@ -313,7 +316,8 @@ private fun FilaCola(
             Modifier
                 .fillMaxSize()
                 .offset { IntOffset(dx.value.roundToInt(), 0) }
-                .background(fondo)
+                // Solo tapa cuando hay algo debajo: con la cola a la vista, detrás está la portada.
+                .then(if (x != 0f || arrastrada) Modifier.background(fondo) else Modifier)
                 .then(if (arrastrada) Modifier.border(1.dp, e.colaBorde, RoundedCornerShape(8.dp)) else Modifier)
                 .pointerInput(song.id) {
                     var cruzo = false
@@ -417,4 +421,14 @@ private fun AlTerminarCola(actual: AlTerminar, onPick: (AlTerminar) -> Unit) {
             modifier = Modifier.fillMaxWidth(),
         )
     }
+}
+
+/** La lista se desvanece arriba y abajo en vez de cortarse. */
+private fun Modifier.orillasFundidas(): Modifier = graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }.drawWithContent {
+    drawContent()
+    val borde = 16.dp.toPx() / size.height.coerceAtLeast(1f)
+    drawRect(
+        androidx.compose.ui.graphics.Brush.verticalGradient(0f to Color.Transparent, borde to Color.Black, 1f - 2f * borde to Color.Black, 1f to Color.Transparent),
+        blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
+    )
 }

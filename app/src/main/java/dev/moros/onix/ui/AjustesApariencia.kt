@@ -88,7 +88,7 @@ internal fun PaginaMixes() {
 }
 
 @Composable
-private fun NombreDeMuestra(nombre: String, que: String, elegida: Boolean) {
+internal fun NombreDeMuestra(nombre: String, que: String, elegida: Boolean) {
     val e = Onix.inicio
     val o = Onix.current
     Spacer(Modifier.height(8.dp))

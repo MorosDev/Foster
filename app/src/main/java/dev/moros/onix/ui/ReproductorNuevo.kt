@@ -40,6 +40,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -128,6 +129,8 @@ import dev.moros.onix.playback.DOBLE_MANTENIDO
 import dev.moros.onix.playback.DOBLE_NO
 import dev.moros.onix.playback.PlayerState
 import dev.moros.onix.theme.ConEstiloDeReproductor
+import dev.moros.onix.theme.EstiloRepro
+import dev.moros.onix.theme.ReproductorElegido
 import dev.moros.onix.theme.ConLetraElegida
 import dev.moros.onix.theme.Onix
 import dev.moros.onix.theme.reproductor
@@ -189,7 +192,7 @@ private class Herramienta(
 )
 
 /** Curva de los jalones (portada y cola): sale rápido y llega suave. */
-private val ASENTAR = CubicBezierEasing(0.2f, 0.72f, 0.24f, 1f)
+internal val ASENTAR = CubicBezierEasing(0.2f, 0.72f, 0.24f, 1f)
 private val SALIDA_CUBICA = CubicBezierEasing(0.33f, 1f, 0.68f, 1f)
 
 /** 0..1 suavizado (smoothstep), como la demo. */
@@ -295,8 +298,13 @@ fun ReproductorOnix(
     /** El corazón de la que está entrando en una mezcla: después del golpe es el que se ve. */
     esFavorita: (dev.moros.onix.data.Song) -> Boolean = { false },
     onAlternarFavorita: (dev.moros.onix.data.Song) -> Unit = {},
-// Sobre un fondo propio las letras van claras y el velo oscuro en cualquier tema: con tinta oscura no se leería sobre una foto.
-) = ConEstiloDeReproductor(siempreOscuro = rememberFondoPropio(state.song) != null && Onix.reproductor.claro) { ConTonoDeLaPortada(state.song, desfaseLetra(state, enVideo)) {
+) {
+    val estilo = estiloDelReproductor(enVideo)
+    val fondoPropio = rememberFondoPara(estilo, state.song)
+    val propia = if (estilo == EstiloRepro.GALERIA && fondoPropio == null) rememberBaseDeGaleria(state.song) else null
+    // Sobre un fondo propio (o encima de la portada misma) las letras van claras y el velo oscuro en cualquier tema: con tinta oscura
+    // no se leería sobre una foto.
+    ConEstiloDeReproductor(siempreOscuro = Onix.reproductor.claro && (fondoPropio != null || estilo?.sobreFoto == true), propia = propia) { ConTonoDeLaPortada(state.song, desfaseLetra(state, enVideo), papel = propia != null) {
     MedirCuadros("Reproductor")
     val e = Onix.reproductor
     val song = state.song
@@ -313,9 +321,13 @@ fun ReproductorOnix(
     // Disco cambia lo de en medio; con el videoclip puesto se ve como siempre, porque ahí lo que importa es el cuadro.
     val enDisco = Onix.current.source.reproductor.diseno == dev.moros.onix.theme.DisenoReproductor.VINILO && !enVideo
     val fondoDisco = if (enDisco) rememberFondoDisco() else null
-    val fondoPropio = rememberFondoPropio(song)
-    if (fondoPropio != null) dev.moros.onix.theme.IconosDelSistemaClaros()
-    var cabeSalida by remember(enDisco) { mutableStateOf(!enDisco) }
+    if (fondoPropio != null || estilo?.sobreFoto == true) dev.moros.onix.theme.IconosDelSistemaClaros()
+    else if (propia != null) dev.moros.onix.theme.IconosDelSistema(clara = true)
+    // Donde no hay un lugar propio para la salida de audio, va en el asa de la cola. Los otros diseños la dicen arriba cuando no es el
+    // celular; para cambiarla, el ⋮.
+    var cabeSalida by remember(enDisco, estilo) { mutableStateOf(!enDisco) }
+    /** A sangre, Foto completa y Galería la cola se abre con su botón; Con la cola ya la trae puesta. */
+    val conAsa = estilo == null || estilo == EstiloRepro.PASILLO
     var mostrarSalida by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     if (mostrarSalida) HojaSalida(state.isPlaying) { mostrarSalida = false }
     val abajo by HerramientasReproductor.abajo
@@ -385,13 +397,40 @@ fun ReproductorOnix(
     }
     LaunchedEffect(showLyrics) { if (!showLyrics && amplia > 1f) asentarLetra(1f) }
     val cajaLetra = remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
-    val letra = rememberLetra(song, cargar = showLyrics || (!abajo && !enVivo && !enDisco))
+    val letra = rememberLetra(song, cargar = showLyrics || (!abajo && !enVivo && !enDisco && estilo == null))
     val traduccion = recordarTraduccion(song, letra)
+
+    // ── Lo de los diseños que no son el Clásico ──
+    var sola by remember(estilo) { mutableStateOf(false) }
+    val gestos = if (estilo == null) null else rememberGestosPortada(
+        state, actions, enVivo, dobleVelocidad,
+        onTocar = { if (estilo == EstiloRepro.FOTO && !showLyrics) sola = !sola else showLyrics = !showLyrics },
+        vertical = if (estilo == EstiloRepro.COLA) null else JalonVertical(
+            base = { -colaP }, tramo = { recorridoCola[0] }, soloArriba = true,
+            alMover = { ponerCola(-it) }, alSoltar = { v, _ -> soltarCola(-v * 1000f) },
+        ),
+        lado = { x, ancho -> if (estilo != EstiloRepro.PASILLO) 0 else if (x < ancho * 0.18f) -1 else if (x > ancho * 0.82f) 1 else 0 },
+        paso = { ancho -> pasoDe(estilo, ancho, density) },
+    )
+    val tira = gestos?.let { rememberTira(state, it, lejos = if (estilo == EstiloRepro.PASILLO) 2 else 1) }
+    val abreLetra = animateFloatAsState(if (showLyrics) 1f else 0f, tween(320, easing = ASENTAR), label = "abreLetra")
+    val datos = if (gestos == null || tira == null) null else DatosRepro(
+        state = state, liked = liked, actions = actions, onClose = onClose, onOpenMenu = onOpenMenu, onMenuCancion = onMenuCancion,
+        sonandoDesde = sonandoDesde, onCompartir = onCompartir, onAgregarAPlaylist = onAgregarAPlaylist, dobleVelocidad = dobleVelocidad,
+        remota = remota, descargada = descargada, avanceDescarga = avanceDescarga, onDescargar = onDescargar,
+        onDetenerDescarga = onDetenerDescarga, onArtista = onArtista, enVivo = enVivo, videoclip = videoclip, onVideo = onVideo,
+        alTerminar = alTerminar, onAlTerminar = onAlTerminar, velocidad = velocidad, onVelocidad = onVelocidad,
+        onSalida = { mostrarSalida = true }, aviso = aviso, avisoCorto = avisoCorto, onAvisoGuia = onAvisoGuia, onAvisoCerrar = onAvisoCerrar,
+        onAvisoReintentar = onAvisoReintentar, esFavorita = esFavorita, onAlternarFavorita = onAlternarFavorita, traduccion = traduccion,
+        conLetra = showLyrics, onLetra = { showLyrics = it }, onCola = { soltarCola(0f, 1f) }, gestos = gestos, tira = tira, sola = sola,
+        abreLetra = abreLetra,
+    )
 
     BackHandler {
         when {
             colaP > 0.01f -> soltarCola(0f, 0f)
-            !enDisco && showLyrics && estiloLetra == EstiloLetraRepro.ANCHA && amplia > 1.01f -> asentarLetra(1f)
+            sola -> sola = false
+            !enDisco && estilo == null && showLyrics && estiloLetra == EstiloLetraRepro.ANCHA && amplia > 1.01f -> asentarLetra(1f)
             showLyrics -> showLyrics = false
             else -> onClose()
         }
@@ -425,12 +464,12 @@ fun ReproductorOnix(
     ) {
         // Con la cola abierta por completo no se alcanza a ver: ahí no se mueve.
         val colaTapa by remember { derivedStateOf { colaP > 0.95f } }
-        FondoDelReproductor(song, fondoPropio, anda = state.isPlaying && !colaTapa, quietoPorVideo = enVideo) {
-            if (fondoDisco != null) Box(Modifier.fillMaxSize().drawBehind { drawRect(fondoDisco.value) }) else FondoDeLaPortada(song)
-        }
         val alto = maxHeight
         val arribaInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
         val abajoInset = with(densidad) { WindowInsets.navigationBars.getBottom(this).toDp() }
+        if (fondoDisco != null) FondoDelReproductor(song, fondoPropio, anda = state.isPlaying && !colaTapa, quietoPorVideo = enVideo) {
+            Box(Modifier.fillMaxSize().drawBehind { drawRect(fondoDisco.value) })
+        } else FondoDeEscena(estilo, datos, song, fondoPropio, propia != null, anda = state.isPlaying && !colaTapa, enVideo = enVideo, abajo = abajoInset)
 
         // ── El reproductor (detrás de la cola) ──
         Box(
@@ -454,6 +493,18 @@ fun ReproductorOnix(
                         aviso = aviso, avisoCorto = avisoCorto, onAvisoGuia = onAvisoGuia, onAvisoCerrar = onAvisoCerrar,
                         onAvisoReintentar = onAvisoReintentar, esFavorita = esFavorita, onAlternarFavorita = onAlternarFavorita,
                     )
+                    return@BoxWithConstraints
+                }
+                if (estilo != null && datos != null) {
+                    EscenaFoster(estilo, datos, arribaInset) {
+                        Column(Modifier.fillMaxSize()) {
+                            ColaRepro(
+                                state = state, onJump = onJump, onRemove = onRemove, onMove = onMove, onReorderShuffled = onReorderShuffled,
+                                alTerminar = alTerminar, onAlTerminar = onAlTerminar, onAgregarAPlaylist = onAgregarCancion,
+                                fondo = LocalTonoRepro.current.cola, onAleatorio = actions.onToggleShuffle, aLaVista = true,
+                            )
+                        }
+                    }
                     return@BoxWithConstraints
                 }
                 val ancho = maxWidth - (e.margen * 2).dp
@@ -499,7 +550,8 @@ fun ReproductorOnix(
         }
 
         // ── "A continuación" / la cola ──
-        val recorrido = (alto - arribaInset - abajoInset - e.colaAlto.dp).coerceAtLeast(1.dp)
+        // Sin asa, cerrada queda escondida completa.
+        val recorrido = (if (conAsa) alto - arribaInset - abajoInset - e.colaAlto.dp else alto - arribaInset).coerceAtLeast(1.dp)
         val recorridoPx = with(densidad) { recorrido.toPx() }
         recorridoCola[0] = recorridoPx.coerceAtLeast(1f)
         // La lista también jala la cola: si está hasta arriba y jalas hacia abajo, baja la cola; si la cola no está
@@ -533,7 +585,7 @@ fun ReproductorOnix(
                 }
             }
         }
-        Column(
+        if (conAsa || colaMontada) Column(
             Modifier
                 .fillMaxWidth()
                 .height(alto - arribaInset)
@@ -591,7 +643,7 @@ fun ReproductorOnix(
         // ── Letra a pantalla completa (Ancha, nivel 2): la caja crece desde su lugar hasta llenar la pantalla ──
         val rect = cajaLetra.value
         if (rect != null && amplia <= 1.01f) pasoLetra[1] = (constraints.maxHeight - rect.bottom).coerceAtLeast(160f)
-        if (!enDisco && showLyrics && estiloLetra == EstiloLetraRepro.ANCHA && amplia > 1.01f && rect != null) {
+        if (!enDisco && estilo == null && showLyrics && estiloLetra == EstiloLetraRepro.ANCHA && amplia > 1.01f && rect != null) {
             val f = (amplia - 1f).coerceIn(0f, 1f)
             Box(
                 Modifier.fillMaxSize().layout { medible, limites ->
@@ -612,10 +664,110 @@ fun ReproductorOnix(
             }
         }
     }
-} }
+} } }
+
+/** Lo de hasta atrás de cada diseño: detrás también de la hora y de los botones del celular. */
+@Composable
+private fun FondoDeEscena(estilo: EstiloRepro?, datos: DatosRepro?, song: dev.moros.onix.data.Song?, propio: dev.moros.onix.data.FondoPropio?, papel: Boolean, anda: Boolean, enVideo: Boolean, abajo: Dp) {
+    if (estilo == EstiloRepro.FOTO && datos != null) return FondoFoto(datos, abajo)
+    val e = Onix.reproductor
+    FondoDelReproductor(song, propio, anda = anda, quietoPorVideo = enVideo) {
+        when {
+            estilo == EstiloRepro.SANGRE && datos != null -> FondoSangre(datos)
+            papel -> {
+                val color by animateColorAsState(e.base, tween(700), label = "papel")
+                Box(Modifier.fillMaxSize().drawBehind { drawRect(color) })
+            }
+            else -> FondoDeLaPortada(song)
+        }
+    }
+    if (estilo == EstiloRepro.SANGRE && datos != null) VeloSangre(datos)
+}
+
+/** El fondo propio que se ve en [estilo]: donde la portada llega a las orillas no hay ninguno, serían dos fotos encimadas. */
+@Composable
+private fun rememberFondoPara(estilo: EstiloRepro?, song: dev.moros.onix.data.Song?): dev.moros.onix.data.FondoPropio? =
+    if (estilo?.sobreFoto == true) null else rememberFondoPropio(song)
+
+private val SIN_ACCIONES = PlayerActions({}, {}, {}, {}, {}, {})
+
+/** Un diseño con [state] y nada que se pueda tocar, para escogerlo en Ajustes. Sin barras del sistema: lo de arriba va en su lugar con 24 dp. */
+@Composable
+internal fun ReproductorDeMuestra(cual: EstiloRepro, state: PlayerState) {
+    val estilo = cual.takeIf { it != EstiloRepro.CLASICO }
+    val song = state.song
+    val fondoPropio = rememberFondoPara(estilo, song)
+    val propia = if (estilo == EstiloRepro.GALERIA && fondoPropio == null) rememberBaseDeGaleria(song) else null
+    val oscuro = Onix.reproductor.claro && (fondoPropio != null || estilo?.sobreFoto == true)
+    ConEstiloDeReproductor(siempreOscuro = oscuro, propia = propia) {
+        ConTonoDeLaPortada(song, 0L, papel = propia != null) {
+            val e = Onix.reproductor
+            val traduccion = recordarTraduccion(song, null)
+            val gestos = remember { GestosPortada() }
+            val tira = rememberTira(state, gestos, lejos = if (estilo == EstiloRepro.PASILLO) 2 else 1)
+            val cerrada = remember { mutableStateOf(0f) }
+            val nada = {}
+            val datos = DatosRepro(
+                state = state, liked = false, actions = SIN_ACCIONES, onClose = nada, onOpenMenu = nada, onMenuCancion = null, sonandoDesde = "Tu biblioteca",
+                onCompartir = nada, onAgregarAPlaylist = nada, dobleVelocidad = DOBLE_NO, remota = false, descargada = false, avanceDescarga = null,
+                onDescargar = nada, onDetenerDescarga = nada, onArtista = null, enVivo = false, videoclip = null, onVideo = {}, alTerminar = AlTerminar.SEGUIR,
+                onAlTerminar = {}, velocidad = 1f, onVelocidad = nada, onSalida = nada, aviso = null, avisoCorto = null, onAvisoGuia = nada, onAvisoCerrar = nada,
+                onAvisoReintentar = null, esFavorita = { false }, onAlternarFavorita = {}, traduccion = traduccion, conLetra = false, onLetra = {}, onCola = nada,
+                gestos = gestos, tira = tira, sola = false, abreLetra = cerrada,
+            )
+            val arriba = 24.dp
+            FondoDeEscena(estilo, datos, song, fondoPropio, propia != null, anda = false, enVideo = false, abajo = 0.dp)
+            BoxWithConstraints(Modifier.fillMaxSize().padding(top = arriba)) {
+                if (estilo != null) EscenaFoster(estilo, datos, arriba) {
+                    Column(Modifier.fillMaxSize()) {
+                        ColaRepro(
+                            state = state, onJump = {}, onRemove = {}, onMove = { _, _ -> }, onReorderShuffled = {}, alTerminar = AlTerminar.SEGUIR,
+                            onAlTerminar = {}, onAgregarAPlaylist = {}, fondo = LocalTonoRepro.current.cola, aLaVista = true,
+                        )
+                    }
+                } else {
+                    val ancho = maxWidth - (e.margen * 2).dp
+                    val fijo = (e.cabeza + 8 + 16 + 64 + 16 + 40 + 8 + e.play + 16 + e.colaAlto).dp
+                    val lado = minOf(ancho, maxHeight - fijo - (16 + e.pildoraAlto).dp).coerceAtLeast(160.dp)
+                    Contenido(
+                        state = state, liked = false, actions = SIN_ACCIONES, onClose = nada, onOpenMenu = nada, onMenuCancion = null, sonandoDesde = "Tu biblioteca",
+                        dobleVelocidad = DOBLE_NO, remota = false, onDescargar = nada, avanceDescarga = null, descargada = false, onDetenerDescarga = nada,
+                        onArtista = null, enVivo = false, videoclip = null, enVideo = false, onVideo = {}, vistaVideo = {}, alTerminar = AlTerminar.SEGUIR,
+                        onAlTerminar = {}, herramientas = herramientas(nada, nada, nada, false, 1f, nada, nada, nada, false, false, null, nada, nada),
+                        ancho = ancho, ladoAbajo = lado, ladoLateral = lado, altoParaPortadaYLetra = maxHeight - fijo, disposicion = { 1f }, showLyrics = false,
+                        onLyrics = {}, onCabeSalida = {}, onAbrirSalida = nada, onJalarPortada = {}, onSoltarPortada = { _, _ -> }, desdeDisposicion = { 1f },
+                        letra = null, traduccion = traduccion, estiloLetra = EstiloLetraRepro.PORTADA, escalaLetra = 1f, apertura = { 0f }, amplia = { 0f },
+                        asaLetra = {}, pasoLetra = remember { floatArrayOf(400f, 600f) }, onCaja = {}, ocultarCaja = { false },
+                        esFavorita = { false }, onAlternarFavorita = {},
+                    )
+                }
+                if (estilo == null || estilo == EstiloRepro.PASILLO) {
+                    val forma = RoundedCornerShape(topStart = e.radioCola.dp, topEnd = e.radioCola.dp)
+                    Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().clip(forma).background(LocalTonoRepro.current.cola).border(1.dp, e.colaBorde, forma)) {
+                        AsaCola(state, AlTerminar.SEGUIR, null, giro = { 0f }, onJalar = { _, _ -> }, onSoltar = { _, _, _ -> }, desde = { 0f })
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** El diseño que dibuja el reproductor; null = el Clásico, que también es el de Disco y el de los videos (ahí lo que importa es el cuadro). */
+@Composable
+internal fun estiloDelReproductor(enVideo: Boolean): EstiloRepro? = ReproductorElegido.estilo
+    .takeIf { it != EstiloRepro.CLASICO && !enVideo && Onix.current.source.reproductor.diseno != dev.moros.onix.theme.DisenoReproductor.VINILO }
+
+/** Los colores de Galería para la que suena. Mientras llega la portada se quedan los de antes, para que el papel no parpadee. */
+@Composable
+private fun rememberBaseDeGaleria(song: dev.moros.onix.data.Song?): dev.moros.onix.theme.BaseDeTema {
+    val chica = rememberArtwork(song?.uri, 48.dp)
+    var color by remember { mutableStateOf<Color?>(null) }
+    LaunchedEffect(chica) { chica?.let { img -> color = withContext(Dispatchers.Default) { colorDominante(img) } } }
+    return remember(color) { dev.moros.onix.theme.baseDeGaleria(color) }
+}
 
 /** El tono de la portada para las píldoras y la cola (cambia suave con la canción). */
-private val LocalTonoRepro = androidx.compose.runtime.compositionLocalOf<dev.moros.onix.theme.TonoReproductor> { error("Falta ConTonoDeLaPortada") }
+internal val LocalTonoRepro = androidx.compose.runtime.compositionLocalOf<dev.moros.onix.theme.TonoReproductor> { error("Falta ConTonoDeLaPortada") }
 
 /** Cuánto se corre la letra (ms): el desfase del video más el ajuste a mano. */
 private val LocalDesfaseLetra = androidx.compose.runtime.compositionLocalOf { 0L }
@@ -634,14 +786,18 @@ private fun desfaseLetra(state: PlayerState, enVideo: Boolean): Long {
 }
 
 @Composable
-private fun ConTonoDeLaPortada(song: dev.moros.onix.data.Song?, desfase: Long, content: @Composable () -> Unit) {
+private fun ConTonoDeLaPortada(
+    song: dev.moros.onix.data.Song?, desfase: Long,
+    /** En Galería la cola y las píldoras son del mismo papel: con el color vivo de la portada rompían la pared. */
+    papel: Boolean = false, content: @Composable () -> Unit,
+) {
     val e = Onix.reproductor
     val chica = rememberArtwork(song?.uri, 48.dp)
     val color by produceState<Color?>(null, chica) {
         val img = chica
         value = if (img == null) null else withContext(Dispatchers.Default) { colorDominante(img) }
     }
-    val meta = e.tonoDe(color)
+    val meta = e.tonoDe(if (papel) null else color)
     val pildora by animateColorAsState(meta.pildora, tween(700), label = "pildora")
     val borde by animateColorAsState(meta.pildoraBorde, tween(700), label = "borde")
     val cola by animateColorAsState(meta.cola, tween(700), label = "cola")
@@ -978,7 +1134,11 @@ private fun Contenido(
 
 
 @Composable
-private fun Cabeza(sonandoDesde: String?, onClose: () -> Unit, onOpenMenu: () -> Unit) {
+internal fun Cabeza(
+    sonandoDesde: String?, onClose: () -> Unit, onOpenMenu: () -> Unit,
+    /** Lo de en medio, en vez de "Sonando desde". */
+    enMedio: (@Composable () -> Unit)? = null,
+) {
     val e = Onix.reproductor
     val o = Onix.current
     // Los botones de 48 con 4 dp de orilla: el dibujo de 24 queda alineado al margen de 16.
@@ -987,7 +1147,8 @@ private fun Cabeza(sonandoDesde: String?, onClose: () -> Unit, onOpenMenu: () ->
         verticalAlignment = Alignment.CenterVertically,
     ) {
         ControlSlot(onClick = onClose) { Icon(IconosRepro.minimizar, "Minimizar", tint = e.tinta) }
-        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+        if (enMedio != null) Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { enMedio() }
+        else Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
             OnixText(if (sonandoDesde != null) "Sonando desde" else "Sonando", size = o.text(12), color = e.tenue)
             if (sonandoDesde != null) {
                 Spacer(Modifier.height(2.dp))
@@ -1006,6 +1167,37 @@ internal fun tamanoDeTitulo(e: dev.moros.onix.theme.EstiloReproductor, titulo: S
     e.tituloLargo == e.titulo || titulo.length <= 11 -> e.titulo
     titulo.length <= 30 -> e.tituloLargo
     else -> e.tituloLargo - 6
+}
+
+/**
+ * Cómo va el título en un diseño: del tamaño más grande (de [grande] a [chico]) con el que cabe en [renglones]; si con ninguno
+ * cabe, en dos renglones del más chico.
+ */
+internal class MedidasTitulo(
+    val grande: Int, val chico: Int, val renglones: Int, val artista: Int = 16, val margen: Int = 16,
+    /** Al centro, con el corazón a un lado (el hueco del otro lado mide lo mismo). */
+    val centrado: Boolean = false,
+    /** El corazón a la altura del artista y no a media altura. */
+    val corazonAbajo: Boolean = false,
+)
+
+/** El tamaño más grande con el que [titulo] cabe en los renglones que pide [m], con [ancho] px. */
+@Composable
+private fun rememberTamanoDeTitulo(titulo: String, m: MedidasTitulo, ancho: Int, peso: FontWeight): Int {
+    val o = Onix.current
+    val medidor = androidx.compose.ui.text.rememberTextMeasurer()
+    val densidad = LocalDensity.current
+    return remember(titulo, m, ancho, peso, o.titleFont, o.text(100), densidad) {
+        val escala = dev.moros.onix.theme.LetraFoster.escalaDe(o.titleFont)
+        (m.grande downTo m.chico).firstOrNull { t ->
+            val r = medidor.measure(
+                titulo, androidx.compose.ui.text.TextStyle(fontFamily = o.titleFont, fontWeight = peso, fontSize = (o.text(t).value * escala).sp, letterSpacing = (-0.5).sp),
+                constraints = Constraints(maxWidth = ancho.coerceAtLeast(1)),
+            )
+            // Una palabra partida a la mitad también cuenta como que no cabe.
+            r.lineCount <= m.renglones && (0 until r.lineCount - 1).none { i -> titulo.getOrNull(r.getLineEnd(i) - 1)?.isLetterOrDigit() == true && titulo.getOrNull(r.getLineEnd(i))?.isLetterOrDigit() == true }
+        } ?: m.chico
+    }
 }
 
 /** Lo que dice debajo de la portada. [mezclando] toma el lugar del artista mientras entra la otra. */
@@ -1029,6 +1221,8 @@ internal fun TituloYCorazon(
     onAlternarFavorita: (dev.moros.onix.data.Song) -> Unit = {},
     /** Algo más a la derecha del corazón. */
     alFinal: @Composable () -> Unit = {},
+    /** Las medidas de un diseño; null = las del estilo del reproductor. */
+    m: MedidasTitulo? = null,
 ) {
     val e = Onix.reproductor
     val o = Onix.current
@@ -1055,9 +1249,12 @@ internal fun TituloYCorazon(
         else -> 1
     }
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = e.margen.dp, end = (e.margen - 4).dp),
-        verticalAlignment = Alignment.CenterVertically,
+        // El corazón mide 48 y su dibujo 28: con esa orilla queda alineado al margen.
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = (m?.margen ?: e.margen).dp, end = if (m == null) (e.margen - 4).dp else (m.margen - 8).coerceAtLeast(0).dp),
+        verticalAlignment = if (m?.corazonAbajo == true) Alignment.Bottom else Alignment.CenterVertically,
     ) {
+        if (m?.centrado == true) Spacer(Modifier.width(48.dp))
+        val linea = if (m?.centrado == true) TextAlign.Center else TextAlign.Start
         val textos = TextosRepro(
             entrante?.titulo ?: song?.title ?: "Nada sonando", textoArtista, porEntrar?.let { "Mezclando con $it" }, entrante == null,
         )
@@ -1075,12 +1272,13 @@ internal fun TituloYCorazon(
             label = "titulo",
             modifier = Modifier.weight(1f),
         ) { t ->
-            Column(Modifier.fillMaxWidth()) {
+            BoxWithConstraints(Modifier.fillMaxWidth()) { Column(Modifier.fillMaxWidth()) {
+                val tamano = if (m == null) tamanoDeTitulo(e, t.titulo) else rememberTamanoDeTitulo(t.titulo, m, this@BoxWithConstraints.constraints.maxWidth, e.pesoTitulo)
                 val tocarTitulo = onMenuCancion?.takeIf { t.esLaActual && song != null && !enVivo }
                 OnixText(
-                    t.titulo, size = o.text(tamanoDeTitulo(e, t.titulo)), color = e.tinta, weight = e.pesoTitulo,
+                    t.titulo, size = o.text(tamano), color = e.tinta, weight = e.pesoTitulo,
                     letterSpacing = (-0.5).sp, maxLines = 2,
-                    align = TextAlign.Start, numerosFijos = false,
+                    align = linea, numerosFijos = false,
                     modifier = Modifier.fillMaxWidth().then(
                         if (tocarTitulo != null) {
                             // El toque abre la hoja; al mantenerlo el dedo sigue abajo y sale la rueda (ver MenuCancion.kt).
@@ -1091,16 +1289,16 @@ internal fun TituloYCorazon(
                 Spacer(Modifier.height(2.dp))
                 androidx.compose.animation.Crossfade(t.mezclando, animationSpec = tween(if (animar) 400 else 0), label = "mezclando") { mezclando ->
                     OnixText(
-                        mezclando ?: t.artista, size = o.text(e.artista), color = e.tinta.copy(alpha = 0.74f), weight = FontWeight.Medium,
-                        align = TextAlign.Start, numerosFijos = false,
+                        mezclando ?: t.artista, size = o.text(m?.artista ?: e.artista), color = e.tinta.copy(alpha = 0.74f), weight = FontWeight.Medium,
+                        align = linea, numerosFijos = false,
                         modifier = Modifier.fillMaxWidth().then(
                             if (mezclando == null && t.esLaActual && song != null && song.artist.isNotBlank() && onArtista != null) Modifier.clickableSinOnda(onArtista) else Modifier,
                         ),
                     )
                 }
-            }
+            } }
         }
-        Spacer(Modifier.width(8.dp))
+        if (m?.centrado != true) Spacer(Modifier.width(8.dp))
         when {
             nueva != null -> CorazonRepro(esFavorita(nueva)) { onAlternarFavorita(nueva) }
             enVivo || entrante != null -> Box(Modifier.size(48.dp))
@@ -1254,34 +1452,37 @@ internal fun PildoraVerVideo(enVideo: Boolean, clave: Any?, onClick: () -> Unit,
     }
 }
 
+internal fun siguienteRepeticion(actual: AlTerminar) = when (actual) {
+    AlTerminar.REPETIR -> AlTerminar.REPETIR_UNA
+    AlTerminar.REPETIR_UNA -> AlTerminar.SEGUIR
+    else -> AlTerminar.REPETIR
+}
+
+/** Los tamaños de los controles en un diseño: el dibujo del play, el de anterior y siguiente, y si van también aleatorio y repetir. */
+internal class MedidasControles(val play: Int = 52, val lados: Int = 36, val conModos: Boolean = true, val margen: Int = 4)
+
+private val CONTROLES_DE_SIEMPRE = MedidasControles()
+
 @Composable
-internal fun Controles(state: PlayerState, actions: PlayerActions, alTerminar: AlTerminar, onAlTerminar: (AlTerminar) -> Unit) {
+internal fun Controles(state: PlayerState, actions: PlayerActions, alTerminar: AlTerminar, onAlTerminar: (AlTerminar) -> Unit, m: MedidasControles = CONTROLES_DE_SIEMPRE) {
     val e = Onix.reproductor
     Row(
-        Modifier.fillMaxWidth().height(e.play.dp).padding(horizontal = (e.margen - 12).dp),
+        Modifier.fillMaxWidth().height(e.play.dp).padding(horizontal = m.margen.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        ControlSlot(onClick = actions.onToggleShuffle) {
+        if (m.conModos) ControlSlot(onClick = actions.onToggleShuffle) {
             Icon(IconosRepro.aleatorio, "Aleatorio", tint = if (state.shuffle) e.tinta else e.apagado, modifier = Modifier.size(24.dp))
         }
         ControlSlot(size = 56, onClick = actions.onPrevious) {
-            Icon(IconosRepro.anterior, "Anterior", tint = e.tinta, modifier = Modifier.size(36.dp))
+            Icon(IconosRepro.anterior, "Anterior", tint = e.tinta, modifier = Modifier.size(m.lados.dp))
         }
-        BotonPlay(playing = state.isPlaying || state.reintentoPendiente, onClick = actions.onTogglePlay)
+        BotonPlay(playing = state.isPlaying || state.reintentoPendiente, dibujo = m.play, onClick = actions.onTogglePlay)
         ControlSlot(size = 56, onClick = actions.onNext) {
-            Icon(IconosRepro.siguiente, "Siguiente", tint = e.tinta, modifier = Modifier.size(36.dp))
+            Icon(IconosRepro.siguiente, "Siguiente", tint = e.tinta, modifier = Modifier.size(m.lados.dp))
         }
         // Repetir: apagado (sigue con parecidas o se detiene) → la cola → una canción → apagado.
-        ControlSlot(onClick = {
-            onAlTerminar(
-                when (alTerminar) {
-                    AlTerminar.REPETIR -> AlTerminar.REPETIR_UNA
-                    AlTerminar.REPETIR_UNA -> AlTerminar.SEGUIR
-                    else -> AlTerminar.REPETIR
-                },
-            )
-        }) {
+        if (m.conModos) ControlSlot(onClick = { onAlTerminar(siguienteRepeticion(alTerminar)) }) {
             Icon(
                 if (alTerminar == AlTerminar.REPETIR_UNA) IconosRepro.repetirUna else IconosRepro.repetir,
                 when (alTerminar) {
@@ -1301,7 +1502,11 @@ internal fun Controles(state: PlayerState, actions: PlayerActions, alTerminar: A
  * arrastrar en cualquier punto la mueve; los tiempos van pegados abajo.
  */
 @Composable
-internal fun BarraRepro(durationMs: Long, onSeek: (Float) -> Unit, normal: Int = Onix.reproductor.barra, arrastrando: Int = Onix.reproductor.barraArrastre) {
+internal fun BarraRepro(
+    durationMs: Long, onSeek: (Float) -> Unit, normal: Int = Onix.reproductor.barra, arrastrando: Int = Onix.reproductor.barraArrastre,
+    /** false: los tiempos solo salen mientras la arrastras. */
+    tiempos: Boolean = true,
+) {
     val e = Onix.reproductor
     val o = Onix.current
     val posicion by dev.moros.onix.playback.LocalPosicion.current.collectAsState()
@@ -1347,7 +1552,11 @@ internal fun BarraRepro(durationMs: Long, onSeek: (Float) -> Unit, normal: Int =
             )
         }
         // Con un alto fijo, la letra grande del celular salía cortada por abajo.
-        Row(Modifier.fillMaxWidth().heightIn(min = 16.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        val seLeen by animateFloatAsState(if (tiempos || arrastre != null) 1f else 0f, tween(160), label = "tiempos")
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 16.dp).graphicsLayer { alpha = seLeen },
+            horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically,
+        ) {
             val dura = if (enLaNueva && momento != null) momento.cruce.duracionMs else durationMs
             // Por segundo entero: el momento cambia en cada cuadro y el texto no.
             val nuevaMs by remember(momento) { derivedStateOf { ((momento?.posicionNueva ?: 0.0) / 1000).toLong() * 1000 } }
@@ -1360,7 +1569,7 @@ internal fun BarraRepro(durationMs: Long, onSeek: (Float) -> Unit, normal: Int =
 
 /** Play/pausa: el ícono blanco, grande y sin círculo; cambia con un desvanecido corto (no de golpe). */
 @Composable
-private fun BotonPlay(playing: Boolean, onClick: () -> Unit) {
+private fun BotonPlay(playing: Boolean, dibujo: Int = 52, onClick: () -> Unit) {
     val e = Onix.reproductor
     Box(
         // Sin círculo (como Apple Music): el color lo pone la portada; el play manda por tamaño.
@@ -1379,7 +1588,7 @@ private fun BotonPlay(playing: Boolean, onClick: () -> Unit) {
                 if (sonando) IconosRepro.pausa else IconosRepro.play,
                 if (sonando) "Pausar" else "Reproducir",
                 tint = if (e.playRedondo) e.base else e.tinta,
-                modifier = Modifier.size(if (e.playRedondo) 40.dp else 52.dp),
+                modifier = Modifier.size(if (e.playRedondo) 40.dp else dibujo.dp),
             )
         }
     }
@@ -1387,8 +1596,8 @@ private fun BotonPlay(playing: Boolean, onClick: () -> Unit) {
 
 
 /**
- * La portada con todos sus gestos en un solo detector (así no se pelean): toque, doble toque (±10 s), mantener (2×),
- * deslizar de lado (carrusel con la vecina) y jalar arriba/abajo (Lateral/Abajo).
+ * La portada del Clásico con sus gestos ([GestosPortada]): al deslizar, la vecina entra desde el otro lado, y al jalarla arriba o
+ * abajo cambian de lugar las herramientas (Lateral/Abajo).
  */
 @Composable
 private fun PortadaConGestos(
@@ -1407,184 +1616,21 @@ private fun PortadaConGestos(
     desde: () -> Float,
 ) {
     val e = Onix.reproductor
-    val o = Onix.current
     val song = state.song
     val forma = RoundedCornerShape(e.radioPortada.dp)
-    val enVivoAhora by rememberUpdatedState(enVivo)
-    val accionesAhora by rememberUpdatedState(actions)
-    val dobleAhora by rememberUpdatedState(dobleVelocidad)
-    val onTocarAhora by rememberUpdatedState(onTocar)
-    val onJalarAhora by rememberUpdatedState(onJalar)
-    val onSoltarAhora by rememberUpdatedState(onSoltar)
     val desdeAhora by rememberUpdatedState(desde)
-    val vibrar = LocalHapticFeedback.current
-    val alcance = rememberCoroutineScope()
-
-    // Dobles toques: cuántos segundos se van a saltar (negativo = atrás) y los pendientes (letra / aplicar el salto).
-    var salto by remember { mutableIntStateOf(0) }
-    val pendientes = remember { arrayOfNulls<kotlinx.coroutines.Job>(2) }
-    val ultimoToque = remember { longArrayOf(0L) }
-    val alTocar: (Float, Float) -> Unit = remember {
-        { x, ancho ->
-            val ahora = android.os.SystemClock.uptimeMillis()
-            val signo = if (x < ancho / 2) -1 else 1
-            val enRacha = pendientes[1]?.isActive == true
-            when {
-                dobleAhora == DOBLE_FIJO -> accionesAhora.onDobleVelocidad(DOBLE_NO)
-                !enVivoAhora && (enRacha || ahora - ultimoToque[0] < 280) -> {
-                    pendientes[0]?.cancel()
-                    if (enRacha && salto != 0 && (salto > 0) != (signo > 0)) {
-                        pendientes[1]?.cancel()
-                        accionesAhora.onSaltar(salto * 1000L)
-                        salto = 0
-                    }
-                    salto = if (pendientes[1]?.isActive == true) salto + 10 * signo else 10 * signo
-                    pendientes[1]?.cancel()
-                    pendientes[1] = alcance.launch {
-                        delay(650)
-                        accionesAhora.onSaltar(salto * 1000L)
-                        delay(250)
-                        salto = 0
-                    }
-                }
-                else -> pendientes[0] = alcance.launch {
-                    delay(280)
-                    if (!enVivoAhora) onTocarAhora()
-                }
-            }
-            ultimoToque[0] = ahora
-        }
-    }
+    val gestos = rememberGestosPortada(
+        state, actions, enVivo, dobleVelocidad, onTocar,
+        // Arriba/abajo: la portada se achica (Lateral) o crece (Abajo).
+        vertical = JalonVertical(desde, { ancho -> (ancho * 0.28f).coerceIn(64.dp.toPx(), 122.dp.toPx()) }, alMover = onJalar, alSoltar = onSoltar),
+        paso = { ancho -> ancho + 24.dp.toPx() },
+    )
+    val siguienteCancion = state.upNext.firstOrNull()?.song
+    val anteriorCancion = state.anterior
 
     // Al abrir el reproductor la portada "crece" a su lugar (viene del mini).
     val entrada = remember { Animatable(0.88f) }
     LaunchedEffect(Unit) { entrada.animateTo(1f, tween(360, easing = FastOutSlowInEasing)) }
-
-    // Carrusel: al deslizar, la portada sigue al dedo y la vecina entra desde el otro lado.
-    var dedo by remember { mutableFloatStateOf(0f) }
-    var conDedo by remember { mutableStateOf(false) }
-    val suelta = remember { Animatable(0f) }
-    var destino by remember { mutableStateOf<Long?>(null) }
-    LaunchedEffect(song?.id) {
-        if (destino != null && song?.id == destino) {
-            suelta.snapTo(0f)
-            destino = null
-        }
-    }
-    val songIdAhora by rememberUpdatedState(song?.id)
-    val desplazamiento: () -> Float = {
-        if (destino != null && songIdAhora == destino) 0f else if (conDedo) dedo else suelta.value
-    }
-    val siguienteCancion = state.upNext.firstOrNull()?.song
-    val anteriorCancion = state.anterior
-    val siguienteAhora by rememberUpdatedState(siguienteCancion)
-    val anteriorAhora by rememberUpdatedState(anteriorCancion)
-
-    val gestos = Modifier
-        .fillMaxSize()
-        .graphicsLayer { scaleX = entrada.value; scaleY = entrada.value; alpha = ((entrada.value - 0.88f) / 0.12f).coerceIn(0f, 1f) }
-        .pointerInput(Unit) {
-            awaitEachGesture {
-                val down = awaitFirstDown(requireUnconsumed = false)
-                val inicio = down.position
-                var delta = Offset.Zero
-                // 1 = se soltó (toque), 2 = se movió, null = siguió presionado (mantener).
-                val fase = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
-                    var r = 0
-                    while (r == 0) {
-                        val c = awaitPointerEvent().changes.firstOrNull { it.id == down.id }
-                        if (c == null || !c.pressed) {
-                            r = 1
-                        } else {
-                            delta = c.position - inicio
-                            if (delta.getDistance() > viewConfiguration.touchSlop) r = 2
-                        }
-                    }
-                    r
-                }
-                when (fase) {
-                    1 -> alTocar(inicio.x, size.width.toFloat())
-                    2 -> if (kotlin.math.abs(delta.x) > kotlin.math.abs(delta.y)) {
-                        // De lado: cambiar de canción.
-                        val ancho = size.width.toFloat()
-                        val paso = ancho + 24.dp.toPx()
-                        val rastreo = VelocityTracker()
-                        fun seguir(dx: Float): Float {
-                            val hay = if (dx < 0) siguienteAhora != null else anteriorAhora != null
-                            return if (hay) dx.coerceIn(-paso, paso) else dx / 3f
-                        }
-                        alcance.launch { suelta.stop() }
-                        destino = null
-                        conDedo = true
-                        dedo = seguir(delta.x)
-                        var dx = delta.x
-                        while (true) {
-                            val c = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
-                            rastreo.addPosition(c.uptimeMillis, c.position)
-                            if (!c.pressed) break
-                            dx = c.position.x - inicio.x
-                            dedo = seguir(dx)
-                            c.consume()
-                        }
-                        val v = rastreo.calculateVelocity().x
-                        val haciaSiguiente = dx < 0 && siguienteAhora != null && (dx < -ancho * 0.3f || v < -1200f)
-                        val haciaAnterior = dx > 0 && anteriorAhora != null && (dx > ancho * 0.3f || v > 1200f)
-                        val soltar = dedo
-                        alcance.launch {
-                            suelta.snapTo(soltar)
-                            conDedo = false
-                            val curva = tween<Float>(220, easing = FastOutSlowInEasing)
-                            when {
-                                haciaSiguiente || haciaAnterior -> {
-                                    val vecina = if (haciaSiguiente) siguienteAhora else anteriorAhora
-                                    suelta.animateTo(if (haciaSiguiente) -paso else paso, curva)
-                                    destino = vecina?.id
-                                    if (haciaSiguiente) accionesAhora.onNext() else accionesAhora.onAnteriorCancion()
-                                    delay(1_500)
-                                    if (destino != null) {
-                                        destino = null
-                                        suelta.animateTo(0f, curva)
-                                    }
-                                }
-                                else -> suelta.animateTo(0f, spring(dampingRatio = 1f, stiffness = 500f))
-                            }
-                        }
-                    } else {
-                        // Arriba/abajo: la portada se achica (Lateral) o crece (Abajo). La esquina de arriba a la
-                        // izquierda no se mueve, así que la posición del dedo sigue valiendo mientras cambia de tamaño.
-                        val tramo = (size.width * 0.28f).coerceIn(64.dp.toPx(), 122.dp.toPx())
-                        val base = desde()
-                        val rastreo = VelocityTracker()
-                        onJalarAhora(base + delta.y / tramo)
-                        while (true) {
-                            val c = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
-                            rastreo.addPosition(c.uptimeMillis, c.position)
-                            if (!c.pressed) break
-                            onJalarAhora(base + (c.position.y - inicio.y) / tramo)
-                            c.consume()
-                        }
-                        onSoltarAhora(rastreo.calculateVelocity().y / 1000f, tramo)
-                    }
-                    else -> if (!enVivoAhora) {
-                        // Mantener: 2× mientras sigas presionando; hacia abajo sin soltar = se queda fijo.
-                        vibrar.performHapticFeedback(HapticFeedbackType.LongPress)
-                        accionesAhora.onDobleVelocidad(DOBLE_MANTENIDO)
-                        var fijo = false
-                        while (true) {
-                            val c = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
-                            if (!c.pressed) break
-                            if (!fijo && c.position.y - inicio.y > 48.dp.toPx()) {
-                                fijo = true
-                                vibrar.performHapticFeedback(HapticFeedbackType.LongPress)
-                                accionesAhora.onDobleVelocidad(DOBLE_FIJO)
-                            }
-                            c.consume()
-                        }
-                        if (!fijo) accionesAhora.onDobleVelocidad(DOBLE_NO)
-                    }
-                }
-            }
-        }
 
     val artSiguiente = rememberArtwork(siguienteCancion?.uri, ladoArte)
     val artAnterior = rememberArtwork(anteriorCancion?.uri, ladoArte)
@@ -1597,13 +1643,17 @@ private fun PortadaConGestos(
             Icon(Icons.Outlined.DarkMode, null, tint = e.tenue, modifier = Modifier.size(32.dp))
         }
     }
-    Box(gestos) {
+    Box(
+        Modifier.fillMaxSize()
+            .graphicsLayer { scaleX = entrada.value; scaleY = entrada.value; alpha = ((entrada.value - 0.88f) / 0.12f).coerceIn(0f, 1f) }
+            .then(gestos.modifier),
+    ) {
         listOf(siguienteCancion to artSiguiente, anteriorCancion to artAnterior).forEachIndexed { i, (cancion, arte) ->
             if (cancion == null) return@forEachIndexed
             val esSiguiente = i == 0
             Box(
                 Modifier.fillMaxSize().graphicsLayer {
-                    val d = desplazamiento()
+                    val d = gestos.corrida
                     alpha = if (if (esSiguiente) d < -0.5f else d > 0.5f) 1f else 0f
                     translationX = d + if (esSiguiente) separacion else -separacion
                 }.clip(forma),
@@ -1613,7 +1663,7 @@ private fun PortadaConGestos(
         }
         Box(
             Modifier.fillMaxSize().zIndex(1f).graphicsLayer {
-                translationX = desplazamiento()
+                translationX = gestos.corrida
                 if (momento != null) {
                     val x = momento.escena(enCarrusel)
                     translationX += x.sale.x * size.width
@@ -1629,7 +1679,7 @@ private fun PortadaConGestos(
                 targetState = song,
                 contentKey = { it?.id },
                 transitionSpec = {
-                    if (destino != null) EnterTransition.None togetherWith ExitTransition.None
+                    if (gestos.destino != null) EnterTransition.None togetherWith ExitTransition.None
                     else (fadeIn(tween(260, delayMillis = 90)) + scaleIn(tween(320, delayMillis = 90), initialScale = 0.94f)) togetherWith fadeOut(tween(150))
                 },
                 label = "portada",
@@ -1646,13 +1696,13 @@ private fun PortadaConGestos(
                 vistaVideo(Modifier.fillMaxSize())
             }
             AvisoPortada(
-                visible = salto != 0,
-                texto = if (salto >= 0) "+$salto s" else "−${-salto} s",
-                modifier = Modifier.align(if (salto < 0) Alignment.CenterStart else Alignment.CenterEnd).padding(horizontal = 16.dp),
+                visible = gestos.salto != 0,
+                texto = textoDeSalto(gestos.salto),
+                modifier = Modifier.align(if (gestos.salto < 0) Alignment.CenterStart else Alignment.CenterEnd).padding(horizontal = 16.dp),
             )
             AvisoPortada(
                 visible = dobleVelocidad != DOBLE_NO,
-                texto = if (dobleVelocidad == DOBLE_FIJO) "2× · toca para quitar" else "2×",
+                texto = textoDeDoble(dobleVelocidad),
                 modifier = Modifier.align(Alignment.TopCenter).padding(top = 16.dp),
             )
         }
@@ -1662,7 +1712,7 @@ private fun PortadaConGestos(
                 momento.cruce, ladoArte,
                 Modifier.fillMaxSize().zIndex(if (momento.cambiada || !enCarrusel) 2f else 0.5f).graphicsLayer {
                     val x = momento.escena(enCarrusel)
-                    translationX = desplazamiento() + x.entra.x * size.width
+                    translationX = gestos.corrida + x.entra.x * size.width
                     scaleX = x.entra.escala
                     scaleY = x.entra.escala
                     alpha = x.entra.alfa
@@ -1942,6 +1992,9 @@ internal fun LetraCaja(
     sinFondo: Boolean = false,
     /** El botón que la quita, con el nombre de a lo que regresa. */
     volver: String = "Portada",
+    /** Casi solo los versos: lo que se le mueve va junto en el renglón de abajo. Para donde ya hay otro botón que la quita. */
+    limpia: Boolean = false,
+    margen: Dp = 16.dp,
 ) {
     val e = Onix.reproductor
     val o = Onix.current
@@ -1962,27 +2015,15 @@ internal fun LetraCaja(
             Modifier
                 .fillMaxSize()
                 .padding(top = arriba, bottom = abajo)
-                .padding(horizontal = 16.dp)
+                .padding(horizontal = margen)
                 .graphicsLayer { alpha = ((aparecer() - 0.3f) / 0.7f).coerceIn(0f, 1f) },
         ) {
-            Row(Modifier.fillMaxWidth().height(if (completa) 64.dp else 48.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (!limpia) Row(Modifier.fillMaxWidth().height(if (completa) 64.dp else 48.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (completa) {
                     BarraLetraCompleta(state, actions, onPortada)
                 } else {
                     if (ajustando && song != null) {
-                        val ajuste = LetraReproductor.ajustes[song.id] ?: 0L
-                        fun mover(ms: Long) { LetraReproductor.ajustes[song.id] = (ajuste + ms).coerceIn(-10_000L, 10_000L) }
-                        BotonLetra("−") { mover(-500) }
-                        Spacer(Modifier.width(8.dp))
-                        OnixText(
-                            (if (ajuste > 0) "+" else if (ajuste < 0) "−" else "") + "%.1f s".format(kotlin.math.abs(ajuste) / 1000f),
-                            size = o.text(13), color = e.tinta, align = TextAlign.Center,
-                            modifier = Modifier.width(56.dp).clickableSinOnda { LetraReproductor.ajustes.remove(song.id) },
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        BotonLetra("+") { mover(500) }
-                        Spacer(Modifier.weight(1f))
-                        BotonLetra("Listo") { ajustando = false }
+                        AjusteDeSincronia(song) { ajustando = false }
                     } else {
                         OnixText(
                             "LETRA", size = o.text(11), color = e.tenue, weight = FontWeight.SemiBold, letterSpacing = 2.sp,
@@ -2002,7 +2043,18 @@ internal fun LetraCaja(
                     onIrA = { ms -> if (state.durationMs > 0) actions.onSeek((ms.toFloat() / state.durationMs).coerceIn(0f, 1f)) },
                 )
             }
-            Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (limpia) Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
+                val conTiempos = letra is Letras.Letra.Sincronizada
+                if (ajustando && song != null) AjusteDeSincronia(song) { ajustando = false } else {
+                    if (conTiempos) BotonLetra("Sincronía") { ajustando = true }
+                    traduccion.boton?.let {
+                        if (conTiempos) Spacer(Modifier.width(8.dp))
+                        BotonLetra(it, traduccion.alternar)
+                    }
+                    Spacer(Modifier.weight(1f))
+                    if (!siguiendo && conTiempos) BotonLetra("Seguir") { siguiendo = true }
+                }
+            } else Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f)) {
                     if (asa != null) {
                         asa()
@@ -2021,6 +2073,24 @@ internal fun LetraCaja(
             }
         }
     }
+}
+
+/** Adelantar o atrasar la letra de esta canción de medio en medio segundo; tocar el número la deja como venía. */
+@Composable
+private fun RowScope.AjusteDeSincronia(song: dev.moros.onix.data.Song, onListo: () -> Unit) {
+    val ajuste = LetraReproductor.ajustes[song.id] ?: 0L
+    fun mover(ms: Long) { LetraReproductor.ajustes[song.id] = (ajuste + ms).coerceIn(-10_000L, 10_000L) }
+    BotonLetra("−") { mover(-500) }
+    Spacer(Modifier.width(8.dp))
+    OnixText(
+        (if (ajuste > 0) "+" else if (ajuste < 0) "−" else "") + "%.1f s".format(kotlin.math.abs(ajuste) / 1000f),
+        size = Onix.current.text(13), color = Onix.reproductor.tinta, align = TextAlign.Center,
+        modifier = Modifier.width(56.dp).clickableSinOnda { LetraReproductor.ajustes.remove(song.id) },
+    )
+    Spacer(Modifier.width(8.dp))
+    BotonLetra("+") { mover(500) }
+    Spacer(Modifier.weight(1f))
+    BotonLetra("Listo", onListo)
 }
 
 /** Cuando no hay letra que mostrar: qué pasó, una línea tenue y, si sirve de algo, un botón. Nada de rojo: no es urgente. */

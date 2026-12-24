@@ -77,9 +77,15 @@ workflow la usa como descripción del Release.
   `DibujoVivo` los mueve con menos puntos de los que ocupan. Se anotan en `Viva.dibujo`; una escena guarda además su foto fija (`fotoDeEscena`, que pasa por la
   tarjeta gráfica). Dentro de un programa van `ex`/`pw`/`cua` en vez de `exp`/`pow` (dan manchas negras), y los valores se le pasan en arreglo. Cambiarle la clave a uno
   deja sin él a quien ya lo puso. El golpe sale de `RitmoDeCancion`, que cuenta desde los golpes que guarda la `FichaDj`; si no hay ficha, `rememberGolpe` pide oírla.
+- Reproductores de Foster: `ReproductorElegido` dice cuál (`EstiloRepro`). El Clásico es `Contenido` (`ReproductorNuevo.kt`); los otros son escenas de
+  `ui/ReproductoresFoster.kt` que reciben lo mismo en `DatosRepro`. Todos viven dentro de `ReproductorOnix`, la dueña de la cola, la letra y el botón de atrás; con el
+  videoclip puesto siempre es el Clásico. `Acomodo` reparte el alto de abajo hacia arriba (la foto toma lo que quede) y `Tira` dibuja las portadas: con dedo, al
+  cambiar de canción y en una mezcla, según `corrida`. Los gestos salen de `rememberGestosPortada`, uno solo por pantalla. Galería es clara en cualquier tema:
+  `baseDeGaleria` llena sus colores con la portada. Un diseño nuevo entra en `EstiloRepro`, en `EscenaFoster` y `FondoDeEscena`, en `pasoDe` y en `Croquis` (su dibujito
+  del ⋮); en Ajustes sale solo, porque `ReproductorDeMuestra` dibuja el de verdad en chico. Lo que no enseñe va en `accionesDeMas`.
 - Fondo propio del reproductor: `FondosPropios` guarda uno para todas y los de cada canción (`RegistroFondos`: el suyo le gana; uno vacío = «el de siempre» dicho a
   propósito). `FondoDelReproductor` lo pinta con su velo y `EditorFondo` es la pestaña «Fondo» de `EditorPortada`. Los colores de una escena no se guardan: salen de la
-  canción que suena. Con un fondo propio el reproductor va oscuro en cualquier tema, y si la portada se mueve el fondo se queda quieto (`conPortada`).
+  canción que suena. En los diseños `sobreFoto` no se ve: la portada va en su lugar. Con un fondo propio el reproductor va oscuro en cualquier tema, y si la portada se mueve el fondo se queda quieto (`conPortada`).
 - Internet: datos con InnerTube → NewPipe → yt-dlp; links de audio/video con la cadena de `Enlaces` (cliente propio
   `ClienteYt` → NewPipe → yt-dlp). Todo lo de YouTube pasa por `NewPipeYt.Red.execute`; `ContadorYt` cuenta y frena lo
   de fondo. `NewPipeYt.kt` y `YtDlp.kt` son los únicos lugares que usan esas bibliotecas.

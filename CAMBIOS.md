@@ -3,6 +3,18 @@
 Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>` se publica sola como descripción de su
 Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
 
+## 4.45.0 — 24 dic 2026
+- **Cinco reproductores nuevos a escoger.** Además del Clásico, que sigue igual:
+  - **A sangre:** la portada llega a las orillas y se deshace en su propio color.
+  - **Foto completa:** la portada llena la pantalla. Tócala y se queda sola; tócala otra vez y regresa todo.
+  - **Pasillo:** la que sonó y la que sigue, a los lados y con su reflejo. Toca una para ponerla.
+  - **Galería:** un cuadro en una pared clara, del color de la portada.
+  - **Con la cola:** la portada chica arriba y lo que sigue siempre a la vista, para acomodarlo sin abrir nada.
+- **Se escogen viéndolos.** En Ajustes, en Apariencia, el botón de los controles tiene «Reproductor»: ahí salen los seis dibujados con la canción que suena. También se cambian desde el ⋮ del reproductor, y el de atrás cambia al momento.
+- Ninguno pierde nada: la letra, la cola, el Automix y deslizar la portada funcionan en todos. Lo que un diseño no trae a la vista (comentarios, descargar, la salida de audio) está en su ⋮.
+- En los nuevos la letra va más limpia: casi solo los versos.
+- Tu fondo propio se ve en todos menos en «A sangre» y «Foto completa», donde la portada va en su lugar.
+
 ## 4.44.0 — 24 dic 2026
 - **Apariencia es otra.** Ajustes, en Apariencia, abre directo una sola pantalla: la app en grande y, debajo, los colores. Al escoger uno, toda la pantalla se viste con él antes de que lo pongas.
 - **Se ve antes de ponerlo.** Toca el teléfono, o los nombres de abajo, para ver el reproductor, el Inicio, la Biblioteca y más.

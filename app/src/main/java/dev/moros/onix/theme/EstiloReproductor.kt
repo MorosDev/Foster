@@ -192,13 +192,14 @@ fun EstiloReproductor.tonoDe(color: Color?): TonoReproductor {
 
 /**
  * Dibuja [content] con los colores del reproductor para que las piezas compartidas (barra de tiempo, botones, letra) se
- * vean igual que él. [siempreOscuro]: para lo que tiene su propia escena oscura en cualquier tema (Rolo).
+ * vean igual que él. [siempreOscuro]: para lo que tiene su propia escena oscura en cualquier tema (Rolo). [propia]: los colores
+ * de un diseño que no usa los del tema.
  */
 @Composable
-fun ConEstiloDeReproductor(siempreOscuro: Boolean = false, content: @Composable () -> Unit) {
+fun ConEstiloDeReproductor(siempreOscuro: Boolean = false, propia: BaseDeTema? = null, content: @Composable () -> Unit) {
     val actual = Onix.current
-    val tema = remember(actual, siempreOscuro) {
-        val base = if (siempreOscuro) CARBON else actual.base
+    val tema = remember(actual, siempreOscuro, propia) {
+        val base = if (siempreOscuro) CARBON else propia ?: actual.base
         val e = base.reproductor()
         actual.copy(
             base = base,

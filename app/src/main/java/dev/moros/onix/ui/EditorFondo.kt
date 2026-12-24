@@ -260,4 +260,6 @@ internal fun OpcionesDeFondo(
     Spacer(Modifier.height(16.dp))
     if (seMueve) Nota(notaDeMovimiento("Se mueve mientras suena la canción y se para al pausarla."))
     Nota("El Grimorio y Rolo siguen con su propio fondo.")
+    val estilo = dev.moros.onix.theme.ReproductorElegido.estilo
+    if (estilo.sobreFoto) Nota("Traes el reproductor «${estilo.nombre}»: ahí la portada va en lugar del fondo. En los demás sí se ve.")
 }

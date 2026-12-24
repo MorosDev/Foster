@@ -87,6 +87,8 @@ internal object IconosRepro {
     val corazonLinea = linea(CORAZON, 1.8f)
     val corazonGrueso = linea(CORAZON, 2.4f)
     val aPlaylist = linea("M4 6.5h11M4 11.5h11M4 16.5h7M18 13v8M14 17h8")
+    val letra = linea("M5.5 5h13A1.5 1.5 0 0 1 20 6.5v9a1.5 1.5 0 0 1-1.5 1.5H11l-4.5 3.5V17h-1A1.5 1.5 0 0 1 4 15.5v-9A1.5 1.5 0 0 1 5.5 5zM8 9.5h8M8 13h5")
+    val cola = linea("M4 7h16M4 12h16M4 17h10")
     val comentarios = linea("M5.5 5h13A1.5 1.5 0 0 1 20 6.5v9a1.5 1.5 0 0 1-1.5 1.5H11l-4.5 3.5V17h-1A1.5 1.5 0 0 1 4 15.5v-9A1.5 1.5 0 0 1 5.5 5z")
     val descargar = linea("M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19.5h14")
     val descargada = linea("M21 12a9 9 0 1 1-18 0a9 9 0 1 1 18 0zM8 12.5l3 3 5-6")
