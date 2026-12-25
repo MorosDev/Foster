@@ -82,8 +82,8 @@ private val COLORES = listOf(
     Color(0xFFC9523B), Color(0xFF3B7BC9), Color(0xFF8A4FC9), Color(0xFF3BA88A),
     Color(0xFFC99A3B), Color(0xFFC93B7B), Color(0xFF4FA3C9), Color(0xFFC96F3B),
 )
-private val FONDO = Color(0xFF07060A)
-private val HUESO = Color(0xFFF2F1F4)
+private val FONDO = Color(0xFF070707)
+private val HUESO = Color(0xFFF2F2F2)
 
 /** Un puntito de la galaxia: distancia al centro (dp), ángulo y cuánto brilla (0..1, fijo). */
 private class Punto(val d: Float, val a: Float, val s: Float)
@@ -288,14 +288,14 @@ internal fun GalaxiaListo(perfil: Perfil, artistas: List<String>, onEntrar: () -
             Modifier.offset { IntOffset(0, (cy - 28.dp).roundToPx()) }.align(Alignment.TopCenter).size(56.dp)
                 .graphicsLayer { val k = rebote(tramo(reloj.value, 0.1f, 0.5f)); scaleX = k; scaleY = k }
                 .clip(CircleShape)
-                .background(if (fotoPerfil == null && perfil.nombre.isBlank()) HUESO else Color(0xFF3A3940))
+                .background(if (fotoPerfil == null && perfil.nombre.isBlank()) HUESO else Color(0xFF3A3A3A))
                 .border(2.dp, HUESO, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             when {
                 fotoPerfil != null -> Image(fotoPerfil, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                 perfil.nombre.isNotBlank() -> OnixTextoGalaxia(inicial(perfil.nombre), 24, FontWeight.Bold, HUESO)
-                else -> Image(f, "Foster", colorFilter = ColorFilter.tint(Color(0xFF151417)), modifier = Modifier.height(33.dp))
+                else -> Image(f, "Foster", colorFilter = ColorFilter.tint(Color(0xFF0A0A0A)), modifier = Modifier.height(33.dp))
             }
         }
 
@@ -328,7 +328,7 @@ internal fun GalaxiaListo(perfil: Perfil, artistas: List<String>, onEntrar: () -
             )
             Spacer(Modifier.height(8.dp))
             OnixText(
-                "Este es tu universo. Lo vamos agrandando contigo.", 13.sp, Color(0xFFA3A2A7),
+                "Este es tu universo. Lo vamos agrandando contigo.", 13.sp, Color(0xFFA3A3A3),
                 modifier = Modifier.padding(horizontal = 8.dp), maxLines = 2, fontOverride = dev.moros.onix.theme.LetraFoster.paraTexto(dev.moros.onix.theme.LetraFoster.elegidas.texto),
             )
             Spacer(Modifier.height(24.dp))
@@ -337,7 +337,7 @@ internal fun GalaxiaListo(perfil: Perfil, artistas: List<String>, onEntrar: () -
                     .tocableHundido({ if (reloj.value > 2f) onEntrar() }, 0.97f),
                 contentAlignment = Alignment.Center,
             ) {
-                OnixText("Entrar a Foster", 15.sp, Color(0xFF151417), weight = FontWeight.Bold, fontOverride = dev.moros.onix.theme.LetraFoster.paraTexto(dev.moros.onix.theme.LetraFoster.elegidas.texto))
+                OnixText("Entrar a Foster", 15.sp, Color(0xFF0A0A0A), weight = FontWeight.Bold, fontOverride = dev.moros.onix.theme.LetraFoster.paraTexto(dev.moros.onix.theme.LetraFoster.elegidas.texto))
             }
         }
     }
@@ -367,7 +367,7 @@ private fun DrawScope.planeta(c: Offset, r: Float, color: Color, foto: ImageBitm
     } else {
         drawCircle(
             Brush.radialGradient(
-                0f to Color.White, 0.2f to color, 1f to Color(0xFF0A090D),
+                0f to Color.White, 0.2f to color, 1f to Color(0xFF0A0A0A),
                 center = c + Offset(-r * 0.4f, -r * 0.5f), radius = r * 1.45f,
             ),
             r, c,

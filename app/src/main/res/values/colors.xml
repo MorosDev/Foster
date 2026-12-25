@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Los dos tonos del ícono: el carbón de la app y el hueso de la F al revés. -->
-    <color name="foster_carbon">#FF151417</color>
+    <color name="foster_carbon">#FF0A0A0A</color>
     <color name="foster_hueso">#FFF2F1F4</color>
 </resources>

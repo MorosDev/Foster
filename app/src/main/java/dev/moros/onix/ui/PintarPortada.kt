@@ -125,7 +125,7 @@ internal class Pincel private constructor(private val efecto: RuntimeShader, col
             }.onFailure { Log.w("Foster", "No se pudo armar el dibujo ${d.cual}", it) }.getOrNull()
         }
 
-        private val SIN_COLOR = listOf(0x141416, 0x6A6E78, 0xF1EBDD)
+        private val SIN_COLOR = listOf(0x141414, 0x6A6E78, 0xF1EBDD)
     }
 }
 

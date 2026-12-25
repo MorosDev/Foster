@@ -16,6 +16,8 @@ lo que escuchas. Este documento dice qué se queda en tu celular y qué sale de 
 Rolo (el DJ) elige la música, entiende tus pedidos y habla **en tu celular**. El dictado usa solo el reconocimiento de
 voz del propio celular; si tu celular no lo tiene, puedes escribir el pedido.
 
+Las portadas que se recortan para la letra Detrás también se recortan **en tu celular**: no se manda ninguna foto.
+
 ## Lo que sale de tu celular
 
 Foster se conecta a estos servicios. Ninguno recibe tu nombre ni tu historial. Como en cualquier conexión a internet,

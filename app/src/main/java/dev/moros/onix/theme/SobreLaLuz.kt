@@ -59,8 +59,8 @@ fun paredDe(portada: Color?, oscuro: Boolean): Color {
  * marcado que de costumbre.
  */
 fun BaseDeTema.sobreLaLuz(): BaseDeTema {
-    val tinta = if (oscuro) Color(0xFFF6F4F7) else Color(0xFF141316)
-    val fondo = if (oscuro) Color(0xFF141216) else Color(0xFFE6E4E8)
+    val tinta = if (oscuro) Color(0xFFF5F5F5) else Color(0xFF0A0A0A)
+    val fondo = if (oscuro) Color(0xFF0A0A0A) else Color(0xFFE5E5E5)
     return copy(
         colores = colores.copy(
             background = fondo,
@@ -68,7 +68,7 @@ fun BaseDeTema.sobreLaLuz(): BaseDeTema {
             border = tinta.copy(alpha = if (oscuro) 0.2f else 0.16f),
             borderStrong = tinta.copy(alpha = 0.32f),
             textPrimary = tinta,
-            textSecondary = if (oscuro) Color(0xFFD5D1D9) else Color(0xFF45424A),
+            textSecondary = if (oscuro) Color(0xFFD3D3D3) else Color(0xFF444444),
             principal = tinta,
             onPrincipal = fondo,
             // El acento del tema chocaría con el color de la portada.

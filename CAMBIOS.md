@@ -3,6 +3,17 @@
 Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>` se publica sola como descripción de su
 Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
 
+## 4.49.0 — 25 dic 2026
+**Cuatro letras nuevas para el reproductor.** Llenan la pantalla y toman los colores de la portada. Se escogen en el ⋮ del reproductor, en Letra, o en Ajustes, en Apariencia:
+- **Detrás:** el verso en grande, por detrás de quien sale en la portada. Foster recorta a la persona en tu celular. Si no hay a quién recortar, la portada sale completa. Deslizas hacia arriba o hacia abajo para cambiar de verso.
+- **Vaho:** la portada empañada, y los versos escritos con el dedo sobre el vidrio. También puedes rayar tú.
+- **Retrato:** la letra de toda la canción forma la portada, y se va revelando conforme se canta. Tocas una palabra y la canción brinca ahí.
+- **Acordeón:** los versos llenan la pantalla de orilla a orilla, y la palabra que se canta se estira. Tocas un verso, o deslizas y sueltas en él, y la canción brinca ahí.
+- Funcionan con los seis reproductores y con el tema Disco. Tocas la pantalla y salen los controles; en su ⋮ están la sincronía y la traducción.
+- Las de siempre siguen ahí: En portada, Ancha y Enfoque.
+
+**El negro es más negro.** Carbón ya no tira a morado: el fondo, las tarjetas y los grises de toda la app ahora son neutros y más hondos. Ónix sigue siendo negro puro.
+
 ## 4.48.0 — 25 dic 2026
 **Todo lo que se estuvo probando en Foster Lab ya está en Foster.** Si vienes de la 4.0.1, tus playlists, favoritas, historial y Grimorio siguen donde estaban. Lo más grande:
 - **Escoge cómo se ve Foster.** Siete Inicios, seis reproductores, varias barras, letras y colores. Todo se ve en Ajustes, en Apariencia, antes de ponerlo.

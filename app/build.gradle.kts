@@ -18,7 +18,7 @@ android {
         minSdk = 26
         targetSdk = 35
         versionCode = (System.getenv("FOSTER_VERSION_CODE") ?: System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
-        versionName = "4.48.0"
+        versionName = "4.49.0"
         // Lo que es solo para probar (copiar para Claude, volver a ver la bienvenida…) se apaga aquí y el
         // compilador lo quita del Foster normal: no depende de revisar el nombre del paquete en cada pantalla.
         buildConfigField("boolean", "LAB", "false")
@@ -116,6 +116,8 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer-hls:1.6.1")
     implementation("androidx.media3:media3-database:1.6.1")
     implementation("com.google.guava:guava:33.3.1-android")
+    // Recorta a quien sale en la portada (la letra «Detrás»). Los modelos van en assets/recorte.
+    implementation("com.google.ai.edge.litert:litert:1.2.0")
 
     // NewPipe Extractor: consultas a YouTube rápidas y sin Python (buscar, radios, playlists, fotos, links de audio).
     // Versión fija a propósito (no "la última"). yt-dlp queda de respaldo y para descargar.

@@ -46,7 +46,7 @@ object PaletaDePortada {
         return listOf(color(h, (s * 1.1f).coerceIn(0.45f, 0.8f), 0.17f), color(h, s.coerceIn(0.45f, 0.82f), v.coerceIn(0.5f, 0.78f)), luz)
     }
 
-    private fun enGris(claro: Float) = listOf(0x141416, color(230f, 0.08f, (0.3f + claro * 0.3f).coerceIn(0.36f, 0.6f)), 0xF1EBDD)
+    private fun enGris(claro: Float) = listOf(0x141414, color(230f, 0.08f, (0.3f + claro * 0.3f).coerceIn(0.36f, 0.6f)), 0xF1EBDD)
 
     private fun distancia(a: Float, b: Float) = abs(a - b).let { min(it, 360f - it) }
 

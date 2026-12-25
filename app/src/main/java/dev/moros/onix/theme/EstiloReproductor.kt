@@ -21,22 +21,22 @@ import dev.moros.onix.R
 data class EstiloReproductor(
     val claro: Boolean = false,
     /** Con lo que se mezcla el color de la portada. */
-    val base: Color = Color(0xFF141118),
-    val tinta: Color = Color(0xFFEDEBEF),
-    val tenue: Color = Color(0xFFB3AFB8),
+    val base: Color = Color(0xFF0A0A0A),
+    val tinta: Color = Color(0xFFECECEC),
+    val tenue: Color = Color(0xFFB1B1B1),
     /** Tiempos, "Sonando desde" y el aleatorio/repetir apagados. */
-    val apagado: Color = Color(0xFF8E8A93),
+    val apagado: Color = Color(0xFF8C8C8C),
     val rojo: Color = Color(0xFFC8102E),
     val corazon: Color = Color(0xFFF0213F),
     /** La raya entre la portada y la columna de herramientas (Lateral). */
     val raya: Color = Color(0x24FFFFFF),
     /** "A continuación" y la cola abierta. */
-    val cola: Color = Color(0xFF19171B),
+    val cola: Color = Color(0xFF141414),
     /** Píldoras cuando no hay portada de donde tomar el color. */
-    val pildora: Color = Color(0xB82A262E),
+    val pildora: Color = Color(0xB8262626),
     /** Contorno de "A continuación" (que se note la orilla sobre el fondo de la portada). */
     val colaBorde: Color = Color(0x38FFFFFF),
-    val asa: Color = Color(0xFF5E5A63),
+    val asa: Color = Color(0xFF5C5C5C),
     /** "Ver video" sobre la portada: vidrio con orilla (se ve en portadas claras y oscuras). */
     val vidrio: Color = Color(0x73000000),
     val vidrioBorde: Color = Color(0x66FFFFFF),
@@ -48,12 +48,12 @@ data class EstiloReproductor(
     val veloMedio: Color = Color(0x52000000),
     val veloAbajo: Color = Color(0x9E000000),
     /** Velo sobre la portada cuando se ve la letra. */
-    val veloLetra: Color = Color(0xA8141118),
+    val veloLetra: Color = Color(0xA80A0A0A),
     /** El mini reproductor: con qué se mezcla el color de la portada y cómo se ve sin portada. */
-    val miniBase: Color = Color(0xFF141118),
-    val miniSinPortada: TonoMini = TonoMini(Color(0xFF221F26), Color(0xFF36323B)),
+    val miniBase: Color = Color(0xFF0A0A0A),
+    val miniSinPortada: TonoMini = TonoMini(Color(0xFF1C1C1C), Color(0xFF313131)),
     /** Lo que se ve detrás de una portada mientras carga. */
-    val hueco: Color = Color(0xFF2A262E),
+    val hueco: Color = Color(0xFF262626),
     // ── Medidas (dp) ──
     val margen: Int = 16,
     val cabeza: Int = 56,
@@ -142,11 +142,11 @@ fun BaseDeTema.reproductor(): EstiloReproductor {
         )
         // En negro puro el reproductor también baja hasta el negro.
         c.background == Color.Black -> OSCURO.copy(
-            base = Color(0xFF050506),
-            cola = Color(0xFF0E0E10),
+            base = Color(0xFF050505),
+            cola = Color(0xFF0E0E0E),
             veloMedio = Color(0x80000000),
             veloAbajo = Color(0xD9000000),
-            miniBase = Color(0xFF08080A),
+            miniBase = Color(0xFF080808),
         )
         else -> OSCURO
     }

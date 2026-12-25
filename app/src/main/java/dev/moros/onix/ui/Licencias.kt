@@ -46,6 +46,9 @@ private val BIBLIOTECAS = listOf(
     PiezaLicencia("Jetpack Compose y AndroidX", "Apache-2.0", "Apache-2.0.txt"),
     PiezaLicencia("Kotlin y kotlinx.serialization", "Apache-2.0", "Apache-2.0.txt"),
     PiezaLicencia("Guava, Jackson y Apache Commons", "Apache-2.0", "Apache-2.0.txt"),
+    PiezaLicencia("LiteRT", "Apache-2.0", "Apache-2.0.txt"),
+    PiezaLicencia("U²-Net", "Apache-2.0", "Apache-2.0.txt"),
+    PiezaLicencia("MediaPipe", "Apache-2.0", "Apache-2.0.txt"),
     PiezaLicencia("desugar_jdk_libs", "GPL-2.0 con Classpath Exception", "GPL-2.0-con-Classpath-Exception.txt"),
 )
 
@@ -53,6 +56,7 @@ private val TIPOGRAFIAS = listOf(
     "Inter", "Manrope", "Sora", "Cormorant Garamond", "Unbounded", "IM FELL English", "Marcellus", "UnifrakturMaguntia",
     "Bricolage Grotesque", "Figtree", "Geist", "Onest", "Rethink Sans", "Schibsted Grotesk", "Familjen Grotesk",
     "Plus Jakarta Sans", "DM Sans", "Hanken Grotesk", "Space Grotesk", "Outfit", "Syne", "Fraunces", "Instrument Serif", "Archivo",
+    "Gochi Hand",
 ).map { PiezaLicencia(it, "OFL-1.1", "OFL-1.1.txt") }
 
 private val FOSTER = PiezaLicencia("Foster", "GPL-3.0", "GPL-3.0.txt")

@@ -7,28 +7,28 @@ import androidx.compose.ui.graphics.toArgb
 
 /** Lo que en Disco no cambia con la canción: el acetato, el metal del brazo y la aguja. */
 object TintasDisco {
-    val surco = Color(0xFF0E0D10)
-    val cresta = Color(0xFF1C1A1F)
+    val surco = Color(0xFF0C0C0C)
+    val cresta = Color(0xFF161616)
     /** Las rayas lisas entre una canción y otra del disco. */
     val separador = Color(0xFF000000)
     val orilla = Color(0x14FFFFFF)
     val brillo = Color.White
     /** La parte que la aguja ya recorrió. */
     val oido = Color(0x1CFFFFFF)
-    val aroEtiqueta = Color(0xFF0A090B)
+    val aroEtiqueta = Color(0xFF0A0A0A)
     val sombra = Color.Black
-    val baseBrazo = Color(0xFF2C292F)
+    val baseBrazo = Color(0xFF2B2B2B)
     val orillaBase = Color(0x33FFFFFF)
     val metalClaro = Color(0xFFFFFFFF)
     val metal = Color(0xFFB9B6B2)
     val metalOscuro = Color(0xFF5D5A58)
-    val tornillo = Color(0xFF3A363D)
+    val tornillo = Color(0xFF383838)
     val capsula = Color(0xFFE8E4DE)
     val aguja = Color(0xFFFF5B2C)
     /** Encima del acetato siempre va claro. */
     val sobreDisco = Color(0xFFFFFFFF)
     val sobreDiscoTenue = Color(0xFFD9D4CD)
-    val raya45 = Color(0xFF2A272E)
+    val raya45 = Color(0xFF292929)
     /** Los papeles de los discos de 45, cada uno con la tinta que se lee encima. */
     val papeles45 = listOf(
         Color(0xFFD93A2B) to Color.White, Color(0xFFEFE3C8) to Color(0xFF241A14), Color(0xFF1F7A6B) to Color.White,
@@ -44,8 +44,8 @@ object TintasDisco {
     val muestra = Color(0xFF8E2433)
 }
 
-private val NOCHE = Color(0xFF0D0B0E)
-private val CARTON = Color(0xFF1A171C)
+private val NOCHE = Color(0xFF0C0C0C)
+private val CARTON = Color(0xFF181818)
 private val TIZA = Color(0xFFD5CFC8)
 private val CREMA = Color(0xFFF6F2EC)
 /** Sin portada (o de puro negro): un gris tibio. */

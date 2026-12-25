@@ -26,9 +26,9 @@ val Onix.modoDj: EstiloModoDj
     @Composable get() {
         val e = inicio
         return if (e.oscuro) EstiloModoDj(
-            burbuja = Color(0xFF313036), lista = Color(0xFF19171B), texto = e.texto, suave = Color(0xFFCFCCD4), tenue = Color(0xFFA8A5AE),
+            burbuja = Color(0xFF313131), lista = Color(0xFF141414), texto = e.texto, suave = Color(0xFFCECECE), tenue = Color(0xFFA7A7A7),
             boton = Color(0x1FFFFFFF), principal = e.texto, sobrePrincipal = e.fondo, linea = Color(0x17FFFFFF),
-            sinColor = Color(0xFFCCCACF), velo = Color(0x66000000),
+            sinColor = Color(0xFFCBCBCB), velo = Color(0x66000000),
         ) else EstiloModoDj(
             burbuja = e.tarjeta, lista = e.fondo, texto = e.texto, suave = e.texto.copy(alpha = .8f), tenue = e.tenue,
             boton = e.texto.copy(alpha = .08f), principal = e.principal, sobrePrincipal = e.sobrePrincipal, linea = e.linea,

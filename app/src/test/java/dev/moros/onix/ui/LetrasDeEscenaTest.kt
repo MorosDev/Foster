@@ -1,0 +1,29 @@
+package dev.moros.onix.ui
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class LetrasDeEscenaTest {
+    @Test fun `cada letra esta en un solo grupo`() {
+        assertEquals(EstiloLetraRepro.entries.toSet(), (EstiloLetraRepro.deEscena + EstiloLetraRepro.deSiempre).toSet())
+        assertTrue(EstiloLetraRepro.deEscena.none { it in EstiloLetraRepro.deSiempre })
+        assertTrue(EstiloLetraRepro.deEscena.all { it.enEscena } && EstiloLetraRepro.deSiempre.none { it.enEscena })
+    }
+
+    /** Se guardan por su nombre en el código: cambiarlo le quita la suya a quien ya la escogió. */
+    @Test fun `los nombres guardados no cambian`() =
+        assertEquals(setOf("PORTADA", "ANCHA", "ENFOQUE", "DETRAS", "VAHO", "RETRATO", "ACORDEON"), EstiloLetraRepro.entries.map { it.name }.toSet())
+
+    @Test fun `borrar no cambia lo parejo ni la luz de la foto`() {
+        val pareja = IntArray(72 * 160) { 0xFF204060.toInt() }
+        borra(pareja, 72, 160, 7)
+        assertTrue(pareja.all { it == 0xFF204060.toInt() })
+        val mitad = IntArray(40 * 40) { if (it % 40 < 20) 0xFF000000.toInt() else 0xFFFFFFFF.toInt() }
+        borra(mitad, 40, 40, 4)
+        val fila = (0 until 40).map { mitad[20 * 40 + it] and 0xFF }
+        assertTrue("va subiendo", fila.zipWithNext { a, b -> b >= a }.all { it })
+        assertEquals(0, fila.first())
+        assertEquals(255, fila.last())
+    }
+}

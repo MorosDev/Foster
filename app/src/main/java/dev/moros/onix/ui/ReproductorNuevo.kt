@@ -201,16 +201,30 @@ private fun suave(x: Float): Float {
     return u * u * (3f - 2f * u)
 }
 /** Cómo se ve la letra al abrirla (se elige en el ⋮). */
-enum class EstiloLetraRepro(val nombre: String) {
+enum class EstiloLetraRepro(val nombre: String, val corto: String = "") {
     PORTADA("En portada"),
     ANCHA("Ancha"),
     ENFOQUE("Enfoque"),
+    DETRAS("Detrás", "El verso sale de atrás de quien canta"),
+    VAHO("Vaho", "Escrita con el dedo en un vidrio empañado"),
+    RETRATO("Retrato", "Toda la letra forma la portada"),
+    ACORDEON("Acordeón", "La línea que se canta se abre");
+
+    /** Llena la pantalla con lo suyo, igual con cualquier diseño del reproductor; las otras van dentro del Clásico. */
+    val enEscena: Boolean get() = this >= DETRAS
+
+    companion object {
+        val deEscena = entries.filter { it.enEscena }
+        val deSiempre = entries.filterNot { it.enEscena }
+    }
 }
 
 /** Estilo y tamaño de la letra del reproductor, guardados con lo demás del reproductor. */
 object LetraReproductor {
     private var cargado = false
     val estilo = mutableStateOf(EstiloLetraRepro.ANCHA)
+    /** La última que no llena la pantalla: es la que se ve cuando una canción no trae tiempos, y a la que se regresa con «La de siempre». */
+    val deSiempre = mutableStateOf(EstiloLetraRepro.ANCHA)
     /** 0 = Normal, 1 = Grande, 2 = Muy grande. */
     val tamano = mutableIntStateOf(0)
     val TAMANOS = listOf("Normal", "Grande", "Muy grande")
@@ -226,12 +240,17 @@ object LetraReproductor {
         cargado = true
         val p = prefs(c)
         estilo.value = EstiloLetraRepro.entries.firstOrNull { it.name == p.getString("estilo_letra", null) } ?: EstiloLetraRepro.ANCHA
+        deSiempre.value = EstiloLetraRepro.deSiempre.firstOrNull { it.name == p.getString("letra_de_siempre", null) } ?: estilo.value.takeUnless { it.enEscena } ?: EstiloLetraRepro.ANCHA
         tamano.intValue = p.getInt("tamano_letra", 0).coerceIn(0, 2)
     }
 
+    /** Cómo se dice en Ajustes. */
+    val nombre: String get() = estilo.value.let { if (it.enEscena) it.nombre else "La de siempre" }
+
     fun ponerEstilo(c: Context, e: EstiloLetraRepro) {
         estilo.value = e
-        prefs(c).edit().putString("estilo_letra", e.name).apply()
+        if (!e.enEscena) deSiempre.value = e
+        prefs(c).edit().putString("estilo_letra", e.name).putString("letra_de_siempre", deSiempre.value.name).apply()
     }
 
     fun ponerTamano(c: Context, t: Int) {
@@ -331,7 +350,8 @@ fun ReproductorOnix(
     var mostrarSalida by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     if (mostrarSalida) HojaSalida(state.isPlaying) { mostrarSalida = false }
     val abajo by HerramientasReproductor.abajo
-    val estiloLetra by LetraReproductor.estilo
+    val letraElegida by LetraReproductor.estilo
+    val estiloLetra = if (letraElegida.enEscena) LetraReproductor.deSiempre.value else letraElegida
     val escalaLetra = LetraReproductor.escala()
 
     // 0 = Lateral, 1 = Abajo. Lo mueve el dedo al jalar la portada; al soltar se asienta.
@@ -372,8 +392,23 @@ fun ReproductorOnix(
     val colaMontada by remember { derivedStateOf { colaP > 0f } }
 
     // ── La letra ──
-    var showLyrics by remember { mutableStateOf(false) }
-    LaunchedEffect(enVivo) { if (enVivo) showLyrics = false }
+    var letraAbierta by remember { mutableStateOf(false) }
+    LaunchedEffect(enVivo) { if (enVivo) letraAbierta = false }
+    val letra = rememberLetra(song, cargar = letraAbierta || (!abajo && !enVivo && !enDisco && estilo == null))
+    val traduccion = recordarTraduccion(song, letra)
+    // Las que llenan la pantalla necesitan los tiempos; sin ellos la letra sale donde siempre. Mientras se busca, ya se ve su escena.
+    val enEscena = letraAbierta && letraElegida.enEscena && !enVideo && (letra == null || letra is Letras.Letra.Sincronizada)
+    val escenaTapa = yaTapa(enEscena)
+    val showLyrics = letraAbierta && !enEscena
+    // El aviso de que algo falló va sobre la portada: tapado no serviría.
+    LaunchedEffect(aviso) { if (aviso != null && letraElegida.enEscena) letraAbierta = false }
+    // Recortar a quien sale tarda: se hace desde que empieza la canción (y la que sigue), no hasta que se abre la letra.
+    if (letraElegida == EstiloLetraRepro.DETRAS && !enVivo) {
+        val sigue = state.upNext.firstOrNull()?.song
+        LaunchedEffect(song?.id, sigue?.id) {
+            for (s in listOfNotNull(song, sigue)) dev.moros.onix.data.Artwork.load(context, s.uri, 800)?.let { dev.moros.onix.data.Recortes.de(context, it) }
+        }
+    }
     // Ancha y Enfoque: la portada se transforma en la caja de la letra (0 → 1).
     val apertura = remember { Animatable(0f) }
     LaunchedEffect(showLyrics, estiloLetra) {
@@ -397,14 +432,12 @@ fun ReproductorOnix(
     }
     LaunchedEffect(showLyrics) { if (!showLyrics && amplia > 1f) asentarLetra(1f) }
     val cajaLetra = remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
-    val letra = rememberLetra(song, cargar = showLyrics || (!abajo && !enVivo && !enDisco && estilo == null))
-    val traduccion = recordarTraduccion(song, letra)
 
     // ── Lo de los diseños que no son el Clásico ──
     var sola by remember(estilo) { mutableStateOf(false) }
     val gestos = if (estilo == null) null else rememberGestosPortada(
         state, actions, enVivo, dobleVelocidad,
-        onTocar = { if (estilo == EstiloRepro.FOTO && !showLyrics) sola = !sola else showLyrics = !showLyrics },
+        onTocar = { if (estilo == EstiloRepro.FOTO && !letraAbierta) sola = !sola else letraAbierta = !letraAbierta },
         vertical = if (estilo == EstiloRepro.COLA) null else JalonVertical(
             base = { -colaP }, tramo = { recorridoCola[0] }, soloArriba = true,
             alMover = { ponerCola(-it) }, alSoltar = { v, _ -> soltarCola(-v * 1000f) },
@@ -422,7 +455,7 @@ fun ReproductorOnix(
         alTerminar = alTerminar, onAlTerminar = onAlTerminar, velocidad = velocidad, onVelocidad = onVelocidad,
         onSalida = { mostrarSalida = true }, aviso = aviso, avisoCorto = avisoCorto, onAvisoGuia = onAvisoGuia, onAvisoCerrar = onAvisoCerrar,
         onAvisoReintentar = onAvisoReintentar, esFavorita = esFavorita, onAlternarFavorita = onAlternarFavorita, traduccion = traduccion,
-        conLetra = showLyrics, onLetra = { showLyrics = it }, onCola = { soltarCola(0f, 1f) }, gestos = gestos, tira = tira, sola = sola,
+        conLetra = showLyrics, onLetra = { letraAbierta = it }, onCola = { soltarCola(0f, 1f) }, gestos = gestos, tira = tira, sola = sola,
         abreLetra = abreLetra,
     )
 
@@ -431,7 +464,7 @@ fun ReproductorOnix(
             colaP > 0.01f -> soltarCola(0f, 0f)
             sola -> sola = false
             !enDisco && estilo == null && showLyrics && estiloLetra == EstiloLetraRepro.ANCHA && amplia > 1.01f -> asentarLetra(1f)
-            showLyrics -> showLyrics = false
+            letraAbierta -> letraAbierta = false
             else -> onClose()
         }
     }
@@ -467,6 +500,7 @@ fun ReproductorOnix(
         val alto = maxHeight
         val arribaInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
         val abajoInset = with(densidad) { WindowInsets.navigationBars.getBottom(this).toDp() }
+        Tapable(escenaTapa) {
         if (fondoDisco != null) FondoDelReproductor(song, fondoPropio, anda = state.isPlaying && !colaTapa, quietoPorVideo = enVideo) {
             Box(Modifier.fillMaxSize().drawBehind { drawRect(fondoDisco.value) })
         } else FondoDeEscena(estilo, datos, song, fondoPropio, propia != null, anda = state.isPlaying && !colaTapa, enVideo = enVideo, abajo = abajoInset)
@@ -490,7 +524,7 @@ fun ReproductorOnix(
                         remota = remota, descargada = descargada, avanceDescarga = avanceDescarga, onDescargar = onDescargar,
                         onDetenerDescarga = onDetenerDescarga, onArtista = onArtista, enVivo = enVivo, videoclip = videoclip, onVideo = onVideo,
                         alTerminar = alTerminar, onAlTerminar = onAlTerminar, velocidad = velocidad, onVelocidad = onElegirVelocidad,
-                        showLyrics = showLyrics, onLyrics = { showLyrics = it }, traduccion = traduccion, escalaLetra = escalaLetra,
+                        showLyrics = showLyrics, onLyrics = { letraAbierta = it }, traduccion = traduccion, escalaLetra = escalaLetra,
                         aviso = aviso, avisoCorto = avisoCorto, onAvisoGuia = onAvisoGuia, onAvisoCerrar = onAvisoCerrar,
                         onAvisoReintentar = onAvisoReintentar, esFavorita = esFavorita, onAlternarFavorita = onAlternarFavorita,
                     )
@@ -525,7 +559,7 @@ fun ReproductorOnix(
                     ancho = ancho, ladoAbajo = ladoAbajo, ladoLateral = ladoLateral,
                     altoParaPortadaYLetra = (maxHeight - fijoLateral).coerceAtLeast(0.dp),
                     disposicion = { disposicion.value },
-                    showLyrics = showLyrics, onLyrics = { showLyrics = it },
+                    showLyrics = showLyrics, onLyrics = { letraAbierta = it },
                     onCabeSalida = { cabeSalida = it }, onAbrirSalida = { mostrarSalida = true },
                     onJalarPortada = { valor -> jalandoPortada = true; alcance.launch { disposicion.snapTo(valor.coerceIn(0f, 1f)) } },
                     onSoltarPortada = { velocidadPxMs, tramo ->
@@ -658,12 +692,14 @@ fun ReproductorOnix(
             ) {
                 LetraCaja(
                     state = state, traduccion = traduccion, tamano = 26f * escalaLetra, radio = e.radioPortada.dp * (1f - f),
-                    actions = actions, onPortada = { showLyrics = false },
+                    actions = actions, onPortada = { letraAbierta = false },
                     arriba = arribaInset * f, abajo = abajoInset * f, completa = f >= 0.55f,
                     asa = asaLetra,
                 )
             }
         }
+        }
+        LetraEnEscena(enEscena, letraElegida, state, traduccion, LocalDesfaseLetra.current, velocidad, actions) { letraAbierta = false }
     }
 } } }
 
@@ -959,7 +995,7 @@ private fun Contenido(
     val a = when (estiloLetra) {
         EstiloLetraRepro.ENFOQUE -> ap
         EstiloLetraRepro.ANCHA -> amplia().coerceIn(0f, 1f) * ap
-        EstiloLetraRepro.PORTADA -> 0f
+        else -> 0f
     }
     val ladoOriginal = lerp(ladoLateral, ladoAbajo, d)
     // Las herramientas se desvanecen y aparecen en su otro lugar (sin cruzar la pantalla), como la demo. Con la letra
@@ -1507,6 +1543,7 @@ internal fun BarraRepro(
     durationMs: Long, onSeek: (Float) -> Unit, normal: Int = Onix.reproductor.barra, arrastrando: Int = Onix.reproductor.barraArrastre,
     /** false: los tiempos solo salen mientras la arrastras. */
     tiempos: Boolean = true,
+    tinta: Color = Onix.reproductor.tinta,
 ) {
     val e = Onix.reproductor
     val o = Onix.current
@@ -1541,13 +1578,13 @@ internal fun BarraRepro(
             contentAlignment = Alignment.CenterStart,
         ) {
             Box(
-                Modifier.fillMaxWidth().height(grosor.dp).clip(CircleShape).background(e.tinta.copy(alpha = 0.2f)).drawBehind {
+                Modifier.fillMaxWidth().height(grosor.dp).clip(CircleShape).background(tinta.copy(alpha = 0.2f)).drawBehind {
                     val redondo = androidx.compose.ui.geometry.CornerRadius(size.height / 2)
                     val k = if (arrastre != null) 0f else momento?.relevoBarra ?: 0f
-                    if (k < 1f) drawRoundRect(e.tinta.copy(alpha = 1f - k), size = size.copy(width = size.width * progreso), cornerRadius = redondo)
+                    if (k < 1f) drawRoundRect(tinta.copy(alpha = 1f - k), size = size.copy(width = size.width * progreso), cornerRadius = redondo)
                     if (momento != null && k > 0f) {
                         val va = (momento.posicionNueva / momento.cruce.duracionMs).toFloat().coerceIn(0f, 1f)
-                        drawRoundRect(e.tinta.copy(alpha = k), size = size.copy(width = size.width * va), cornerRadius = redondo)
+                        drawRoundRect(tinta.copy(alpha = k), size = size.copy(width = size.width * va), cornerRadius = redondo)
                     }
                 },
             )
@@ -1562,8 +1599,8 @@ internal fun BarraRepro(
             // Por segundo entero: el momento cambia en cada cuadro y el texto no.
             val nuevaMs by remember(momento) { derivedStateOf { ((momento?.posicionNueva ?: 0.0) / 1000).toLong() * 1000 } }
             val actualMs = arrastre?.let { (it * dura).toLong() } ?: if (enLaNueva) nuevaMs else posicion
-            OnixText(tiempo(actualMs), size = o.text(12), color = if (arrastre != null) e.tinta else e.tenue, align = TextAlign.Start)
-            OnixText(tiempo(dura), size = o.text(12), color = e.tenue, align = TextAlign.End)
+            OnixText(tiempo(actualMs), size = o.text(12), color = if (arrastre != null) tinta else (if (tinta == e.tinta) e.tenue else tinta), align = TextAlign.Start)
+            OnixText(tiempo(dura), size = o.text(12), color = (if (tinta == e.tinta) e.tenue else tinta), align = TextAlign.End)
         }
     }
 }
@@ -2082,7 +2119,7 @@ internal fun LetraCaja(
 
 /** Adelantar o atrasar la letra de esta canción de medio en medio segundo; tocar el número la deja como venía. */
 @Composable
-private fun RowScope.AjusteDeSincronia(song: dev.moros.onix.data.Song, onListo: () -> Unit) {
+internal fun RowScope.AjusteDeSincronia(song: dev.moros.onix.data.Song, onListo: () -> Unit) {
     val ajuste = LetraReproductor.ajustes[song.id] ?: 0L
     fun mover(ms: Long) { LetraReproductor.ajustes[song.id] = (ajuste + ms).coerceIn(-10_000L, 10_000L) }
     BotonLetra("−") { mover(-500) }

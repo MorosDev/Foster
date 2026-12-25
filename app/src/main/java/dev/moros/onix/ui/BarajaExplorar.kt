@@ -257,7 +257,7 @@ internal fun PanelMomentos(
                                         if (fotoGuardada != null) ImagenSuave(fotoGuardada, Modifier.fillMaxSize())
                                         else Icon(iconoMomento(m), null, Modifier.align(Alignment.TopEnd).padding(6.dp).size(48.dp),
                                             tint = Color.White.copy(alpha = .25f))
-                                        Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xb0040408)))))
+                                        Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xb0040404)))))
                                         OnixText(m.boton, o.text(15), Color.White, Modifier.align(Alignment.BottomStart).padding(12.dp),
                                             weight = FontWeight.Bold, maxLines = 2, align = TextAlign.Start)
                                         if (m.clave == momento.clave) Box(Modifier.matchParentSize().border(2.dp, e.texto, forma))

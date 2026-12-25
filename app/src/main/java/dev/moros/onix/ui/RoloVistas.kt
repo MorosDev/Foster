@@ -416,7 +416,7 @@ internal fun BotonRoloBib(modifier: Modifier = Modifier) {
     val prendido = Dj.activo && Dj.fuente == Dj.Fuente.BIBLIOTECA
     val accion = if (prendido) ({ abrirPedirARolo(Dj.Fuente.BIBLIOTECA) }) else prender
     val fondo by androidx.compose.animation.animateColorAsState(if (prendido) Color.White else p.surface, tween(300), label = "rolo")
-    val tinta by androidx.compose.animation.animateColorAsState(if (prendido) Color(0xFF151417) else p.textPrimary, tween(300), label = "tinta")
+    val tinta by androidx.compose.animation.animateColorAsState(if (prendido) Color(0xFF0A0A0A) else p.textPrimary, tween(300), label = "tinta")
     Row(
         modifier.height(40.dp).tocableHundido(accion, hundir = 0.94f).clip(RoundedCornerShape(20.dp)).background(fondo)
             .padding(start = 12.dp, end = 16.dp),
@@ -678,8 +678,8 @@ private fun BurbujaRolo(texto: String) {
 internal fun CartaRoloNueva(artistas: List<Pair<String, Song?>>, modifier: Modifier = Modifier, forma: RoundedCornerShape = RoundedCornerShape(20.dp)) = ConLetraDeRolo {
     val prender = rememberPrender(Dj.Fuente.INICIO)
     val prendido = Dj.activo
-    val tinta = Color(0xFFF2F1F4)
-    val tenue = Color(0xFF9C99A2)
+    val tinta = Color(0xFFF2F2F2)
+    val tenue = Color(0xFF9B9B9B)
     val nombres = artistas.map { it.first }
     val frase = when {
         prendido -> Dj.bloqueSonando?.let { "Ahorita suena «$it». Pídeme lo que quieras." } ?: "Estoy armando lo que sigue. Pídeme lo que quieras."
@@ -690,7 +690,7 @@ internal fun CartaRoloNueva(artistas: List<Pair<String, Song?>>, modifier: Modif
         else -> "Pongo tu música y hablo entre canciones."
     }
     Column(
-        modifier.fillMaxWidth().clip(forma).background(Color(0xFF0F0F11)).border(1.dp, Color(0xFF2A292E), forma)
+        modifier.fillMaxWidth().clip(forma).background(Color(0xFF0F0F0F)).border(1.dp, Color(0xFF2A2A2A), forma)
             .tocableHundido(if (prendido) ({ abrirPedirARolo(Dj.Fuente.INICIO) }) else prender, 0.98f).padding(20.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -710,7 +710,7 @@ internal fun CartaRoloNueva(artistas: List<Pair<String, Song?>>, modifier: Modif
             if (artistas.isNotEmpty()) {
                 Box(Modifier.width((32 + 24 * (artistas.size.coerceAtMost(3) - 1)).dp).height(32.dp)) {
                     artistas.take(3).forEachIndexed { i, (nombre, cancion) ->
-                        CaraArtista(nombre, cancion, Modifier.offset(x = (24 * i).dp).size(32.dp).border(2.dp, Color(0xFF0F0F11), CircleShape))
+                        CaraArtista(nombre, cancion, Modifier.offset(x = (24 * i).dp).size(32.dp).border(2.dp, Color(0xFF0F0F0F), CircleShape))
                     }
                 }
                 Spacer(Modifier.width(12.dp))
@@ -724,7 +724,7 @@ internal fun CartaRoloNueva(artistas: List<Pair<String, Song?>>, modifier: Modif
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(if (prendido) IconosRepro.microfono else IconosRepro.play, if (prendido) "Pídele algo" else "Prender a Rolo",
-                    tint = Color(0xFF151417), modifier = Modifier.size(24.dp))
+                    tint = Color(0xFF0A0A0A), modifier = Modifier.size(24.dp))
             }
         }
     }
@@ -734,7 +734,7 @@ internal fun CartaRoloNueva(artistas: List<Pair<String, Song?>>, modifier: Modif
 @Composable
 internal fun CaraArtista(nombre: String, cancion: Song?, modifier: Modifier, forma: androidx.compose.ui.graphics.Shape = CircleShape) {
     val foto = dev.moros.onix.data.rememberImagenRemota(dev.moros.onix.grimorio.rememberFotoDelArtista(nombre))
-    Box(modifier.clip(forma).background(Color(0xFF2A292E))) {
+    Box(modifier.clip(forma).background(Color(0xFF2A2A2A))) {
         when {
             foto != null -> ImagenSuave(foto, Modifier.fillMaxSize())
             cancion != null -> ArtFill(cancion, round = forma == CircleShape, lado = 64.dp)

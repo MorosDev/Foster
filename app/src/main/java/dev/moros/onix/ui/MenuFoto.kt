@@ -134,7 +134,7 @@ private fun MenuDeFoto(perfil: Perfil, lado: Dp, foto: Rect, onCerrar: () -> Uni
             val pantalla = LocalConfiguration.current
             Box(
                 Modifier.fillMaxSize()
-                    .graphicsLayer { alpha = velo.value }.background(Color(0x99080709)).clickableSinOnda { cerrar() },
+                    .graphicsLayer { alpha = velo.value }.background(Color(0x99080808)).clickableSinOnda { cerrar() },
             )
             with(densidad) {
                 // La foto, en el mismo lugar, girando.

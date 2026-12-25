@@ -65,10 +65,10 @@ fun BaseDeTema.inicio() = EstiloInicio(
     peligro = if (oscuro) Color(0xFFFF6B7F) else Color(0xFFA50F2B),
     corazon = corazonDe(this),
     caracter = caracter,
-    sobreFoto = Color(0xFFF6F4F7),
-    sobreFotoTenue = Color(0xC8F6F4F7),
-    botonFoto = Color(0xFFF2F1F4),
-    sobreBotonFoto = Color(0xFF151417),
+    sobreFoto = Color(0xFFF5F5F5),
+    sobreFotoTenue = Color(0xC8F5F5F5),
+    botonFoto = Color(0xFFF2F2F2),
+    sobreBotonFoto = Color(0xFF0A0A0A),
     veloArriba = if (oscuro) Color(0x73000000) else Color(0x59000000),
 )
 

@@ -195,6 +195,7 @@ internal fun Vestidor(
     onReproductor: () -> Unit,
     onBarra: () -> Unit,
     onLetra: () -> Unit,
+    onLetraDeCanciones: () -> Unit,
     onMixes: () -> Unit,
     onLigero: () -> Unit,
 ) {
@@ -261,7 +262,7 @@ internal fun Vestidor(
             }
         }
         if (hoja) {
-            OpcionesDelTema(enfrente.diseno, onCerrar = { hoja = false }, onInicio = { hoja = false; onInicio() }, onMixesFuera = { hoja = false; onMixesFuera() }, onReproductor = { hoja = false; onReproductor() }, onBarra = { hoja = false; onBarra() }, onLetra = { hoja = false; onLetra() },
+            OpcionesDelTema(enfrente.diseno, onCerrar = { hoja = false }, onInicio = { hoja = false; onInicio() }, onMixesFuera = { hoja = false; onMixesFuera() }, onReproductor = { hoja = false; onReproductor() }, onBarra = { hoja = false; onBarra() }, onLetra = { hoja = false; onLetra() }, onLetraDeCanciones = { hoja = false; onLetraDeCanciones() },
                 onMixes = { hoja = false; onMixes() }, onLigero = { hoja = false; onLigero() })
         }
     }
@@ -433,7 +434,7 @@ private fun BotonPoner(a: Atuendo, puesto: Boolean, modifier: Modifier, onClick:
 /** Primero las del tema y luego las que valen con cualquiera. */
 @Composable
 private fun OpcionesDelTema(
-    d: Diseno, onCerrar: () -> Unit, onInicio: () -> Unit, onMixesFuera: () -> Unit, onReproductor: () -> Unit, onBarra: () -> Unit, onLetra: () -> Unit, onMixes: () -> Unit, onLigero: () -> Unit,
+    d: Diseno, onCerrar: () -> Unit, onInicio: () -> Unit, onMixesFuera: () -> Unit, onReproductor: () -> Unit, onBarra: () -> Unit, onLetra: () -> Unit, onLetraDeCanciones: () -> Unit, onMixes: () -> Unit, onLigero: () -> Unit,
 ) {
     val delTema = Onix.current
     val context = LocalContext.current
@@ -465,6 +466,8 @@ private fun OpcionesDelTema(
                 }
                 Sec("Con cualquier tema")
                 Column {
+                    Renglon(IconosRepro.letra, "Letra de las canciones", valor = LetraReproductor.nombre, onClick = onLetraDeCanciones)
+                    Separador()
                     Renglon(IconosAjustes.mixes, "Mixes por dentro", valor = AparienciaMix.estilo.nombre, onClick = onMixes)
                     Separador()
                     Renglon(IconosAjustes.pluma, "Modo ligero", "Menos animaciones", valor = ModoLigero.preferencia.nombre, onClick = onLigero)

@@ -301,7 +301,12 @@ internal fun rememberCentro(uri: Uri?): () -> Float {
     return remember(suave) { { suave.value } }
 }
 
-private fun caraEn(img: Bitmap): Float? = try {
+private fun caraEn(img: Bitmap): Float? = centroDeCaras(carasEn(img).map { it.x to it.ojos })
+
+/** Una cara: el punto entre los ojos y lo que hay de uno a otro, en partes del ancho de la imagen ([y], del alto). */
+internal class Cara(val x: Float, val y: Float, val ojos: Float)
+
+internal fun carasEn(img: Bitmap): List<Cara> = try {
     // El buscador pide ancho par y este formato.
     val w = img.width.coerceAtMost(320) / 2 * 2
     val h = (img.height * w / img.width).coerceAtLeast(1)
@@ -309,12 +314,20 @@ private fun caraEn(img: Bitmap): Float? = try {
     val listo = Bitmap.createScaledBitmap(suave, w, h, true).copy(Bitmap.Config.RGB_565, false)
     val caras = arrayOfNulls<FaceDetector.Face>(4)
     val cuantas = FaceDetector(w, h, caras.size).findFaces(listo, caras)
-    val halladas = caras.take(cuantas).filterNotNull().filter { it.confidence() >= FaceDetector.Face.CONFIDENCE_THRESHOLD }
-        .map { f -> PointF().also(f::getMidPoint).x / w to f.eyesDistance() }
-    centroDeCaras(halladas)
+    caras.take(cuantas).filterNotNull().filter { it.confidence() >= FaceDetector.Face.CONFIDENCE_THRESHOLD }
+        .map { f -> PointF().also(f::getMidPoint).let { Cara(it.x / w, it.y / h, f.eyesDistance() / w) } }
 } catch (_: Throwable) {
     // Hay celulares sin ese buscador: entonces, el centro.
-    null
+    emptyList()
+}
+
+/** Hacia dónde y qué tanto acercar la portada para que la cara se reconozca aun dibujada con letras. */
+internal fun encuadreDe(img: Bitmap): MiraDeFoto {
+    val caras = carasEn(img)
+    val grande = caras.maxByOrNull { it.ojos } ?: return MiraDeFoto()
+    // Si salen varios parecidos, todos: acercarse a uno corta a los demás.
+    if (caras.count { it.ojos > grande.ojos * 0.6f } > 1) return MiraDeFoto(centroDeCaras(caras.map { it.x to it.ojos }) ?: 0.5f, grande.y, 1f)
+    return MiraDeFoto(grande.x, grande.y + grande.ojos * 0.4f, (0.14f / grande.ojos).coerceIn(1f, 1.5f))
 }
 
 /** [caras] = (dónde, qué tan grande). Si caben todas, en medio de ellas; si están muy separadas, la más grande. */

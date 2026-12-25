@@ -213,7 +213,8 @@ internal fun AjustesScreen(
             Buscable("Compresor", destino = DestinoAjuste.ECUALIZADOR),
             Buscable("Velocidad", destino = DestinoAjuste.VELOCIDAD),
             Buscable("Temporizador para dormir", destino = DestinoAjuste.TEMPORIZADOR),
-            Buscable("Estilo de la letra", destino = DestinoAjuste.LETRA),
+            Buscable("Estilo de la letra", Categoria.LETRAS) { ir(PAGINA_LETRA_CANCIONES) },
+            Buscable("Letra de las canciones", Categoria.APARIENCIA) { ir(PAGINA_LETRA_CANCIONES) },
             Buscable("Tamaño de la letra", destino = DestinoAjuste.LETRA),
             Buscable("Voz de Rolo", destino = DestinoAjuste.ROLO),
             Buscable("Callar a Rolo", destino = DestinoAjuste.ROLO),
@@ -266,7 +267,7 @@ internal fun AjustesScreen(
                     )
                     cat == Categoria.APARIENCIA || arriba.startsWith(PAGINA_TEMA) -> Vestidor(
                         current, abrirEn = arriba.takeIf { cat == null }?.let { Diseno.de(it.removePrefix(PAGINA_TEMA)) }, onAtras = ::atras, onPoner = onPonerTema,
-                        onInicio = { ir(PAGINA_INICIO) }, onMixesFuera = { ir(PAGINA_MIXES_FUERA) }, onReproductor = { ir(PAGINA_REPRODUCTOR) }, onBarra = { ir(PAGINA_BARRA) }, onLetra = { ir(PAGINA_LETRA) }, onMixes = { ir(PAGINA_MIXES) }, onLigero = { ir(PAGINA_LIGERO) },
+                        onInicio = { ir(PAGINA_INICIO) }, onMixesFuera = { ir(PAGINA_MIXES_FUERA) }, onReproductor = { ir(PAGINA_REPRODUCTOR) }, onBarra = { ir(PAGINA_BARRA) }, onLetra = { ir(PAGINA_LETRA) }, onLetraDeCanciones = { ir(PAGINA_LETRA_CANCIONES) }, onMixes = { ir(PAGINA_MIXES) }, onLigero = { ir(PAGINA_LIGERO) },
                     )
                     cat != null -> PaginaAjuste(cat.nombre, onAtras = ::atras) {
                         when (cat) {
@@ -274,7 +275,7 @@ internal fun AjustesScreen(
                                 detenerAlCerrar, acciones.onDetenerAlCerrar, incluirWhatsApp, acciones.onIncluirWhatsApp)
                             // Tiene su propia pantalla.
                             Categoria.APARIENCIA -> Unit
-                            Categoria.LETRAS -> LetrasAjuste { onIr(DestinoAjuste.LETRA) }
+                            Categoria.LETRAS -> LetrasAjuste(onEstilo = { ir(PAGINA_LETRA_CANCIONES) }) { onIr(DestinoAjuste.LETRA) }
                             Categoria.ESPACIO -> Espacio(idsMusica, respaldoAuto, onPerfilYRespaldo, onDuplicados)
                             Categoria.PRIVACIDAD -> Privacidad()
                             Categoria.AYUDA -> Ayuda(
@@ -297,6 +298,7 @@ internal fun AjustesScreen(
                     arriba == PAGINA_BARRA -> ConTema(rememberTemaDe(Atuendo(Diseno.FOSTER, current))) {
                         PaginaAjuste("Barra de abajo", onAtras = ::atras) { PaginaBarra(sonando) }
                     }
+                    arriba == PAGINA_LETRA_CANCIONES -> PaginaAjuste("Letra de las canciones", onAtras = ::atras) { PaginaLetraDeCanciones(remember(sonando?.id) { muestra() }) }
                     arriba == PAGINA_MIXES -> PaginaAjuste("Mixes por dentro", onAtras = ::atras) { PaginaMixes(remember(sonando?.id) { muestra() }) }
                     arriba == PAGINA_LIGERO -> PaginaAjuste("Modo ligero", onAtras = ::atras) { PaginaModoLigero() }
                     arriba == PAGINA_LETRA -> ConTema(rememberTemaDe(Atuendo(Diseno.FOSTER, current))) { PaginaLetra(perfil.nombre, idsMusica, onAtras = ::atras) }
@@ -313,6 +315,7 @@ internal fun AjustesScreen(
 
 private const val PAGINA_PROBLEMAS = "problemas"
 private const val PAGINA_LETRA = "letra_app"
+private const val PAGINA_LETRA_CANCIONES = "letra_canciones"
 private const val PAGINA_INICIO = "inicio"
 private const val PAGINA_REPRODUCTOR = "reproductor"
 private const val PAGINA_BARRA = "barra"
@@ -328,7 +331,7 @@ private const val PAGINA_TEMA = "tema:"
 /** Arranca rápido y se asienta suave: la página "llega" en vez de deslizarse pareja. */
 private val SALIDA = androidx.compose.animation.core.CubicBezierEasing(0.2f, 0f, 0f, 1f)
 
-const val VERSION_ONIX = "v4.48.0 · Foster"
+const val VERSION_ONIX = "v4.49.0 · Foster"
 
 private fun nombreEntre(m: EntreCanciones) = when (m) {
     EntreCanciones.CORTE -> "Corte"
@@ -729,7 +732,7 @@ private fun Modifier.drawBehindPunteado(color: Color): Modifier = this.then(
 )
 
 @Composable
-private fun LetrasAjuste(onIrALetra: () -> Unit) {
+private fun LetrasAjuste(onEstilo: () -> Unit, onIrALetra: () -> Unit) {
     val e = Onix.inicio
     val o = Onix.current
     val context = LocalContext.current
@@ -740,6 +743,8 @@ private fun LetrasAjuste(onIrALetra: () -> Unit) {
     var confirmar by remember { mutableStateOf(false) }
     var limpiando by remember { mutableStateOf(false) }
     LaunchedEffect(cambio, limpiando) { espacio = Letras.espacio(context) }
+    Column { Renglon(IconosRepro.letra, "Estilo", "Cómo se ven mientras suenan", valor = LetraReproductor.nombre, onClick = onEstilo) }
+    Spacer(Modifier.height(8.dp))
     Caja {
         Interruptor("Guardar letras", "Para verlas sin internet. Apagarlo no borra las que ya tienes.", guardar) {
             guardar = it
@@ -756,8 +761,8 @@ private fun LetrasAjuste(onIrALetra: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            OnixText("Estilo y tamaño", size = o.text(15), color = e.texto, weight = FontWeight.SemiBold, align = TextAlign.Start, modifier = Modifier.fillMaxWidth())
-            OnixText("Se eligen en el ⋮ de la letra, viéndola", size = o.text(13), color = e.tenue, align = TextAlign.Start, modifier = Modifier.fillMaxWidth())
+            OnixText("Tamaño", size = o.text(15), color = e.texto, weight = FontWeight.SemiBold, align = TextAlign.Start, modifier = Modifier.fillMaxWidth())
+            OnixText("Se elige en el ⋮ del reproductor", size = o.text(13), color = e.tenue, align = TextAlign.Start, modifier = Modifier.fillMaxWidth())
         }
         Box(Modifier.clip(RoundedCornerShape(16.dp)).background(e.texto).padding(horizontal = 12.dp, vertical = 6.dp)) {
             OnixText("Ir", size = o.text(13), color = e.fondo, weight = FontWeight.SemiBold)

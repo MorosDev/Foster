@@ -31,6 +31,6 @@ internal fun ImagenOpcional(
     if (id != 0) {
         Image(painterResource(id), null, modifier = modifier, contentScale = contentScale, alignment = alignment, colorFilter = colorFilter)
     } else {
-        Box(modifier.background(Brush.verticalGradient(listOf(Color(0xFF2A292E), Color(0xFF0B0B0D)))))
+        Box(modifier.background(Brush.verticalGradient(listOf(Color(0xFF2A2A2A), Color(0xFF0C0C0C)))))
     }
 }

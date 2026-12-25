@@ -16,9 +16,9 @@ import dev.moros.onix.R
 @Immutable
 data class EstiloBienvenida(
     /** Fondo de la bienvenida y las preguntas. */
-    val fondo: Color = Color(0xFF121214),
+    val fondo: Color = Color(0xFF0C0C0C),
     /** El círculo que se abre al final del arranque. */
-    val fondoSalida: Color = Color(0xFF0B0B0C),
+    val fondoSalida: Color = Color(0xFF0B0B0B),
     /** Rojo sangre: ecualizador, píldora principal. */
     val rojo: Color = Color(0xFFC41616),
     /** Rojo un poco más vivo: punto de página activo, selección, barras de carga. */
@@ -29,13 +29,13 @@ data class EstiloBienvenida(
     val brillo: Color = Color(0xFFFF8A3D),
     val tinta: Color = Color(0xFFF1F0EE),
     val tenue: Color = Color(0xFFA9A7A3),
-    val raya: Color = Color(0xFF5A5A5E),
-    val puntoApagado: Color = Color(0xFF3A3A3F),
+    val raya: Color = Color(0xFF5A5A5A),
+    val puntoApagado: Color = Color(0xFF3B3B3B),
     /** Chips, buscador y tarjetas de artistas. */
-    val tarjeta: Color = Color(0xFF18181B),
-    val linea: Color = Color(0xFF2C2C31),
+    val tarjeta: Color = Color(0xFF161616),
+    val linea: Color = Color(0xFF2C2C2C),
     /** Notificación dentro de la app. */
-    val aviso: Color = Color(0xFF1D1D20),
+    val aviso: Color = Color(0xFF1C1C1C),
     val avisoLinea: Color = Color(0xFF333333),
 )
 

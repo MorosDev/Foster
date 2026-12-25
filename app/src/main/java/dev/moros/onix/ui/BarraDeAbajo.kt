@@ -316,8 +316,6 @@ private val AIRE_CAPSULA = 8.dp
 private val CIRCULO = 48.dp
 private val MAS_LARGA = Pestana.entries.maxBy { it.nombre.length }.nombre
 
-private fun entre(a: Float, b: Float, k: Float) = a + (b - a) * k
-
 /**
  * «Cápsula»: un bloque del color de la canción, con ella arriba y las pestañas abajo. Encogida es un solo renglón: tu
  * pestaña se vuelve un círculo a la izquierda y la canción baja a su lado. Nada aparece ni desaparece de golpe; las

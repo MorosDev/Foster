@@ -189,7 +189,7 @@ internal fun RuedaCancion(
             onDispose { if (DedoApp.oyente != null) DedoApp.oyente = null }
         }
 
-        Box(Modifier.fillMaxSize().graphicsLayer { alpha = aparecer.value }.background(Color(0x99080710)))
+        Box(Modifier.fillMaxSize().graphicsLayer { alpha = aparecer.value }.background(Color(0x99080808)))
         // El círculo donde está el dedo.
         Box(
             Modifier

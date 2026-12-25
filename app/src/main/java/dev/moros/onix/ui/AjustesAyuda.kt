@@ -280,6 +280,7 @@ internal fun textoDiagnostico(context: android.content.Context): String {
                 .takeIf { it.isNotBlank() }?.let { append("\nÚltimas mezclas:\n").append(it) }
             append("\nModo ligero: ").append(dev.moros.onix.data.ModoLigero.motivo?.texto ?: "apagado")
             dev.moros.onix.playback.ActividadAudio.actual?.let { append("\nAudio:\n").append(it.texto()) }
+            dev.moros.onix.data.Recortes.resumen()?.let { append("\nPortadas recortadas: ").append(it) }
             dev.moros.onix.data.Cuadros.texto()?.let { append("\nCuadros trabados:\n").append(it) }
         }
     }

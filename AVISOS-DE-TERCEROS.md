@@ -18,6 +18,9 @@ aquí está quién lo hizo y bajo qué licencia. Los textos completos van dentro
 | Jetpack Compose, Material 3 e íconos, AndroidX (core, activity, lifecycle, datastore, work, profileinstaller) | La interfaz y el sistema | Apache-2.0 |
 | Kotlin y kotlinx.serialization (JetBrains) | El lenguaje y el JSON | Apache-2.0 |
 | Guava (Google) | Utilidades que pide Media3 | Apache-2.0 |
+| LiteRT (Google) | Corre en el celular los dos modelos que recortan a quien sale en una portada | Apache-2.0 |
+| ↳ U²-Net, versión chica (Xuebin Qin y otros) | Encuentra lo que resalta en la portada | Apache-2.0 |
+| ↳ MediaPipe, segmentación de varias clases (Google) | Encuentra a las personas | Apache-2.0 |
 | desugar_jdk_libs (Google) | Funciones de Java en Androids viejos | GPL-2.0 con Classpath Exception |
 
 JUnit (EPL-1.0) solo se usa en las pruebas y no va dentro de la app.
@@ -52,6 +55,8 @@ alfabeto latino (solo se quitaron letras de otros idiomas; el dibujo no cambia).
 | Syne | The Syne Project Authors | — |
 | Fraunces | The Fraunces Project Authors | — |
 | Instrument Serif | The Instrument Serif Project Authors | — |
+| Archivo | The Archivo Project Authors | — |
+| Gochi Hand | Juan Pablo del Peral (Huerta Tipográfica) | Gochi, Gochi Hand |
 
 ## Datos y servicios
 

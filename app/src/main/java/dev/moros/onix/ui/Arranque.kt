@@ -79,8 +79,8 @@ internal fun rememberReloj(): State<Float> {
 internal fun tramo(t: Float, inicio: Float, dur: Float, curva: Easing = LinearEasing): Float =
     curva.transform(((t - inicio) / dur).coerceIn(0f, 1f))
 
-private val HUESO = Color(0xFFF2F1F4)
-private val CARBON = Color(0xFF151417)
+private val HUESO = Color(0xFFF2F2F2)
+private val CARBON = Color(0xFF0A0A0A)
 
 private val SALE = Easing { 1f - (1f - it) * (1f - it) * (1f - it) }
 private val IDA_VUELTA = Easing { if (it < 0.5f) 4f * it * it * it else 1f - (-2f * it + 2f).let { v -> v * v * v } / 2f }

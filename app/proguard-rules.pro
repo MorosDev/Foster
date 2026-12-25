@@ -36,3 +36,8 @@
 # pero sin cambiar nombres de clases ni quitar números de línea.
 -dontobfuscate
 -keepattributes SourceFile,LineNumberTable
+
+# LiteRT (recorta a la persona de una portada): su parte nativa busca sus clases por nombre. Si R8 junta o quita una, el motor no
+# arranca y nadie se entera, porque sin recorte la portada sale completa.
+-keep class org.tensorflow.lite.** { *; }
+-dontwarn org.tensorflow.lite.**

@@ -44,7 +44,7 @@ import kotlinx.coroutines.withContext
 import kotlin.math.abs
 
 internal val rosaMatch = Color(0xffffb7be)
-private val noche = Color(0xff121215)
+private val noche = Color(0xff0C0C0C)
 private val vinoMatch = Color(0xff511932)
 private val cristal = Color.White.copy(alpha = .075f)
 private val borde = Color.White.copy(alpha = .14f)
@@ -174,7 +174,7 @@ private fun CartaMatch(
             shadowElevation = 12.dp.toPx()
             shape = forma
             clip = true
-        }.background(Color(0xff25232e)).pointerInput(c.clave) {
+        }.background(Color(0xff252525)).pointerInput(c.clave) {
             detectHorizontalDragGestures(onDragCancel = { arrastre = 0f }, onDragEnd = {
                 if (abs(arrastre) >= .23f) elegirActual(if (arrastre > 0) 1 else -1)
                 arrastre = 0f
@@ -182,16 +182,16 @@ private fun CartaMatch(
         }) {
             ImagenSuave(foto, Modifier.fillMaxSize())
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color(0x52000000), .31f to Color.Transparent,
-                .53f to Color.Transparent, 1f to Color(0xf30d0c11))).border(1.dp, borde, forma))
+                .53f to Color.Transparent, 1f to Color(0xf30d0d0d))).border(1.dp, borde, forma))
             OnixText(numero.toString().padStart(2, '0') + " / " + total, o.text(12), Color.White,
-                Modifier.padding(14.dp).background(Color(0x7914111b), CircleShape).padding(12.dp, 6.dp), weight = FontWeight.Bold)
+                Modifier.padding(14.dp).background(Color(0x79131313), CircleShape).padding(12.dp, 6.dp), weight = FontWeight.Bold)
             Box(Modifier.align(Alignment.TopEnd).padding(9.dp)) {
-                if (opciones != null) BotonMatch(Icons.Outlined.MoreHoriz, "Opciones de la canción", 40, Color(0x7014111b), Color.White, opciones)
+                if (opciones != null) BotonMatch(Icons.Outlined.MoreHoriz, "Opciones de la canción", 40, Color(0x70131313), Color.White, opciones)
             }
             Column(Modifier.align(Alignment.BottomStart).padding(20.dp)) {
                 OnixText(c.titulo, o.text(if (c.titulo.length > 17) 29 else 39), Color.White, fontOverride = CormorantGaramond,
                     weight = FontWeight.SemiBold, letterSpacing = (-1).sp, maxLines = 2, align = TextAlign.Start, numerosFijos = false)
-                OnixText(c.artista, o.text(15), Color(0xfff0eaf2), align = TextAlign.Start, numerosFijos = false)
+                OnixText(c.artista, o.text(15), Color(0xffededed), align = TextAlign.Start, numerosFijos = false)
             }
             if (abs(x) > .07f) OnixText(if (x > 0) "Match" else "Pasar", o.text(22), vinoMatch,
                 Modifier.align(Alignment.Center).background(if (x > 0) rosaMatch else Color.White, CircleShape).padding(22.dp, 10.dp),
@@ -301,7 +301,7 @@ internal fun PantallaMatches(
                 }
                 Row(Modifier.height(if (corto) 42.dp else 64.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Outlined.AutoAwesome, null, Modifier.size(16.dp), tint = rosaMatch)
-                    OnixText(motivo, o.text(13), Color(0xffe6e2e8), Modifier.padding(start = 7.dp), numerosFijos = false)
+                    OnixText(motivo, o.text(13), Color(0xffe4e4e4), Modifier.padding(start = 7.dp), numerosFijos = false)
                 }
                 OndaMatch(muestra, c.clave.hashCode())
                 Row(Modifier.fillMaxWidth().padding(vertical = if (corto) 12.dp else 25.dp),

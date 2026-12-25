@@ -106,7 +106,11 @@ fun MenuSheet(
                         Sec("Diseño")
                         ElegirReproductor(sonando)
                     }
-                    // Las herramientas y los estilos de letra son del Clásico: los demás diseños (y Disco) ya traen los suyos.
+                    Sec("Letra")
+                    ElegirLetra(sonando, deDentro = clasico)
+                    // Las que llenan la pantalla traen su propio tamaño.
+                    val conTamano = !LetraReproductor.estilo.value.enEscena
+                    // Las herramientas son del Clásico: los demás diseños (y Disco) ya traen los suyos.
                     val tamano: @Composable (androidx.compose.ui.graphics.Color) -> Unit = { caja ->
                         Seg(LetraReproductor.TAMANOS.indices.map { it to LetraReproductor.TAMANOS[it] }, LetraReproductor.tamano.intValue, caja = caja) {
                             LetraReproductor.ponerTamano(context, it)
@@ -119,12 +123,12 @@ fun MenuSheet(
                             Seg(listOf(true to "Abajo", false to "Lateral"), HerramientasReproductor.abajo.value) { HerramientasReproductor.poner(context, it) }
                             EtiquetaMenu("Salida de audio")
                             Seg(VistaSalida.entries.map { it to it.titulo }, VistaSalida.actual.value) { VistaSalida.poner(context, it) }
-                            EtiquetaMenu("Letra")
-                            Seg(EstiloLetraRepro.entries.map { it to it.nombre }, LetraReproductor.estilo.value) { LetraReproductor.ponerEstilo(context, it) }
-                            EtiquetaMenu("Tamaño de la letra")
-                            tamano(e.fondo)
+                            if (conTamano) {
+                                EtiquetaMenu("Tamaño de la letra")
+                                tamano(e.fondo)
+                            }
                         }
-                    } else {
+                    } else if (conTamano) {
                         Sec("Tamaño de la letra")
                         Box(Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp)) { tamano(e.grupoHoja) }
                     }

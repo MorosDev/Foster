@@ -11,44 +11,44 @@ import dev.moros.onix.data.TemaRolo
  */
 data class EstiloDj(
     /** Fondo de la carta del Inicio y la Biblioteca. */
-    val carta: Color = Color(0xFF1F1D22),
+    val carta: Color = Color(0xFF1A1A1A),
     /** Recuadros dentro de la carta (primer bloque, números). */
-    val hueco: Color = Color(0xFF151417),
+    val hueco: Color = Color(0xFF0A0A0A),
     /** El círculo del ícono, las burbujas de Rolo y la barra para escribir. */
-    val circulo: Color = Color(0xFF2A292E),
+    val circulo: Color = Color(0xFF2A2A2A),
     val borde: Color = Color(0x14FFFFFF),
     val bordeBoton: Color = Color(0x2EFFFFFF),
-    val tinta: Color = Color(0xFFF2F1F4),
+    val tinta: Color = Color(0xFFF2F2F2),
     /** Texto sobre lo claro (botón principal, BETA, tus mensajes). */
-    val sobreTinta: Color = Color(0xFF151417),
-    val texto: Color = Color(0xFFE4E1E8),
-    val suave: Color = Color(0xFFB3B0B9),
-    val tenue: Color = Color(0xFF9C99A2),
+    val sobreTinta: Color = Color(0xFF0A0A0A),
+    val texto: Color = Color(0xFFE3E3E3),
+    val suave: Color = Color(0xFFB2B2B2),
+    val tenue: Color = Color(0xFF9B9B9B),
     /** La tarjeta sobre la portada cuando habla. */
-    val vidrio: Color = Color(0xE6151417),
+    val vidrio: Color = Color(0xE60A0A0A),
     val bordeVidrio: Color = Color(0x1FFFFFFF),
     /** "BLOQUE 2 · …" (el bloque que suena). */
     val bloque: Color = Color(0xFFF0A0A8),
     /** La hoja de "Pídele algo". */
-    val hoja: Color = Color(0xFF1C1A1F),
+    val hoja: Color = Color(0xFF161616),
     /** Las ideas (píldoras). */
     val idea: Color = Color(0x0AFFFFFF),
     val bordeIdea: Color = Color(0x24FFFFFF),
     /** Velo de la carta de Explorar (sobre la foto). */
-    val veloFoto: Color = Color(0xE60B0A0D),
+    val veloFoto: Color = Color(0xE60B0B0B),
     val etiquetaFoto: Color = Color(0x66000000),
     // ── Su reproductor ("Palabras") ──
     /** Fondo del reproductor de Rolo (con su luz cuando habla, con la portada cuando suena). */
-    val fondoRolo: Color = Color(0xFF0E0D10),
+    val fondoRolo: Color = Color(0xFF0C0C0C),
     /** La luz del color del bloque mientras habla (transparencia del color). */
     val luzHabla: Float = 0.40f,
     /** Las palabras que aún no dice. */
     val palabraApagada: Float = 0.24f,
     /** El artista bajo el título. */
-    val artista: Color = Color(0xFFC9C5CD),
+    val artista: Color = Color(0xFFC7C7C7),
     /** El play: círculo claro con el ícono oscuro. */
-    val play: Color = Color(0xFFF2F1F4),
-    val sobrePlay: Color = Color(0xFF141217),
+    val play: Color = Color(0xFFF2F2F2),
+    val sobrePlay: Color = Color(0xFF0A0A0A),
     val sombraPortada: Color = Color(0x99000000),
     /** "Regresar a lo de antes" sobre la portada. */
     val vidrioChip: Color = Color(0x99000000),
@@ -68,12 +68,12 @@ fun EstiloDj.colorDe(tema: TemaRolo?): ColorBloque = when (tema) {
     TemaRolo.TU_HORA -> ColorBloque(Color(0xFFE0702E), Color(0xFFF5B48A))
     TemaRolo.CASI_SIN_OIR -> ColorBloque(Color(0xFFC25CD6), Color(0xFFE7A9F2))
     TemaRolo.PEDIDO -> ColorBloque(Color(0xFFE8C33A), Color(0xFFF5E08F))
-    null -> ColorBloque(Color(0xFF8E8A93), Color(0xFFD9D6DD))
+    null -> ColorBloque(Color(0xFF8C8C8C), Color(0xFFD8D8D8))
 }
 
 /** El fondo con la portada: su color avivado y mezclado con el fondo (centro del degradado). */
 fun EstiloDj.fondoDePortada(color: Color?): Color {
-    val c = color ?: return Color(0xFF2A262E)
+    val c = color ?: return Color(0xFF262626)
     val gris = (c.red + c.green + c.blue) / 3f
     fun viva(x: Float) = (gris + (x - gris) * 1.3f).coerceIn(0f, 1f)
     return lerp(fondoRolo, Color(viva(c.red), viva(c.green), viva(c.blue)), 0.5f)
