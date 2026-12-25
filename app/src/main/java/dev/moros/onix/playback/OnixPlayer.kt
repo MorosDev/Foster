@@ -381,6 +381,11 @@ class OnixPlayer(private val context: Context) {
 
     fun next() {
         controller?.let { c ->
+            if (c.hasNextMediaItem() && EstadoAutomix.mezclaAlPasar(c.isPlaying)) {
+                // Decide el servicio: pedírselo al reproductor cambiaría la canción aquí mismo, antes de que haya mezcla.
+                c.sendCustomCommand(SessionCommand(PlaybackService.PASAR, Bundle.EMPTY), Bundle.EMPTY)
+                return
+            }
             c.seekToNext()
             if (c.playWhenReady && c.playbackState == Player.STATE_IDLE) c.prepare()
         }

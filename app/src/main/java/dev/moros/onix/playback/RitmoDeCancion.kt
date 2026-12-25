@@ -9,8 +9,9 @@ import kotlin.math.round
  * cuadran en una misma cuenta, vale para toda la canción; si no (una que acelera, una banda en vivo), cada una vale nada más
  * cerca de donde se midió, porque seguir contando desde ahí ya caería fuera del golpe.
  */
-internal class RitmoDeCancion private constructor(private val tramos: List<Tramo>) {
-    private class Tramo(val desdeMs: Double, val hastaMs: Double, val golpeMs: Double, val periodoMs: Double)
+internal class RitmoDeCancion private constructor(private val tramos: List<Tramo>, private val sueltos: List<Tramo> = tramos) {
+    /** [corridoGolpes] = cuánto se separan, de una orilla a la otra, el tempo que se midió y el que las hace cuadrar. */
+    private class Tramo(val desdeMs: Double, val hastaMs: Double, val golpeMs: Double, val periodoMs: Double, val corridoGolpes: Double = 0.0)
 
     /** Qué tanto se siente el golpe en [ms]: 1 justo al caer y de ahí se apaga. null = en ese pedazo no se sabe. */
     fun golpe(ms: Double): Float? {
@@ -18,7 +19,19 @@ internal class RitmoDeCancion private constructor(private val tramos: List<Tramo
         return empuje((ms - t.golpeMs) / t.periodoMs)
     }
 
+    /**
+     * El golpe de [desdeMs] a [hastaMs], para encimarle otra canción: aquí medio tiempo de error se oye como un tropiezo. Entre dos
+     * orillas lejanas, un tempo apenas distinto ya no deja saber cuántos golpes hubo en medio: ahí mejor null.
+     */
+    fun pulso(desdeMs: Double, hastaMs: Double): SaltoDj.Pulso? {
+        val t = tramos.firstOrNull { desdeMs >= it.desdeMs && hastaMs <= it.hastaMs && it.corridoGolpes <= MEDIO_SEGURO } ?: sueltos.firstOrNull { desdeMs >= it.desdeMs && hastaMs <= it.hastaMs }
+        return t?.let { SaltoDj.Pulso(it.golpeMs, it.periodoMs) }
+    }
+
     companion object {
+        /** Qué parte de un golpe se puede haber corrido la cuenta de una orilla a la otra. */
+        private const val MEDIO_SEGURO = 0.35
+
         /** Lo que se sigue contando a cada lado de donde se midió, sin otra orilla que lo confirme. */
         private const val CERCA_MS = 30_000.0
 
@@ -31,8 +44,8 @@ internal class RitmoDeCancion private constructor(private val tramos: List<Tramo
         fun de(ficha: FichaDj?): RitmoDeCancion? {
             val a = ficha?.entra?.anclada()
             val b = ficha?.sale?.anclada()
-            if (a != null && b != null) corrida(a, b)?.let { return RitmoDeCancion(listOf(it)) }
             val sueltos = listOfNotNull(a, b).map { (golpe, periodo) -> Tramo(golpe - CERCA_MS, golpe + CERCA_MS, golpe, periodo) }
+            if (a != null && b != null) corrida(a, b)?.let { return RitmoDeCancion(listOf(it), sueltos) }
             return if (sueltos.isEmpty()) null else RitmoDeCancion(sueltos)
         }
 
@@ -48,7 +61,7 @@ internal class RitmoDeCancion private constructor(private val tramos: List<Tramo
             if (golpes < 1) return null
             val periodo = entre / golpes
             if (abs(periodo / a.second - 1) > TOLERANCIA || abs(periodo / b.second - 1) > TOLERANCIA) return null
-            return Tramo(0.0, Double.MAX_VALUE, a.first, periodo)
+            return Tramo(0.0, Double.MAX_VALUE, a.first, periodo, golpes * maxOf(abs(periodo / a.second - 1), abs(periodo / b.second - 1)))
         }
     }
 }

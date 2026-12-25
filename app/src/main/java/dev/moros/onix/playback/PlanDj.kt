@@ -45,8 +45,21 @@ internal data class PlanDj(
     val entregaMs: Long = finMs,
     /** Qué tanto se luce (ver [EleccionDj]). */
     val truco: TrucoDj = TrucoDj.CORTA,
+    /** Por dónde iba la que sale cuando pediste la siguiente. null = se acabó sola. La pantalla empieza a moverse ahí (ver [SaltoDj]). */
+    val toqueMs: Long? = null,
 ) {
     val duracionMs get() = finMs - inicioMs
+    val alSaltar get() = toqueMs != null
+
+    /** Lo mismo sin hora de empezar: ya lo pediste y la nueva todavía se está cargando. */
+    fun enEspera(): PlanDj {
+        val lejos = 600_000L
+        return copy(inicioMs = inicioMs + lejos, cambioMs = cambioMs + lejos, finMs = finMs + lejos, relevaMs = relevaMs + lejos, entregaMs = entregaMs + lejos)
+    }
+
+    /** De 0 a 1 hasta el golpe, y de 0 a 1 del golpe a soltar a la que sale. */
+    internal fun antesDelGolpe(ms: Double) = ((ms - inicioMs) / (cambioMs - inicioMs).coerceAtLeast(1)).coerceIn(0.0, 1.0)
+    internal fun despuesDelGolpe(ms: Double) = ((ms - cambioMs) / (finMs - cambioMs).coerceAtLeast(1)).coerceIn(0.0, 1.0)
     /** Cuándo se le da play de verdad a la nueva, y en qué instante de su archivo. */
     val arranqueMs get() = inicioMs + retrasoMs
     val arranqueB get() = posicionB + (retrasoMs * velocidadB).roundToLong()
@@ -111,13 +124,15 @@ internal data class PlanDj(
 
     /** Volumen de la que sale en un instante suyo. */
     fun volumenSale(ms: Double): Double =
-        if (truco == TrucoDj.SUBIDA) (if (ms < cambioMs) 1.0 else 0.42 * (1 - suave((ms - cambioMs) / (finMs - cambioMs).coerceAtLeast(1))))
+        if (alSaltar) SaltoDj.volumenSale(antesDelGolpe(ms), despuesDelGolpe(ms))
+        else if (truco == TrucoDj.SUBIDA) (if (ms < cambioMs) 1.0 else 0.42 * (1 - suave((ms - cambioMs) / (finMs - cambioMs).coerceAtLeast(1))))
         else if (pase == PaseDj.RELEVO) cos(suave((ms - inicioMs) / (duracionMs * 0.94)) * PI / 2)
         else (1 - 0.26 * presentada(ms)) * (1 - seVa(ms))
 
     /** Volumen de la que entra. También va en el tiempo de la que sale. */
     fun volumenEntra(ms: Double): Double =
-        if (truco == TrucoDj.SUBIDA) subiendo((ms - cambioMs) / periodoMs, ms)
+        if (alSaltar) SaltoDj.volumenEntra(antesDelGolpe(ms), (ms - cambioMs) / periodoMs)
+        else if (truco == TrucoDj.SUBIDA) subiendo((ms - cambioMs) / periodoMs, ms)
         else if (pase == PaseDj.RELEVO) sin(suave((ms - inicioMs) / (duracionMs * 0.94)) * PI / 2)
         else 0.70 * presentada(ms) + 0.12 * suave((ms - cambioMs + periodoMs / 2) / periodoMs) + 0.18 * seVa(ms)
 

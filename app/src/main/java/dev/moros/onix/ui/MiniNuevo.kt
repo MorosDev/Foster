@@ -177,6 +177,7 @@ private fun PortadaMini(song: Song, sonando: Boolean, lado: Dp, radio: Dp, momen
                 val x = momento.escena(carrusel, chica = true).entra
                 translationX = x.x * size.width
                 scaleX = x.escala; scaleY = x.escala
+                rotationZ = x.giro; rotationY = x.vuelta
                 alpha = x.alfa
             }.clip(forma).background(Onix.reproductor.hueco),
             contentAlignment = Alignment.BottomCenter,
@@ -194,6 +195,7 @@ private fun PortadaMini(song: Song, sonando: Boolean, lado: Dp, radio: Dp, momen
                 if (x != null) {
                     translationX = x.x * size.width
                     scaleX = x.escala; scaleY = x.escala
+                    rotationZ = x.giro; rotationY = x.vuelta
                     alpha = x.alfa
                     return@graphicsLayer
                 }
@@ -274,6 +276,7 @@ internal fun MiniBarraOnix(
     val anchoCapsula = with(androidx.compose.ui.platform.LocalDensity.current) { MedidasMini.capsulaAncho.roundToPx() }
     val sonando = state.isPlaying || state.reintentoPendiente
     val momento = rememberMomentoCruce(song)
+    val colorSalto = rememberColorDeSalto(momento)
     val progreso = progresoAnimado(state.durationMs, momento)
     val nueva = momento?.takeIf { it.cambiada && it.cruce.saliente == state.mediaId }?.cruce
     val porEntrar = momento?.takeIf { it.avisa && !it.cambiada }?.cruce?.titulo?.takeIf { it.isNotBlank() }
@@ -298,6 +301,7 @@ internal fun MiniBarraOnix(
                 .height(entre(64f, 56f).dp)
                 .graphicsLayer { shadowElevation = 8.dp.toPx() * suelta; shape = forma; clip = true }
                 .then(if (suelta > 0f) Modifier.fondoConLuz(TonoMini(tono.fondo.copy(alpha = suelta), tono.luz.copy(alpha = suelta))) else Modifier)
+                .estelaDeSalto(momento, e.tinta, e.claro, onda = false, color = colorSalto)
                 .border(1.dp, e.tinta.copy(alpha = 0.10f * suelta), forma)
                 .clickableSinOnda(onOpen),
         ) {
@@ -322,7 +326,7 @@ internal fun MiniBarraOnix(
                         OnixText(nueva?.titulo ?: song.title, size = o.text(14), color = e.tinta, weight = FontWeight.Bold, align = TextAlign.Start, numerosFijos = false, modifier = Modifier.fillMaxWidth())
                         if (song.artist.isNotBlank() && k < 0.6f) {
                             OnixText(
-                                nueva?.artista ?: porEntrar?.let { "Mezclando con $it" } ?: song.artist, size = o.text(12), color = e.tenue, align = TextAlign.Start,
+                                nueva?.artista ?: porEntrar?.let { momento.aviso(it) } ?: song.artist, size = o.text(12), color = e.tenue, align = TextAlign.Start,
                                 modifier = Modifier.fillMaxWidth().graphicsLayer { alpha = (1f - k * 2f).coerceIn(0f, 1f) },
                             )
                         }
@@ -384,18 +388,28 @@ internal fun CapsulaOnix(
     val tono = tonoMini(song)
     val forma = RoundedCornerShape(28.dp)
     val sonando = state.isPlaying || state.reintentoPendiente
-    val progreso = progresoAnimado(state.durationMs)
+    val momento = rememberMomentoCruce(song)
+    val nueva = momento?.takeIf { it.cambiada && it.cruce.saliente == state.mediaId }?.cruce
+    val colorSalto = rememberColorDeSalto(momento)
+    val progreso = progresoAnimado(state.durationMs, momento)
     Box(
         Modifier
             .size(MedidasMini.capsulaAncho, MedidasMini.capsulaAlto)
             .graphicsLayer { shadowElevation = 8.dp.toPx(); shape = forma; clip = true }
             .fondoConLuz(tono)
+            .estelaDeSalto(momento, e.tinta, e.claro, onda = false, color = colorSalto)
             .border(if (listo) 2.dp else 1.dp, e.tinta.copy(alpha = if (listo) 0.8f else 0.14f), forma),
     ) {
         Row(Modifier.fillMaxSize().padding(start = 8.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             // Disco de 40 que gira, con el avance como anillo alrededor (radio 22, trazo 2).
             Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
-                Disco(song, girando = sonando, vueltaMs = 9000, size = 36.dp)
+                Box(Modifier.size(36.dp).graphicsLayer { rotationZ = if (cruceQuieto) 0f else momento?.escena(carrusel = false)?.giroDisco ?: 0f }) {
+                    Disco(song, girando = sonando, vueltaMs = 9000, size = 36.dp)
+                    if (momento != null) ArteEntranteAutomix(
+                        momento.cruce, 36.dp, Modifier.fillMaxSize().graphicsLayer { alpha = momento.escena(carrusel = false).entra.alfa }.clip(androidx.compose.foundation.shape.CircleShape),
+                        alfa = { 1f },
+                    )
+                }
                 Canvas(Modifier.fillMaxSize()) {
                     val trazo = 2.dp.toPx()
                     val inset = trazo / 2
@@ -406,7 +420,7 @@ internal fun CapsulaOnix(
             }
             Spacer(Modifier.width(8.dp))
             OnixText(
-                song.title, size = o.text(14), color = e.tinta, weight = FontWeight.Bold, align = TextAlign.Start,
+                nueva?.titulo ?: song.title, size = o.text(14), color = e.tinta, weight = FontWeight.Bold, align = TextAlign.Start,
                 modifier = Modifier.weight(1f).then(
                     if (LocalTapado.current) Modifier
                     else Modifier.basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 1500, repeatDelayMillis = 2000),

@@ -316,7 +316,7 @@ private fun DiscoConAvance(state: PlayerState, velada: Boolean, sonando: Boolean
     ) {
         val giro = rememberGiro(sonando, 7_200)
         // Las barritas de su voz van justo donde está el hoyo.
-        ViniloChico(58.dp, giro = { giro.floatValue }, hoyo = { 1f - kRolo }) { lado ->
+        ViniloChico(58.dp, giro = { giro.floatValue + jalonDelDisco(momento) }, hoyo = { 1f - kRolo }) { lado ->
             if (velada) Box(Modifier.fillMaxSize().background(ColoresGrimorio.veloVino), contentAlignment = Alignment.Center) { SellitoLacre(Modifier.size(lado * 0.8f)) }
             else PortadaDeEtiqueta(song, momento, lado)
             if (kRolo > 0.01f) {

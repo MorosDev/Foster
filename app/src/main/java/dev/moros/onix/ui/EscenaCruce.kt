@@ -58,8 +58,8 @@ internal object VistaMezcla {
     }
 }
 
-/** Una portada: corrimiento (en anchos de portada), escala y transparencia. */
-internal data class Pose(val x: Float, val escala: Float, val alfa: Float)
+/** Una portada: corrimiento (en anchos de portada), escala, transparencia, giro (en grados) y vuelta, como moneda. */
+internal data class Pose(val x: Float, val escala: Float, val alfa: Float, val giro: Float = 0f, val vuelta: Float = 0f)
 
 /**
  * Todo lo que se mueve durante una mezcla, calculado a partir del plan y del momento. Así la imagen va con el sonido
@@ -73,6 +73,12 @@ internal data class EscenaCruce(
     val luz: Float, val crece: Float, val llena: Float,
     /** Por dónde va el brillo de cada portada (0..1), o -1 si no pasa. */
     val brilloSale: Float, val brilloEntra: Float,
+    /** Cuánto se corrió la fila de portadas hacia la nueva, en los diseños que las llevan en fila. */
+    val avance: Float = entra.alfa,
+    /** Qué tan de cerca se ve cada portada dentro de su marco. */
+    val zoomSale: Float = 1f, val zoomEntra: Float = 1f,
+    /** Lo que se le mueve al disco además de su vuelta de siempre, en grados. Acaba en vueltas completas. */
+    val giroDisco: Float = 0f,
 )
 
 private const val BRILLO_MS = 2_400.0
@@ -88,6 +94,7 @@ private fun resorte(x: Double) = if (x <= 0) 0.0 else 1 - exp(-7.5 * x) * (cos(8
  * [chica] = la mini barra: mismas ideas en 48 dp.
  */
 internal fun escenaDe(p: PlanDj, ms: Double, carrusel: Boolean, chica: Boolean = false): EscenaCruce {
+    if (p.alSaltar) return escenaDeSalto(p, ms, carrusel, chica)
     val inicio = p.inicioMs.toDouble()
     val cambio = p.cambioMs.toDouble()
     // Hasta que se suelta la que sale: su compás puede seguir sonando, pero en la pantalla ya no hay nada suyo.
@@ -140,7 +147,9 @@ internal class MomentoCruce(val cruce: VistaCruce, val plan: PlanDj) {
     var adelantada by mutableStateOf(false)
 
     val cambiada by derivedStateOf { ms >= plan.cambioMs - 60 }
-    val avisa by derivedStateOf { ms >= plan.inicioMs + 200 }
+    val avisa by derivedStateOf { ms >= (plan.toqueMs?.plus(60) ?: (plan.inicioMs + 200)) }
+    /** Lo que se lee mientras entra. */
+    fun aviso(titulo: String) = if (plan.alSaltar) "Pasando a $titulo" else "Mezclando con $titulo"
 
     /** Por dónde va la nueva, en su propio archivo. */
     val posicionNueva get() = (plan.posicionB + (ms - plan.inicioMs) * plan.velocidadB).coerceAtLeast(0.0)
@@ -152,9 +161,10 @@ internal class MomentoCruce(val cruce: VistaCruce, val plan: PlanDj) {
         if (fuerza >= 1f) return e
         val f = fuerza
         return e.copy(
-            sale = Pose(e.sale.x * f, 1 + (e.sale.escala - 1) * f, 1 + (e.sale.alfa - 1) * f),
+            sale = Pose(e.sale.x * f, 1 + (e.sale.escala - 1) * f, 1 + (e.sale.alfa - 1) * f, e.sale.giro * f, e.sale.vuelta * f),
             entra = e.entra.copy(alfa = e.entra.alfa * f),
             sombra = e.sombra * f, fondo = e.fondo * f, luz = e.luz * f, brilloSale = -1f, brilloEntra = -1f,
+            avance = e.avance * f, zoomSale = 1 + (e.zoomSale - 1) * f, giroDisco = e.giroDisco * f,
         )
     }
 }
@@ -180,7 +190,8 @@ internal fun rememberMomentoCruce(song: Song?): MomentoCruce? {
             return@LaunchedEffect
         }
         val m = MomentoCruce(cruce, plan)
-        m.ms = EstadoAutomix.reloj.ahora(SystemClock.elapsedRealtime())
+        // Al saltar, el plan definitivo llega cuando la nueva termina de cargar: se sigue de corrido desde donde iba la espera.
+        m.ms = momento?.takeIf { plan.alSaltar && it.plan.toqueMs == plan.toqueMs }?.ms ?: EstadoAutomix.reloj.ahora(SystemClock.elapsedRealtime())
         momento = m
         var previo = 0L
         while (true) withFrameNanos { cuadro ->

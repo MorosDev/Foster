@@ -144,7 +144,7 @@ internal fun rememberTira(state: PlayerState, gestos: GestosPortada, lejos: Int 
     val tira = remember(cartas, seVa, llegada, aparece, momento, vista != null) {
         TiraPortadas(cartas, seVa?.takeIf { s -> cartas.none { it.clave == s.clave } }, gestos, llegada, aparece, momento) {
             val x = when {
-                momento != null -> momento.escena(carrusel = false).entra.alfa
+                momento != null -> momento.escena(carrusel = false).avance
                 vistaAhora != null -> avanceVista
                 else -> 0f
             }
@@ -203,8 +203,15 @@ internal fun FotoDeCarta(c: Carta, arte: ImageBitmap?, tira: TiraPortadas, anda:
     val momento = tira.momento
     val conBrillo = if (momento == null || c.lugar !in 0..1) Modifier
     else Modifier.brillo { momento.escena(carrusel = false).let { if (c.lugar == 0) it.brilloSale else it.brilloEntra } }
+    // Al saltar, la foto se acerca dentro de su marco: sirve igual en un cuadro, de orilla a orilla o de lado.
+    val conZoom = if (momento == null || !momento.plan.alSaltar || c.lugar !in 0..1) Modifier
+    else Modifier.graphicsLayer {
+        val z = if (cruceQuieto) 1f else momento.escena(carrusel = false).let { if (c.lugar == 0) it.zoomSale else it.zoomEntra }
+        scaleX = z
+        scaleY = z
+    }
     Box(Modifier.fillMaxSize().then(conBrillo)) {
-        Box(modifier.fillMaxSize()) {
+        Box(modifier.fillMaxSize().then(conZoom)) {
             if (arte != null) Image(arte, if (c.lugar == 0) "Portada" else null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) else PortadaVacia()
             if (c.lugar == 0 && c.song != null) MovimientoDeLaCancion(c.song, arte, anda = anda && momento == null)
         }

@@ -296,7 +296,7 @@ internal fun EscenaDisco(
                 },
             )
         }
-        Etiqueta(state, m, fondo, viva = state.isPlaying && !showLyrics) { giro.floatValue + dedo.floatValue }
+        Etiqueta(state, m, fondo, viva = state.isPlaying && !showLyrics) { giro.floatValue + dedo.floatValue + jalonDelDisco(momentoAhora) }
         Brazo(m, levantado = moviendoAguja) { m.angulo(radioAguja.value) }
         ToquesDelDisco(
             m = m, state = state, actions = actions, enVivo = enVivo, activo = !showLyrics && song != null, altoTope = tope,
@@ -397,6 +397,9 @@ private fun Acetato(m: MedidasDisco) {
         },
     )
 }
+
+/** Al saltar de canción, lo que la mano jala el disco antes de soltarlo. */
+internal fun jalonDelDisco(momento: MomentoCruce?): Float = if (momento == null || cruceQuieto) 0f else momento.escena(carrusel = false).giroDisco
 
 /** La portada recortada en círculo: lo único que gira (en los surcos la vuelta no se nota). */
 @Composable

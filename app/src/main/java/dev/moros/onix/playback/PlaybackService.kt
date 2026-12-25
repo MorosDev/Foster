@@ -62,6 +62,8 @@ class PlaybackService : MediaSessionService() {
         const val VIDEO_EXTRA = "video"
         const val AUTOMIX = "dev.moros.onix.AUTOMIX"
         const val AUTOMIX_ACTIVO = "automix_activo"
+        /** La siguiente, mezclada con la que suena si se puede (ver [Automix.pasar]); si no, como siempre. */
+        const val PASAR = "dev.moros.onix.PASAR"
         /** Cuánto se queda la notificación (y Foster viva) después de pausar. */
         const val MANTENER_PAUSADA_MS = 30L * 60 * 1000
     }
@@ -271,7 +273,7 @@ class PlaybackService : MediaSessionService() {
         player.addListener(listener)
     }
 
-    private fun entregarAutomix(saliente: ExoPlayer, entrante: ExoPlayer, escuchadoMs: Long) {
+    private fun entregarAutomix(saliente: ExoPlayer, entrante: ExoPlayer, escuchadoMs: Long, laPasaste: Boolean) {
         observadores.forEach { saliente.removeListener(it) }
         saliente.volume = 0f
         motorPrincipal[saliente]?.set(false)
@@ -292,7 +294,9 @@ class PlaybackService : MediaSessionService() {
             saliente.setAudioAttributes(atributosAudio, false)
             entrante.setHandleAudioBecomingNoisy(true)
             entrante.setAudioAttributes(atributosAudio, true)
-            observadores.forEach { it.onMediaItemTransition(entrante.currentMediaItem, Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) }
+            // Si la pasaste, para lo que aprende de tu gusto es una brincada: que se haya ido con una mezcla no la hace terminada.
+            val motivo = if (laPasaste) Player.MEDIA_ITEM_TRANSITION_REASON_SEEK else Player.MEDIA_ITEM_TRANSITION_REASON_AUTO
+            observadores.forEach { it.onMediaItemTransition(entrante.currentMediaItem, motivo) }
         } finally {
             escuchadoDuranteCruceMs = null
         }
@@ -345,6 +349,9 @@ class PlaybackService : MediaSessionService() {
                 motor.volume = volumenBaseAutomix(motor) * factor * VozRolo.agache
             },
             entregar = ::entregarAutomix,
+            oirRitmo = { item, duracion ->
+                item.toSong()?.let { AprendizDj.oirRitmo(applicationContext, if (it.durationMs > 0) it else it.copy(durationMs = duracion)) } ?: true
+            },
             salidaActual = { salidas[it]?.actual() },
         )
 
@@ -357,7 +364,7 @@ class PlaybackService : MediaSessionService() {
 
         session = MediaSession.Builder(this, player)
             .setSessionActivity(abrirApp)
-            .setCallback(Callback({ player }, ::cambiarAutomix, { automix.entregarSiYaManda() }) { accion -> botones?.atender(accion) == true })
+            .setCallback(Callback({ player }, ::cambiarAutomix, { automix.entregarSiYaManda() }, ::pasarMezclando) { accion -> botones?.atender(accion) == true })
             // Portadas de internet en grande y cuadradas para la notificación y la pantalla de bloqueo.
             .setBitmapLoader(PortadaPropiaPrimero(this, scope, androidx.media3.session.CacheBitmapLoader(CargadorPortadas(this, scope))) { player.currentMediaItem?.mediaId })
             .build()
@@ -392,7 +399,7 @@ class PlaybackService : MediaSessionService() {
                         Player.EVENT_SHUFFLE_MODE_ENABLED_CHANGED)) botones?.actualizar()
             }
 
-            override fun onPlayerError(error: PlaybackException) = automix.cancelar()
+            override fun onPlayerError(error: PlaybackException) = automix.fallo()
         })
 
         observar(object : Player.Listener {
@@ -697,9 +704,7 @@ class PlaybackService : MediaSessionService() {
                 if (espera > 80L) withTimeoutOrNull(espera) { revisarMezcla.receive() } else delay(espera)
                 if (!player.isPlaying || bajandoVolumen) continue
                 ActividadAudio.actual?.revisiones?.incrementAndGet()
-                val disponible = EstadoAutomix.activo.value && !Dj.activo && ModoGrimorio.fecha.value == null &&
-                    !Temporizador.alTerminarCancion.value
-                if (automix.avanzar(player, disponible)) continue
+                if (automix.avanzar(player, automixDisponible)) continue
                 val nuevo = if (fundidoMs <= 0) 1f else {
                     val pos = player.currentPosition
                     val dur = player.duration
@@ -852,6 +857,17 @@ class PlaybackService : MediaSessionService() {
         continuacion?.revisar()
         adelantarLinks(player)
         colchon?.revisar()
+    }
+
+    private val automixDisponible get() = EstadoAutomix.activo.value && !Dj.activo && ModoGrimorio.fecha.value == null &&
+        !Temporizador.alTerminarCancion.value && !bajandoVolumen
+
+    /** Pediste la siguiente. true = entra mezclada y ella misma cambia la canción; false = hay que cambiarla como siempre. */
+    private fun pasarMezclando(): Boolean {
+        automix.entregarSiYaManda()
+        if (!automix.pasar(player, automixDisponible)) return false
+        revisarMezcla.trySend(Unit)
+        return true
     }
 
     private fun cambiarAutomix(activo: Boolean) {
@@ -1167,6 +1183,7 @@ class PlaybackService : MediaSessionService() {
         private val motor: () -> ExoPlayer,
         private val cambiarAutomix: (Boolean) -> Unit,
         private val antesDeMover: () -> Unit,
+        private val pasar: () -> Boolean,
         private val boton: (String) -> Boolean,
     ) : MediaSession.Callback {
         override fun onConnect(
@@ -1178,6 +1195,7 @@ class PlaybackService : MediaSessionService() {
                 .add(SessionCommand(ORDEN_RULETA, Bundle.EMPTY))
                 .add(SessionCommand(VIDEO, Bundle.EMPTY))
                 .add(SessionCommand(AUTOMIX, Bundle.EMPTY))
+                .add(SessionCommand(PASAR, Bundle.EMPTY))
                 .apply { BotonesNotificacion.COMANDOS.forEach { add(SessionCommand(it, Bundle.EMPTY)) } }
                 .build()
             return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
@@ -1187,8 +1205,9 @@ class PlaybackService : MediaSessionService() {
 
         override fun onPlayerCommandRequest(session: MediaSession, controller: MediaSession.ControllerInfo, playerCommand: Int): Int {
             when (playerCommand) {
-                Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM, Player.COMMAND_SEEK_BACK, Player.COMMAND_SEEK_FORWARD,
-                Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM, Player.COMMAND_SEEK_TO_PREVIOUS,
+                // La notificación, los audífonos y el coche piden la siguiente por aquí. Si entra mezclada, su orden ya se atendió.
+                Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM -> if (pasar()) return SessionResult.RESULT_INFO_SKIPPED
+                Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM, Player.COMMAND_SEEK_BACK, Player.COMMAND_SEEK_FORWARD, Player.COMMAND_SEEK_TO_PREVIOUS,
                 Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM, Player.COMMAND_SEEK_TO_MEDIA_ITEM,
                 Player.COMMAND_SEEK_TO_DEFAULT_POSITION, Player.COMMAND_CHANGE_MEDIA_ITEMS,
                 Player.COMMAND_SET_SHUFFLE_MODE, Player.COMMAND_SET_REPEAT_MODE, Player.COMMAND_SET_SPEED_AND_PITCH -> antesDeMover()
@@ -1204,6 +1223,13 @@ class PlaybackService : MediaSessionService() {
         ): ListenableFuture<SessionResult> {
             if (customCommand.customAction == AUTOMIX) {
                 cambiarAutomix(args.getBoolean(AUTOMIX_ACTIVO))
+                return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+            }
+            if (customCommand.customAction == PASAR) {
+                if (!pasar()) motor().let { m ->
+                    m.seekToNext()
+                    if (m.playWhenReady && m.playbackState == Player.STATE_IDLE) m.prepare()
+                }
                 return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
             }
             val exo = motor()

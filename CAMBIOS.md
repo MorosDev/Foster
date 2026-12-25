@@ -3,6 +3,13 @@
 Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>` se publica sola como descripción de su
 Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
 
+## 4.47.0 — 25 dic 2026
+- **Pasar inteligente (solo en Foster Lab).** Al pasar a la siguiente, Automix la mezcla con la que suena en vez de cortarla: entra al compás, pega en el golpe y la otra se deshace. Tarda unos segundos, según el ritmo de las dos.
+- **Con su propia animación.** La portada se hace para atrás en cuanto tocas, la nueva la empuja con cada tiempo y en el golpe la avienta. Funciona en todos los reproductores: en la mini la portada gira como moneda y en Disco el vinilo se jala y sale girando.
+- **Es opcional y viene apagado.** Se prende en la cola, debajo de Automix, o en Ajustes, en Entre canciones.
+- También sirve desde la notificación, los audífonos y al deslizar la portada.
+- Si pasas dos seguidas cambia al instante, y si la siguiente no carga a tiempo cambia como siempre.
+
 ## 4.46.0 — 24 dic 2026
 - **Seis Inicios nuevos a escoger.** Además del Tocadiscos, que sigue igual:
   - **A sangre:** la foto llega a las orillas y su color pinta toda la pantalla.

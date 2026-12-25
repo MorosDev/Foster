@@ -470,6 +470,7 @@ fun ReproductorOnix(
         if (fondoDisco != null) FondoDelReproductor(song, fondoPropio, anda = state.isPlaying && !colaTapa, quietoPorVideo = enVideo) {
             Box(Modifier.fillMaxSize().drawBehind { drawRect(fondoDisco.value) })
         } else FondoDeEscena(estilo, datos, song, fondoPropio, propia != null, anda = state.isPlaying && !colaTapa, enVideo = enVideo, abajo = abajoInset)
+        EstelaDeSalto()
 
         // ── El reproductor (detrás de la cola) ──
         Box(
@@ -1256,7 +1257,7 @@ internal fun TituloYCorazon(
         if (m?.centrado == true) Spacer(Modifier.width(48.dp))
         val linea = if (m?.centrado == true) TextAlign.Center else TextAlign.Start
         val textos = TextosRepro(
-            entrante?.titulo ?: song?.title ?: "Nada sonando", textoArtista, porEntrar?.let { "Mezclando con $it" }, entrante == null,
+            entrante?.titulo ?: song?.title ?: "Nada sonando", textoArtista, porEntrar?.let { momento.aviso(it) }, entrante == null,
         )
         // Solo en una mezcla sube el nuevo título; al cambiar tú de canción, cambia al instante como siempre.
         val animar = momento != null && !cruceQuieto
@@ -1654,7 +1655,9 @@ private fun PortadaConGestos(
             Box(
                 Modifier.fillMaxSize().graphicsLayer {
                     val d = gestos.corrida
-                    alpha = if (if (esSiguiente) d < -0.5f else d > 0.5f) 1f else 0f
+                    // Al saltar, la que entra ya se dibuja aparte: dos veces la misma portada se vería doble.
+                    val yaEntra = esSiguiente && momento?.plan?.alSaltar == true && momento.escena(enCarrusel).entra.alfa >= 1f
+                    alpha = if (!yaEntra && if (esSiguiente) d < -0.5f else d > 0.5f) 1f else 0f
                     translationX = d + if (esSiguiente) separacion else -separacion
                 }.clip(forma),
             ) {
@@ -1669,6 +1672,7 @@ private fun PortadaConGestos(
                     translationX += x.sale.x * size.width
                     scaleX = x.sale.escala
                     scaleY = x.sale.escala
+                    rotationZ = x.sale.giro
                     alpha = x.sale.alfa
                     shadowElevation = 12.dp.toPx() * x.sombra
                     shape = forma
@@ -1715,6 +1719,7 @@ private fun PortadaConGestos(
                     translationX = gestos.corrida + x.entra.x * size.width
                     scaleX = x.entra.escala
                     scaleY = x.entra.escala
+                    rotationZ = x.entra.giro
                     alpha = x.entra.alfa
                     shadowElevation = 12.dp.toPx() * x.sombra
                     shape = forma

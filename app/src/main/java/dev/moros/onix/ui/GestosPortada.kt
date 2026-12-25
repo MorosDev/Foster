@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import dev.moros.onix.playback.DOBLE_FIJO
 import dev.moros.onix.playback.DOBLE_MANTENIDO
 import dev.moros.onix.playback.DOBLE_NO
+import dev.moros.onix.playback.EstadoAutomix
 import dev.moros.onix.playback.PlayerState
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -98,6 +99,7 @@ internal fun rememberGestosPortada(
     val verticalAhora by rememberUpdatedState(vertical)
     val ladoAhora by rememberUpdatedState(lado)
     val pasoAhora by rememberUpdatedState(paso)
+    val sonandoAhora by rememberUpdatedState(state.isPlaying)
     val siguienteAhora by rememberUpdatedState(state.upNext.firstOrNull()?.song)
     val anteriorAhora by rememberUpdatedState(state.anterior)
     val vibrar = LocalHapticFeedback.current
@@ -201,6 +203,13 @@ internal fun rememberGestosPortada(
                             g.suelta.snapTo(soltar)
                             g.conDedo = false
                             val curva = tween<Float>(220, easing = FastOutSlowInEasing)
+                            if (haciaSiguiente && EstadoAutomix.mezclaAlPasar(sonandoAhora)) {
+                                // Se va a mezclar: la canción de en medio sigue siendo esta. La portada regresa como liga y de ahí la
+                                // toma la animación del salto; dejar ya puesta a la vecina la enseñaría segundos antes de tiempo.
+                                accionesAhora.onNext()
+                                g.suelta.animateTo(0f, spring(dampingRatio = 0.62f, stiffness = 420f))
+                                return@launch
+                            }
                             if (haciaSiguiente || haciaAnterior) {
                                 val vecina = if (haciaSiguiente) siguienteAhora else anteriorAhora
                                 g.suelta.animateTo(if (haciaSiguiente) -tramo else tramo, curva)

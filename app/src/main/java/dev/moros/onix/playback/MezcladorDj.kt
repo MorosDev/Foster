@@ -44,7 +44,9 @@ internal class GuionDj(
 
     /** Frecuencia desde la que se deja pasar a la que sale, en Hz; 0 = sin filtro. Se adelgaza para hacerle lugar a la otra. */
     fun corte(ms: Double): Double {
-        if (entra || plan.pase == PaseDj.MEZCLA) return 0.0
+        if (entra) return 0.0
+        if (plan.alSaltar) return SaltoDj.corte(plan.antesDelGolpe(ms), plan.despuesDelGolpe(ms))
+        if (plan.pase == PaseDj.MEZCLA) return 0.0
         val x = ((ms - plan.inicioMs) / plan.duracionMs).coerceIn(0.0, 1.0)
         return if (x <= 0) 0.0 else 20.0 * 22.0.pow(x)
     }

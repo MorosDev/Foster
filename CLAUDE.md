@@ -108,6 +108,12 @@ workflow la usa como descripción del Release.
   `OrdenDj` acomoda una lista con ellas y `AnalistaDj` las completa mientras el celular carga (`AprendizDj` hace una
   oída rápida cuando la piden). El Modo DJ (`UnirDj`, `ui/ModoDjPlaylist.kt`) entra por la puerta de la
   ruleta (`MezclasPlaylist` y `ORDEN_RULETA`): cambia la cola, nunca la playlist. Si no hay plan, queda el fundido de `FundidoAutomix`/`MezclaDjAutomix`.
+- Pasar inteligente (ajuste `pasar` de `EstadoAutomix`, apagado de fábrica): `Automix.pasar` recibe el «siguiente» y lo vuelve una mezcla. `SaltoDj.planear` arma un
+  `PlanDj` con `toqueMs` (= la pasaste tú) y de ahí en adelante es una mezcla normal; de dónde entra la nueva no depende de cuándo termine de cargar, así se prepara mientras se
+  decide el golpe. Un salto pedido nunca se pierde: lo que en una mezcla del final sería `cancelar`, aquí es `dejar`, que cambia la canción como siempre. La app lo pide con el
+  comando `PASAR`; la notificación y los audífonos llegan por `onPlayerCommandRequest`, que rechaza el «siguiente» normal si ya lo atendió. Se entrega como SEEK y no como AUTO:
+  para `Gusto` es una brincada. `adelantarSalto` va midiendo a la que suena y a la que sigue; sin ritmo de las dos sale un relevo corto. La animación es `escenaDeSalto`
+  (`ui/EscenaSalto.kt`), que entra por `escenaDe`: mientras carga solo depende de lo que lleva desde el toque, porque el plan definitivo llega después.
 - `grimorio/` y `aniversario/`: secciones con estilo propio. El Grimorio es una rueda: `GrimorioScreen` es el armazón (sección, página abierta, su
   cápsula de abajo), `Rueda` el gesto y los ángulos (sirve igual para días y sellos), `HoyEnLaRueda`, `PaginaDelDia` y `SeccionesDelGrimorio` las
   pantallas, y `PiezasGrimorio` lo que comparten (lacre, tachón, aros). Los aros se dibujan en una caja de 344 unidades y, para girar, solo gira
