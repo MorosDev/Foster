@@ -118,8 +118,8 @@ import kotlin.math.roundToInt
  * siendo la dueña de los datos y del orden de las secciones; aquí solo se dibuja. El Tocadiscos vive en InicioTocadiscos.kt.
  */
 
-/** Una de las de hoy. */
-internal class UnaDeHoy(val cancion: Song, val porque: String, val rec: Recomendacion?)
+/** Una de las de hoy. En un mix por dentro es una de sus canciones o, si se pasan mixes, un mix con la foto de su primera canción. */
+internal class UnaDeHoy(val cancion: Song, val porque: String, val rec: Recomendacion?, val titulo: String = cancion.title, val linea: String = cancion.artist)
 
 /** Lo que mide la pantalla donde se dibuja: en las muestras de Ajustes no es la del celular. */
 internal class PantallaInicio(val ancho: Dp, val alto: Dp, val arriba: Dp, val abajo: Dp) {
@@ -127,7 +127,7 @@ internal class PantallaInicio(val ancho: Dp, val alto: Dp, val arriba: Dp, val a
     val k = (ancho.value / 360f).coerceIn(0.8f, 1.25f)
 }
 
-/** «Para ti, hoy» para la cabeza y para el fondo a la vez. El Grimorio, si hay, es la primera. */
+/** «Para ti, hoy» para la cabeza y para el fondo a la vez. El Grimorio, si hay, es la primera. Los mixes por dentro lo usan con sus canciones. */
 @Stable
 internal class DeHoy(
     val las: List<UnaDeHoy>,
@@ -137,17 +137,19 @@ internal class DeHoy(
     private val puesta: androidx.compose.runtime.MutableIntState,
     val player: PlayerState,
     private val onTocar: (List<Song>, Int) -> Unit,
-    private val onMenu: (Recomendacion) -> Unit,
+    private val onMenu: (UnaDeHoy) -> Unit,
     private val onAbrirGrimorio: () -> Unit,
     val pantalla: PantallaInicio,
     /** Todavía pueden llegar: se les guarda su lugar para que lo de abajo no brinque. */
     val esperando: Boolean,
     /** El color de cada portada ya vista, para la pared de Galería. */
     val colores: SnapshotStateMap<Any, State<Color>>,
+    /** La misma fila repetida para dar la vuelta: una canción sale varias veces y ya no sirve de clave. */
+    private val daVuelta: Boolean = false,
 ) {
     val extra = if (grimorio != null) 1 else 0
     val total = las.size + extra
-    private val canciones = las.map { it.cancion }
+    private val canciones by lazy { las.map { it.cancion } }
     /** La escogida en las caras que no se deslizan (Con la lista y Muro). */
     var elegida: Int
         get() = puesta.intValue.coerceIn(0, (total - 1).coerceAtLeast(0))
@@ -158,15 +160,15 @@ internal class DeHoy(
 
     fun esGrimorio(i: Int) = i < extra
     fun cancion(i: Int): Song? = las.getOrNull(i - extra)?.cancion
-    fun clave(i: Int): Any = if (esGrimorio(i)) "grimorio" else las.getOrNull(i - extra)?.cancion?.id ?: i
-    fun titulo(i: Int) = if (esGrimorio(i)) grimorio?.artista ?: "Artista del día" else las[i - extra].cancion.title
-    fun linea(i: Int) = if (esGrimorio(i)) grimorio?.estado.orEmpty() else las[i - extra].cancion.artist
+    fun clave(i: Int): Any = if (daVuelta) i else if (esGrimorio(i)) "grimorio" else las.getOrNull(i - extra)?.cancion?.id ?: i
+    fun titulo(i: Int) = if (esGrimorio(i)) grimorio?.artista ?: "Artista del día" else las[i - extra].titulo
+    fun linea(i: Int) = if (esGrimorio(i)) grimorio?.estado.orEmpty() else las[i - extra].linea
     fun porque(i: Int) = if (esGrimorio(i)) "Grimorio · ${grimorio?.pagina}" else las[i - extra].porque
     fun puesta(i: Int) = !esGrimorio(i) && player.song != null && player.song.id == cancion(i)?.id
     fun suena(i: Int) = puesta(i) && player.isPlaying
 
     fun tocar(i: Int) { if (esGrimorio(i)) onAbrirGrimorio() else if (i < total) onTocar(canciones, i - extra) }
-    fun menu(i: Int) { las.getOrNull(i - extra)?.rec?.let(onMenu) }
+    fun menu(i: Int) { las.getOrNull(i - extra)?.let(onMenu) }
 }
 
 @Composable
@@ -195,7 +197,7 @@ internal fun rememberDeHoy(
     val menu by rememberUpdatedState(onMenu)
     val abrir by rememberUpdatedState(onAbrirGrimorio)
     return remember(las, grimorio?.artista, grimorio?.pagina, grimorio?.estado, grabado, player.song?.id, player.isPlaying, pantalla, esperando) {
-        DeHoy(las, grimorio, grabado, estado, puesta, player, { l, i -> tocar(l, i) }, { menu(it) }, { abrir?.invoke() }, pantalla, esperando, colores)
+        DeHoy(las, grimorio, grabado, estado, puesta, player, { l, i -> tocar(l, i) }, { una -> una.rec?.let { menu(it) } }, { abrir?.invoke() }, pantalla, esperando, colores)
     }
 }
 
@@ -234,7 +236,7 @@ internal object LoDelInicio {
 
 /** Compone la de enfrente y [lejos] a cada lado; las demás no existen. La de la izquierda va encima, como pide [fundido]. */
 @Composable
-private fun Cerca(h: DeHoy, lejos: Int, contenido: @Composable (Int) -> Unit) {
+internal fun Cerca(h: DeHoy, lejos: Int, contenido: @Composable (Int) -> Unit) {
     val en by remember(h.estado) { derivedStateOf { h.estado.currentPage } }
     for (i in (en - lejos).coerceAtLeast(0)..(en + lejos).coerceAtMost(h.total - 1)) key(h.clave(i)) { contenido(i) }
 }
@@ -251,7 +253,7 @@ private fun FotoDeHoy(h: DeHoy, i: Int, lado: Dp, modifier: Modifier) {
 
 /** La foto encuadrada en la cara, para un lugar que no es cuadrado. */
 @Composable
-private fun FotoEncuadrada(h: DeHoy, i: Int, lado: Dp, holgura: Dp, modifier: Modifier) {
+internal fun FotoEncuadrada(h: DeHoy, i: Int, lado: Dp, holgura: Dp, modifier: Modifier) {
     if (h.esGrimorio(i)) {
         FotoDeHoy(h, i, lado, Modifier.background(TintasGrimorio.vino).cubriendo(1f, holgura).then(modifier))
     } else {
@@ -267,7 +269,7 @@ private val MANCHAS = android.util.LruCache<String, ImageBitmap>(16)
 
 /** La portada vuelta manchas de su color y con un tope de luz ([aLaLuz]), para poder escribir encima sea cual sea. */
 @Composable
-private fun rememberManchas(song: Song?): ImageBitmap? {
+internal fun rememberManchas(song: Song?): ImageBitmap? {
     val oscuro = Onix.inicio.oscuro
     val chica = rememberArtwork(song?.uri, 48.dp)
     val clave = "${song?.uri}$oscuro"
@@ -283,7 +285,7 @@ private fun rememberManchas(song: Song?): ImageBitmap? {
 }
 
 @Composable
-private fun Manchas(h: DeHoy, i: Int, modifier: Modifier) {
+internal fun Manchas(h: DeHoy, i: Int, modifier: Modifier) {
     val oscuro = Onix.inicio.oscuro
     if (h.esGrimorio(i)) {
         val vino = aLaLuz(TintasGrimorio.vino, oscuro)
@@ -298,8 +300,8 @@ private fun Manchas(h: DeHoy, i: Int, modifier: Modifier) {
  * transparentaba el fondo.
  */
 @Composable
-private fun CambioEncima(cual: Int, ms: Int, modifier: Modifier, contenido: @Composable (Int) -> Unit) {
-    var debajo by remember { mutableIntStateOf(cual) }
+internal fun <T> CambioEncima(cual: T, ms: Int, modifier: Modifier, contenido: @Composable (T) -> Unit) {
+    var debajo by remember { mutableStateOf(cual) }
     val entra = remember(cual) { Animatable(if (cual == debajo) 1f else 0f) }
     LaunchedEffect(cual) { entra.animateTo(1f, tween(ms)); debajo = cual }
     Box(modifier) {
@@ -310,11 +312,11 @@ private fun CambioEncima(cual: Int, ms: Int, modifier: Modifier, contenido: @Com
 
 /** De lo que se tiñe lo que va sobre una foto: negro en los temas oscuros y blanco en los claros, para que las letras sean las del tema. */
 @Composable
-private fun velo(): Color = if (Onix.inicio.oscuro) Color.Black else Color.White
+internal fun velo(): Color = if (Onix.inicio.oscuro) Color.Black else Color.White
 
 /** Detrás de la hora, el logo y tu foto, que van encima de la portada. */
 @Composable
-private fun VeloDeArriba(pantalla: PantallaInicio, fuerza: Float = 0.55f) {
+internal fun VeloDeArriba(pantalla: PantallaInicio, fuerza: Float = 0.55f) {
     val v = velo()
     Box(Modifier.fillMaxWidth().height(pantalla.arriba + 96.dp).background(Brush.verticalGradient(0f to v.copy(alpha = fuerza), 0.45f to v.copy(alpha = fuerza * 0.7f), 1f to v.copy(alpha = 0f))))
 }
@@ -330,7 +332,7 @@ private fun Arriba(perfil: Perfil, pantalla: PantallaInicio, margen: Dp = 16.dp)
 
 /** El alto de unos renglones, que crece con el tamaño de letra del celular. */
 @Composable
-private fun renglones(sp: Int): Dp = with(LocalDensity.current) { sp.sp.toDp() }
+internal fun renglones(sp: Int): Dp = with(LocalDensity.current) { sp.sp.toDp() }
 
 @Composable
 private fun BotonPlay(h: DeHoy, i: Int, modifier: Modifier = Modifier, lado: Dp = 56.dp) {
@@ -347,11 +349,11 @@ private fun BotonPlay(h: DeHoy, i: Int, modifier: Modifier = Modifier, lado: Dp 
 }
 
 /** Lo que dice cada diseño de la de enfrente: el tamaño de su título y cómo va acomodado. */
-private class Escrito(val titulo: MedidasTitulo, val ancho: Dp, val alto: Dp, val antes: String? = null, val renglon: Float = 1.12f)
+internal class Escrito(val titulo: MedidasTitulo, val ancho: Dp, val alto: Dp, val antes: String? = null, val renglon: Float = 1.12f, val renglonesDeLinea: Int = 1)
 
 /** El título, de quién es y por qué sale. Al deslizar se va uno y entra el otro; el alto no cambia aunque un título ocupe dos renglones. */
 @Composable
-private fun TextoDeHoy(h: DeHoy, t: Escrito, modifier: Modifier = Modifier, donde: Alignment = Alignment.BottomStart) {
+internal fun TextoDeHoy(h: DeHoy, t: Escrito, modifier: Modifier = Modifier, donde: Alignment = Alignment.BottomStart) {
     val o = Onix.current
     val e = Onix.inicio
     val linea = if (t.titulo.centrado) TextAlign.Center else TextAlign.Start
@@ -373,9 +375,9 @@ private fun TextoDeHoy(h: DeHoy, t: Escrito, modifier: Modifier = Modifier, dond
                     maxLines = 2, align = linea, numerosFijos = false, alto = t.renglon.em, modifier = Modifier.fillMaxWidth(),
                 )
                 Spacer(Modifier.height(4.dp))
-                OnixText(h.linea(i), size = o.text(t.titulo.artista), color = e.texto, weight = FontWeight.Medium, align = linea, numerosFijos = false, modifier = Modifier.fillMaxWidth())
+                OnixText(h.linea(i), size = o.text(t.titulo.artista), color = e.texto, weight = FontWeight.Medium, maxLines = t.renglonesDeLinea, align = linea, numerosFijos = false, modifier = Modifier.fillMaxWidth())
                 Spacer(Modifier.height(2.dp))
-                OnixText(h.porque(i), size = o.text(13), color = e.tenue, align = linea, numerosFijos = false, modifier = Modifier.fillMaxWidth())
+                if (h.porque(i).isNotBlank()) OnixText(h.porque(i), size = o.text(13), color = e.tenue, align = linea, numerosFijos = false, modifier = Modifier.fillMaxWidth())
             }
         }
     }
@@ -386,7 +388,7 @@ private fun TextoDeHoy(h: DeHoy, t: Escrito, modifier: Modifier = Modifier, dond
  * el dedo para llegar a la de al lado, y [alTocar] dice a cuál se le tocó según dónde (−1 la de antes, 0 la de enfrente, 1 la que sigue).
  */
 @Composable
-private fun Gestos(h: DeHoy, paso: Dp, modifier: Modifier, alTocar: (x: Dp) -> Int = { 0 }) {
+internal fun Gestos(h: DeHoy, paso: Dp, modifier: Modifier, alTocar: (x: Dp) -> Int = { 0 }) {
     val alcance = rememberCoroutineScope()
     val ahora by rememberUpdatedState(h)
     val cual by rememberUpdatedState(alTocar)
@@ -443,7 +445,7 @@ internal fun FondoDeInicio(cara: CaraInicio, h: DeHoy, baja: () -> Dp) {
                 drawRect(lerp(a, b, abs(f).coerceIn(0f, 1f)))
             })
         }
-        CaraInicio.FOTO -> FondoFotoCompleta(h, baja)
+        CaraInicio.FOTO -> FondoFotoCompleta(h, zonaDeFoto(h.pantalla) - 40.dp - renglones(ALTO_FOTO) - 24.dp, baja)
     }
 }
 
@@ -459,12 +461,11 @@ private fun ColorDeUna(h: DeHoy, i: Int) {
     androidx.compose.runtime.SideEffect { h.colores[h.clave(i)] = pared }
 }
 
-/** La portada llena la pantalla; donde hay algo escrito se vuelve manchas, y al bajar la lista se vuelve toda. */
+/** La portada llena la pantalla; [desde] donde hay algo escrito se vuelve manchas, y al bajar la lista se vuelve toda. */
 @Composable
-private fun FondoFotoCompleta(h: DeHoy, baja: () -> Dp) {
+internal fun FondoFotoCompleta(h: DeHoy, desde: Dp, baja: () -> Dp) {
     val e = Onix.inicio
     val v = velo()
-    val desde = zonaDeFoto(h.pantalla) - 40.dp - renglones(ALTO_FOTO) - 24.dp
     fun ida() = ((baja().value - 24f) / 320f).coerceIn(0f, 1f)
     Box(Modifier.fillMaxSize().background(e.fondo).clipToBounds()) {
         Cerca(h, 1) { i ->
@@ -520,24 +521,7 @@ private fun CabezaSangre(h: DeHoy, perfil: Perfil) {
     // El título empieza sobre la foto: ahí ya va deshaciéndose en su color.
     val texto = foto + 32.dp
     Box(Modifier.fillMaxWidth()) {
-        Box(
-            Modifier.fillMaxWidth().height(foto).clipToBounds().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
-                drawContent()
-                drawRect(Brush.verticalGradient(0.52f to Color.Black, 0.78f to Color.Black.copy(alpha = 0.45f), 0.98f to Color.Transparent), blendMode = BlendMode.DstIn)
-            },
-        ) {
-            Cerca(h, 1) { i ->
-                Box(Modifier.fillMaxSize().graphicsLayer {
-                    val d = h.lugar(i)
-                    if (abs(d) >= 1f) alpha = 0f
-                    translationX = d * size.width
-                    clip = true
-                }) {
-                    // La imagen camina más despacio que su marco.
-                    FotoEncuadrada(h, i, 400.dp, 0.dp, Modifier.graphicsLayer { translationX = -h.lugar(i).coerceIn(-1f, 1f) * 0.3f * size.width })
-                }
-            }
-        }
+        FotoASangre(h, foto)
         VeloDeArriba(p)
         Box(Modifier.fillMaxWidth().padding(top = foto - alto).height(alto + 32.dp).background(Brush.verticalGradient(0f to v.copy(alpha = 0f), 0.5f to v.copy(alpha = 0.3f), 1f to v.copy(alpha = 0f))))
         Gestos(h, p.ancho, Modifier.fillMaxWidth().height(texto))
@@ -557,9 +541,32 @@ private fun CabezaSangre(h: DeHoy, perfil: Perfil) {
     }
 }
 
+/** La foto de orilla a orilla que se deshace abajo. Se desliza con [Gestos], que va encima. */
+@Composable
+internal fun FotoASangre(h: DeHoy, alto: Dp) {
+    Box(
+        Modifier.fillMaxWidth().height(alto).clipToBounds().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
+            drawContent()
+            drawRect(Brush.verticalGradient(0.52f to Color.Black, 0.78f to Color.Black.copy(alpha = 0.45f), 0.98f to Color.Transparent), blendMode = BlendMode.DstIn)
+        },
+    ) {
+        Cerca(h, 1) { i ->
+            Box(Modifier.fillMaxSize().graphicsLayer {
+                val d = h.lugar(i)
+                if (abs(d) >= 1f) alpha = 0f
+                translationX = d * size.width
+                clip = true
+            }) {
+                // La imagen camina más despacio que su marco.
+                FotoEncuadrada(h, i, 400.dp, 0.dp, Modifier.graphicsLayer { translationX = -h.lugar(i).coerceIn(-1f, 1f) * 0.3f * size.width })
+            }
+        }
+    }
+}
+
 /** La página de enfrente como estado: solo recompone al cambiar, no con cada pixel. */
 @Composable
-private fun DeHoy.enfrente(): Int {
+internal fun DeHoy.enfrente(): Int {
     val en by remember(estado) { derivedStateOf { estado.currentPage } }
     return en.coerceIn(0, (total - 1).coerceAtLeast(0))
 }
@@ -646,8 +653,6 @@ private fun CabezaPasillo(h: DeHoy, perfil: Perfil) {
     val e = Onix.inicio
     val p = h.pantalla
     val s = rememberSaludo(perfil)
-    val lado = min(216.dp * p.k, p.alto * 0.36f)
-    val altoCartas = lado * 1.25f + 8.dp
     val alto = renglones(ALTO_PASILLO)
     Column(Modifier.fillMaxWidth()) {
         Arriba(perfil, p)
@@ -656,32 +661,40 @@ private fun CabezaPasillo(h: DeHoy, perfil: Perfil) {
             OnixText(s.fecha, size = o.text(13), color = e.tenue, align = TextAlign.Start, numerosFijos = false, modifier = Modifier.fillMaxWidth())
         }
         Spacer(Modifier.height(24.dp))
-        Box(Modifier.fillMaxWidth().clipToBounds()) {
-            Box(Modifier.fillMaxWidth().height(altoCartas)) {
-                Cerca(h, 2) { i ->
-                    val en = h.estado
-                    val cerca by remember(i, en) { derivedStateOf { abs(i - en.currentPage) } }
-                    Column(Modifier.align(Alignment.TopCenter).zIndex(-cerca.toFloat()).size(lado, altoCartas).graphicsLayer {
-                        val d = h.lugar(i)
-                        enPasillo(d, lado.value / LADO_PASILLO, (lado / altoCartas) / 2f)
-                        alpha = ((2.5f - abs(d)) * 2f).coerceIn(0f, 1f)
-                    }) {
-                        FotoDeHoy(h, i, 240.dp, Modifier.size(lado).clip(RoundedCornerShape(10.dp)))
-                        Spacer(Modifier.height(8.dp))
-                        Reflejo(lado) { FotoDeHoy(h, i, 240.dp, Modifier.fillMaxSize()) }
-                    }
+        FilaEnPasillo(h, min(216.dp * p.k, p.alto * 0.36f), alto) {
+            TextoDeHoy(h, Escrito(MedidasTitulo(27, 18, 1, centrado = true), p.ancho - 48.dp, alto), donde = Alignment.Center)
+            Spacer(Modifier.height(16.dp))
+            BotonPlay(h, h.enfrente())
+        }
+    }
+}
+
+/** Las portadas paradas en fila con su reflejo y, debajo, lo de la de enfrente ([escrito] = lo que mide lo que también se desliza). */
+@Composable
+internal fun FilaEnPasillo(h: DeHoy, lado: Dp, escrito: Dp, debajo: @Composable () -> Unit) {
+    val p = h.pantalla
+    val altoCartas = lado * 1.25f + 8.dp
+    Box(Modifier.fillMaxWidth().clipToBounds()) {
+        Box(Modifier.fillMaxWidth().height(altoCartas)) {
+            Cerca(h, 2) { i ->
+                val en = h.estado
+                val cerca by remember(i, en) { derivedStateOf { abs(i - en.currentPage) } }
+                Column(Modifier.align(Alignment.TopCenter).zIndex(-cerca.toFloat()).size(lado, altoCartas).graphicsLayer {
+                    val d = h.lugar(i)
+                    enPasillo(d, lado.value / LADO_PASILLO, (lado / altoCartas) / 2f)
+                    alpha = ((2.5f - abs(d)) * 2f).coerceIn(0f, 1f)
+                }) {
+                    FotoDeHoy(h, i, 240.dp, Modifier.size(lado).clip(RoundedCornerShape(10.dp)))
+                    Spacer(Modifier.height(8.dp))
+                    Reflejo(lado) { FotoDeHoy(h, i, 240.dp, Modifier.fillMaxSize()) }
                 }
             }
-            Gestos(h, 168.dp * p.k, Modifier.fillMaxWidth().height(lado + 24.dp + alto)) { x ->
-                if (x < (p.ancho - lado) / 2) -1 else if (x > (p.ancho + lado) / 2) 1 else 0
-            }
-            // El título se sube al reflejo, que ahí ya casi no se ve.
-            Column(Modifier.fillMaxWidth().padding(top = lado + 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                TextoDeHoy(h, Escrito(MedidasTitulo(27, 18, 1, centrado = true), p.ancho - 48.dp, alto), donde = Alignment.Center)
-                Spacer(Modifier.height(16.dp))
-                BotonPlay(h, h.enfrente())
-            }
         }
+        Gestos(h, lado * 0.78f, Modifier.fillMaxWidth().height(lado + 24.dp + escrito)) { x ->
+            if (x < (p.ancho - lado) / 2) -1 else if (x > (p.ancho + lado) / 2) 1 else 0
+        }
+        // Lo escrito se sube al reflejo, que ahí ya casi no se ve.
+        Column(Modifier.fillMaxWidth().padding(top = lado + 24.dp), horizontalAlignment = Alignment.CenterHorizontally) { debajo() }
     }
 }
 
@@ -801,7 +814,7 @@ private fun FilaDeHoy(h: DeHoy, i: Int) {
         }
         if (h.puesta(i)) {
             Spacer(Modifier.width(12.dp))
-            BarritasSonando(h.player.isPlaying)
+            BarritasSonando(h.player.isPlaying, color = Onix.inicio.texto)
         }
     }
 }
@@ -840,7 +853,7 @@ internal const val MAXIMO_DEL_MURO = 10
 private const val JUNTA = 2f
 
 /** [orden] con [a] y [b] cambiadas de lugar. */
-internal fun cambiadas(orden: List<Int>, a: Int, b: Int): List<Int> = orden.map { if (it == a) b else if (it == b) a else it }
+internal fun <T> cambiadas(orden: List<T>, a: T, b: T): List<T> = orden.map { if (it == a) b else if (it == b) a else it }
 
 @Composable
 private fun CabezaMuro(h: DeHoy, perfil: Perfil) {
@@ -922,7 +935,7 @@ private fun GrimorioEnElMuro(h: DeHoy, modifier: Modifier) {
 }
 
 /** Mide y pone la pieza en [r] (dp dentro de su caja). Se lee al acomodar: moverla no recompone nada. */
-private fun Modifier.enRect(r: () -> Rect): Modifier = layout { m, _ ->
+internal fun Modifier.enRect(r: () -> Rect): Modifier = layout { m, _ ->
     val v = r()
     // De orilla a orilla en pixeles enteros: midiendo el ancho por su lado, a veces quedaba una junta de más.
     val x = v.left.dp.roundToPx(); val y = v.top.dp.roundToPx()

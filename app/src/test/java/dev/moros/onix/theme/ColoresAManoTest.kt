@@ -17,7 +17,7 @@ class ColoresAManoTest {
         "Arranque" to 2, "BarajaExplorar" to 1, "BibliotecaNueva" to 5, "BibliotecaTodoJunto" to 2, "Bienvenida" to 4, "BusquedaNueva" to 3,
         "CartasMatches" to 20, "CompartirViews" to 2, "Comunidad" to 3, "DescubrirScreen" to 7, "Deslizar" to 1, "GalaxiaListo" to 18,
         "ImagenOpcional" to 2, "InicioSecciones" to 1, "LibraryScreen" to 1, "MatchesExplorar" to 7, "MenuCancion" to 1, "MenuFoto" to 1,
-        "MiniNuevo" to 1, "MixPorDentro" to 1, "OnixApp" to 3, "Permiso" to 1, "PlaylistViews" to 1, "RoloVistas" to 8, "VideoViews" to 1,
+        "MiniNuevo" to 1, "OnixApp" to 3, "Permiso" to 1, "PlaylistViews" to 1, "RoloVistas" to 8, "VideoViews" to 1,
     )
 
     @Test fun nadieEscribeColoresAMano() {

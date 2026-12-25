@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -25,8 +24,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import dev.moros.onix.data.AparienciaMix
-import dev.moros.onix.data.EstiloMix
 import dev.moros.onix.data.ModoLigero
 import dev.moros.onix.data.Song
 import dev.moros.onix.theme.BarraElegida
@@ -58,30 +55,6 @@ internal fun PaginaBarra(sonando: Song?) {
                     Box(Modifier.matchParentSize().clickableSinOnda { BarraElegida.elegir(context, b) })
                 }
                 NombreDeMuestra(b.nombre, b.corto, si)
-            }
-        }
-    }
-}
-
-/** Cómo se ve un mix al abrirlo. Dos por renglón; el que queda solo no se estira. */
-@Composable
-internal fun PaginaMixes() {
-    val e = Onix.inicio
-    val context = LocalContext.current
-    Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
-        EstiloMix.entries.chunked(2).forEach { par ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                par.forEach { m ->
-                    val si = m == AparienciaMix.estilo
-                    val forma = RoundedCornerShape(16.dp)
-                    Column(Modifier.weight(1f).semantics { selected = si }.clickableSinOnda { AparienciaMix.elegir(context, m) }) {
-                        Box(Modifier.fillMaxWidth().aspectRatio(4f / 3f).clip(forma).border(if (si) 2.dp else 1.dp, if (si) e.texto else e.linea, forma)) {
-                            MiniEstiloMix(m, Modifier.matchParentSize())
-                        }
-                        NombreDeMuestra(m.nombre, if (m == EstiloMix.CARTA) "Predeterminada" else m.corto, si)
-                    }
-                }
-                if (par.size == 1) Spacer(Modifier.weight(1f))
             }
         }
     }

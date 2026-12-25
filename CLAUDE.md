@@ -83,6 +83,11 @@ workflow la usa como descripción del Release.
   orilla y esquinas). `DeHoy` es «Para ti, hoy» para la cabeza y el fondo a la vez; el Grimorio es la primera. Donde el fondo lo pone la portada, sus puntos pasan por `aLaLuz` (un tope de
   luz) y el tema por `sobreLaLuz` (tarjetas = velo): lo que necesite un fondo de verdad usa `LocalTemaSinVelo`. El Tocadiscos no pasa por nada de esto. Una cara nueva entra en `CaraInicio`,
   `CabezaDeInicio`, `FondoDeInicio`, `moldeDe` y los `when` de `PiezasDeInicios`; en Ajustes sale sola, dibujada con `LoDelInicio` (lo último que enseñó el Inicio).
+- Mixes: `AparienciaMix` guarda dos cosas aparte. Por fuera (`EstiloMixFuera`, solo en Foster): `MixesDe` dibuja los de la cara del Inicio o, si la persona escogió otro, `MixesPorFuera`, que
+  recibe todo en `MixesAfuera`. Por dentro (`EstiloMix`, con cualquier tema): `MixPorDentro` es el dueño de qué suena y de las acciones; los cinco primeros los dibuja él y los de
+  `enEscena` van en `EscenasDeMix.kt` con `DatosMix`. Esas escenas usan `DeHoy` con las canciones del mix en lugar de «Para ti, hoy» (en Foto completa, con los mixes: deslizar abre el
+  de al lado y para `OnixApp` sigue siendo la misma pantalla). Con el aleatorio puesto, tocar una canción brinca dentro de la cola (`onSaltar`): volver a mandarla lo quitaría. Un estilo
+  nuevo entra en su enum y en su `when`; en Ajustes sale solo (`MuestrasMixes.kt`).
 - Reproductores de Foster: `ReproductorElegido` dice cuál (`EstiloRepro`). El Clásico es `Contenido` (`ReproductorNuevo.kt`); los otros son escenas de
   `ui/ReproductoresFoster.kt` que reciben lo mismo en `DatosRepro`. Todos viven dentro de `ReproductorOnix`, la dueña de la cola, la letra y el botón de atrás; con el
   videoclip puesto siempre es el Clásico. `Acomodo` reparte el alto de abajo hacia arriba (la foto toma lo que quede) y `Tira` dibuja las portadas: con dedo, al

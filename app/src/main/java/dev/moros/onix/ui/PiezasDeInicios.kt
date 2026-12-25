@@ -25,6 +25,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -50,6 +51,8 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import dev.moros.onix.data.ArtistaRecomendado
+import dev.moros.onix.data.AparienciaMix
+import dev.moros.onix.data.EstiloMixFuera
 import dev.moros.onix.data.Mix
 import dev.moros.onix.data.Song
 import dev.moros.onix.data.rememberArtwork
@@ -175,7 +178,7 @@ private fun AccesoPegado(a: Acceso, onClick: () -> Unit) {
 }
 
 /** Deshace lo dibujado según la transparencia de [brocha]. */
-private fun Modifier.deshecha(brocha: Brush): Modifier = graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
+internal fun Modifier.deshecha(brocha: Brush): Modifier = graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
     drawContent()
     drawRect(brocha, blendMode = BlendMode.DstIn)
 }
@@ -183,44 +186,51 @@ private fun Modifier.deshecha(brocha: Brush): Modifier = graphicsLayer { composi
 // ── Tus mixes ──
 
 @Composable
-internal fun MixesDe(cara: CaraInicio, mixes: List<Mix>, onAbrir: (Mix) -> Unit) {
+internal fun MixesDe(cara: CaraInicio, d: MixesAfuera, fuera: EstiloMixFuera = AparienciaMix.fuera) {
     TituloInicio("Tus mixes", "Los arma Foster con lo que escuchas")
-    if (cara == CaraInicio.LISTA) {
-        var todos by rememberSaveable { mutableStateOf(false) }
-        val vistos = if (todos || mixes.size <= MIXES_A_LA_VISTA + 1) mixes else mixes.take(MIXES_A_LA_VISTA)
-        vistos.forEach { m -> MixEnRenglon(m) { onAbrir(m) } }
-        if (vistos.size < mixes.size) Box(Modifier.height(48.dp).clickableSinOnda { todos = true }.padding(horizontal = 16.dp), contentAlignment = Alignment.CenterStart) {
-            OnixText("Ver los otros ${mixes.size - vistos.size}", size = Onix.current.text(14), color = Onix.inicio.texto, weight = FontWeight.SemiBold, align = TextAlign.Start, numerosFijos = false)
-        }
-        return
-    }
-    val separacion = when (cara) { CaraInicio.GALERIA -> 32.dp; CaraInicio.PASILLO -> 8.dp; else -> 12.dp }
-    LazyRow(contentPadding = PaddingValues(horizontal = orillaInicio()), horizontalArrangement = Arrangement.spacedBy(separacion)) {
-        items(mixes, key = { it.id }) { m ->
-            val abrir = { onAbrir(m) }
-            when (cara) {
-                CaraInicio.SANGRE -> MixAncho(m, abrir)
-                CaraInicio.FOTO -> MixCartel(m, abrir)
-                CaraInicio.PASILLO -> MixEnPasillo(m, abrir)
-                CaraInicio.GALERIA -> MixColgado(m, abrir)
-                CaraInicio.MURO -> MixPegado(m, abrir)
-                CaraInicio.TOCADISCOS, CaraInicio.LISTA -> TarjetaMixCarta(m, abrir)
-            }
-        }
+    if (fuera != EstiloMixFuera.INICIO) return MixesPorFuera(fuera, d)
+    if (cara == CaraInicio.LISTA) return AlgunosMixes(d.mixes, MIXES_EN_LISTA) { m -> MixEnRenglon(m) { d.abrir(m) } }
+    LazyRow(contentPadding = PaddingValues(horizontal = orillaInicio()), horizontalArrangement = Arrangement.spacedBy(aireEntreMixes(cara))) {
+        items(d.mixes, key = { it.id }) { m -> TarjetaDeMix(cara, m) { d.abrir(m) } }
     }
 }
 
-private const val MIXES_A_LA_VISTA = 5
+internal fun aireEntreMixes(cara: CaraInicio): Dp = when (cara) { CaraInicio.GALERIA -> 32.dp; CaraInicio.PASILLO -> 8.dp; else -> 12.dp }
+
+/** La tarjeta de un mix en cada cara. */
+@Composable
+internal fun TarjetaDeMix(cara: CaraInicio, m: Mix, abrir: () -> Unit) = when (cara) {
+    CaraInicio.SANGRE -> MixAncho(m, abrir)
+    CaraInicio.FOTO -> MixCartel(m, abrir)
+    CaraInicio.PASILLO -> MixEnPasillo(m, abrir)
+    CaraInicio.GALERIA -> MixColgado(m, abrir)
+    CaraInicio.MURO -> MixPegado(m, abrir)
+    CaraInicio.TOCADISCOS, CaraInicio.LISTA -> TarjetaMixCarta(m, abrir)
+}
+
+/** Los primeros, uno debajo de otro; los demás salen al pedirlos. */
+@Composable
+internal fun AlgunosMixes(mixes: List<Mix>, cuantos: Int, uno: @Composable (Mix) -> Unit) {
+    var todos by rememberSaveable { mutableStateOf(false) }
+    // Uno solo no se esconde: el renglón que lo ofrece ocupa casi lo mismo.
+    val vistos = if (todos || mixes.size <= cuantos + 1) mixes else mixes.take(cuantos)
+    vistos.forEach { m -> key(m.id) { uno(m) } }
+    if (vistos.size < mixes.size) Box(Modifier.height(48.dp).clickableSinOnda { todos = true }.padding(horizontal = orillaInicio()), contentAlignment = Alignment.CenterStart) {
+        OnixText("Ver los otros ${mixes.size - vistos.size}", size = Onix.current.text(14), color = Onix.inicio.texto, weight = FontWeight.SemiBold, align = TextAlign.Start, numerosFijos = false)
+    }
+}
+
+private const val MIXES_EN_LISTA = 5
 
 /** Las portadas que dicen de qué va: una por álbum. Si son menos de [cuantas], se repiten. */
 @Composable
-private fun portadasDe(m: Mix, cuantas: Int): List<Song> = remember(m.canciones, cuantas) {
+internal fun portadasDe(m: Mix, cuantas: Int): List<Song> = remember(m.canciones, cuantas) {
     val unas = m.canciones.distinctBy { it.album.ifBlank { it.title } }.take(cuantas).ifEmpty { m.canciones.take(1) }
     if (unas.isEmpty()) unas else List(cuantas) { unas[it % unas.size] }
 }
 
 @Composable
-private fun EscritoDeMix(m: Mix, titulo: Int, color: Color, tenue: Color, modifier: Modifier, linea: TextAlign = TextAlign.Start) {
+internal fun EscritoDeMix(m: Mix, titulo: Int, color: Color, tenue: Color, modifier: Modifier, linea: TextAlign = TextAlign.Start) {
     val o = Onix.current
     Column(modifier) {
         OnixText(m.nombre, size = o.text(titulo), color = color, weight = FontWeight.Bold, letterSpacing = (-0.4).sp, maxLines = 2, align = linea, numerosFijos = false, alto = 1.15.em, modifier = Modifier.fillMaxWidth())

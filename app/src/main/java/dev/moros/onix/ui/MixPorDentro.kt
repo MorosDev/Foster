@@ -27,7 +27,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -115,7 +114,8 @@ internal fun MixPorDentro(
     sonandoAqui: Boolean,
     porQue: PorQueMix,
     nuevas: Set<Long>,
-    otros: List<Mix>,
+    /** Todos los mixes de hoy, con este en su lugar. */
+    todos: List<Mix>,
     guardado: Boolean,
     faltan: Int,
     avanceDescarga: Avance?,
@@ -132,10 +132,15 @@ internal fun MixPorDentro(
     onPlayNext: () -> Unit,
     onAddToQueue: () -> Unit,
     onAbrirMix: (Mix) -> Unit,
+    /** Brinca a ese lugar de la cola sin volver a armarla. */
+    onSaltar: (Int) -> Unit = {},
 ) {
-    MedirCuadros("Mix")
-    // Sin esto, atrás lo atendía la app entera, que seguía creyéndose en el Inicio, y se salía.
-    androidx.activity.compose.BackHandler(onBack = onBack)
+    if (!LocalEnMuestra.current) {
+        MedirCuadros("Mix")
+        // Sin esto, atrás lo atendía la app entera, que seguía creyéndose en el Inicio, y se salía.
+        androidx.activity.compose.BackHandler(onBack = onBack)
+    }
+    val otros = remember(todos, mix.id) { todos.filter { it.id != mix.id } }
     val e = Onix.inicio
     val o = Onix.current
     val tono = remember(mix.id) { tonoDeMix(mix.id) }
@@ -172,6 +177,28 @@ internal fun MixPorDentro(
         guardar = onGuardar, descargar = onDescargar, detener = onDetenerDescarga, compartir = onCompartir, cola = onAddToQueue,
     )
 
+    if (estilo.enEscena) {
+        val revuelto = sonandoAqui && player.shuffle
+        val porId = remember(canciones) { canciones.associateBy { it.id } }
+        // Aquí la lista entera va en el orden en que suena, con lo que ya pasó.
+        val enFila = remember(canciones, revuelto, if (revuelto) player.recorridoCola else null) {
+            if (!revuelto) canciones else (player.recorridoCola.mapNotNull { porId[it.song.id] } + canciones).distinctBy { it.id }
+        }
+        val tocarUna = { s: Song ->
+            // Con el aleatorio puesto se brinca dentro de la cola: volver a mandarla lo quitaba.
+            val lugar = if (revuelto) player.recorridoCola.firstOrNull { it.song.id == s.id }?.index else null
+            when {
+                actual?.id == s.id -> onTogglePlay()
+                lugar != null -> onSaltar(lugar)
+                else -> onPlay(canciones, canciones.indexOfFirst { it.id == s.id }.coerceAtLeast(0), false)
+            }
+        }
+        val datos = DatosMix(mix, enFila, player, actual, porQue, nuevas, todos.map { if (it.id == mix.id) mix else it }, acciones, tocarUna, onSongMenu, onAbrirMix)
+        EscenaDeMix(estilo, datos, onBack) { menu = true }
+        if (menu) HojaDeMix(mix, porQue, acciones, onPlayNext) { menu = false }
+        return
+    }
+
     Box(Modifier.fillMaxSize().background(e.fondo)) {
         LazyColumn(state = lista, modifier = Modifier.fillMaxSize()) {
             item(key = "arriba") {
@@ -184,7 +211,7 @@ internal fun MixPorDentro(
                             EstiloMix.MOSAICO -> ArribaMosaico(mix, canciones, actual)
                             EstiloMix.AIRE -> ArribaAlAire(mix, enOrden, actual, tocando, canciones.indexOfFirst { it.id == actual?.id })
                             EstiloMix.DESFILE -> ArribaDesfile(mix, canciones, actual, tocando) { i -> tocarCancion(i, canciones[i]) }
-                            EstiloMix.CARTEL -> ArribaCartel(mix, tono, enOrden, actual, porQue.minutos, canciones.size)
+                            else -> ArribaCartel(mix, tono, enOrden, actual, porQue.minutos, canciones.size)
                         }
                         Spacer(Modifier.height(if (estilo == EstiloMix.MOSAICO) 16.dp else 24.dp))
                         when (estilo) {
@@ -289,7 +316,7 @@ private fun LuzDelMix(tono: Color, modifier: Modifier) {
     })
 }
 
-private class AccionesMix(
+internal class AccionesMix(
     val tocando: Boolean,
     val hay: Boolean,
     val guardado: Boolean,
@@ -852,58 +879,5 @@ private fun ArribaCartel(mix: Mix, tono: Color, enOrden: List<Song>, actual: Son
         }
         Spacer(Modifier.height(12.dp))
         OnixText(mix.descripcion, size = o.text(13), color = e.tenue, maxLines = 2, numerosFijos = false, modifier = Modifier.fillMaxWidth())
-    }
-}
-
-/** Para la vista previa de Ajustes: un dibujito chiquito de cada estilo. */
-@Composable
-internal fun MiniEstiloMix(estilo: EstiloMix, modifier: Modifier) {
-    val e = Onix.inicio
-    val tono = Color(0xFF8A5A2B)
-    Canvas(modifier.clip(RoundedCornerShape(8.dp)).background(e.fondo)) {
-        val w = size.width
-        val h = size.height
-        val gris = e.texto.copy(alpha = .22f)
-        val claro = e.texto.copy(alpha = .5f)
-        fun cuadro(x: Float, y: Float, l: Float, c: Color = gris, r: Float = l * .12f) =
-            drawRoundRect(c, Offset(x, y), androidx.compose.ui.geometry.Size(l, l), androidx.compose.ui.geometry.CornerRadius(r, r))
-        when (estilo) {
-            EstiloMix.CARTA -> {
-                drawRect(Brush.radialGradient(0f to tono.copy(alpha = .5f), 1f to Color.Transparent, center = Offset(w / 2, 0f), radius = w))
-                val l = w * .3f
-                for (k in 2 downTo 0) cuadro(w / 2 - l * .95f + k * l * .45f, h * .14f, l, if (k == 0) claro else gris)
-                drawRoundRect(tono, Offset(w / 2 - w * .08f, h * .58f), androidx.compose.ui.geometry.Size(w * .16f, h * .03f))
-                drawRoundRect(claro, Offset(w * .25f, h * .68f), androidx.compose.ui.geometry.Size(w * .5f, h * .06f))
-            }
-            EstiloMix.MOSAICO -> {
-                val l = w / 3f
-                for (k in 0 until 9) drawRect(if (k % 4 == 0) claro else gris, Offset((k % 3) * l, (k / 3) * l * .8f), androidx.compose.ui.geometry.Size(l - 1f, l * .8f - 1f))
-                drawRect(Brush.verticalGradient(.3f to Color.Transparent, .75f to e.fondo), size = size)
-                drawRoundRect(e.texto, Offset(w * .08f, h * .74f), androidx.compose.ui.geometry.Size(w * .55f, h * .07f))
-            }
-            EstiloMix.AIRE -> {
-                for (k in 0 until 16) {
-                    val x = w * .1f + k * w * .052f
-                    drawLine(gris, Offset(x, h * .1f), Offset(x, h * (if (k % 5 == 0) .2f else .15f)), 1f)
-                }
-                drawLine(e.corazon, Offset(w / 2, h * .06f), Offset(w / 2, h * .22f), 2f)
-                drawCircle(claro, w * .2f, Offset(w / 2, h * .5f))
-                drawCircle(gris, w * .26f, Offset(w / 2, h * .5f), style = androidx.compose.ui.graphics.drawscope.Stroke(1.5f))
-                drawRoundRect(e.texto, Offset(w * .3f, h * .82f), androidx.compose.ui.geometry.Size(w * .4f, h * .06f))
-            }
-            EstiloMix.DESFILE -> {
-                val l = w * .3f
-                for (k in 0 until 4) cuadro(-l * .4f + k * (l + 3f), h * .12f, l, if (k == 1) claro else gris)
-                for (k in 0 until 4) cuadro(-l * .9f + k * (l + 3f), h * .12f + l + 3f, l)
-                drawRoundRect(e.texto, Offset(w * .25f, h * .8f), androidx.compose.ui.geometry.Size(w * .5f, h * .06f))
-            }
-            EstiloMix.CARTEL -> {
-                drawRoundRect(Brush.linearGradient(listOf(tono, lerp(tono, e.fondo, .55f))), Offset(w * .08f, h * .08f),
-                    androidx.compose.ui.geometry.Size(w * .84f, h * .7f), androidx.compose.ui.geometry.CornerRadius(w * .06f, w * .06f))
-                drawRoundRect(Color.White, Offset(w * .15f, h * .35f), androidx.compose.ui.geometry.Size(w * .55f, h * .1f))
-                drawRoundRect(Color.White, Offset(w * .15f, h * .48f), androidx.compose.ui.geometry.Size(w * .38f, h * .1f))
-                for (k in 0 until 4) cuadro(w * .15f + k * w * .1f, h * .64f, w * .08f, Color.White.copy(alpha = .4f))
-            }
-        }
     }
 }

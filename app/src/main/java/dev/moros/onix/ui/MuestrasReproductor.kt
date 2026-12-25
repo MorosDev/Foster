@@ -108,7 +108,7 @@ internal fun MuestraReproductor(estilo: EstiloRepro, estado: PlayerState, modifi
 /** Pantallas para escoger, dos por renglón: tocar una la pone. [muestra] las dibuja de verdad, en chico. */
 @Composable
 internal fun <T> MuestrasDeDos(
-    todas: List<T>, elegida: T, nombre: (T) -> String, corto: (T) -> String, onElegir: (T) -> Unit, muestra: @Composable (T, Modifier) -> Unit,
+    todas: List<T>, elegida: T, nombre: (T) -> String, corto: (T) -> String, onElegir: (T) -> Unit, forma: Float = FORMA_DE_MUESTRA, muestra: @Composable (T, Modifier) -> Unit,
 ) {
     val e = Onix.inicio
     // Una por cuadro: todas de golpe trababan la entrada a la página.
@@ -119,9 +119,9 @@ internal fun <T> MuestrasDeDos(
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 par.forEach { (i, una) ->
                     val si = una == elegida
-                    val forma = RoundedCornerShape(16.dp)
+                    val esquinas = RoundedCornerShape(16.dp)
                     Column(Modifier.weight(1f).semantics { selected = si; role = Role.RadioButton }.clickableSinOnda { onElegir(una) }) {
-                        Box(Modifier.fillMaxWidth().aspectRatio(FORMA_DE_MUESTRA).clip(forma).background(e.tarjeta).border(if (si) 2.dp else 1.dp, if (si) e.texto else e.linea, forma)) {
+                        Box(Modifier.fillMaxWidth().aspectRatio(forma).clip(esquinas).background(e.tarjeta).border(if (si) 2.dp else 1.dp, if (si) e.texto else e.linea, esquinas)) {
                             val sale by animateFloatAsState(if (i < listas) 1f else 0f, tween(240), label = "muestra")
                             if (i < listas) muestra(una, Modifier.matchParentSize().padding(if (si) 2.dp else 1.dp).clip(RoundedCornerShape(if (si) 14.dp else 15.dp)).graphicsLayer { alpha = sale })
                             // Encima: sus botones no son para tocarse, toda la muestra la elige.

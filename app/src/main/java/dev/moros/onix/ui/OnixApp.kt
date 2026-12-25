@@ -1548,6 +1548,14 @@ fun OnixApp(
                                     irA(Pestana.EXPLORAR)
                                     PedidoExplorar.volverAlInicio = true
                                 },
+                                mixPuesto = { suenaDe("mix:${it.id}") },
+                                onTocarMix = { m, s ->
+                                    if (suenaDe("mix:${m.id}") && (s == null || s.id == state.song?.id)) player.togglePlay()
+                                    else {
+                                        val las = m.canciones.filter { enLinea || !it.esRemota }
+                                        reproducir(las, las.indexOfFirst { it.id == s?.id }.coerceAtLeast(0), origen = "mix:${m.id}", nombreDesde = m.nombre)
+                                    }
+                                },
                             ) }
                             Pestana.EXPLORAR -> dev.moros.onix.theme.ConLetraElegida { DescubrirScreen(
                                 biblioteca = songs.orEmpty(),
@@ -1828,7 +1836,8 @@ fun OnixApp(
                             )
                         } } }
 
-                        mixAbierto?.let { m -> AparecerSuave(m.id) {
+                        // En Foto completa se pasa de un mix a otro deslizando: para la pantalla es el mismo lugar.
+                        mixAbierto?.let { m -> AparecerSuave(if (dev.moros.onix.data.AparienciaMix.estilo == dev.moros.onix.data.EstiloMix.FOTO && mixesHoy.any { it.id == m.id }) "mixes" else m.id) {
                             val esListaYt = m.id in listasYt
                             // Los mixes que arma Foster tienen su pantalla propia; listas de internet y artistas, la de playlist.
                             if (!esListaYt && mixesHoy.any { it.id == m.id }) {
@@ -1842,7 +1851,7 @@ fun OnixApp(
                                     sonandoAqui = suenaDe("mix:${m.id}"),
                                     porQue = porQue,
                                     nuevas = nuevasMix,
-                                    otros = mixesHoy.filter { it.id != m.id },
+                                    todos = mixesHoy,
                                     guardado = todasLasPlaylists.any { it.mixId == m.id },
                                     faltan = m.canciones.count { it.esRemota },
                                     avanceDescarga = dev.moros.onix.data.avanceDe(descargas) { it.grupo == "mix:${m.id}" },
@@ -1859,6 +1868,7 @@ fun OnixApp(
                                     onPlayNext = { player.playNextAll(m.canciones); aviso = "Sonará a continuación" },
                                     onAddToQueue = { player.addAllToQueue(m.canciones); aviso = "Agregado a la cola" },
                                     onAbrirMix = { mixAbierto = it },
+                                    onSaltar = player::jumpTo,
                                 ) }
                             } else ConTema(temaDeHoja()) { PlaylistScreen(
                                 playlist = m.comoPlaylist(),

@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import dev.moros.onix.data.EstiloMixFuera
 import dev.moros.onix.data.Song
 import dev.moros.onix.playback.PlayerState
 import dev.moros.onix.theme.CaraInicio
@@ -48,7 +49,7 @@ private fun InicioDeMuestra(cara: CaraInicio, alto: Dp, deReserva: List<Song>) {
                 else TocadiscosInicio(lo.hoy, quieto, lo.perfil, { _, _ -> }, {}, {}, {}, arriba = 24.dp)
                 cara.orden.filter { it == SeccionInicio.ACCESOS || it == SeccionInicio.MIXES }.forEach { s ->
                     if (s == SeccionInicio.ACCESOS && lo.accesos.size >= 4) AccesosDe(cara, lo.accesos) {}
-                    if (s == SeccionInicio.MIXES && lo.mixes.isNotEmpty()) MixesDe(cara, lo.mixes) {}
+                    if (s == SeccionInicio.MIXES && lo.mixes.isNotEmpty()) MixesDe(cara, MixesAfuera(lo.mixes), EstiloMixFuera.INICIO)
                 }
             }
         }

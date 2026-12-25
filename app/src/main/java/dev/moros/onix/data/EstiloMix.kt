@@ -17,28 +17,64 @@ enum class EstiloMix(val clave: String, val nombre: String, val corto: String) {
     AIRE("aire", "Al aire", "Como una estación de radio"),
     DESFILE("desfile", "Desfile", "Portadas que pasan despacio"),
     CARTEL("cartel", "Cartel", "El nombre en grande"),
+    // Hermanos de los Inicios y reproductores del mismo nombre. Los dibuja EscenasDeMix.kt.
+    SANGRE("sangre", "A sangre", "La foto llega a las orillas y su color pinta todo"),
+    FOTO("foto", "Foto completa", "Deslizas y pasas al siguiente mix"),
+    PASILLO("pasillo", "Pasillo", "Sus canciones en fila, con su reflejo"),
+    GALERIA("galeria", "Galería", "Sus portadas colgadas en una pared"),
+    LISTA("lista", "Con la lista", "Las canciones empiezan casi desde arriba"),
+    MURO("muro", "Muro", "El mix entero pegado, sin lista"),
     ;
+
+    /** Uno de los que llenan la pantalla con su portada. */
+    val enEscena: Boolean get() = ordinal >= SANGRE.ordinal
 
     companion object {
         fun de(clave: String?): EstiloMix = entries.firstOrNull { it.clave == clave } ?: CARTA
     }
 }
 
+/** Cómo salen los mixes en el Inicio de Foster, antes de abrirlos. Sin escoger, los de cada Inicio. */
+enum class EstiloMixFuera(val clave: String, val nombre: String, val corto: String) {
+    INICIO("inicio", "Los de tu Inicio", "Cada Inicio trae los suyos"),
+    ORILLA("orilla", "De orilla a orilla", "Uno a la vez, a todo lo ancho"),
+    BARAJA("baraja", "Baraja", "Avientas uno y sale el que sigue"),
+    FRANJAS("franjas", "Franjas", "Cinco portadas en cada tarjeta"),
+    PORTADA("portada", "En portada", "El de esta hora en grande"),
+    REPISAS("repisas", "Repisas", "Tocas una canción y suena desde ahí"),
+    ARTISTAS("artistas", "Quién sale", "Las caras de los que trae"),
+    ;
+
+    companion object {
+        fun de(clave: String?): EstiloMixFuera = entries.firstOrNull { it.clave == clave } ?: INICIO
+    }
+}
+
 object AparienciaMix {
     private const val PREFS = "apariencia"
     private const val CLAVE = "mix_dentro"
+    private const val CLAVE_FUERA = "mix_fuera"
 
     /** Estado de Compose: al cambiarlo en Ajustes, un mix abierto cambia al momento. */
     var estilo by mutableStateOf(EstiloMix.CARTA)
         private set
+    var fuera by mutableStateOf(EstiloMixFuera.INICIO)
+        private set
 
     fun cargar(context: Context) {
-        estilo = EstiloMix.de(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(CLAVE, null))
+        val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        estilo = EstiloMix.de(p.getString(CLAVE, null))
+        fuera = EstiloMixFuera.de(p.getString(CLAVE_FUERA, null))
     }
 
     fun elegir(context: Context, e: EstiloMix) {
         estilo = e
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(CLAVE, e.clave).apply()
+    }
+
+    fun elegirFuera(context: Context, e: EstiloMixFuera) {
+        fuera = e
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(CLAVE_FUERA, e.clave).apply()
     }
 }
 

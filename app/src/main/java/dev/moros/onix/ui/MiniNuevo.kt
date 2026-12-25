@@ -116,7 +116,7 @@ internal fun Modifier.fondoConLuz(t: TonoMini): Modifier = drawBehind {
 
 /** Tres barritas de ecualizador (de mentiras: no escuchan el audio) que bailan mientras suena. En pausa se quedan bajitas. */
 @Composable
-internal fun BarritasSonando(sonando: Boolean, modifier: Modifier = Modifier, alto: Dp = 12.dp) {
+internal fun BarritasSonando(sonando: Boolean, modifier: Modifier = Modifier, alto: Dp = 12.dp, color: Color = Color.White) {
     val ritmos = listOf(900, 600, 750)
     // En modo ligero se quedan quietas a distintas alturas: siguen diciendo "suena" sin pedir un cuadro tras otro.
     val quietas = listOf(0.55f, 0.9f, 0.7f)
@@ -137,7 +137,7 @@ internal fun BarritasSonando(sonando: Boolean, modifier: Modifier = Modifier, al
             val h = size.height * (0.3f + (a.value - 0.3f) * fuerza).coerceIn(0.2f, 1f)
             val x = i * (ancho + hueco)
             drawRoundRect(
-                Color.White,
+                color,
                 topLeft = Offset(x, size.height - h),
                 size = androidx.compose.ui.geometry.Size(ancho, h),
                 cornerRadius = androidx.compose.ui.geometry.CornerRadius(ancho / 2),

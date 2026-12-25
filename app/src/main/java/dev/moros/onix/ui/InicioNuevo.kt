@@ -192,6 +192,10 @@ internal fun InicioOnix(
     /** Sigue una lista a medias desde la canción de ese índice. */
     onSeguirLista: (Continuar, Int) -> Unit = { _, _ -> },
     onBuscar: () -> Unit = {},
+    /** Si lo que hay en el reproductor salió de ese mix. */
+    mixPuesto: (Mix) -> Boolean = { false },
+    /** Pone un mix sin abrirlo, desde esa canción o desde el principio. */
+    onTocarMix: (Mix, Song?) -> Unit = { _, _ -> },
 ) {
     MedirCuadros("Inicio")
     val o = Onix.current
@@ -410,7 +414,7 @@ internal fun InicioOnix(
                         // Tus mixes.
                         SeccionInicio.MIXES -> {
                             if (!enDisco && listo && mixes.isNotEmpty()) itemSuave(key = "mixes") { EntraAlVer("mixes", vistas) {
-                                MixesDe(cara, mixes, onOpenMix)
+                                MixesDe(cara, MixesAfuera(mixes, player, mixPuesto, onOpenMix, onTocarMix, onSongMenu))
                             } }
                         }
                         // Para esta mañana / tarde / noche: lo que sueles poner a esta hora.

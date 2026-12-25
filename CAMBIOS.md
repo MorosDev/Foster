@@ -3,6 +3,25 @@
 Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>` se publica sola como descripción de su
 Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
 
+## 4.48.0 — 25 dic 2026
+- **Seis maneras nuevas de ver tus mixes en el Inicio.** Si no escoges ninguna, cada Inicio sigue con los suyos:
+  - **De orilla a orilla:** uno a la vez, a todo lo ancho; su color se derrama hacia arriba y hacia abajo.
+  - **Baraja:** cartas encimadas. Avientas la de enfrente y sale la que sigue.
+  - **Franjas:** cinco portadas del mix en cada tarjeta.
+  - **En portada:** el de esta hora en grande y los demás abajo.
+  - **Repisas:** las canciones de cada mix en fila. Tocas una y suena desde ahí.
+  - **Quién sale:** las caras de los artistas que trae cada uno.
+- **Y seis nuevas para cuando abres uno,** además de las cinco de siempre:
+  - **A sangre:** la foto llega a las orillas. La deslizas y empieza en otra canción.
+  - **Foto completa:** la portada llena la pantalla. Deslizas y pasas al siguiente mix.
+  - **Pasillo:** sus canciones paradas en fila, con su reflejo.
+  - **Galería:** todas sus portadas colgadas en una pared que recorres con el dedo.
+  - **Con la lista:** las canciones empiezan casi desde arriba.
+  - **Muro:** el mix entero pegado, sin lista. Tocas una, suena y pasa a ser la grande.
+- **Se escogen viéndolos.** En Ajustes, en Apariencia, el botón de los controles tiene «Mixes por fuera» y «Mixes por dentro», dibujados con lo tuyo de hoy.
+- En los nuevos, «¿Por qué este mix?» está en los tres puntos, y al poner el aleatorio ves cómo se acomodan las canciones en su nuevo orden.
+- En temas claros, las barritas de la canción que suena ya se ven en el Inicio «Con la lista».
+
 ## 4.47.0 — 25 dic 2026
 - **Pasar inteligente (solo en Foster Lab).** Al pasar a la siguiente, Automix la mezcla con la que suena en vez de cortarla: entra al compás, pega en el golpe y la otra se deshace. Tarda unos segundos, según el ritmo de las dos.
 - **Con su propia animación.** La portada se hace para atrás en cuanto tocas, la nueva la empuja con cada tiempo y en el golpe la avienta. Funciona en todos los reproductores: en la mini la portada gira como moneda y en Disco el vinilo se jala y sale girando.

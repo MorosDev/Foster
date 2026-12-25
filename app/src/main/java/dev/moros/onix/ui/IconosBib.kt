@@ -57,6 +57,9 @@ internal object IconosRepro {
     val biblioteca = linea("M5 4.5v15M9.5 4.5v15M14 5l4.5 14", 1.7f)
     val bibliotecaGrueso = linea("M5 4.5v15M9.5 4.5v15M14 5l4.5 14", 2.4f)
 
+    /** Renglones escritos en dos columnas: los nombres sobre las portadas del muro. */
+    val nombres = linea("M4 6h7M4 12h7M4 18h7M15 6h5M15 12h5M15 18h5")
+
     private fun linea(d: String, grosor: Float = 1.8f): ImageVector =
         ImageVector.Builder(defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f)
             .addPath(

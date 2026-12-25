@@ -191,6 +191,7 @@ internal fun Vestidor(
     onAtras: () -> Unit,
     onPoner: (Atuendo) -> Unit,
     onInicio: () -> Unit,
+    onMixesFuera: () -> Unit,
     onReproductor: () -> Unit,
     onBarra: () -> Unit,
     onLetra: () -> Unit,
@@ -260,7 +261,7 @@ internal fun Vestidor(
             }
         }
         if (hoja) {
-            OpcionesDelTema(enfrente.diseno, onCerrar = { hoja = false }, onInicio = { hoja = false; onInicio() }, onReproductor = { hoja = false; onReproductor() }, onBarra = { hoja = false; onBarra() }, onLetra = { hoja = false; onLetra() },
+            OpcionesDelTema(enfrente.diseno, onCerrar = { hoja = false }, onInicio = { hoja = false; onInicio() }, onMixesFuera = { hoja = false; onMixesFuera() }, onReproductor = { hoja = false; onReproductor() }, onBarra = { hoja = false; onBarra() }, onLetra = { hoja = false; onLetra() },
                 onMixes = { hoja = false; onMixes() }, onLigero = { hoja = false; onLigero() })
         }
     }
@@ -432,7 +433,7 @@ private fun BotonPoner(a: Atuendo, puesto: Boolean, modifier: Modifier, onClick:
 /** Primero las del tema y luego las que valen con cualquiera. */
 @Composable
 private fun OpcionesDelTema(
-    d: Diseno, onCerrar: () -> Unit, onInicio: () -> Unit, onReproductor: () -> Unit, onBarra: () -> Unit, onLetra: () -> Unit, onMixes: () -> Unit, onLigero: () -> Unit,
+    d: Diseno, onCerrar: () -> Unit, onInicio: () -> Unit, onMixesFuera: () -> Unit, onReproductor: () -> Unit, onBarra: () -> Unit, onLetra: () -> Unit, onMixes: () -> Unit, onLigero: () -> Unit,
 ) {
     val delTema = Onix.current
     val context = LocalContext.current
@@ -446,6 +447,8 @@ private fun OpcionesDelTema(
                     when (d) {
                         Diseno.FOSTER -> {
                             Renglon(IconosRepro.inicio, "Inicio", valor = InicioElegido.cara.nombre, onClick = onInicio)
+                            Separador()
+                            Renglon(IconosAjustes.mixes, "Mixes por fuera", valor = AparienciaMix.fuera.nombre, onClick = onMixesFuera)
                             Separador()
                             Renglon(IconosAjustes.reproduccion, "Reproductor", valor = ReproductorElegido.estilo.nombre, onClick = onReproductor)
                             Separador()

@@ -177,6 +177,7 @@ internal fun AjustesScreen(
             Buscable("Barra de abajo", Categoria.APARIENCIA) { irSiEsTuya(PAGINA_BARRA) },
             Buscable("Letra de la app", Categoria.APARIENCIA) { irSiEsTuya(PAGINA_LETRA) },
             Buscable("Tipografía", Categoria.APARIENCIA) { irSiEsTuya(PAGINA_LETRA) },
+            Buscable("Mixes por fuera", Categoria.APARIENCIA) { irSiEsTuya(PAGINA_MIXES_FUERA) },
             Buscable("Mixes por dentro", Categoria.APARIENCIA) { ir(PAGINA_MIXES) },
             Buscable("Modo ligero", Categoria.APARIENCIA) { ir(PAGINA_LIGERO) },
             Buscable("Menos animaciones", Categoria.APARIENCIA) { ir(PAGINA_LIGERO) },
@@ -264,7 +265,7 @@ internal fun AjustesScreen(
                     )
                     cat == Categoria.APARIENCIA || arriba.startsWith(PAGINA_TEMA) -> Vestidor(
                         current, abrirEn = arriba.takeIf { cat == null }?.let { Diseno.de(it.removePrefix(PAGINA_TEMA)) }, onAtras = ::atras, onPoner = onPonerTema,
-                        onInicio = { ir(PAGINA_INICIO) }, onReproductor = { ir(PAGINA_REPRODUCTOR) }, onBarra = { ir(PAGINA_BARRA) }, onLetra = { ir(PAGINA_LETRA) }, onMixes = { ir(PAGINA_MIXES) }, onLigero = { ir(PAGINA_LIGERO) },
+                        onInicio = { ir(PAGINA_INICIO) }, onMixesFuera = { ir(PAGINA_MIXES_FUERA) }, onReproductor = { ir(PAGINA_REPRODUCTOR) }, onBarra = { ir(PAGINA_BARRA) }, onLetra = { ir(PAGINA_LETRA) }, onMixes = { ir(PAGINA_MIXES) }, onLigero = { ir(PAGINA_LIGERO) },
                     )
                     cat != null -> PaginaAjuste(cat.nombre, onAtras = ::atras) {
                         when (cat) {
@@ -289,10 +290,13 @@ internal fun AjustesScreen(
                     arriba == PAGINA_INICIO -> ConTema(rememberTemaDe(Atuendo(Diseno.FOSTER, current))) {
                         PaginaAjuste("Inicio", onAtras = ::atras) { PaginaInicio(remember(sonando?.id) { muestra() }) }
                     }
+                    arriba == PAGINA_MIXES_FUERA -> ConTema(rememberTemaDe(Atuendo(Diseno.FOSTER, current))) {
+                        PaginaAjuste("Mixes por fuera", onAtras = ::atras) { PaginaMixesFuera(remember(sonando?.id) { muestra() }) }
+                    }
                     arriba == PAGINA_BARRA -> ConTema(rememberTemaDe(Atuendo(Diseno.FOSTER, current))) {
                         PaginaAjuste("Barra de abajo", onAtras = ::atras) { PaginaBarra(sonando) }
                     }
-                    arriba == PAGINA_MIXES -> PaginaAjuste("Mixes por dentro", onAtras = ::atras) { PaginaMixes() }
+                    arriba == PAGINA_MIXES -> PaginaAjuste("Mixes por dentro", onAtras = ::atras) { PaginaMixes(remember(sonando?.id) { muestra() }) }
                     arriba == PAGINA_LIGERO -> PaginaAjuste("Modo ligero", onAtras = ::atras) { PaginaModoLigero() }
                     arriba == PAGINA_LETRA -> ConTema(rememberTemaDe(Atuendo(Diseno.FOSTER, current))) { PaginaLetra(perfil.nombre, idsMusica, onAtras = ::atras) }
                     arriba == PAGINA_PROBLEMAS -> ProblemasComunes(onBack = ::atras, alReleer = onReleerMusica, alActualizar = onBuscarActualizacion)
@@ -312,6 +316,7 @@ private const val PAGINA_INICIO = "inicio"
 private const val PAGINA_REPRODUCTOR = "reproductor"
 private const val PAGINA_BARRA = "barra"
 private const val PAGINA_MIXES = "mixes"
+private const val PAGINA_MIXES_FUERA = "mixes_fuera"
 private const val PAGINA_LIGERO = "modo_ligero"
 private const val PAGINA_DIAGNOSTICO = "diagnostico"
 private const val PAGINA_LICENCIAS = "licencias"
@@ -322,7 +327,7 @@ private const val PAGINA_TEMA = "tema:"
 /** Arranca rápido y se asienta suave: la página "llega" en vez de deslizarse pareja. */
 private val SALIDA = androidx.compose.animation.core.CubicBezierEasing(0.2f, 0f, 0f, 1f)
 
-const val VERSION_ONIX = "v4.47.0 · Foster"
+const val VERSION_ONIX = "v4.48.0 · Foster"
 
 private fun nombreEntre(m: EntreCanciones) = when (m) {
     EntreCanciones.CORTE -> "Corte"
