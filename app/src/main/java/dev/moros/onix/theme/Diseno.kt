@@ -6,7 +6,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
-import dev.moros.onix.BuildConfig
 
 /**
  * El diseño de toda la app. En [FOSTER] la persona escoge el color, la barra y la letra; los demás traen todo puesto ([letras])
@@ -19,8 +18,8 @@ enum class Diseno(val clave: String, val nombre: String, val letras: LetrasElegi
     ;
 
     companion object {
-        /** Los que se pueden escoger en Ajustes. Disco se ofrece primero en Foster Lab. */
-        val disponibles: List<Diseno> = if (BuildConfig.LAB || BuildConfig.DEBUG) entries.toList() else listOf(FOSTER)
+        /** Los que se pueden escoger en Ajustes. Uno que apenas se está probando se queda fuera aquí mientras no sea Foster Lab. */
+        val disponibles: List<Diseno> = entries.toList()
 
         fun de(clave: String?): Diseno = disponibles.firstOrNull { it.clave == clave } ?: FOSTER
     }

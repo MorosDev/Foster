@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -122,6 +123,9 @@ internal fun armarTodoJunto(
     }
 }
 
+private const val TITULO_BIBLIOTECA = "Biblioteca"
+private val MEDIDAS_TITULO_BIBLIOTECA = MedidasTitulo(24, 14, 1)
+
 /** Arriba: tu foto, "Biblioteca", Rolo, buscar y ajustes. */
 @Composable
 internal fun CabezaTodoJunto(perfil: Perfil, onOpenPerfil: () -> Unit, onAjustes: () -> Unit, onBuscar: () -> Unit, conRolo: Boolean) {
@@ -131,10 +135,13 @@ internal fun CabezaTodoJunto(perfil: Perfil, onOpenPerfil: () -> Unit, onAjustes
     Row(Modifier.aSangre(8.dp).fillMaxWidth().height(56.dp).padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         FotoConMenu(perfil, 32.dp, area = 40.dp)
         Spacer(Modifier.width(8.dp))
-        OnixText(
-            "Biblioteca", size = 24.sp, color = p.textPrimary, align = TextAlign.Start, weight = FontWeight.ExtraBold,
-            letterSpacing = (-0.6).sp, maxLines = 1, numerosFijos = false, modifier = Modifier.weight(1f),
-        )
+        // En una pantalla angosta, o con la letra en grande, el título se achica en vez de pegarse a Rolo.
+        BoxWithConstraints(Modifier.weight(1f).padding(end = 8.dp)) {
+            OnixText(
+                TITULO_BIBLIOTECA, size = o.text(rememberTamanoDeTitulo(TITULO_BIBLIOTECA, MEDIDAS_TITULO_BIBLIOTECA, constraints.maxWidth, FontWeight.ExtraBold)),
+                color = p.textPrimary, align = TextAlign.Start, weight = FontWeight.ExtraBold, letterSpacing = (-0.6).sp, maxLines = 1, numerosFijos = false,
+            )
+        }
         if (conRolo) BotonRoloBib(Modifier.padding(end = 4.dp))
         Box(Modifier.size(48.dp).clickableSinOnda(onBuscar), contentAlignment = Alignment.Center) {
             Icon(Icons.Outlined.Search, "Buscar en tu música", tint = p.textPrimary, modifier = Modifier.size(24.dp))

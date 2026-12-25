@@ -61,10 +61,12 @@ internal fun AutomixCola(state: PlayerState) {
     if (Dj.activo || (state.song == null && !activo)) return
     Column {
         OpcionAutomix("Automix", "Entre canciones locales y de YouTube, si hay audio preparado", activo, cambiar)
-        if (activo && EstadoAutomix.ajustable) {
-            val dj by EstadoAutomix.mezclaDj.collectAsState()
+        if (activo) {
             val pasar by EstadoAutomix.pasar.collectAsState()
             OpcionAutomix("Pasar inteligente", "Al pasar a la siguiente, la mezcla en vez de cortar la que suena", pasar, EstadoAutomix::cambiarPasar)
+        }
+        if (activo && EstadoAutomix.ajustable) {
+            val dj by EstadoAutomix.mezclaDj.collectAsState()
             ElegirEstiloAutomix(Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
             AjustesFinosAutomix(dj)
         }

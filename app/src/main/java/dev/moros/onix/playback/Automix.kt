@@ -55,7 +55,7 @@ internal object EstadoAutomix {
 
     /**
      * Los ajustes de la mezcla son para probarla en Foster Lab. En el Foster normal solo hay un interruptor: al
-     * prenderlo, Automix usa todo lo que sabe hacer.
+     * prenderlo, Automix usa todo lo que sabe hacer. Pasar inteligente va aparte en los dos: no cambia cómo mezcla, sino un botón.
      */
     val ajustable: Boolean = dev.moros.onix.BuildConfig.LAB
 
@@ -84,9 +84,10 @@ internal object EstadoAutomix {
     /** Lee lo guardado. Lo llaman la app y el servicio: cualquiera puede arrancar primero. */
     @Synchronized
     fun iniciar(context: android.content.Context) {
-        if (!ajustable || prefs != null) return
+        if (prefs != null) return
         val p = context.applicationContext.getSharedPreferences("automix", android.content.Context.MODE_PRIVATE)
-        for (a in listOf(ajusteAlinear, ajusteDj, ajusteIntenso, ajusteArmonia, ajusteFrases, ajusteCompensar, ajusteAlargar, ajusteTrucos, ajustePasar)) {
+        val deLaMezcla = listOf(ajusteAlinear, ajusteDj, ajusteIntenso, ajusteArmonia, ajusteFrases, ajusteCompensar, ajusteAlargar, ajusteTrucos)
+        for (a in if (ajustable) deLaMezcla + ajustePasar else listOf(ajustePasar)) {
             a.valor.value = p.getBoolean(a.clave, a.deFabrica)
         }
         prefs = p

@@ -184,7 +184,8 @@ internal fun AjustesScreen(
             Buscable("Fundido entre canciones", Categoria.REPRODUCCION),
             Buscable("Automix", Categoria.REPRODUCCION),
             Buscable("Animación al mezclar", Categoria.REPRODUCCION),
-            *(if (EstadoAutomix.ajustable) arrayOf(Buscable("Estilo de mezcla", Categoria.REPRODUCCION), Buscable("Pasar inteligente", Categoria.REPRODUCCION)) else emptyArray()),
+            *(if (EstadoAutomix.ajustable) arrayOf(Buscable("Estilo de mezcla", Categoria.REPRODUCCION)) else emptyArray()),
+            Buscable("Pasar inteligente", Categoria.REPRODUCCION),
             Buscable("Al terminar la cola", Categoria.REPRODUCCION),
             Buscable("Repetir", Categoria.REPRODUCCION),
             Buscable("Al quitar de recientes", Categoria.REPRODUCCION),
@@ -671,6 +672,8 @@ private fun Reproduccion(
             Spacer(Modifier.height(16.dp))
             Seg(EstiloAutomix.entries.map { it to it.titulo }, estilo) { EstadoAutomix.cambiarMezclaDj(it == EstiloAutomix.DJ) }
             NotaA(estilo.explica)
+        }
+        if (entre == EntreCanciones.AUTOMIX) {
             val pasar by EstadoAutomix.pasar.collectAsState()
             Spacer(Modifier.height(8.dp))
             Interruptor("Pasar inteligente", "La siguiente entra mezclada en vez de cortar la que suena. Si pasas dos seguidas, cambia al instante.", pasar) { EstadoAutomix.cambiarPasar(it) }

@@ -4,7 +4,17 @@ Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>
 Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
 
 ## 4.48.0 — 25 dic 2026
-- **Seis maneras nuevas de ver tus mixes en el Inicio.** Si no escoges ninguna, cada Inicio sigue con los suyos:
+**Todo lo que se estuvo probando en Foster Lab ya está en Foster.** Si vienes de la 4.0.1, tus playlists, favoritas, historial y Grimorio siguen donde estaban. Lo más grande:
+- **Escoge cómo se ve Foster.** Siete Inicios, seis reproductores, varias barras, letras y colores. Todo se ve en Ajustes, en Apariencia, antes de ponerlo.
+- **Disco, un tema completo.** Tu música son vinilos, y los colores salen de la portada que suena.
+- **Automix mezcla como DJ.** Empalma el ritmo de las dos canciones y escoge dónde cruzarlas. El Modo DJ acomoda una playlist para que todo pegue, sin cambiarla.
+- **Pasar inteligente.** Con Automix prendido, al pasar de canción la siguiente entra mezclada en vez de cortar. Viene apagado; se prende en la cola.
+- **Tu propia portada y tu propio fondo:** una foto, un GIF, un pedazo de video o una escena que se mueve con la canción.
+- **El Grimorio es una rueda** que giras con el dedo, con el artista del día en medio.
+- **La Biblioteca, la búsqueda, las playlists y el ecualizador son nuevos,** y las canciones suenan a un volumen parejo.
+
+**Lo último, los mixes:**
+- **Seis maneras nuevas de verlos en el Inicio.** Si no escoges ninguna, cada Inicio sigue con los suyos:
   - **De orilla a orilla:** uno a la vez, a todo lo ancho; su color se derrama hacia arriba y hacia abajo.
   - **Baraja:** cartas encimadas. Avientas la de enfrente y sale la que sigue.
   - **Franjas:** cinco portadas del mix en cada tarjeta.
@@ -21,9 +31,10 @@ Release en GitHub (el workflow la recorta por el número de versión), así que 
 - **Se escogen viéndolos.** En Ajustes, en Apariencia, el botón de los controles tiene «Mixes por fuera» y «Mixes por dentro», dibujados con lo tuyo de hoy.
 - En los nuevos, «¿Por qué este mix?» está en los tres puntos, y al poner el aleatorio ves cómo se acomodan las canciones en su nuevo orden.
 - En temas claros, las barritas de la canción que suena ya se ven en el Inicio «Con la lista».
+- En pantallas angostas, el título de la Biblioteca ya no se pega al botón de Rolo.
 
 ## 4.47.0 — 25 dic 2026
-- **Pasar inteligente (solo en Foster Lab).** Al pasar a la siguiente, Automix la mezcla con la que suena en vez de cortarla: entra al compás, pega en el golpe y la otra se deshace. Tarda unos segundos, según el ritmo de las dos.
+- **Pasar inteligente.** Al pasar a la siguiente, Automix la mezcla con la que suena en vez de cortarla: entra al compás, pega en el golpe y la otra se deshace. Tarda unos segundos, según el ritmo de las dos.
 - **Con su propia animación.** La portada se hace para atrás en cuanto tocas, la nueva la empuja con cada tiempo y en el golpe la avienta. Funciona en todos los reproductores: en la mini la portada gira como moneda y en Disco el vinilo se jala y sale girando.
 - **Es opcional y viene apagado.** Se prende en la cola, debajo de Automix, o en Ajustes, en Entre canciones.
 - También sirve desde la notificación, los audífonos y al deslizar la portada.
