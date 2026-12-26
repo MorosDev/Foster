@@ -119,6 +119,11 @@ workflow la usa como descripción del Release.
   los títulos enormes. Los lentes se buscan de cerca: `CuentasDeCaras` da los cuadros con piel de cara, `caras.tflite` pone los ojos y ahí se vuelve a correr el modelo de personas; se notan en los ojos y, los
   delgados, en lo que los une encima de la nariz. Un foco es claro en medio y se apaga parejo hacia afuera; un reflejo es algo fino y claro. El programa lee dos imágenes con números, no colores
   (`CABEZA_DE_BRILLO`): sus tamaños van escritos ahí y los cuida `DibujosDePortadaTest`. `Dibujo.mece` = las letras también se mueven. Al cambiar qué se busca, cambiar el número de `carpeta`.
+- Compartir versos: se entra dejando presionado un verso (`LocalAlDejarVerso`; en las letras de escena lo dice `versoAhi`) o por la hoja de compartir. `VersosEscogidos` hace las cuentas sin Compose: cuáles
+  (`alTocar`), qué pedazo de canción es (`toma`) y cómo se acomodan las palabras. Cada `EstiloVersos` es una `HojaDeVersos` (`EstilosDeVersos.kt`) que se pinta en un Canvas de Android de 360×640 para un momento `ms`: el
+  mismo dibujo es la vista, la miniatura, la imagen y cada cuadro del video. La imagen es la hoja al final de su pedazo. `HacerVersos` hace los archivos (el video con Transformer) y `SonidoDeVersos` es el
+  reproductor de la vista, aparte del de la app: su posición es el reloj de la hoja. Los dos leen el audio con `HacerVersos.medios`, que cae en el momento exacto también en un mp3 de calidad variable. Un estilo nuevo entra en
+  `EstiloVersos` con su clave, que se guarda.
 - `RecorteEnLetra`: en la letra Detrás, la persona recortada o la portada completa; lo de una canción le gana a lo de todas. Completa no pide ningún recorte.
 - Recorte en internet: `RecorteDeInternet` le pide la silueta al recortador (`recorte/` en el repo de la página, un Worker de Cloudflare) y `SiluetaDeInternet` decide si se usa. Es una mejora, nunca un requisito: lo del
   celular se hace igual y se guarda como pendiente hasta que llegue. Solo sale la portada original (`Recortes.origen`, null si la persona puso la suya); la imagen se lee ahí mismo del archivo, no se recibe de

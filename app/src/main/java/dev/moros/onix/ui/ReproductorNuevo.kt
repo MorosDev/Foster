@@ -2078,7 +2078,7 @@ internal fun LetraCaja(
             }
             Box(Modifier.fillMaxWidth().weight(1f)) {
                 LetraLista(
-                    letra = letra, tamano = tamano, siguiendo = siguiendo, onSiguiendo = { siguiendo = it },
+                    letra = letra, original = traduccion.original, tamano = tamano, siguiendo = siguiendo, onSiguiendo = { siguiendo = it },
                     onIrA = { ms -> if (state.durationMs > 0) actions.onSeek((ms.toFloat() / state.durationMs).coerceIn(0f, 1f)) },
                 )
             }
@@ -2201,6 +2201,8 @@ private fun BarraLetraCompleta(state: PlayerState, actions: PlayerActions, onPor
 @Composable
 private fun LetraLista(
     letra: Letras.Letra?,
+    /** La de la canción, sin la traducción intercalada. */
+    original: Letras.Letra?,
     tamano: Float,
     siguiendo: Boolean,
     onSiguiendo: (Boolean) -> Unit,
@@ -2216,10 +2218,17 @@ private fun LetraLista(
         is Letras.Letra.Simple -> Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 16.dp),
         ) {
-            OnixText(
-                letra.texto, size = (tamano * 0.8f).sp, color = e.tinta, align = TextAlign.Start,
-                maxLines = Int.MAX_VALUE, fontOverride = dev.moros.onix.theme.letraDeCanciones, numerosFijos = false, modifier = Modifier.fillMaxWidth(),
-            )
+            val alDejar = LocalAlDejarVerso.current
+            val vibrar = androidx.compose.ui.platform.LocalHapticFeedback.current
+            // Un renglón a la vez, para saber cuál se deja presionado.
+            val suyos = remember(letra, original) { renglonesDelOriginal(letra.texto.lines(), (original as? Letras.Letra.Simple)?.texto?.lines()) }
+            letra.texto.lines().forEachIndexed { i, l ->
+                val presionado = if (alDejar == null || l.isBlank()) Modifier else Modifier.toqueSinOnda({}, { vibrar.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress); alDejar(suyos[i].toLong()) })
+                OnixText(
+                    l.ifBlank { " " }, size = (tamano * 0.8f).sp, color = e.tinta, align = TextAlign.Start,
+                    maxLines = Int.MAX_VALUE, fontOverride = dev.moros.onix.theme.letraDeCanciones, numerosFijos = false, modifier = Modifier.fillMaxWidth().then(presionado),
+                )
+            }
             Spacer(Modifier.height(16.dp))
             OnixText("Letra sin sincronizar", size = o.text(12), color = e.tenue, align = TextAlign.Start, numerosFijos = false)
         }
@@ -2250,6 +2259,8 @@ private fun VersosSincronizados(
     val lista = rememberLazyListState()
     val arrastrando by lista.interactionSource.collectIsDraggedAsState()
     val onSiguiendoAhora by rememberUpdatedState(onSiguiendo)
+    val alDejar = LocalAlDejarVerso.current
+    val vibrar = androidx.compose.ui.platform.LocalHapticFeedback.current
     LaunchedEffect(arrastrando) { if (arrastrando) onSiguiendoAhora(false) }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         // Con este relleno, el verso que va "al principio" de la lista queda un poco arriba de la mitad.
@@ -2288,7 +2299,7 @@ private fun VersosSincronizados(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickableSinOnda { onIrA(l.ms + desfase); onSiguiendoAhora(true) }
+                        .toqueSinOnda({ onIrA(l.ms + desfase); onSiguiendoAhora(true) }, { if (alDejar != null) { vibrar.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress); alDejar(l.ms) } })
                         .blur(borroso.dp, androidx.compose.ui.draw.BlurredEdgeTreatment.Unbounded)
                         .graphicsLayer {
                             alpha = alfa

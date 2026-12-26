@@ -150,6 +150,8 @@ internal abstract class EscenaDeLetra(protected val d: DatosDeEscena) {
     /** Un toque sin moverse. Regresa a qué momento brinca la canción; null = no era para ella. */
     open fun toca(x: Float, y: Float, ms: Long): Long? = null
     open fun cancela() {}
+    /** Qué verso está escrito ahí, para las que enseñan varios a la vez; null = no hay uno en particular. */
+    open fun versoAhi(x: Float, y: Float): Int? = null
 
     protected fun momento(i: Int): Long? = versos.getOrNull(i)?.let { (it.ms - 100).coerceAtLeast(0) }
 

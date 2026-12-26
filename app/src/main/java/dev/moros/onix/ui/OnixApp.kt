@@ -900,6 +900,8 @@ fun OnixApp(
     var preparandoCompartir by remember { mutableStateOf(false) }
     /** Canción a la que se le está eligiendo cómo compartirse (normal u oculta). */
     var compartirEleccion by remember { mutableStateOf<Song?>(null) }
+    /** «Compartir versos» abierto: de qué canción y en qué verso empezar. */
+    var versosDe by remember { mutableStateOf<PedidoVersos?>(null) }
     /** Un link para compartir que no salió (hoja "No salió el link"). */
     var falloCompartir by remember { mutableStateOf<FalloCompartir?>(null) }
     /** El video que se ve en lugar de la canción actual (null = suena como canción). */
@@ -2203,7 +2205,9 @@ fun OnixApp(
                             onOpcionesCancion = { state.song?.let { menuSong = it } },
                         )
                     }
-                } else CerrarConPellizco(state.song, destino = ::destinoMini, onCerrar = { transicionSuave = true; showPlayer = false }, onDestapando = { pellizcoDestapa = it }) { ReproductorOnix(
+                } else CompositionLocalProvider(
+                    LocalAlDejarVerso provides state.song?.id.let { id -> remember(id) { { ms: Long -> state.song?.takeIf { !dev.moros.onix.data.Radios.esRadio(it) }?.let { versosDe = PedidoVersos(it, ms) }; Unit } } },
+                ) { CerrarConPellizco(state.song, destino = ::destinoMini, onCerrar = { transicionSuave = true; showPlayer = false }, onDestapando = { pellizcoDestapa = it }) { ReproductorOnix(
                     state = state,
                     liked = state.song?.let { s ->
                         if (!s.esRemota) s.id in favoritos
@@ -2263,7 +2267,7 @@ fun OnixApp(
                     vistaVideo = { m -> VistaVideo(player, m) },
                     esFavorita = ::esFavoritaDe,
                     onAlternarFavorita = ::alternarFavoritaDe,
-                ) }
+                ) } }
             }
         }
 
@@ -2537,6 +2541,21 @@ fun OnixApp(
                 admiteOculta = Remotas.recomendacion(s)?.ytId?.let { dev.moros.onix.data.Compartir.admiteOculta(it) } ?: true,
                 onElegir = { oculta -> compartirEleccion = null; compartirAhora(s, oculta) },
                 onDismiss = { compartirEleccion = null },
+                // Si todavía no se ha buscado su letra se ofrece: al abrir se busca y, si no tiene, se dice.
+                onVersos = if (dev.moros.onix.data.Letras.enMemoria(s).let { it == dev.moros.onix.data.Letras.Letra.NoHay || it == dev.moros.onix.data.Letras.Letra.Instrumental }) null else {
+                    {
+                        compartirEleccion = null
+                        // Si es la que suena, empieza en el verso que va.
+                        versosDe = PedidoVersos(s, if (state.song?.id == s.id) player.posicion.value - (LetraReproductor.ajustes[s.id] ?: 0L) else null)
+                    }
+                },
+            )
+        }
+        versosDe?.let { pedido ->
+            CompartirVersos(
+                pedido, remember { MusicaDeLaApp(pausar = { state.isPlaying.also { if (it) player.togglePlay() } }, seguir = { if (!state.isPlaying) player.togglePlay() }) },
+                onCompartido = { dev.moros.onix.data.Acciones.anotar(context, dev.moros.onix.data.Acciones.COMPARTIR, pedido.song.id, pedido.song.title, pedido.song.artist) },
+                onCerrar = { versosDe = null },
             )
         }
         if (showTemporizador) TemporizadorSheet(onDismiss = { showTemporizador = false })

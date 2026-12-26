@@ -57,9 +57,9 @@ import dev.moros.onix.data.Song
 import dev.moros.onix.data.rememberImagenRemota
 import dev.moros.onix.theme.Onix
 
-/** Elegir cómo compartir: normal (se ve qué canción es) u oculta (se revela al escucharla). */
+/** Elegir cómo compartir: normal (se ve qué canción es), oculta (se revela al escucharla) o unos versos de su letra. [onVersos] null = no tiene. */
 @Composable
-fun CompartirSheet(song: Song, admiteOculta: Boolean, onElegir: (oculta: Boolean) -> Unit, onDismiss: () -> Unit) {
+fun CompartirSheet(song: Song, admiteOculta: Boolean, onElegir: (oculta: Boolean) -> Unit, onDismiss: () -> Unit, onVersos: (() -> Unit)? = null) {
     val o = Onix.hoja
     val p = o.palette
     OnixSheet(onDismiss) {
@@ -74,6 +74,14 @@ fun CompartirSheet(song: Song, admiteOculta: Boolean, onElegir: (oculta: Boolean
             OpcionMenu(Icons.Outlined.VisibilityOff, "Compartir oculta", { onElegir(true) })
             OnixText(
                 "No dice qué canción es: ni el mensaje, ni el link, ni la tarjeta. Se revela cuando la escuchan.",
+                size = o.text(12), color = p.textSecondary, align = TextAlign.Start, maxLines = 3,
+                modifier = Modifier.fillMaxWidth().padding(start = 48.dp, end = 8.dp, bottom = 8.dp),
+            )
+        }
+        if (onVersos != null) {
+            OpcionMenu(IconosRepro.letra, "Compartir versos", onVersos)
+            OnixText(
+                "Los que escojas de su letra, como imagen o como video con su pedazo de canción.",
                 size = o.text(12), color = p.textSecondary, align = TextAlign.Start, maxLines = 3,
                 modifier = Modifier.fillMaxWidth().padding(start = 48.dp, end = 8.dp, bottom = 8.dp),
             )

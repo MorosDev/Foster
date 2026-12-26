@@ -26,7 +26,8 @@ import dev.moros.onix.data.TraduccionLetra
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
-internal class Traduccion(val letra: Letra?, val boton: String?, val alternar: () -> Unit)
+/** [letra] es la que se ve, con la traducción intercalada si está puesta; [original], la de la canción. */
+internal class Traduccion(val letra: Letra?, val boton: String?, val original: Letra? = letra, val alternar: () -> Unit)
 
 @Composable
 internal fun recordarTraduccion(song: Song?, original: Letra?): Traduccion {
@@ -84,7 +85,7 @@ internal fun recordarTraduccion(song: Song?, original: Letra?): Traduccion {
     if (editar && bloques.isNotEmpty()) key(song.id, original) {
         EditorTraduccion(if (completa) listOf(bloques.flatten()) else bloques, cambios, { mapa -> cambios = mapa; activa = mapa.isNotEmpty() }, { editar = false })
     }
-    return Traduccion(vista, if (actualizando) "Buscando…" else "Letra ⋯") { menu = true }
+    return Traduccion(vista, if (actualizando) "Buscando…" else "Letra ⋯", original) { menu = true }
 }
 
 @Composable

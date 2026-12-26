@@ -3,6 +3,13 @@
 Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>` se publica sola como descripción de su
 Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
 
+## 4.54.0 — 26 dic 2026
+**Comparte versos.** Escoge hasta cuatro versos seguidos de una canción y mándalos como imagen o como video con su pedazo de canción, del tamaño de una historia.
+- **Seis estilos:** Surco (la letra va en los surcos del disco), Funda, Etiqueta, Sencilla, Portada y Librito. Todos toman los colores de la portada, y puedes cambiarlos con las bolitas de color.
+- **Con sonido o sin sonido:** un botón decide si el video lleva la canción. Las palabras se van prendiendo cuando se cantan.
+- **Para entrar,** deja presionado un verso en cualquier letra del reproductor, o toca Compartir → «Compartir versos».
+- Se puede guardar en tu galería o mandar directo a donde quieras. Si la letra no dice cuándo se canta cada verso, se hace la imagen.
+
 ## 4.53.0 — 26 dic 2026
 **Brillos en todas tus portadas, con un solo interruptor.** Se prende una vez y se queda así: en los tres puntos del reproductor → «Portada», o en Ajustes → Apariencia → opciones del tema → «Brillos en la portada» (Android 13 o más nuevo).
 - **La flechita de al lado** abre qué quieres que brille: letras, lentes, focos y reflejos. Si no la tocas, brilla todo.

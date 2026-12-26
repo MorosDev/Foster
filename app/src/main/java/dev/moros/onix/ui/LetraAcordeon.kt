@@ -282,6 +282,8 @@ internal class LetraAcordeon(d: DatosDeEscena) : EscenaDeLetra(d) {
 
     override fun cancela() { jala = false; seMueve = true }
 
+    override fun versoAhi(x: Float, y: Float): Int? = cajas.firstOrNull { y >= it.second && y < it.third }?.let { pliegues[it.first].verso }
+
     override fun toca(x: Float, y: Float, ms: Long): Long? {
         val j = cajas.firstOrNull { y >= it.second && y < it.third }?.first ?: return null
         if (llevada == null && j == cual(ms)) return null

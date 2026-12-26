@@ -61,12 +61,14 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -140,7 +142,7 @@ internal suspend fun portadaDeEscena(context: Context, song: Song?, conFigura: B
     }
 }
 
-private fun coloresDe(foto: android.graphics.Bitmap?, figura: Recorte?): ColoresDeLetra {
+internal fun coloresDe(foto: android.graphics.Bitmap?, figura: Recorte?): ColoresDeLetra {
     if (foto == null) return coloresDeLetra(IntArray(0))
     val n = 32
     val px = IntArray(n * n).also { android.graphics.Bitmap.createScaledBitmap(foto, n, n, true).getPixels(it, 0, n, 0, 0, n, n) }
@@ -272,6 +274,17 @@ internal fun LetraEnEscena(
             pide.trySend(Unit)
         }
 
+        val alDejar by rememberUpdatedState(LocalAlDejarVerso.current)
+        val vibrar = LocalHapticFeedback.current
+        /** Se dejó el dedo quieto en ([x], [y]). true = había un verso que compartir. */
+        fun deja(x: Float, y: Float): Boolean {
+            val abre = alDejar ?: return false
+            val v = e.losVersos.getOrNull(e.versoAhi(x, y) ?: e.enCual(reloj.ms - desfaseAhora))?.takeUnless { it.esMusica } ?: return false
+            vibrar.performHapticFeedback(HapticFeedbackType.LongPress)
+            abre(v.ms)
+            return true
+        }
+
         val actual by remember(e) { derivedStateOf { reloj.cuadro.longValue; e.versoEn(reloj.ms - desfaseAhora) } }
         Box(
             Modifier.fillMaxSize().semantics { actual?.takeUnless { it.esMusica }?.let { contentDescription = it.texto } }.pointerInput(e) {
@@ -282,8 +295,22 @@ internal fun LetraEnEscena(
                     if (quieta) e.apoya(dedo.position.x, dedo.position.y)
                     val vuelo = VelocityTracker().apply { addPosition(dedo.uptimeMillis, dedo.position) }
                     var movio = false
+                    var ultimo = dedo.uptimeMillis
+                    var dejado = !quieta
                     while (true) {
-                        val ev = awaitPointerEvent()
+                        // Mientras no se mueva puede ser que lo deje presionado; después ya es arrastrar.
+                        val falta = dedo.uptimeMillis + viewConfiguration.longPressTimeoutMillis - ultimo
+                        val ev = if (movio || dejado) awaitPointerEvent() else if (falta <= 0) null else withTimeoutOrNull(falta) { awaitPointerEvent() }
+                        if (ev == null) {
+                            dejado = true
+                            if (!deja(dedo.position.x, dedo.position.y)) continue
+                            e.cancela()
+                            pide.trySend(Unit)
+                            // Lo que siga de este dedo ya no es para la letra: soltarlo no debe brincar la canción.
+                            do { val m = awaitPointerEvent(); m.changes.forEach { it.consume() } } while (m.changes.any { it.pressed })
+                            break
+                        }
+                        ultimo = ev.changes.firstOrNull()?.uptimeMillis ?: ultimo
                         val c = ev.changes.firstOrNull { it.id == dedo.id }
                         if (!quieta) { ev.changes.forEach { it.consume() }; if (c == null || !c.pressed) break; continue }
                         // Con dos dedos es el pellizco que cierra el reproductor.

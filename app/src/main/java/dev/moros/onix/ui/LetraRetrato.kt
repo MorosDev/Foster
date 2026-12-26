@@ -255,6 +255,7 @@ internal class LetraRetrato(d: DatosDeEscena) : EscenaDeLetra(d) {
         return (r.palabras.lastOrNull { x0 + it.x * r.estira <= x } ?: r.palabras.first()).verso
     }
 
+    override fun versoAhi(x: Float, y: Float): Int? = en(x, y)
     override fun arrastra(x: Float, y: Float, dy: Float) { en(x, y)?.let(::lee) }
     /** Un verso del retrato, o el que se está leyendo si se tocó abajo, donde va escrito. */
     override fun toca(x: Float, y: Float, ms: Long): Long? = (en(x, y) ?: mira)?.let(::momento)?.also { sigue() }
