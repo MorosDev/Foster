@@ -67,7 +67,8 @@ internal fun FondoDelReproductor(song: Song?, propio: FondoPropio?, anda: Boolea
         if (f == null) deSiempre()
         else Box(Modifier.fillMaxSize().background(base)) {
             val portada = rememberViva(song)
-            val portadaSeMueve = portada != null && (portada.dibujo == null || puedeDibujarse)
+            // Los brillos de todas no cuentan: los dos se prendieron aparte y ninguno tiene por qué apagar al otro.
+            val portadaSeMueve = portada != null && !portada.quieta && (portada.dibujo == null || puedeDibujarse)
             val puede = !quietoPorVideo && (f.conPortada || !portadaSeMueve) && !EditandoPortada.abierto
             val conGolpe = f.dibujo?.ritmo == true && puede && !ModoLigero.activo
             PinturaDeFondo(

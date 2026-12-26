@@ -32,6 +32,7 @@ import androidx.compose.foundation.verticalScroll
 import dev.moros.onix.theme.BuiltInThemes
 import dev.moros.onix.theme.ConLetraElegida
 import dev.moros.onix.theme.ConTema
+import dev.moros.onix.data.BrillosElegidos
 import dev.moros.onix.theme.EstiloRepro
 import dev.moros.onix.theme.ReproductorElegido
 import dev.moros.onix.theme.Onix
@@ -109,12 +110,20 @@ fun MenuSheet(
                     }
                     Sec("Letra")
                     ElegirLetra(sonando, deDentro = clasico)
+                    sonando?.let { s -> Column(Modifier.padding(top = 8.dp)) { RecortadaOCompleta(s) } }
                     // Las que llenan la pantalla traen su propio tamaño.
                     val conTamano = !LetraReproductor.estilo.value.enEscena
                     // Las herramientas son del Clásico: los demás diseños (y Disco) ya traen los suyos.
                     val tamano: @Composable (androidx.compose.ui.graphics.Color) -> Unit = { caja ->
                         Seg(LetraReproductor.TAMANOS.indices.map { it to LetraReproductor.TAMANOS[it] }, LetraReproductor.tamano.intValue, caja = caja) {
                             LetraReproductor.ponerTamano(context, it)
+                        }
+                    }
+                    if (puedeDibujarse) {
+                        Sec("Portada")
+                        Caja {
+                            val arte = dev.moros.onix.data.rememberArtwork(sonando?.uri, 232.dp)
+                            AjusteDeBrillos(sonando, rememberBrillos(arte, hace = BrillosElegidos.activo && !dev.moros.onix.data.ModoLigero.activo, deCual = sonando?.uri))
                         }
                     }
                     if (clasico) {

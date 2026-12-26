@@ -3,6 +3,19 @@
 Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>` se publica sola como descripción de su
 Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
 
+## 4.53.0 — 26 dic 2026
+**Brillos en todas tus portadas, con un solo interruptor.** Se prende una vez y se queda así: en los tres puntos del reproductor → «Portada», o en Ajustes → Apariencia → opciones del tema → «Brillos en la portada» (Android 13 o más nuevo).
+- **La flechita de al lado** abre qué quieres que brille: letras, lentes, focos y reflejos. Si no la tocas, brilla todo.
+- **Los lentes ahora sí:** Foster busca las caras y pasa un destello por cada cristal, también en los de armazón delgado.
+- **Los focos, las velas y las luces** de la foto se prenden y se apagan de a poquito, con su resplandor.
+- **Los reflejos** del metal, el agua, las cuerdas y las ventanas también alumbran alrededor.
+- Te dice qué encontró en la portada que suena. Si una portada ya tenía su propio movimiento, se queda con él, y también puedes dejar quieta una sola.
+
+**Recortada o completa,** en la letra Detrás: escoge si la persona sale recortada encima de los versos o si la portada sale entera y los versos se asoman detrás de ella.
+- Para una canción, en los tres puntos de la letra. Para todas, en Ajustes → «Letra de las canciones».
+
+**Arreglado:** Ajustes decía que tu letra era «La de siempre» si todavía no abrías el reproductor.
+
 ## 4.52.0 — 26 dic 2026
 **Brillos, una forma nueva de mover la portada:** una luz pasa por las letras en el orden en que se leen. Está en los tres puntos de la canción → «Cambiar portada» → «Movimiento» (Android 13 o más nuevo).
 - **También los lentes** llevan su destello, el agua y el cromo brillan, y las luces de la foto parpadean como estrellitas.

@@ -74,6 +74,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import dev.moros.onix.data.RecorteEnLetra
 import dev.moros.onix.data.Artwork
 import dev.moros.onix.data.Letras
 import dev.moros.onix.data.Metadatos
@@ -169,9 +170,10 @@ internal fun LetraEnEscena(
     val version by Metadatos.version.collectAsState()
     var portada by remember { mutableStateOf<PortadaDeEscena?>(null) }
     // Desde antes de abrirla: esperar a que carguen la foto y las letras se sentía como un toque que no hizo nada.
-    LaunchedEffect(song?.id, song?.uri, version, estilo == EstiloLetraRepro.DETRAS) {
+    val recortada = estilo == EstiloLetraRepro.DETRAS && RecorteEnLetra.de(song?.id)
+    LaunchedEffect(song?.id, song?.uri, version, recortada) {
         withTimeoutOrNull(800) { snapshotFlow { abiertaAhora }.first { it } }
-        portadaDeEscena(context, song, estilo == EstiloLetraRepro.DETRAS) { portada = it }
+        portadaDeEscena(context, song, recortada) { portada = it }
     }
 
     var escena by remember { mutableStateOf<EscenaDeLetra?>(null) }
@@ -389,6 +391,7 @@ private fun OpcionesDeLetra(song: Song?, conTiempos: Boolean, traduccion: Traduc
             Sec("Letra")
             ElegirLetra(song, deDentro = false)
             Spacer(Modifier.height(16.dp))
+            if (song != null) RecortadaOCompleta(song)
             if (conTiempos && song != null) {
                 val va = LetraReproductor.ajustes[song.id] ?: 0L
                 Renglon(IconosRepro.velocidad, "Sincronía", "Si la letra va adelantada o atrasada", valor = if (va == 0L) "" else "%+.1f s".format(va / 1000f), onClick = onSincronia)

@@ -2,6 +2,7 @@ package dev.moros.onix.ui
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -45,7 +46,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import dev.moros.onix.data.Artwork
 import dev.moros.onix.data.Letras
+import dev.moros.onix.data.RecorteEnLetra
+import dev.moros.onix.data.Recortes
 import dev.moros.onix.data.Song
 import dev.moros.onix.data.rememberArtwork
 import dev.moros.onix.playback.PlayerState
@@ -105,7 +109,16 @@ internal fun PaginaLetraDeCanciones(estado: PlayerState) {
     MuestrasDeDos(
         EstiloLetraRepro.deEscena, elegida, { it.nombre }, { it.corto }, onElegir = { LetraReproductor.ponerEstilo(context, it) },
         aLaMano = { AccesosRapidos.letras.tiene(it.name) }, onALaMano = { AccesosRapidos.letras.cambiar(context, it.name) },
-    ) { l, m -> MuestraDeLetra(l, estado.song, m, recortando = true) }
+    ) { l, m -> MuestraDeLetra(l, estado.song, m, recortando = true, recortada = RecorteEnLetra.enTodas) }
+    AnimatedVisibility(elegida == EstiloLetraRepro.DETRAS) {
+        Column {
+            Sec("La portada en «Detrás»")
+            Caja {
+                Seg(RECORTES, RecorteEnLetra.enTodas) { RecorteEnLetra.ponerEnTodas(context, it) }
+                NotaA(comoSale(RecorteEnLetra.enTodas) + " En el ⋮ de la letra se puede cambiar nada más en una canción.")
+            }
+        }
+    }
     Spacer(Modifier.height(16.dp))
     OnixText(
         "Necesitan que la letra traiga sus tiempos; en las canciones que no, sale la de siempre.", size = o.text(13), color = e.tenue, align = TextAlign.Start, maxLines = 3,
@@ -113,18 +126,40 @@ internal fun PaginaLetraDeCanciones(estado: PlayerState) {
     )
 }
 
+private val RECORTES = listOf(true to "Recortada", false to "Completa")
+private fun comoSale(recortada: Boolean) = if (recortada) "La persona se recorta y queda encima de los versos." else "La portada sale completa y los versos se asoman detrás de ella."
+
+/** Con «Detrás» puesta: cómo sale la portada de [song]. Lo que se escoja aquí es nada más para ella. */
+@Composable
+internal fun RecortadaOCompleta(song: Song) {
+    val context = LocalContext.current
+    AnimatedVisibility(LetraReproductor.estilo.value == EstiloLetraRepro.DETRAS) {
+        val si = RecorteEnLetra.de(song.id)
+        // Si no hay a quién recortar, escoger «Recortada» no cambia nada: hay que decirlo.
+        val hayAQuien by produceState<Boolean?>(null, song.id, song.uri, si) {
+            value = null
+            if (si) Artwork.load(context, song.uri, 800)?.let { value = Recortes.de(context, it, Recortes.origen(song)) != null }
+        }
+        Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp)) {
+            Seg(RECORTES, si, caja = Onix.inicio.grupoHoja) { RecorteEnLetra.ponerEnUna(context, song.id, it) }
+            NotaA(if (si && hayAQuien == false) "En esta portada no se pudo recortar a nadie, así que sale completa." else comoSale(si) + " Solo en esta canción.")
+        }
+    }
+}
+
 /** Un momento de la escena de verdad, dibujado al tamaño de la muestra. [recortando] false = solo usa el recorte si ya estaba hecho. */
 @Composable
-private fun MuestraDeLetra(estilo: EstiloLetraRepro, song: Song?, modifier: Modifier, recortando: Boolean) {
+private fun MuestraDeLetra(estilo: EstiloLetraRepro, song: Song?, modifier: Modifier, recortando: Boolean, recortada: Boolean = RecorteEnLetra.de(song?.id)) {
     val context = LocalContext.current
     BoxWithConstraints(modifier) {
         val w = constraints.maxWidth
         val h = constraints.maxHeight
         var foto by remember(estilo, song?.id, w, h) { mutableStateOf<ImageBitmap?>(null) }
-        LaunchedEffect(estilo, song?.id, song?.uri, w, h) {
+        val conFigura = estilo == EstiloLetraRepro.DETRAS && recortada
+        LaunchedEffect(estilo, song?.id, song?.uri, w, h, conFigura) {
             val tipos = withContext(Dispatchers.Default) { TiposDeEscena(context) }
             var ultima: PortadaDeEscena? = null
-            portadaDeEscena(context, song, estilo == EstiloLetraRepro.DETRAS, recortando) { ultima = it }
+            portadaDeEscena(context, song, conFigura, recortando) { ultima = it }
             val p = ultima ?: return@LaunchedEffect
             foto = withContext(Dispatchers.Default) { runCatching { retratoDe(estilo, p, tipos, song?.title.orEmpty(), w, h) }.getOrNull() }
         }

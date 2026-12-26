@@ -113,9 +113,13 @@ workflow la usa como descripción del Release.
   hace sin Android. Los `Movimiento` que son `CON_FIGURA` definen `vec4 ver(vec2 u)` y leen `tras`, `quien` y `lejos` (`CABEZA_DE_FIGURA`); los `TAMBIEN_ATRAS` se pueden poner nada más en lo de
   atrás (`Dibujo.atras`). `Papel` decide qué se dibuja de verdad según lo que haya: sin recorte, Respira; sin marco del que salir, Profundidad. Un lugar donde la portada es un cuadro con
   orillas pasa su `MarcoSuelto`, y mientras `fuera` pase de 0 no dibuja ni la foto quieta (`bajoElMarco`) ni su orilla: el cuadro ya es más chico y se verían por detrás.
-- Brillos (`Movimiento.BRILLOS`, tipo `CON_BRILLO`): `BrillosDePortada` busca una vez por portada qué brilla y lo guarda; `CuentasDeBrillos` hace las cuentas sin Android. El modelo de letras
+- Brillos (`Movimiento.BRILLOS`, tipo `CON_BRILLO`): `BrillosElegidos` guarda un interruptor para todas las portadas y qué cosas brillan (`Brillo`). En una portada solo se anota lo que sea distinto a eso
+  (`paraGuardar`; `QUIETA` = la dejaron sin movimiento a propósito). `BrillosDePortada` busca una vez por portada qué brilla y lo guarda; `CuentasDeBrillos` hace las cuentas sin Android. El modelo de letras
   (`letras.tflite`) solo dice por dónde va cada renglón: `separar` decide qué es letra por sus dos colores, y lo dudoso se deja fuera. Se ve también la portada en chico porque de cerca no reconoce
-  los títulos enormes. El programa lee dos imágenes con números, no colores (`CABEZA_DE_BRILLO`): sus tamaños van escritos ahí y los cuida `DibujosDePortadaTest`. `Dibujo.mece` = las letras también se mueven.
+  los títulos enormes. Los lentes se buscan de cerca: `CuentasDeCaras` da los cuadros con piel de cara, `caras.tflite` pone los ojos y ahí se vuelve a correr el modelo de personas; se notan en los ojos y, los
+  delgados, en lo que los une encima de la nariz. Un foco es claro en medio y se apaga parejo hacia afuera; un reflejo es algo fino y claro. El programa lee dos imágenes con números, no colores
+  (`CABEZA_DE_BRILLO`): sus tamaños van escritos ahí y los cuida `DibujosDePortadaTest`. `Dibujo.mece` = las letras también se mueven. Al cambiar qué se busca, cambiar el número de `carpeta`.
+- `RecorteEnLetra`: en la letra Detrás, la persona recortada o la portada completa; lo de una canción le gana a lo de todas. Completa no pide ningún recorte.
 - Recorte en internet: `RecorteDeInternet` le pide la silueta al recortador (`recorte/` en el repo de la página, un Worker de Cloudflare) y `SiluetaDeInternet` decide si se usa. Es una mejora, nunca un requisito: lo del
   celular se hace igual y se guarda como pendiente hasta que llegue. Solo sale la portada original (`Recortes.origen`, null si la persona puso la suya); la imagen se lee ahí mismo del archivo, no se recibe de
   quien la enseña. Que la silueta venga del servidor no basta: a veces deja fuera a la persona y se queda con un objeto, por eso se compara con el modelo de personas.

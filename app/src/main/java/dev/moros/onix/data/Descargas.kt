@@ -331,6 +331,7 @@ object Descargador {
                     dev.moros.onix.playback.VolumenParejo.vincular(context, id, yt)
                     Metadatos.heredarPortada(context, internet = Remotas.idDe(yt), archivo = id)
                     runCatching { FondosPropios.heredar(context, internet = Remotas.idDe(yt), archivo = id) }
+                    RecorteEnLetra.heredar(context, internet = Remotas.idDe(yt), archivo = id)
                 }
             }
         }

@@ -181,6 +181,10 @@ internal fun AjustesScreen(
             Buscable("Tipografía", Categoria.APARIENCIA) { irSiEsTuya(PAGINA_LETRA) },
             Buscable("Mixes por fuera", Categoria.APARIENCIA) { irSiEsTuya(PAGINA_MIXES_FUERA) },
             Buscable("Mixes por dentro", Categoria.APARIENCIA) { ir(PAGINA_MIXES) },
+            *(if (puedeDibujarse) arrayOf(
+                Buscable("Brillos en la portada", Categoria.APARIENCIA) { ir(PAGINA_BRILLOS) },
+                Buscable("Portada animada", Categoria.APARIENCIA) { ir(PAGINA_BRILLOS) },
+            ) else emptyArray()),
             Buscable("Modo ligero", Categoria.APARIENCIA) { ir(PAGINA_LIGERO) },
             Buscable("Menos animaciones", Categoria.APARIENCIA) { ir(PAGINA_LIGERO) },
             Buscable("Fundido entre canciones", Categoria.REPRODUCCION),
@@ -270,7 +274,7 @@ internal fun AjustesScreen(
                     )
                     cat == Categoria.APARIENCIA || arriba.startsWith(PAGINA_TEMA) -> Vestidor(
                         current, abrirEn = arriba.takeIf { cat == null }?.let { Diseno.de(it.removePrefix(PAGINA_TEMA)) }, onAtras = ::atras, onPoner = onPonerTema,
-                        onInicio = { ir(PAGINA_INICIO) }, onMixesFuera = { ir(PAGINA_MIXES_FUERA) }, onReproductor = { ir(PAGINA_REPRODUCTOR) }, onBarra = { ir(PAGINA_BARRA) }, onLetra = { ir(PAGINA_LETRA) }, onLetraDeCanciones = { ir(PAGINA_LETRA_CANCIONES) }, onMixes = { ir(PAGINA_MIXES) }, onLigero = { ir(PAGINA_LIGERO) },
+                        onInicio = { ir(PAGINA_INICIO) }, onMixesFuera = { ir(PAGINA_MIXES_FUERA) }, onReproductor = { ir(PAGINA_REPRODUCTOR) }, onBarra = { ir(PAGINA_BARRA) }, onLetra = { ir(PAGINA_LETRA) }, onLetraDeCanciones = { ir(PAGINA_LETRA_CANCIONES) }, onMixes = { ir(PAGINA_MIXES) }, onLigero = { ir(PAGINA_LIGERO) }, onBrillos = { ir(PAGINA_BRILLOS) },
                     )
                     cat != null -> PaginaAjuste(cat.nombre, onAtras = ::atras) {
                         when (cat) {
@@ -303,6 +307,7 @@ internal fun AjustesScreen(
                     }
                     arriba == PAGINA_LETRA_CANCIONES -> PaginaAjuste("Letra de las canciones", onAtras = ::atras) { PaginaLetraDeCanciones(remember(sonando?.id) { muestra() }) }
                     arriba == PAGINA_MIXES -> PaginaAjuste("Mixes por dentro", onAtras = ::atras) { PaginaMixes(remember(sonando?.id) { muestra() }) }
+                    arriba == PAGINA_BRILLOS -> PaginaAjuste("Brillos en la portada", onAtras = ::atras) { PaginaBrillos(remember(sonando?.id) { muestra() }.song) }
                     arriba == PAGINA_LIGERO -> PaginaAjuste("Modo ligero", onAtras = ::atras) { PaginaModoLigero() }
                     arriba == PAGINA_LETRA -> ConTema(rememberTemaDe(Atuendo(Diseno.FOSTER, current))) { PaginaLetra(perfil.nombre, idsMusica, onAtras = ::atras) }
                     arriba == PAGINA_PROBLEMAS -> ProblemasComunes(onBack = ::atras, alReleer = onReleerMusica, alActualizar = onBuscarActualizacion)
@@ -325,6 +330,7 @@ private const val PAGINA_BARRA = "barra"
 private const val PAGINA_MIXES = "mixes"
 private const val PAGINA_MIXES_FUERA = "mixes_fuera"
 private const val PAGINA_LIGERO = "modo_ligero"
+private const val PAGINA_BRILLOS = "brillos"
 private const val PAGINA_DIAGNOSTICO = "diagnostico"
 private const val PAGINA_LICENCIAS = "licencias"
 private const val PAGINA_LICENCIA = "licencia:"
@@ -334,7 +340,7 @@ private const val PAGINA_TEMA = "tema:"
 /** Arranca rápido y se asienta suave: la página "llega" en vez de deslizarse pareja. */
 private val SALIDA = androidx.compose.animation.core.CubicBezierEasing(0.2f, 0f, 0f, 1f)
 
-const val VERSION_ONIX = "v4.52.0 · Foster"
+const val VERSION_ONIX = "v4.53.0 · Foster"
 
 private fun nombreEntre(m: EntreCanciones) = when (m) {
     EntreCanciones.CORTE -> "Corte"
@@ -961,6 +967,7 @@ internal object IconosAjustes {
     val barra = linea("M3.5 5.5h17v13h-17z M3.5 13.5h17M8 16h.01M12 16h.01M16 16h.01")
     val tipos = linea("M4 18.5L9 6l5 12.5M5.8 14.5h6.4M20 18.5v-6M20 15.5a2.5 2.5 0 1 1-5 0a2.5 2.5 0 1 1 5 0")
     val mixes = linea("M4 8h11v11H4z M8 8V5h12v11h-5")
+    val brillos = linea("M11 5c.8 4 2 5.2 6 6-4 .8-5.2 2-6 6-.8-4-2-5.2-6-6 4-.8 5.2-2 6-6z M18.5 3.5v4M16.5 5.5h4M18.5 16.5v3M17 18h3")
     val pluma = linea("M19.5 4.5c-7 0-12 4-12 10v3M7.5 14.5c6 0 9-2 10-6M5 20l2.5-3")
     val datos = linea("M3.5 12a8.5 8.5 0 1 0 17 0a8.5 8.5 0 1 0 -17 0 M3.5 12h17M12 3.5c2.4 2.4 3.5 5.2 3.5 8.5s-1.1 6.1-3.5 8.5c-2.4-2.4-3.5-5.2-3.5-8.5s1.1-6.1 3.5-8.5z")
     val licencia = linea("M7 3.5h7l4 4V20a.5.5 0 0 1-.5.5h-10.5A.5.5 0 0 1 6.5 20V4a.5.5 0 0 1 .5-.5z M13.5 3.5V8h4.5M9.5 12h5M9.5 15.5h5")

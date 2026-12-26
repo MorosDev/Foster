@@ -297,13 +297,18 @@ object Recortes {
     }
 
     internal fun correr(context: Context, archivo: String, entra: ByteBuffer, cuantos: Int): FloatArray {
-        val bytes = context.assets.open(archivo).use { it.readBytes() }
-        val modelo = ByteBuffer.allocateDirect(bytes.size).order(ByteOrder.nativeOrder()).put(bytes).also { it.rewind() }
         val sale = ByteBuffer.allocateDirect(cuantos * 4).order(ByteOrder.nativeOrder())
-        // Dos núcleos: con todos se siente en la pantalla y en la música.
-        Interpreter(modelo, Interpreter.Options().setNumThreads(2)).use { it.run(entra, sale) }
+        conModelo(context, archivo) { it.run(entra, sale) }
         sale.rewind()
         return FloatArray(cuantos).also { sale.asFloatBuffer().get(it) }
+    }
+
+    /** Abre un modelo, lo presta y lo cierra. */
+    internal inline fun <T> conModelo(context: Context, archivo: String, hace: (Interpreter) -> T): T {
+        val bytes = context.assets.open(archivo).use { it.readBytes() }
+        val modelo = ByteBuffer.allocateDirect(bytes.size).order(ByteOrder.nativeOrder()).put(bytes).also { it.rewind() }
+        // Dos núcleos: con todos se siente en la pantalla y en la música.
+        return Interpreter(modelo, Interpreter.Options().setNumThreads(2)).use(hace)
     }
 
     internal val MEDIAS = floatArrayOf(0.485f, 0.456f, 0.406f)

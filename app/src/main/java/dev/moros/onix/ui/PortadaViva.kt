@@ -33,6 +33,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -41,8 +42,10 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
+import dev.moros.onix.data.Artwork
 import dev.moros.onix.data.Brillos
 import dev.moros.onix.data.BrillosDePortada
+import dev.moros.onix.data.BrillosElegidos
 import dev.moros.onix.data.Capas
 import dev.moros.onix.data.CapasDePortada
 import dev.moros.onix.data.Recortes
@@ -53,6 +56,7 @@ import dev.moros.onix.data.PortadasVivas
 import dev.moros.onix.data.PrepararPortada
 import dev.moros.onix.data.Song
 import dev.moros.onix.data.Viva
+import dev.moros.onix.data.rememberArtwork
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -86,26 +90,59 @@ internal fun rememberVivaDeFoto(foto: String?): Viva? {
     return remember(foto, version) { PortadasVivas.de(context, foto) }
 }
 
+/** El lado con que se busca lo que brilla: siempre el mismo, para que la que se buscó por adelantado sea la que se usa. */
+private const val LADO_BRILLOS = 800
+
+/** Lo que le toca a la portada de [song] en el reproductor: lo suyo o, si no trae nada, los brillos de todas. null también si se dejó quieta. */
+@Composable
+internal fun rememberVivaDelReproductor(song: Song?): Viva? {
+    val suya = rememberViva(song)
+    if (suya != null) return suya.takeUnless { it.quieta }
+    if (!BrillosElegidos.activo || !puedeDibujarse || song == null) return null
+    val mece = BrillosElegidos.mece
+    // Con los colores de la portada desde el principio: si llegaran después, volvería a empezar.
+    val arte = rememberArtwork(song.uri, 48.dp)
+    val viva by produceState<Viva?>(null, arte, mece) {
+        value = null
+        if (arte != null) value = Viva(dibujo = BrillosElegidos.deTodas.copy(colores = withContext(Dispatchers.Default) { paletaDe(arte) }))
+    }
+    return viva
+}
+
+/** Busca desde antes lo que brilla en la portada de la que sigue: son unos segundos de trabajo y así ya sale brillando. */
+@Composable
+internal fun AdelantarBrillos(sigue: Song?) {
+    if (sigue == null || !BrillosElegidos.activo || ModoLigero.activo || !puedeDibujarse) return
+    val context = LocalContext.current
+    LaunchedEffect(sigue.id) {
+        // Primero termina de entrar la que suena.
+        delay(6_000)
+        if (Metadatos.vivaDe(context, sigue.id) == null) Artwork.load(context, sigue.uri, LADO_BRILLOS)?.let { BrillosDePortada.de(context, it) }
+    }
+}
+
 /** Lo que se mueve en la portada de la canción en el reproductor: ahí sí puede seguir su golpe. */
 @Composable
 internal fun MovimientoDeLaCancion(song: Song?, foto: ImageBitmap?, anda: Boolean, marco: MarcoSuelto? = null) {
     if (LocalEnMuestra.current) return
-    val viva = rememberViva(song) ?: return
-    val golpe = if (viva.dibujo?.ritmo == true && puedeDibujarse && !ModoLigero.activo) rememberGolpe(song) else SIN_GOLPE
-    MovimientoDePortada(viva, foto, anda, marco = marco, origen = Recortes.origen(song), golpe = golpe)
+    val viva = rememberVivaDelReproductor(song) ?: return
+    // Los brillos de todas no ponen a trabajar al celular con cada canción que suena: siguen el golpe si ya se sabe.
+    val golpe = if (viva.dibujo?.ritmo == true && puedeDibujarse && !ModoLigero.activo) rememberGolpe(song, aprende = rememberViva(song) != null) else SIN_GOLPE
+    MovimientoDePortada(viva, foto, anda, marco = marco, origen = Recortes.origen(song), deCual = song?.uri, golpe = golpe)
 }
 
 /**
  * Lo que se mueve, encima de la foto fija [foto] (que ya debe estar dibujada debajo): aparece con un fundido cuando su primera
  * imagen está lista. [anda] = que avance; si no, se queda en donde iba. Con el modo ligero no se carga nada y queda la foto. [marco] = el
- * cuadro de esa portada, si tiene orillas de las que alguien se pueda salir. [origen] = [Recortes.origen].
+ * cuadro de esa portada, si tiene orillas de las que alguien se pueda salir. [origen] = [Recortes.origen]. [deCual] = la canción, si [foto] es su portada: lo que brilla se
+ * busca en una más grande.
  */
 @Composable
 internal fun MovimientoDePortada(
     viva: Viva?, foto: ImageBitmap?, anda: Boolean, modifier: Modifier = Modifier, enElEditor: Boolean = false, marco: MarcoSuelto? = null, origen: Uri? = null,
-    golpe: () -> Float = SIN_GOLPE,
+    deCual: Uri? = null, golpe: () -> Float = SIN_GOLPE,
 ) {
-    if (viva == null || ModoLigero.activo || (EditandoPortada.abierto && !enElEditor)) return
+    if (viva == null || viva.quieta || ModoLigero.activo || (EditandoPortada.abierto && !enElEditor)) return
     if (viva.dibujo != null && !puedeDibujarse) return
     val context = LocalContext.current
     val avanza = anda && !quieto()
@@ -114,7 +151,7 @@ internal fun MovimientoDePortada(
         when {
             viva.dibujo != null -> {
                 val capas = rememberCapas(foto, viva.dibujo.pideCapas, origen)
-                val brillos = rememberBrillos(foto, viva.dibujo.pideBrillos)
+                val brillos = rememberBrillos(foto, viva.dibujo.pideBrillos, deCual)
                 // Mientras se busca a la persona o lo que brilla se queda la foto quieta: dos segundos, y solo la primera vez que se ve esa portada.
                 if (capas.lista && (brillos != null || !viva.dibujo.pideBrillos)) DibujoVivo(
                     viva.dibujo, foto, avanza, if (Escena.de(viva.dibujo.cual) != null) PUNTOS_ESCENA else Movimiento.de(viva.dibujo.cual)?.puntos ?: PUNTOS_FOTO,
@@ -141,13 +178,13 @@ internal fun rememberCapas(foto: ImageBitmap?, hace: Boolean, origen: Uri? = nul
     return hallado
 }
 
-/** Lo que brilla en [foto], si [hace] falta: null mientras se busca. */
+/** Lo que brilla en [foto], si [hace] falta: null mientras se busca. [deCual] = la canción, si es la portada de una. */
 @Composable
-internal fun rememberBrillos(foto: ImageBitmap?, hace: Boolean): Brillos? {
+internal fun rememberBrillos(foto: ImageBitmap?, hace: Boolean, deCual: Uri? = null): Brillos? {
     val context = LocalContext.current
     val hallados by produceState<Brillos?>(null, foto, hace) {
         value = null
-        if (hace && foto != null) value = BrillosDePortada.de(context, foto.asAndroidBitmap())
+        if (hace && foto != null) value = BrillosDePortada.de(context, deCual?.let { Artwork.load(context, it, LADO_BRILLOS) } ?: foto.asAndroidBitmap())
     }
     return hallados
 }

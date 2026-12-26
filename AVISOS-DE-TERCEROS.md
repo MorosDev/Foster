@@ -21,6 +21,7 @@ aquí está quién lo hizo y bajo qué licencia. Los textos completos van dentro
 | LiteRT (Google) | Corre en el celular los modelos que leen una portada | Apache-2.0 |
 | ↳ U²-Net, versión chica (Xuebin Qin y otros) | Encuentra lo que resalta en la portada | Apache-2.0 |
 | ↳ MediaPipe, segmentación de varias clases (Google) | Encuentra a las personas y los lentes | Apache-2.0 |
+| ↳ MediaPipe, puntos de la cara (Google) | Encuentra los ojos, para el destello de los lentes | Apache-2.0 |
 | ↳ PP-OCRv3, detección de texto (PaddlePaddle) | Encuentra dónde hay letras, sin leerlas | Apache-2.0 |
 | desugar_jdk_libs (Google) | Funciones de Java en Androids viejos | GPL-2.0 con Classpath Exception |
 

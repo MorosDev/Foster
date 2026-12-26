@@ -81,6 +81,7 @@ import androidx.media3.common.Player
 import androidx.media3.exoplayer.SeekParameters
 import dev.moros.onix.data.Artwork
 import dev.moros.onix.data.Brillos
+import dev.moros.onix.data.BrillosElegidos
 import dev.moros.onix.data.Capas
 import dev.moros.onix.data.Dibujo
 import dev.moros.onix.data.Encuadre
@@ -122,9 +123,9 @@ internal class Acomodo(val material: Material, /** Ancho entre alto de donde va.
 }
 
 /** Lo que va a pintar el celular, como se va escogiendo: una escena o la forma en que se mueve la foto. */
-internal class Pintado(antes: Dibujo?) {
+internal class Pintado(antes: Dibujo?, /** Están prendidos los de todas: es lo que se ve en una portada sin nada suyo. */ conBrillos: Boolean = false) {
     var escena by mutableStateOf(Escena.de(antes?.cual))
-    var movimiento by mutableStateOf(Movimiento.de(antes?.cual))
+    var movimiento by mutableStateOf(Movimiento.de(if (antes == null && conBrillos) BrillosElegidos.CLAVE else antes?.cual))
     /** Una escena con sus propios colores, no con los de la portada. */
     var suyos by mutableStateOf(escena != null && antes?.colores == null)
     var fuerza by mutableFloatStateOf(antes?.fuerza ?: 1f)
@@ -132,7 +133,7 @@ internal class Pintado(antes: Dibujo?) {
     /** Solo se mueve lo que está detrás de quien sale. */
     var atras by mutableStateOf(antes?.atras ?: false)
     /** En «Brillos», las letras también se mueven. */
-    var mece by mutableStateOf(antes?.mece ?: false)
+    var mece by mutableStateOf(antes?.mece ?: (conBrillos && BrillosElegidos.mece))
 
     fun escena(colores: List<Int>?) = escena?.let { Dibujo(it.clave, colores.takeUnless { suyos }, fuerza, ritmo) }
     fun movimiento(colores: List<Int>?) = movimiento?.let { Dibujo(it.clave, colores, fuerza, ritmo, atras && it.tipo == TipoMovimiento.TAMBIEN_ATRAS, mece && it.tipo == TipoMovimiento.CON_BRILLO) }
@@ -184,7 +185,8 @@ internal fun PaginaPortada(
 
     var cual by remember { mutableStateOf(alEmpezar?.let(::lugarDe) ?: antes) }
     var elegidas by remember { mutableStateOf<Map<CualPortada, Acomodo>>(alEmpezar?.let { mapOf(lugarDe(it) to Acomodo(it)) }.orEmpty()) }
-    val pintado = remember { Pintado(vivaDeAntes?.dibujo) }
+    // Con un GIF o un video no hay movimiento que escoger, y los brillos de todas no le tocan.
+    val pintado = remember { Pintado(vivaDeAntes?.dibujo, conBrillos = BrillosElegidos.activo && puedeDibujarse && vivaDeAntes == null) }
     var parte by remember { mutableStateOf(ParteDePortada.PORTADA) }
     var todoElAlbum by remember { mutableStateOf(false) }
     var recado by remember { mutableStateOf<String?>(null) }
@@ -243,7 +245,7 @@ internal fun PaginaPortada(
     val brillos = rememberBrillos(quieta, hace = puedeDibujarse && (dibujo?.pideBrillos == true || parte == ParteDePortada.MOVIMIENTO && cual != CualPortada.SE_MUEVE && cual != CualPortada.ESCENA))
     val marco = remember { MarcoSuelto() }
     // El botón se queda con la función de la primera vez: lo que no es estado, `guardar` lo lee de aquí.
-    val dibujoAhora by rememberUpdatedState(dibujo)
+    val dibujoAhora by rememberUpdatedState(if (puedeDibujarse && (cual == CualPortada.ORIGINAL || cual == CualPortada.FOTO)) BrillosElegidos.paraGuardar(dibujo) else dibujo)
 
     fun guardar() {
         if (ocupado) return
@@ -286,7 +288,7 @@ internal fun PaginaPortada(
                         portadaIgual -> "Fondo cambiado"
                         !fondoIgual -> "Portada y fondo cambiados"
                         todoElAlbum -> "Portada puesta en ${cuantas(ids.size)}"
-                        cual == CualPortada.ORIGINAL && dibujo == null -> "Regresó la portada original"
+                        cual == CualPortada.ORIGINAL && antes != CualPortada.ORIGINAL -> "Regresó la portada original"
                         else -> "Portada cambiada"
                     },
                 )
@@ -548,9 +550,9 @@ private fun Movimientos(p: Pintado, foto: ImageBitmap?, colores: List<Int>?, cap
             ) { p.movimiento = mov }
         }
     }
-    Nota(p.movimiento?.takeIf { it in hay }?.detalle ?: "Se queda como está.")
+    Nota(p.movimiento?.takeIf { it in hay }?.detalle ?: if (BrillosElegidos.activo) "Se queda quieta, aunque las demás brillen." else "Se queda como está.")
     if (p.movimiento?.tipo == TipoMovimiento.CON_BRILLO && brillos != null) {
-        if (!brillos.hay) Nota("En esta portada no se encontraron letras ni nada que brille: la luz pasa por toda ella.")
+        Nota(loQueBrilla(brillos))
     }
     if (!capas.lista) Nota("Buscando a quién separar del fondo…")
     else if (capas.capas == null) Nota("En esta portada no se distingue bien a nadie. Cuando sí, salen otros seis que separan a la persona del fondo.")

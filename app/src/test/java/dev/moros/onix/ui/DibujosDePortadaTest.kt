@@ -45,10 +45,11 @@ class DibujosDePortadaTest {
 
     @Test fun `la luz lee todo lo que se busco en la portada`() {
         assertEquals(listOf(Movimiento.BRILLOS), conBrillo)
-        for (lee in listOf("brilla(", "resplandor(", "cerca(", "estrellas(", "tras(")) assertTrue(lee, lee in Movimiento.BRILLOS.codigo)
+        for (lee in listOf("brilla(", "resplandor(", "cerca(", "chispas(", "cristal(", "focos(", "tras(")) assertTrue(lee, lee in Movimiento.BRILLOS.codigo)
         val codigo = Pincel.programa(null, Papel.de(Dibujo(Movimiento.BRILLOS.clave), hayCapas = false, puedeSalir = false)!!)
         // El programa lleva los tamaños escritos: si cambian allá y aquí no, la luz sale corrida.
-        assertTrue("*${CuentasDeBrillos.LADO}." in codigo && "*${BrillosDePortada.HALO}." in codigo && "float3 S[${CuentasDeBrillos.LUCES}]" in codigo)
+        assertTrue("*${CuentasDeBrillos.LADO}." in codigo && "*${BrillosDePortada.HALO}." in codigo && "float3 S[${CuentasDeBrillos.LUCES}]" in codigo && "float4 N[${CuentasDeBrillos.CRISTALES}]" in codigo)
+        assertTrue("i<${CuentasDeBrillos.LUCES}; i++" in codigo && "i<${CuentasDeBrillos.CRISTALES}; i++" in codigo)
         assertEquals(conBrillo, Movimiento.entries.filter { Dibujo(it.clave).pideBrillos })
     }
 

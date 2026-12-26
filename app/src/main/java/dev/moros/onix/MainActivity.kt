@@ -63,6 +63,10 @@ class MainActivity : ComponentActivity() {
         dev.moros.onix.playback.EstadoAutomix.iniciar(applicationContext)
         // Después de Rendimiento: el modo ligero usa su "celular modesto".
         dev.moros.onix.data.ModoLigero.iniciar(applicationContext)
+        dev.moros.onix.data.BrillosElegidos.iniciar(applicationContext)
+        dev.moros.onix.data.RecorteEnLetra.iniciar(applicationContext)
+        // Ajustes también lo lee, y se puede llegar ahí sin haber abierto el reproductor.
+        dev.moros.onix.ui.LetraReproductor.cargar(applicationContext)
         // Antes de dibujar nada: si no, la primera pantalla sale un instante con la letra predeterminada.
         dev.moros.onix.theme.LetraFoster.iniciar(applicationContext)
         dev.moros.onix.theme.DisenoElegido.iniciar(applicationContext)

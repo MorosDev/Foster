@@ -79,6 +79,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
 import dev.moros.onix.R
 import dev.moros.onix.data.AparienciaMix
+import dev.moros.onix.data.BrillosElegidos
 import dev.moros.onix.data.ModoLigero
 import dev.moros.onix.theme.BarraElegida
 import dev.moros.onix.theme.ReproductorElegido
@@ -197,7 +198,7 @@ internal fun Vestidor(
     onLetra: () -> Unit,
     onLetraDeCanciones: () -> Unit,
     onMixes: () -> Unit,
-    onLigero: () -> Unit,
+    onLigero: () -> Unit, onBrillos: () -> Unit,
 ) {
     val temas = Diseno.disponibles
     val traes = Atuendo(DisenoElegido.diseno, propio)
@@ -263,7 +264,7 @@ internal fun Vestidor(
         }
         if (hoja) {
             OpcionesDelTema(enfrente.diseno, onCerrar = { hoja = false }, onInicio = { hoja = false; onInicio() }, onMixesFuera = { hoja = false; onMixesFuera() }, onReproductor = { hoja = false; onReproductor() }, onBarra = { hoja = false; onBarra() }, onLetra = { hoja = false; onLetra() }, onLetraDeCanciones = { hoja = false; onLetraDeCanciones() },
-                onMixes = { hoja = false; onMixes() }, onLigero = { hoja = false; onLigero() })
+                onMixes = { hoja = false; onMixes() }, onLigero = { hoja = false; onLigero() }, onBrillos = { hoja = false; onBrillos() })
         }
     }
 }
@@ -434,7 +435,7 @@ private fun BotonPoner(a: Atuendo, puesto: Boolean, modifier: Modifier, onClick:
 /** Primero las del tema y luego las que valen con cualquiera. */
 @Composable
 private fun OpcionesDelTema(
-    d: Diseno, onCerrar: () -> Unit, onInicio: () -> Unit, onMixesFuera: () -> Unit, onReproductor: () -> Unit, onBarra: () -> Unit, onLetra: () -> Unit, onLetraDeCanciones: () -> Unit, onMixes: () -> Unit, onLigero: () -> Unit,
+    d: Diseno, onCerrar: () -> Unit, onInicio: () -> Unit, onMixesFuera: () -> Unit, onReproductor: () -> Unit, onBarra: () -> Unit, onLetra: () -> Unit, onLetraDeCanciones: () -> Unit, onMixes: () -> Unit, onLigero: () -> Unit, onBrillos: () -> Unit,
 ) {
     val delTema = Onix.current
     val context = LocalContext.current
@@ -470,6 +471,10 @@ private fun OpcionesDelTema(
                     Separador()
                     Renglon(IconosAjustes.mixes, "Mixes por dentro", valor = AparienciaMix.estilo.nombre, onClick = onMixes)
                     Separador()
+                    if (puedeDibujarse) {
+                        Renglon(IconosAjustes.brillos, "Brillos en la portada", valor = if (BrillosElegidos.activo) "Prendido" else "Apagado", onClick = onBrillos)
+                        Separador()
+                    }
                     Renglon(IconosAjustes.pluma, "Modo ligero", "Menos animaciones", valor = ModoLigero.preferencia.nombre, onClick = onLigero)
                 }
             }

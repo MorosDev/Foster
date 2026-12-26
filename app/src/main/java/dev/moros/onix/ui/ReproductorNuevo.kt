@@ -121,6 +121,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
+import dev.moros.onix.data.RecorteEnLetra
 import dev.moros.onix.data.AlTerminar
 import dev.moros.onix.data.ModoLigero
 import dev.moros.onix.data.rememberArtwork
@@ -412,10 +413,11 @@ fun ReproductorOnix(
     // Recortar a quien sale tarda: se hace desde que empieza la canción (y la que sigue), no hasta que se abre la letra.
     if (letraElegida == EstiloLetraRepro.DETRAS && !enVivo) {
         val sigue = state.upNext.firstOrNull()?.song
-        LaunchedEffect(song?.id, sigue?.id) {
-            for (s in listOfNotNull(song, sigue)) dev.moros.onix.data.Artwork.load(context, s.uri, 800)?.let { dev.moros.onix.data.Recortes.de(context, it, dev.moros.onix.data.Recortes.origen(s)) }
+        LaunchedEffect(song?.id, sigue?.id, RecorteEnLetra.de(song?.id), RecorteEnLetra.de(sigue?.id)) {
+            for (s in listOfNotNull(song, sigue)) if (RecorteEnLetra.de(s.id)) dev.moros.onix.data.Artwork.load(context, s.uri, 800)?.let { dev.moros.onix.data.Recortes.de(context, it, dev.moros.onix.data.Recortes.origen(s)) }
         }
     }
+    if (!enVivo) AdelantarBrillos(state.upNext.firstOrNull()?.song)
     // Ancha y Enfoque: la portada se transforma en la caja de la letra (0 → 1).
     val apertura = remember { Animatable(0f) }
     LaunchedEffect(showLyrics, estiloLetra) {

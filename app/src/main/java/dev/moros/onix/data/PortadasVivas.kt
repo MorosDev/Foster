@@ -55,6 +55,8 @@ data class Dibujo(val cual: String, val colores: List<Int>? = null, val fuerza: 
 @Serializable
 data class Viva(val archivo: String = "", val encuadre: Encuadre = Encuadre(), val dibujo: Dibujo? = null) {
     val esVideo: Boolean get() = archivo.endsWith(".mp4")
+    /** No se mueve, a propósito: aunque las demás brillen. */
+    val quieta: Boolean get() = dibujo?.cual == BrillosElegidos.QUIETA
 }
 
 /**

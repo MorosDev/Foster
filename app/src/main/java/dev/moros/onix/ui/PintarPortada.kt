@@ -48,7 +48,9 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Constraints
+import dev.moros.onix.data.Brillo
 import dev.moros.onix.data.Brillos
+import dev.moros.onix.data.BrillosElegidos
 import dev.moros.onix.data.Capas
 import dev.moros.onix.data.CuentasDeBrillos
 import dev.moros.onix.data.Dibujo
@@ -113,7 +115,7 @@ internal val Dibujo.pideBrillos: Boolean get() = Movimiento.de(cual)?.tipo == Ti
 /** El programa de un [Dibujo] ya armado, con sus colores y su foto puestos. */
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 internal class Pincel private constructor(
-    private val efecto: RuntimeShader, colores: List<Int>, private val foto: Bitmap?, private val capas: Capas?, brillos: Brillos?, mece: Boolean,
+    private val efecto: RuntimeShader, colores: List<Int>, private val foto: Bitmap?, private val capas: Capas?, brillos: Brillos?, cuales: Set<Brillo>, mece: Boolean,
 ) {
     private val pintura = Paint()
     private var ancho = 0f
@@ -130,13 +132,17 @@ internal class Pincel private constructor(
         }
         brillos?.let { b ->
             poner("O", if (mece) 1f else 0f)
-            // Con puros reflejos o puntos de luz se notaría muy poco: también le pasa la luz por toda ella, más tenue.
-            poner("A", if (b.hayLetras) 1f else if (b.hay) 0.35f else 0f)
+            // Sin letras se notaría muy poco: también le pasa la luz por toda ella, más tenue.
+            poner("A", if (Brillo.LETRAS in cuales && b.hayLetras) 1f else if (cuales.any(b::hay)) 0.35f else 0f)
+            poner("V", *FloatArray(4) { if (Brillo.entries[it] in cuales) 1f else 0f })
             // Los lugares van hacia arriba, como todo en los programas. Las que falten quedan en cero y no se dibujan.
             poner("S", *FloatArray(CuentasDeBrillos.LUCES * 3).also { o ->
-                b.luces.forEachIndexed { i, l -> o[i * 3] = l.x; o[i * 3 + 1] = 1f - l.y; o[i * 3 + 2] = (l.lado * 1.5f).coerceIn(0.012f, 0.03f) }
+                b.luces.forEachIndexed { i, l -> o[i * 3] = l.x; o[i * 3 + 1] = 1f - l.y; o[i * 3 + 2] = l.lado.coerceIn(0.008f, 0.08f) }
             })
             poner("H", *FloatArray(CuentasDeBrillos.LUCES * 3).also { o -> b.colores.forEachIndexed { i, c -> c.enPartes().copyInto(o, i * 3) } })
+            poner("N", *FloatArray(CuentasDeBrillos.CRISTALES * 4).also { o ->
+                b.cristales.forEachIndexed { i, c -> o[i * 4] = c.x; o[i * 4 + 1] = 1f - c.y; o[i * 4 + 2] = c.radio; o[i * 4 + 3] = c.giro }
+            })
             for ((n, m) in listOf("Q" to b.mapa, "G" to b.halo)) {
                 efecto.setInputBuffer(n, BitmapShader(m, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply { filterMode = BitmapShader.FILTER_MODE_LINEAR })
             }
@@ -187,7 +193,7 @@ internal class Pincel private constructor(
         internal var traducir: (String) -> String = { it }
 
         /** null si es algo que esta versión no conoce, si le falta la foto o si el celular no acepta el programa. */
-        fun de(d: Dibujo, foto: Bitmap?, capas: Capas? = null, conMarco: Boolean = false, brillos: Brillos? = null): Pincel? {
+        fun de(d: Dibujo, foto: Bitmap?, capas: Capas? = null, conMarco: Boolean = false, brillos: Brillos? = null, cuales: Set<Brillo> = Brillo.entries.toSet()): Pincel? {
             val escena = Escena.de(d.cual)
             val papel = if (escena == null && foto != null) Papel.de(d, capas, conMarco) else null
             if (escena == null && papel == null || papel?.conBrillos == true && brillos == null) return null
@@ -195,7 +201,7 @@ internal class Pincel private constructor(
             return runCatching {
                 Pincel(
                     RuntimeShader(traducir(programa(escena, papel))), colores, foto.takeIf { escena == null }, capas.takeIf { papel?.conCapas == true },
-                    brillos.takeIf { papel?.conBrillos == true }, d.mece,
+                    brillos.takeIf { papel?.conBrillos == true }, cuales, d.mece,
                 )
             }.onFailure { Log.w("Foster", "No se pudo armar el dibujo ${d.cual}", it) }.getOrNull()
         }
@@ -229,8 +235,9 @@ internal fun DibujoVivo(
     alEstar: () -> Unit = {}, golpe: () -> Float = SIN_GOLPE,
 ) {
     if (!puedeDibujarse) return
-    val pincel = remember(dibujo.cual, dibujo.atras, dibujo.mece, dibujo.colores, foto, capas, brillos, marco != null) {
-        Pincel.de(dibujo, foto?.asAndroidBitmap(), capas, marco != null, brillos)
+    val cuales = if (brillos != null) BrillosElegidos.cuales else emptySet()
+    val pincel = remember(dibujo.cual, dibujo.atras, dibujo.mece, dibujo.colores, foto, capas, brillos, cuales, marco != null) {
+        Pincel.de(dibujo, foto?.asAndroidBitmap(), capas, marco != null, brillos, cuales)
     } ?: return
     val papel = remember(dibujo.cual, dibujo.atras, capas, marco != null) { Papel.de(dibujo, capas, marco != null) }
     val seSale = papel?.movimiento == Movimiento.SE_SALE
@@ -435,16 +442,16 @@ private fun rememberInclinacion(activa: Boolean): Inclinacion {
 
 /**
  * El golpe de [song] mientras suena, para leerlo en cada cuadro. Si Foster todavía no conoce su ritmo lo aprende de una oída (la
- * misma que usa el Modo DJ); mientras, o si no tiene uno claro, es cero y lo que se mueve va a su paso.
+ * misma que usa el Modo DJ); mientras, o si no tiene uno claro, es cero y lo que se mueve va a su paso. [aprende] false = solo si ya lo sabe.
  */
 @Composable
-internal fun rememberGolpe(song: Song?): () -> Float {
+internal fun rememberGolpe(song: Song?, aprende: Boolean = true): () -> Float {
     val context = LocalContext.current
     val version by FichasDj.version.collectAsState()
     val uri = song?.uri?.toString()
     val ritmo = remember(uri, version) { uri?.let { RitmoDeCancion.de(FichasDj.de(it)) } }
     LaunchedEffect(uri, ritmo == null) {
-        if (song == null || ritmo != null) return@LaunchedEffect
+        if (!aprende || song == null || ritmo != null) return@LaunchedEffect
         // Una de internet solo se puede oír cuando ya terminó de bajar.
         repeat(6) { if (AprendizDj.oirRitmo(context, song)) return@LaunchedEffect else delay(20_000) }
     }

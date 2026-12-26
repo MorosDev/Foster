@@ -346,21 +346,24 @@ internal enum class Movimiento(
         TipoMovimiento.CON_FIGURA,
     ),
     BRILLOS(
-        "brillos", "Brillos", "Una luz pasa por las letras, los lentes y lo que refleja.",
+        "brillos", "Brillos", "Una luz pasa por las letras, los lentes, los focos y lo que refleja.",
         """
         vec4 ver(vec2 u) {
             float c = mod(T, 7.5), x = c/5.6, va = smoothstep(0., .9, c)*smoothstep(6.6, 5., c), k = .45+.55*K, pa = -.4+1.9*x;
             vec3 q = brilla(u); float t = q.g+.3*(u.y-.5)-pa; vec3 z = cerca(u);
-            vec2 s = u-O*z.x*K*vec2(.0016*sin(T*.9+q.g*7.), .003*sin(T*1.25-q.g*9.)+.008*ex(-t*t*40.)+.003*B); if (O>0.) q = brilla(s);
+            vec2 s = u-O*V.x*z.x*K*vec2(.0016*sin(T*.9+q.g*7.), .003*sin(T*1.25-q.g*9.)+.008*ex(-t*t*40.)+.003*B); if (O>0.) q = brilla(s); q.r *= V.x;
             float b = max(ex(-t*t*50.), .3*step(t, 0.)*ex(t*3.2))*va; vec3 l = tras(s); float w = luz(l), os = smoothstep(.32, .1, w);
             vec3 r = l*(1.-.17*va*min(k, 1.)*q.r*smoothstep(.55, .9, w)*(1.-b));
             vec3 vivo = mix(l*1.25+.1, vec3(1.), .5*smoothstep(.2, .75, w));
             r = mix(r, vivo, min(1., q.r*b*.85*k*(1.-os))); r += mix(C1, C2, .3)*q.r*os*ex(-t*t*170.)*va*.5*k;
-            t = z.y-pa; vec3 h = resplandor(u)*ex(-t*t*16.)*va*(.42+.25*B)*k;
-            float d = u.x+(1.-u.y)*.45-(-.3+2.05*x), le = step(.5, z.b), re = clamp(q.b*2.-le, 0., 1.), br = ns(u*46.+vec2(T*.5, -T*.35));
-            float e = mix(ex(-d*d*60.)*.8+.55*smoothstep(.6, .85, br)*(1.+.6*B), (ex(-d*d*1300.)*.62+.4*ex(-cua(d+.052)*4000.))*(.2+.8*smoothstep(.3, .1, w)), le);
-            r = mix(r, mix(C2, vec3(1.), .7), min(1., re*e*k*.7)); r += (r*.3+.05)*(1.-.45*luz(r))*(1.-A)*ex(-d*d*22.)*va*k;
-            h += estrellas(u)*k; r = 1.-(1.-clamp(r, 0., 1.))*(1.-clamp(h, 0., 1.)); return vec4(r, 1.);
+            t = z.y-pa; vec3 h = resplandor(u)*V.x*ex(-t*t*16.)*va*(.42+.25*B)*k;
+            float d = u.x+(1.-u.y)*.45-(-.3+2.05*x), le = step(.5, z.b), re = clamp(q.b*2., 0., 1.)*(1.-le)*V.w, br = ns(u*30.+vec2(T*.55, -T*.4));
+            float e = min(1.3, ex(-d*d*42.)*va+smoothstep(.48, .8, br)*(.8+.5*B));
+            r *= 1.-.4*re*min(k, 1.)*(1.-min(e, 1.)); r = mix(r, mix(C2, vec3(1.), .75), min(1., re*k*e*.85)); h += chispas(u)*V.w*e*k;
+            r += (r*.3+.05)*(1.-.45*luz(r))*(1.-A)*ex(-d*d*22.)*va*k;
+            vec4 cr = cristal(u, c); r = mix(r, vec3(1.), min(1., cr.x*smoothstep(.45, 1., q.b)*V.y*k*(.55+.4*smoothstep(.45, .1, w)))); h += vec3(cr.y*V.y*k);
+            vec4 f = focos(u, x, va); r *= 1.-f.a*V.z*min(k, 1.); h += f.rgb*V.z*k;
+            r = 1.-(1.-clamp(r, 0., 1.))*(1.-clamp(h, 0., 1.)); return vec4(r, 1.);
         }
         """,
         TipoMovimiento.CON_BRILLO,
@@ -560,27 +563,46 @@ vec3 pon(vec3 c, vec4 p) { return c*(1. - p.a) + p.rgb; }
 
 /**
  * Lo de más para la luz que pasa ([dev.moros.onix.data.Brillos]): `brilla(u)` = qué es letra, en qué momento le toca y qué refleja; `resplandor(u)`, la luz de las
- * letras alrededor; `cerca(u)`, qué tanto se mueve ese punto con ellas, en qué momento les toca y si ahí hay unos lentes, y `estrellas(u)`, los puntos de luz (S: dónde y de qué tamaño; H: su color). O = las letras
- * se mueven; A = qué tanto hay que brille (1 = letras; 0 = nada, y entonces la luz pasa por toda la portada).
+ * letras alrededor, y `cerca(u)`, qué tanto se mueve ese punto con ellas, en qué momento les toca y si ahí hay unos lentes. O = las letras se mueven; A = qué tanto hay
+ * que brille (1 = letras; 0 = nada, y entonces la luz pasa por toda la portada); `chispas(u)` = lo que alumbra alrededor lo que refleja; V = qué quiere ver brillar la persona: letras, lentes, focos y reflejos.
+ *
+ * `cristal(u, c)`: la franja que cruza cada lente (N: su centro, la mitad de su ancho y qué tan chueco va) y la estrellita con que termina. Pasa cuando le toca con la
+ * luz grande y otra vez a media vuelta: con una sola, en unos lentes chicos se iba sin verse. `focos(u, x, va)`: el resplandor de cada foco (S: dónde y de qué tamaño;
+ * H: su color) y, en el cuarto número, cuánto se oscurece lo de junto cuando baja; en una foto el foco ya está prendido y nada más sumarle luz no se nota.
  */
 internal const val CABEZA_DE_BRILLO = """
 uniform shader Q;
 uniform shader G;
 uniform float O;
 uniform float A;
-uniform float3 S[6];
-uniform float3 H[6];
+uniform float4 V;
+uniform float3 S[8];
+uniform float3 H[8];
+uniform float4 N[6];
 $LUGAR_EN_LA_FOTO
 vec3 brilla(vec2 u) { vec2 w = clamp(u, 0., 1.); return Q.eval(vec2(w.x, 1. - w.y)*480.).rgb; }
 vec2 enHalo(vec2 u) { return clamp(vec2(u.x, 1. - u.y)*120., .5, 119.5); }
 vec3 resplandor(vec2 u) { return G.eval(enHalo(u)).rgb; }
 vec3 cerca(vec2 u) { return G.eval(enHalo(u) + vec2(120., 0.)).rgb; }
-vec3 estrellas(vec2 u) {
-    vec3 c = vec3(0); for (int i = 0; i<6; i++) {
-        float f = float(i), r = S[i].z; vec2 d = abs(u - S[i].xy)/max(r, .001); float l = length(d), p = .5+.5*sin(T*(.8+.17*f)+f*2.4);
-        float e = .55*ex(-l*l*.9)+.5*ex(-d.x*.55-d.y*6.)+.5*ex(-d.y*.55-d.x*6.); c += H[i]*e*(.12+.75*p*p*p+.35*B)*step(.001, r);
+vec3 chispas(vec2 u) { return G.eval(enHalo(u) + vec2(240., 0.)).rgb; }
+float estrella(vec2 d) { d = abs(d); return ex(-dot(d, d)*9.)*.6 + ex(-d.x*1.6 - d.y*14.) + ex(-d.y*1.6 - d.x*14.); }
+vec4 cristal(vec2 u, float c) {
+    vec4 o = vec4(0.); for (int i = 0; i<6; i++) {
+        if (N[i].z <= 0.) { break; }
+        vec2 d = rot(N[i].w)*(u - N[i].xy)/N[i].z; if (dot(d, d) > 9.) { continue; }
+        float a = mod(c - (N[i].x + (1. - N[i].y)*.45 + .3)*2.732 + .55, 3.75), w = d.x*.86 + d.y*.5 + 1.7 - a*3.1;
+        o.x += ex(-w*w*16.) + .55*ex(-cua(w + .5)*90.); o.y += estrella((d - vec2(.55, .42))*1.5)*ex(-cua((a - .86)*4.2));
     }
-    return c;
+    return o;
+}
+vec4 focos(vec2 u, float x, float va) {
+    vec4 o = vec4(0.); for (int i = 0; i<8; i++) {
+        float r = S[i].z; if (r <= 0.) { break; }
+        float f = float(i), s = S[i].x + (1. - S[i].y)*.45 - (-.3 + 2.05*x), p = .5 + .5*sin(T*(.9 + .19*f) + f*2.4); p = clamp(p + ex(-s*s*30.)*va, 0., 1.4);
+        vec2 d = (u - S[i].xy)/r; float l = dot(d, d), g = 1./cua(1. + l*.22), n = 1./cua(1. + l*.05);
+        o.rgb += H[i]*(g*(.5*p*p + .3*B) + n*.16*p + estrella(d*.42)*.34*p*p*p); o.a = max(o.a, .42*n*(1. - min(p, 1.)));
+    }
+    return o;
 }
 """
 
