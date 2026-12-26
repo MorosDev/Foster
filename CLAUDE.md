@@ -95,10 +95,12 @@ workflow la usa como descripción del Release.
 - Reproductores de Foster: `ReproductorElegido` dice cuál (`EstiloRepro`). El Clásico es `Contenido` (`ReproductorNuevo.kt`); los otros son escenas de
   `ui/ReproductoresFoster.kt` que reciben lo mismo en `DatosRepro`. Todos viven dentro de `ReproductorOnix`, la dueña de la cola, la letra y el botón de atrás; con el
   videoclip puesto siempre es el Clásico. `Acomodo` reparte el alto de abajo hacia arriba (la foto toma lo que quede) y `Tira` dibuja las portadas: con dedo, al
-  cambiar de canción y en una mezcla, según `corrida`. Los gestos salen de `rememberGestosPortada`, uno solo por pantalla. Galería es clara en cualquier tema:
+  cambiar de canción y en una mezcla, según `corrida`. Los gestos salen de `rememberGestosPortada`, uno solo por pantalla: la canción se pide al soltar, no al acabar la animación
+  (otra deslizada la cortaría y se perdería el cambio), y `corrida` se cuenta desde la canción que ya está en medio. Galería es clara en cualquier tema:
   `baseDeGaleria` llena sus colores con la portada. Un diseño nuevo entra en `EstiloRepro`, en `EscenaFoster` y `FondoDeEscena`, en `pasoDe` y en `Croquis` (su dibujito
   del ⋮); en Ajustes sale solo, porque `ReproductorDeMuestra` dibuja el de verdad en chico. Los botones van en `Fila`, que se desliza: ninguno se queda
-  sin lugar. Lo que un diseño no enseñe va en `accionesDeMas`.
+  sin lugar. Lo que un diseño no enseñe va en `accionesDeMas`. En el ⋮ solo salen los marcados en `AccesosRapidos` (y el que está puesto); un diseño o una letra nueva nace solo en Ajustes. `FilaDeAccesos` termina en
+  «Ver más», que abre su página con `PedidoAjustes` y al salir regresa al reproductor.
 - Letra del reproductor: `EstiloLetraRepro`. Las de siempre (`deSiempre`) son listas dentro del Clásico; las de escena (`deEscena`: Detrás, Vaho, Retrato y Acordeón) tapan el
   reproductor completo, con cualquier diseño y con Disco, y viven en `LetraEnEscena`, que pone los controles, la hoja del ⋮ y la portada con sus colores. Cada una es una `EscenaDeLetra`
   que pinta en un Canvas de Android con `DatosDeEscena` y no sabe nada de Compose: por eso la misma sale en chico en Ajustes y en el ⋮ (`MuestrasLetra.kt`). `versosVivos` le pone hora a
@@ -109,8 +111,9 @@ workflow la usa como descripción del Release.
   qué milisegundo) y `sigue` regresa a ir con ella. Una escena donde el dedo sirve para otra cosa pide las rayitas (`conRayitas`).
 - Recorte de personas: `Recortes` saca a quien sale en una portada con dos modelos chicos (`assets/recorte/`, con LiteRT) y `MascaraDeRecorte` hace las cuentas sin Android. Se hace una
   vez por portada, por adelantado con la que sigue, y se guarda (también que no había a quién). Regresa null si no quedaría bien (`lugar`): quien lo use necesita su versión sin
-  recorte. Si como sale no sirve, se quita lo que no es gente (`soloPersonas`) y se revisa a cada quien: con dos o más, todas tienen que llegar hasta abajo y los dos modelos tienen
-  que verlas casi igual (`acuerdo`). El motor solo corre en un celular: en las pruebas se mide lo demás, y lo que pasó de verdad se lee en el diagnóstico de Lab.
+  recorte. Lo que decide es qué tan limpia sale la orilla: mientras menos coinciden los dos modelos (`acuerdo`), más limpia tiene que estar. No usar `acuerdo` solo como freno: tira la mitad de las buenas (sombreros, pelo, dibujos).
+  Si la foto corta la cabeza, arriba se desvanece (`cortada`). Si como sale no sirve, se quita lo que no es gente (`soloPersonas`) y se revisa a cada quien. Al cambiar la regla, cambiar el número de `carpeta`: si no,
+  las dadas por perdidas nunca se vuelven a ver. Medir los cambios con cientos de portadas, no con diez. El motor solo corre en un celular: en las pruebas se mide lo demás, y lo que pasó de verdad se lee en el diagnóstico de Lab.
 - Fondo propio del reproductor: `FondosPropios` guarda uno para todas y los de cada canción (`RegistroFondos`: el suyo le gana; uno vacío = «el de siempre» dicho a
   propósito). `FondoDelReproductor` lo pinta con su velo y `EditorFondo` es la pestaña «Fondo» de `EditorPortada`. Los colores de una escena no se guardan: salen de la
   canción que suena. En los diseños `sobreFoto` no se ve: la portada va en su lugar. Con un fondo propio el reproductor va oscuro en cualquier tema, y si la portada se mueve el fondo se queda quieto (`conPortada`).

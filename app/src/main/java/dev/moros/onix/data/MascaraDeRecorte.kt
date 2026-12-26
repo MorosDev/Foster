@@ -11,8 +11,10 @@ data class LugarDeFigura(
     val centro: Float,
     /** Hasta dónde llega el cuerpo por abajo: de ahí para abajo ya no hay figura. */
     val pie: Float,
-    /** Con dos o más personas, de la orilla de una cabeza a la de la otra: lo que tiene que caber a lo ancho. */
+    /** Lo que tiene que caber a lo ancho: con varias personas, de una cabeza a la otra; si está acostada o con los brazos abiertos, casi toda. */
     val ancho: Float = 0f,
+    /** La foto le corta la cabeza: arriba se desvanece, para que no quede un tajo derecho. */
+    val cortada: Boolean = false,
 )
 
 /**
@@ -192,36 +194,75 @@ internal object MascaraDeRecorte {
     }
 
     /**
-     * Dónde está la figura, o null si así no se puede poner delante de algo: la foto le corta la cabeza, no llega hasta abajo (quedaría
-     * flotando), está hueca o es casi toda la portada. Si hay varias personas, se acomoda para que quepan; [todas] = además, cada una tiene que servir.
+     * Dónde está la figura, o null si así no se puede poner delante de algo: está hueca, es muy chica, es casi toda la portada, la foto le corta
+     * media cabeza o su orilla sale borrosa (es como se ve cuando los modelos no supieron por dónde cortar). Del pie para abajo no importa: ahí
+     * termina la pantalla. [acuerdo] es qué tanto vieron lo mismo los dos modelos y [gente] si el de personas vio a alguien: mientras menos seguros
+     * estén, más limpia tiene que salir. [todas] = si hay varias personas, cada una tiene que tener su cuerpo.
      */
-    fun lugar(m: FloatArray, n: Int = LADO, todas: Boolean = false): LugarDeFigura? {
+    fun lugar(m: FloatArray, n: Int = LADO, acuerdo: Float = 1f, gente: Boolean = true, todas: Boolean = false): LugarDeFigura? {
         val area = m.sum() / m.size
-        if (area < 0.12f || area > 0.85f) return null
+        if (area < 0.1f || area > (if (gente) 0.86f else 0.6f)) return null
         val anchos = IntArray(n) { y -> (0 until n).count { m[y * n + it] > 0.5f } }
         val alto = anchos.indexOfFirst { it >= n * 0.02f }
-        if (alto < n * 0.02f) return null
-        val pie = anchos.indexOfLast { it >= n * 0.24f }
-        if (pie < n * 0.9f) return null
-        val suyas = cabezas(m, n).map { (donde, arriba) -> entero(m, n, donde, arriba, pie) }
-        if (todas && null in suyas) return null
-        val centros = suyas.filterNotNull().takeIf { it.size > 1 && null !in suyas } ?: listOf(entero(m, n, 0 until n, alto, pie) ?: return null)
-        val centro = (centros.min() + centros.max()) / 2
+        if (alto < 0) return null
+        val masAncho = anchos.max()
+        val pie = anchos.indexOfLast { it >= max(n * 0.12f, masAncho * 0.45f) }
+        if (pie < n * 0.6f) return null
+        val corte = if (alto < n * 0.02f) (0..(n * 0.02f).toInt()).maxOf { anchos[it] } else 0
+        if (corte > n * (if (gente) 0.56f else 0f)) return null
+        if (relleno(m, n, alto, pie) < (if (gente) 0.8f else 0.9f)) return null
+        val limpia = if (!gente) 2.6f else if (acuerdo >= 0.7f) 6.6f else if (acuerdo >= 0.5f) 5.2f else 3f
+        if (difusa(m, n) > limpia) return null
+
+        val picos = cabezas(m, n)
+        if (todas && picos.any { (donde, arriba) -> !conCuerpo(m, n, donde, arriba, pie) }) return null
+        val centros = picos.takeIf { it.size > 1 }?.map { (donde, arriba) -> centro(m, n, donde, arriba) } ?: listOf(centro(m, n, 0 until n, alto))
         // Una cabeza mide de ancho como un quinto de su portada; de más, para que no quede pegada a la orilla.
-        return LugarDeFigura(alto.toFloat() / n, centro / n, (pie + 1f) / n, if (centros.size < 2) 0f else ((centros.max() - centros.min()) / n + 0.24f).coerceAtMost(1f))
+        val ancho = max(if (centros.size < 2) 0f else (centros.max() - centros.min()) / n + 0.24f, 0.75f * masAncho / n)
+        return LugarDeFigura(alto.toFloat() / n, (centros.min() + centros.max()) / 2 / n, (pie + 1f) / n, ancho.coerceAtMost(1f), corte > 0)
     }
 
-    /** El centro de la cabeza que empieza en [arriba] dentro de las columnas [donde], o null si debajo de ella no hay cuerpo hasta [pie]. */
-    private fun entero(m: FloatArray, n: Int, donde: IntRange, arriba: Int, pie: Int): Float? {
-        var peso = 0f
+    /** Qué tan maciza es: de orilla a orilla de cada renglón, cuánto está lleno. Un cuerpo pasa de 0.9; unas letras sueltas o un marco, no. */
+    private fun relleno(m: FloatArray, n: Int, alto: Int, pie: Int): Float {
         var suma = 0f
+        var van = 0
+        for (y in alto..pie) {
+            var de = -1
+            var a = 0
+            var llenos = 0
+            for (x in 0 until n) if (m[y * n + x] > 0.5f) { if (de < 0) de = x; a = x; llenos++ }
+            if (de >= 0) { suma += llenos.toFloat() / (a - de + 1); van++ }
+        }
+        return if (van == 0) 0f else suma / van
+    }
+
+    /** Cuántos puntos de duda hay por cada punto de orilla. Una orilla buena tiene de uno a tres; una manchada, más de seis. */
+    private fun difusa(m: FloatArray, n: Int): Float {
+        var orilla = 0
+        var duda = 0
+        for (i in m.indices) {
+            if (m[i] > 0.1f && m[i] < 0.9f) duda++
+            if (m[i] <= 0.5f) continue
+            val x = i % n
+            if (x == 0 || x == n - 1 || i < n || i >= n * (n - 1) || m[i - 1] <= 0.5f || m[i + 1] <= 0.5f || m[i - n] <= 0.5f || m[i + n] <= 0.5f) orilla++
+        }
+        return if (orilla == 0) Float.MAX_VALUE else duda.toFloat() / orilla
+    }
+
+    /** El centro de la cabeza que empieza en [arriba] dentro de las columnas [donde]. */
+    private fun centro(m: FloatArray, n: Int, donde: IntRange, arriba: Int): Float {
+        var peso = 1e-6f
+        var suma = 1e-6f * (donde.first + donde.last) / 2
         for (y in arriba until min(n, arriba + (n * 0.14f).toInt())) for (x in donde) { val v = m[y * n + x]; peso += v; suma += v * x }
-        if (peso <= 0f) return null
-        val cx = suma / peso
+        return suma / peso
+    }
+
+    private fun conCuerpo(m: FloatArray, n: Int, donde: IntRange, arriba: Int, pie: Int): Boolean {
+        val cx = centro(m, n, donde, arriba)
         var lleno = 0f
         var van = 0
         for (y in arriba + (n * 0.06f).toInt()..pie) for (x in (cx - n * 0.03f).toInt().coerceAtLeast(0)..(cx + n * 0.03f).toInt().coerceAtMost(n - 1)) { lleno += m[y * n + x]; van++ }
-        return if (van == 0 || lleno / van < 0.88f) null else cx
+        return van > 0 && lleno / van >= 0.88f
     }
 
     /** Cada pico de la silueta que se separa del de junto por un valle: entre qué columnas está y dónde empieza. */

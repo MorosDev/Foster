@@ -1313,7 +1313,8 @@ internal class Automix(
             player.seekToNextMediaItem()
             return false
         }
-        if (!disponible || !EstadoAutomix.pasar.value || seguido) return false
+        if (!disponible || seguido) return false
+        // También con el ajuste apagado: la nueva ya se está oyendo, y volver a empezarla suena a que se regresó.
         if (previo != null && previo.inicio != null) {
             // La mezcla del final ya va: la siguiente ya se oye, solo falta que se quede sola.
             val p = previo.plan ?: return false
@@ -1322,6 +1323,7 @@ internal class Automix(
             entregarYa(previo, p, entrante)
             return true
         }
+        if (!EstadoAutomix.pasar.value) return false
         if (previo != null && !previo.vigente(player)) cancelar("Cambió la cola o la reproducción")
         val c = empezarSalto(player, ahora, cruce) ?: return false
         // Si algo se atora (se fue la señal, el celular no alcanza), la canción cambia de todos modos.

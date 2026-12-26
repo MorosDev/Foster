@@ -3,6 +3,19 @@
 Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>` se publica sola como descripción de su
 Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
 
+## 4.50.1 — 26 dic 2026
+**La letra Detrás vuelve a recortar las fotos,** y ahora puede con muchas más: también si la foto le corta un poco el pelo a la persona, si no sale de cuerpo entero o si trae sombrero.
+- Las que ya se habían dado por perdidas se vuelven a intentar.
+- **Si una foto no se puede recortar, ya no tapa la letra:** el verso sale de detrás de ella y se queda justo encima.
+
+**Pasar canciones rápido:**
+- **Ya ninguna se regresa.** Cada deslizada cuenta, aunque la portada anterior no haya terminado de llegar.
+- La canción cambia en cuanto sueltas, y las de internet esperan menos cuando pasas varias seguidas.
+
+**Los tres puntos del reproductor:**
+- Los diseños y las letras son **accesos rápidos.** Al final de cada fila está «Ver más»: tócalo, o sigue jalando hasta que se llene el círculo, y se abren todos en Ajustes. Al salir regresas al reproductor.
+- En Ajustes, el alfiler de cada uno decide si sale en los tres puntos.
+
 ## 4.50.0 — 25 dic 2026
 **Las cuatro letras de pantalla completa ahora salen de la portada,** y al cerrarlas regresan a ella:
 - **Detrás:** su color llena la pantalla, la portada baja a su lugar y se queda solo la persona. Si salen dos personas, ahora pueden ir las dos.

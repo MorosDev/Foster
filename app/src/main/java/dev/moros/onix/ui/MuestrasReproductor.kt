@@ -5,7 +5,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -63,6 +62,7 @@ import dev.moros.onix.data.rememberArtwork
 import dev.moros.onix.playback.EstadoSalida
 import dev.moros.onix.playback.PlayerState
 import dev.moros.onix.playback.QueueEntry
+import dev.moros.onix.theme.AccesosRapidos
 import dev.moros.onix.theme.EstiloRepro
 import dev.moros.onix.theme.Onix
 import dev.moros.onix.theme.ReproductorElegido
@@ -96,9 +96,10 @@ internal fun estadoDeMuestra(state: PlayerState, canciones: List<Song>): PlayerS
 internal fun PaginaReproductor(estado: PlayerState) {
     val context = LocalContext.current
     val conFondoPropio = rememberFondoPropio(estado.song) != null
+    NotaDeAccesos()
     MuestrasDeDos(
         EstiloRepro.entries, ReproductorElegido.estilo, { it.nombre }, { if (it.sobreFoto && conFondoPropio) "Aquí la portada va en lugar de tu fondo" else it.corto },
-        onElegir = { ReproductorElegido.elegir(context, it) },
+        onElegir = { ReproductorElegido.elegir(context, it) }, aLaMano = { AccesosRapidos.reproductores.tiene(it.clave) }, onALaMano = { AccesosRapidos.reproductores.cambiar(context, it.clave) },
     ) { r, m -> MuestraReproductor(r, estado, m) }
 }
 
@@ -108,7 +109,9 @@ internal fun MuestraReproductor(estilo: EstiloRepro, estado: PlayerState, modifi
 /** Pantallas para escoger, dos por renglón: tocar una la pone. [muestra] las dibuja de verdad, en chico. */
 @Composable
 internal fun <T> MuestrasDeDos(
-    todas: List<T>, elegida: T, nombre: (T) -> String, corto: (T) -> String, onElegir: (T) -> Unit, forma: Float = FORMA_DE_MUESTRA, muestra: @Composable (T, Modifier) -> Unit,
+    todas: List<T>, elegida: T, nombre: (T) -> String, corto: (T) -> String, onElegir: (T) -> Unit, forma: Float = FORMA_DE_MUESTRA,
+    /** Si cada una sale en el ⋮ del reproductor. null = estas no salen ahí. */
+    aLaMano: ((T) -> Boolean)? = null, onALaMano: (T) -> Unit = {}, muestra: @Composable (T, Modifier) -> Unit,
 ) {
     val e = Onix.inicio
     // Una por cuadro: todas de golpe trababan la entrada a la página.
@@ -126,6 +129,7 @@ internal fun <T> MuestrasDeDos(
                             if (i < listas) muestra(una, Modifier.matchParentSize().padding(if (si) 2.dp else 1.dp).clip(RoundedCornerShape(if (si) 14.dp else 15.dp)).graphicsLayer { alpha = sale })
                             // Encima: sus botones no son para tocarse, toda la muestra la elige.
                             Box(Modifier.matchParentSize().clickableSinOnda { onElegir(una) })
+                            if (aLaMano != null) Alfiler(nombre(una), aLaMano(una), { onALaMano(una) }, Modifier.align(Alignment.TopEnd))
                         }
                         NombreDeMuestra(nombre(una), corto(una), si)
                     }
@@ -159,29 +163,17 @@ internal fun accionesDeMas(onSalida: () -> Unit): List<AccionMenu> {
     return listOf(AccionMenu(iconoDeSalida(salida), "Salida", salida?.nombre ?: "Este celular", onSalida))
 }
 
-/** Los seis en fila, dibujados con la portada que suena: tocar uno cambia el de atrás en ese momento. */
+/** Los que están a la mano, dibujados con la portada que suena: tocar uno cambia el de atrás en ese momento. */
 @Composable
 internal fun ElegirReproductor(song: Song?) {
-    val e = Onix.inicio
-    val o = Onix.current
     val context = LocalContext.current
     val arte = rememberArtwork(song?.uri, 96.dp)
     val color by produceState<Color?>(null, arte) { arte?.let { img -> value = withContext(Dispatchers.Default) { colorDominante(img) } } }
-    val fila = rememberScrollState()
-    Row(Modifier.fillMaxWidth().horizontalScroll(fila).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        EstiloRepro.entries.forEach { r ->
-            val si = r == ReproductorElegido.estilo
-            Column(
-                Modifier.width(88.dp).semantics { selected = si; role = Role.RadioButton }.tocableHundido({ ReproductorElegido.elegir(context, r) }, 0.95f),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                val forma = RoundedCornerShape(12.dp)
-                Box(Modifier.size(88.dp, 152.dp).border(if (si) 2.dp else 1.dp, if (si) e.texto else e.linea, forma).padding(if (si) 4.dp else 1.dp)) {
-                    Croquis(r, arte, color, Modifier.fillMaxSize().clip(RoundedCornerShape(if (si) 8.dp else 11.dp)))
-                }
-                Spacer(Modifier.height(8.dp))
-                OnixText(r.nombre, size = o.text(12), color = if (si) e.texto else e.tenue, weight = FontWeight.SemiBold, maxLines = 1)
-            }
+    // El de ahorita, como estaba al abrir la hoja: si no está marcado, no se quita de la fila en cuanto se prueba otro.
+    val puesto = remember { ReproductorElegido.estilo }
+    FilaDeAccesos(PAGINA_REPRODUCTOR, rememberScrollState()) {
+        EstiloRepro.entries.filter { it == puesto || AccesosRapidos.reproductores.tiene(it.clave) }.forEach { r ->
+            Acceso(r.nombre, r == ReproductorElegido.estilo, { ReproductorElegido.elegir(context, r) }) { m -> Croquis(r, arte, color, m) }
         }
     }
 }

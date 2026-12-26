@@ -37,6 +37,20 @@ object ContadorYt {
     /** La usa [YtDlp.deFondo] (como elemento del contexto de la corrutina) y [comoFondo]. */
     val marcaFondo = ThreadLocal<Boolean>()
 
+    /** Lo pone quien hace en este hilo algo de fondo que en cualquier momento puedes pedir tú: true = ya lo estás esperando, y el freno lo suelta. */
+    private val urgencia = ThreadLocal<(() -> Boolean)?>()
+
+    /** Corre [bloque] diciéndole al freno cuándo deja de ser de fondo. */
+    fun <T> mientrasNoUrja(urge: () -> Boolean, bloque: () -> T): T {
+        val antes = urgencia.get()
+        urgencia.set(urge)
+        try {
+            return bloque()
+        } finally {
+            urgencia.set(antes)
+        }
+    }
+
     /** Se prende en el hilo donde el freno pospuso algo (las fuentes a veces envuelven la excepción). */
     val frenadoAqui = ThreadLocal<Boolean>()
 
@@ -109,14 +123,14 @@ object ContadorYt {
         if (esDeFondo()) {
             val inicio = System.currentTimeMillis()
             var espero = false
-            while (enElUltimoMinuto() >= FONDO_POR_MINUTO) {
+            while (enElUltimoMinuto() >= FONDO_POR_MINUTO && urgencia.get()?.invoke() != true) {
                 if (System.currentTimeMillis() - inicio > ESPERA_MAX) {
                     rendidas++
                     frenadoAqui.set(true)
                     throw FrenoYt()
                 }
                 espero = true
-                Thread.sleep(1_000)
+                Thread.sleep(250)
             }
             if (espero) esperas++
         }

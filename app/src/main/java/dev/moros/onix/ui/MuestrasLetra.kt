@@ -5,7 +5,6 @@ import android.graphics.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -50,6 +49,7 @@ import dev.moros.onix.data.Letras
 import dev.moros.onix.data.Song
 import dev.moros.onix.data.rememberArtwork
 import dev.moros.onix.playback.PlayerState
+import dev.moros.onix.theme.AccesosRapidos
 import dev.moros.onix.theme.Onix
 import dev.moros.onix.theme.inicio
 import dev.moros.onix.theme.reproductor
@@ -101,7 +101,11 @@ internal fun PaginaLetraDeCanciones(estado: PlayerState) {
         if (dentro) Icon(IconosAjustes.ok, null, tint = e.texto, modifier = Modifier.size(20.dp))
     }
     Spacer(Modifier.height(24.dp))
-    MuestrasDeDos(EstiloLetraRepro.deEscena, elegida, { it.nombre }, { it.corto }, onElegir = { LetraReproductor.ponerEstilo(context, it) }) { l, m -> MuestraDeLetra(l, estado.song, m, recortando = true) }
+    NotaDeAccesos()
+    MuestrasDeDos(
+        EstiloLetraRepro.deEscena, elegida, { it.nombre }, { it.corto }, onElegir = { LetraReproductor.ponerEstilo(context, it) },
+        aLaMano = { AccesosRapidos.letras.tiene(it.name) }, onALaMano = { AccesosRapidos.letras.cambiar(context, it.name) },
+    ) { l, m -> MuestraDeLetra(l, estado.song, m, recortando = true) }
     Spacer(Modifier.height(16.dp))
     OnixText(
         "Necesitan que la letra traiga sus tiempos; en las canciones que no, sale la de siempre.", size = o.text(13), color = e.tenue, align = TextAlign.Start, maxLines = 3,
@@ -145,29 +149,20 @@ private fun retratoDe(estilo: EstiloLetraRepro, p: PortadaDeEscena, tipos: Tipos
  */
 @Composable
 internal fun ElegirLetra(song: Song?, deDentro: Boolean) {
-    val e = Onix.inicio
-    val o = Onix.current
     val context = LocalContext.current
     val elegida = LetraReproductor.estilo.value
     val siempre = LetraReproductor.deSiempre.value
     val arte = rememberArtwork(song?.uri, 96.dp)
     val color by produceState<Color?>(null, arte) { arte?.let { img -> value = withContext(Dispatchers.Default) { colorDominante(img) } } }
-    val todas = (if (deDentro) EstiloLetraRepro.deSiempre else listOf(siempre)) + EstiloLetraRepro.deEscena
+    // La puesta, como estaba al abrir la hoja: si no está marcada, no se quita de la fila en cuanto se prueba otra.
+    val puesta = remember { elegida }
+    val todas = (if (deDentro) EstiloLetraRepro.deSiempre else listOf(siempre)) + EstiloLetraRepro.deEscena.filter { it == puesta || AccesosRapidos.letras.tiene(it.name) }
     // Arranca donde se vea la que está puesta, con la de antes asomada.
     val fila = rememberScrollState(with(LocalDensity.current) { ((todas.indexOf(elegida) - 1).coerceAtLeast(0) * 104).dp.roundToPx() })
-    Row(Modifier.fillMaxWidth().horizontalScroll(fila).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+    FilaDeAccesos(PAGINA_LETRA_CANCIONES, fila) {
         todas.forEach { l ->
-            val si = l == elegida
-            Column(
-                Modifier.width(88.dp).semantics { selected = si; role = Role.RadioButton }.tocableHundido({ LetraReproductor.ponerEstilo(context, l) }, 0.95f),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                val dentro = Modifier.fillMaxSize().clip(RoundedCornerShape(if (si) 8.dp else 11.dp))
-                Box(Modifier.size(88.dp, 152.dp).border(if (si) 2.dp else 1.dp, if (si) e.texto else e.linea, RoundedCornerShape(12.dp)).padding(if (si) 4.dp else 1.dp)) {
-                    if (l.enEscena) MuestraDeLetra(l, song, dentro, recortando = false) else Croquis(l.takeIf { deDentro }, arte, color, dentro)
-                }
-                Spacer(Modifier.height(8.dp))
-                OnixText(if (l.enEscena || deDentro) l.nombre else "La de siempre", size = o.text(12), color = if (si) e.texto else e.tenue, weight = FontWeight.SemiBold, maxLines = 1)
+            Acceso(if (l.enEscena || deDentro) l.nombre else "La de siempre", l == elegida, { LetraReproductor.ponerEstilo(context, l) }) { m ->
+                if (l.enEscena) MuestraDeLetra(l, song, m, recortando = false) else Croquis(l.takeIf { deDentro }, arte, color, m)
             }
         }
     }

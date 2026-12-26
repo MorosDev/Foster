@@ -26,9 +26,27 @@ class MascaraDeRecorteTest {
     @Test fun `lo que no sirve se queda sin recorte`() {
         assertNull("vacía", MascaraDeRecorte.lugar(cuadro { _, _ -> false }, n))
         assertNull("toda la portada", MascaraDeRecorte.lugar(cuadro { _, _ -> true }, n))
-        assertNull("con la cabeza cortada", MascaraDeRecorte.lugar(busto(desde = 0), n))
-        assertNull("flotando", MascaraDeRecorte.lugar(busto(hasta = 70), n))
-        assertNull("hueca", MascaraDeRecorte.lugar(busto().also { m -> for (y in 45..90) for (x in 40..60) m[y * n + x] = 0f }, n))
+        assertNull("chiquita y arriba", MascaraDeRecorte.lugar(busto(hasta = 50), n))
+        assertNull("un marco", MascaraDeRecorte.lugar(cuadro { x, y -> y >= 10 && (x in 5..20 || x in 80..95 || y in 10..20) }, n))
+        assertNull("la foto le corta media cara", MascaraDeRecorte.lugar(cuadro { x, _ -> x in 10..80 }, n))
+    }
+
+    @Test fun `si la foto apenas le corta el pelo se desvanece en vez de perderse`() {
+        assertTrue(MascaraDeRecorte.lugar(busto(desde = 0), n)!!.cortada)
+        assertFalse(MascaraDeRecorte.lugar(busto(), n)!!.cortada)
+        assertNull("una cosa cortada no tiene por qué estar delante", MascaraDeRecorte.lugar(busto(desde = 0), n, acuerdo = 0f, gente = false))
+    }
+
+    @Test fun `quien no llega hasta abajo se acomoda con la pantalla cortandole el cuerpo`() {
+        assertEquals(0.7f, MascaraDeRecorte.lugar(busto(hasta = 70), n)!!.pie, 0.02f)
+    }
+
+    /** Con la orilla manchada solo se acepta si los dos modelos vieron a la misma persona. */
+    @Test fun `mientras menos seguros estan los modelos mas limpia tiene que salir`() {
+        val manchada = FloatArray(n * n) { i -> val x = i % n; val y = i / n; if (y < 20) 0f else (if (x in 30..70) 1f else if (x in 22..78) 0.4f else 0f) }
+        assertNotNull(MascaraDeRecorte.lugar(manchada, n, acuerdo = 0.95f))
+        assertNull(MascaraDeRecorte.lugar(manchada, n, acuerdo = 0.3f))
+        assertNotNull("limpia y con poco acuerdo sí entra: un dibujo, o alguien de sombrero", MascaraDeRecorte.lugar(busto(), n, acuerdo = 0.3f))
     }
 
     @Test fun `las migajas se quitan y lo grande se queda`() {
@@ -53,7 +71,7 @@ class MascaraDeRecorteTest {
         assertEquals("en medio de las dos", 0.50f, l.centro, 0.02f)
         assertTrue("caben las dos cabezas ${l.ancho}", l.ancho in 0.68f..0.8f)
         assertNull("una se queda sin cuerpo", MascaraDeRecorte.lugar(dos(pieIzq = 75), n, todas = true))
-        assertEquals("una sola no aparta más", 0f, MascaraDeRecorte.lugar(busto(), n, todas = true)!!.ancho, 0f)
+        assertEquals("sola, le basta con que quepa casi todo el cuerpo", 0.46f, MascaraDeRecorte.lugar(busto(), n, todas = true)!!.ancho, 0.02f)
     }
 
     @Test fun `el titulo pegado a la cabeza se quita`() {

@@ -68,7 +68,8 @@ internal class LetraDetras(d: DatosDeEscena) : EscenaDeLetra(d) {
             val y = max(cabeza, h - d.abajo - 136 * dp - lado)
             caja = RectF(margen, y, margen + lado, y + lado)
             entera = caja
-            base = if (d.esperando) cabeza + h * 0.03f else y + h * 0.02f
+            // Aquí el verso no puede quedar atrás: una foto derecha taparía renglones completos. Sale de atrás de ella y se queda justo encima.
+            base = if (d.esperando) cabeza + h * 0.03f else y - 12 * dp
             sombraDeLamina = if (!hayFoto || d.esperando) null else Paint(LISO).apply { color = 0x80000000.toInt(); maskFilter = BlurMaskFilter(24 * dp, BlurMaskFilter.Blur.NORMAL) }
         }
     }
@@ -122,7 +123,15 @@ internal class LetraDetras(d: DatosDeEscena) : EscenaDeLetra(d) {
             for (q in rango) { piezas += pieza(pal[q], p, x, y + s * LINEA_BASE); x += anchos[q] * s / 100f + hueco }
             y += s * RENGLON
         }
-        return Bloque(piezas, y).also { hechos[i] = it }
+        val ultimo = tamanos.last()
+        val sobra = when {
+            // La cabeza (o un sombrero ancho) tapa una parte del último renglón, no todo: si es chico, el verso sube.
+            conFigura -> min(0f, ultimo * 0.3f - h * 0.03f)
+            d.esperando -> 0f
+            // El último renglón trae un poco de aire abajo: junto a una orilla derecha se vería como un hueco.
+            else -> ultimo * (RENGLON - LINEA_BASE)
+        }
+        return Bloque(piezas, y - sobra).also { hechos[i] = it }
     }
 
     override fun prepara(ms: Long) {

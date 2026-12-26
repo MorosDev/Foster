@@ -8,7 +8,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -18,6 +17,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -33,6 +33,7 @@ import dev.moros.onix.playback.EstadoAutomix
 import dev.moros.onix.playback.PlayerState
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 
@@ -62,20 +63,24 @@ internal class GestosPortada {
     internal var dedo by mutableFloatStateOf(0f)
     internal var conDedo by mutableStateOf(false)
     internal val suelta = Animatable(0f)
-    /** La canción a la que ya se pasó con el dedo y que el reproductor todavía no anuncia. */
-    var destino by mutableStateOf<Long?>(null)
-        internal set
+    /** La canción a la que se está pasando con el dedo, hasta que su portada termina de llegar. */
+    val destino: Long? get() = pasada?.a
+    internal var pasada by mutableStateOf<Pasada?>(null)
     internal var cancion by mutableStateOf<Long?>(null)
     /** Cuánto hay de una portada a la de al lado, en px. */
     var paso by mutableFloatStateOf(1f)
         internal set
 
-    val corrida: Float get() = if (destino != null && cancion == destino) 0f else if (conDedo) dedo else suelta.value
+    /** La canción cambia a media animación: desde ahí lo que falta se cuenta a partir de la nueva, y en la pantalla no brinca nada. */
+    val corrida: Float get() = (if (conDedo) dedo else suelta.value) + (pasada?.takeIf { it.a == cancion }?.tramo ?: 0f)
     internal var toques: Modifier = Modifier
 
     /** Va en lo que se toca. Uno solo por pantalla: son un único detector para que los gestos no se peleen. */
     val modifier: Modifier get() = toques
 }
+
+/** Se pasó con el dedo a la canción [a]; [tramo] es lo que hay de la portada que sale a la suya (negativo si es la de antes). */
+internal class Pasada(val a: Long, val tramo: Float)
 
 @Composable
 internal fun rememberGestosPortada(
@@ -104,13 +109,6 @@ internal fun rememberGestosPortada(
     val anteriorAhora by rememberUpdatedState(state.anterior)
     val vibrar = LocalHapticFeedback.current
     val alcance = rememberCoroutineScope()
-
-    LaunchedEffect(song?.id) {
-        if (g.destino != null && song?.id == g.destino) {
-            g.suelta.snapTo(0f)
-            g.destino = null
-        }
-    }
 
     g.toques = remember {
         // Pendientes: abrir lo del toque sencillo y aplicar el salto.
@@ -182,17 +180,19 @@ internal fun rememberGestosPortada(
                             val hay = if (dx < 0) siguienteAhora != null else anteriorAhora != null
                             return if (hay) dx.coerceIn(-tramo, tramo) else dx / 3f
                         }
+                        // Si la portada todavía venía llegando, se toma de donde va.
+                        val desde = g.corrida
+                        g.pasada = null
                         alcance.launch { g.suelta.stop() }
-                        g.destino = null
+                        g.dedo = (desde + seguir(delta.x)).coerceIn(-tramo, tramo)
                         g.conDedo = true
-                        g.dedo = seguir(delta.x)
                         var dx = delta.x
                         while (true) {
                             val c = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
                             rastreo.addPosition(c.uptimeMillis, c.position)
                             if (!c.pressed) break
                             dx = c.position.x - inicio.x
-                            g.dedo = seguir(dx)
+                            g.dedo = (desde + seguir(dx)).coerceIn(-tramo, tramo)
                             c.consume()
                         }
                         val v = rastreo.calculateVelocity().x
@@ -210,16 +210,21 @@ internal fun rememberGestosPortada(
                                 g.suelta.animateTo(0f, spring(dampingRatio = 0.62f, stiffness = 420f))
                                 return@launch
                             }
-                            if (haciaSiguiente || haciaAnterior) {
-                                val vecina = if (haciaSiguiente) siguienteAhora else anteriorAhora
-                                g.suelta.animateTo(if (haciaSiguiente) -tramo else tramo, curva)
-                                g.destino = vecina?.id
+                            val vecina = if (haciaSiguiente) siguienteAhora else if (haciaAnterior) anteriorAhora else null
+                            if (vecina != null) {
+                                val p = Pasada(vecina.id, if (haciaSiguiente) tramo else -tramo)
+                                g.pasada = p
+                                // Si se desliza más rápido de lo que llegan, la de en medio se da por llegada: solo hay portada para una a cada lado.
+                                g.suelta.snapTo(if (haciaSiguiente) minOf(soltar, 0f) else maxOf(soltar, 0f))
+                                // La canción se cambia al soltar, no al acabar la animación: si se vuelve a deslizar antes de que termine, la
+                                // animación se corta y con ella se iba el cambio.
                                 if (haciaSiguiente) accionesAhora.onNext() else accionesAhora.onAnteriorCancion()
-                                delay(1_500)
-                                if (g.destino != null) {
-                                    g.destino = null
-                                    g.suelta.animateTo(0f, curva)
-                                }
+                                g.suelta.animateTo(-p.tramo, curva)
+                                val llego = kotlinx.coroutines.withTimeoutOrNull(1_500) { snapshotFlow { g.cancion }.first { it == p.a } } != null
+                                if (g.pasada !== p) return@launch
+                                if (llego) g.suelta.snapTo(0f)
+                                g.pasada = null
+                                if (!llego) g.suelta.animateTo(0f, curva)
                             } else {
                                 g.suelta.animateTo(0f, spring(dampingRatio = 1f, stiffness = 500f))
                             }

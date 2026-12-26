@@ -207,6 +207,19 @@ object Remotas {
         fallos[ytId]?.let { if (System.currentTimeMillis() - it < 30_000) throw IOException(motivos[ytId] ?: "Falló hace poco") }
         // Lo de fondo (colchón, adelantar la siguiente) no insiste mientras YouTube bloquea esta conexión.
         if (!anotarFallo && BloqueoYt.activo(context)) throw IOException("YouTube bloqueó la conexión")
+        // Al pasar canciones rápido, la que toca ahora puede ir a medio sacar de fondo y detenida por el freno: hay que esperarla, pero sin freno.
+        if (anotarFallo) esperadas += ytId
+        try {
+            return ContadorYt.mientrasNoUrja({ ytId in esperadas }) { sacarEnlace(context, ytId, anotarFallo) }
+        } finally {
+            if (anotarFallo) esperadas -= ytId
+        }
+    }
+
+    /** Las que está esperando el reproductor en este momento. */
+    private val esperadas: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+
+    private fun sacarEnlace(context: Context, ytId: String, anotarFallo: Boolean): Enlace {
         synchronized(candados.getOrPut(ytId) { Any() }) {
             enlaces[ytId]?.takeIf { it.sirve(context) }?.let { return it }
             causas.remove(ytId)

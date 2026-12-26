@@ -580,6 +580,18 @@ fun OnixApp(
     var miniCreciendo by remember { mutableStateOf(false) }
     var showMenu by remember { mutableStateOf(false) }
     var showAjustes by rememberSaveable { mutableStateOf(false) }
+    /** La página de Ajustes que se abrió desde el reproductor: al salir de ella se regresa a él. */
+    var ajustesDelReproductor by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(showAjustes) { if (!showAjustes) ajustesDelReproductor = null }
+    LaunchedEffect(PedidoAjustes.pagina) {
+        val pagina = PedidoAjustes.pagina ?: return@LaunchedEffect
+        PedidoAjustes.pagina = null
+        ajustesDelReproductor = pagina.takeIf { showPlayer }
+        showMenu = false
+        showAjustes = true
+        transicionSuave = true
+        showPlayer = false
+    }
     var showEstadisticas by rememberSaveable { mutableStateOf(false) }
     var estadisticasSobrePerfil by rememberSaveable { mutableStateOf(false) }
     var estadisticasSong by remember { mutableStateOf<Song?>(null) }
@@ -2106,7 +2118,15 @@ fun OnixApp(
                     onReleerMusica = { recargas++ },
                     onDuplicados = { verDuplicados = true },
                     onPonerTema = { ponerTema(it) },
-                    onBack = { showAjustes = false },
+                    abrirEn = ajustesDelReproductor,
+                    onBack = {
+                        if (ajustesDelReproductor != null && state.song != null) {
+                            transicionSuave = true
+                            showPlayer = true
+                            // Se quita cuando el reproductor ya lo tapó: antes, en medio se asomaría el Inicio.
+                            scope.launch { kotlinx.coroutines.delay(200); showAjustes = false }
+                        } else showAjustes = false
+                    },
                     onIr = { destino ->
                         when (destino) {
                             DestinoAjuste.ECUALIZADOR -> showEcualizador = true

@@ -32,11 +32,14 @@ object Recortes {
     private const val FIGURA = 224
     private const val PERSONA = 256
     private const val CLASES = 6
+    /** Hasta dónde baja el desvanecido de una cabeza cortada, en partes de la portada. */
+    private const val DESVANECE = 0.1f
     /** Los que se guardan (cada uno pesa unos 60 KB). */
     private const val GUARDADOS = 120
     private val turno = Mutex()
-    /** Las que en esta sesión no se pudieron: no se vuelve a intentar en cada verso. */
-    private val fallaron = HashSet<String>()
+    /** Las que no se pudieron y cuándo: no se vuelve a intentar en cada verso, pero sí al rato (casi siempre es que en ese momento no había memoria). */
+    private val fallaron = HashMap<String, Long>()
+    private const val OTRA_VEZ_MS = 60_000L
 
     // Para el diagnóstico: el motor solo corre en un celular y, si falla, la portada sale completa sin que nadie se entere.
     private val van = AtomicIntegerArray(2)
@@ -50,22 +53,31 @@ object Recortes {
         return listOfNotNull("$con con figura", "$sin sin figura", if (con + sin > 0) "el último en ${tardo / 1000f} s" else null, falla?.let { "falló: $it" }).joinToString(" · ")
     }
 
-    private fun carpeta(c: Context) = File(c.applicationContext.cacheDir, "recortes")
+    /** Al cambiar qué recorte sirve se cambia el número, para volver a ver también las que se habían dado por perdidas. */
+    private fun carpeta(c: Context) = File(c.applicationContext.cacheDir, "recortes-3")
+    @Volatile private var limpio = false
+
+    private fun quitarLosDeAntes(c: Context) {
+        if (limpio) return
+        limpio = true
+        File(c.applicationContext.cacheDir, "recortes").deleteRecursively()
+    }
 
     /** El recorte de [portada], o null si no hay a quién recortar o no quedaría bien. */
     suspend fun de(context: Context, portada: Bitmap): Recorte? = withContext(Dispatchers.Default) {
         runCatching {
             val cuadro = cuadrada(portada, LADO_MAX)
             val clave = huella(cuadro)
+            quitarLosDeAntes(context)
             leer(context, clave)?.let { return@runCatching it.recorte }
             turno.withLock {
                 // Mientras esperaba su turno pudo hacerlo otro (la que suena y la que sigue son del mismo disco).
                 leer(context, clave)?.let { return@withLock it.recorte }
-                if (clave in fallaron) return@withLock null
+                if (fallaron[clave]?.let { SystemClock.elapsedRealtime() - it < OTRA_VEZ_MS } == true) return@withLock null
                 val listo = hacer(context, cuadro)
-                if (listo == null) { fallaron += clave; null } else { guardar(context, clave, listo.recorte); listo.recorte }
+                if (listo == null) { fallaron[clave] = SystemClock.elapsedRealtime(); null } else { guardar(context, clave, listo.recorte); listo.recorte }
             }
-        }.getOrNull()
+        }.onFailure { if (it !is kotlinx.coroutines.CancellationException) falla = "${it.javaClass.simpleName}: ${it.message?.take(160)}" }.getOrNull()
     }
 
     /** El recorte de [portada] si ya se había hecho; no pone a trabajar a los modelos. */
@@ -100,21 +112,20 @@ object Recortes {
             val chica = FloatArray(n * n) { MascaraDeRecorte.limpia(a, it, r[it], g[it], b[it]) }
             val si = MascaraDeRecorte.pedazos(chica)
             for (i in chica.indices) if (!si[i]) chica[i] = 0f
-            val lugar = MascaraDeRecorte.lugar(chica, todas = todas) ?: return null
-            return Recorte(pintar(cuadro, a, si, n, lugar.pie), lugar)
+            val acuerdo = MascaraDeRecorte.acuerdo(figura, p)
+            val lugar = MascaraDeRecorte.lugar(chica, acuerdo = acuerdo, gente = p.average() > 0.05 && acuerdo > 0.1f, todas = todas) ?: return null
+            return Recorte(pintar(cuadro, a, si, n, lugar), lugar)
         }
-        // Donde los dos modelos ven cosas distintas (quien canta pegado a un coche), el recorte sale mordido: mejor la portada completa.
-        if (MascaraDeRecorte.acuerdo(f, p) >= 0.7f) con(f, todas = false)?.let { return it }
-        // Con dos personas, o con el título pegado a la cabeza: se quita lo que no es gente y se revisa a cada quien. Aquí tienen que verlos casi
-        // igual, porque ya no hay otra cosa que avise que salió mal cortado.
+        con(f, todas = false)?.let { return it }
+        // Así no sirve. Muchas veces es porque el título está pegado a la cabeza: se quita lo que no es gente y se revisa a cada quien.
         val solo = MascaraDeRecorte.soloPersonas(f, p)
-        return if (MascaraDeRecorte.acuerdo(solo, p) < 0.9f) null else con(solo, todas = true)
+        return if (MascaraDeRecorte.acuerdo(solo, p) < 0.85f) null else con(solo, todas = true)
     }
 
     /** La foto a su tamaño con la máscara puesta. Las cuentas del borde se estiran, no la máscara: así el pelo sale con los puntos de la foto. */
-    private fun pintar(cuadro: Bitmap, a: Array<FloatArray>, si: BooleanArray, n: Int, pie: Float): Bitmap {
+    private fun pintar(cuadro: Bitmap, a: Array<FloatArray>, si: BooleanArray, n: Int, lugar: LugarDeFigura): Bitmap {
         val lado = cuadro.width
-        val alto = (lado * pie).toInt().coerceIn(1, lado)
+        val alto = (lado * lugar.pie).toInt().coerceIn(1, lado)
         val fila = IntArray(lado)
         val sale = Bitmap.createBitmap(lado, alto, Bitmap.Config.ARGB_8888)
         val paso = n.toFloat() / lado
@@ -125,6 +136,7 @@ object Recortes {
             val y0 = fy.toInt()
             val y1 = minOf(y0 + 1, n - 1)
             val ky = fy - y0
+            val nace = if (lugar.cortada) MascaraDeRecorte.decide(y.toFloat() / lado, 0f, DESVANECE) else 1f
             for (x in 0 until lado) {
                 val fx = ((x + 0.5f) * paso - 0.5f).coerceIn(0f, n - 1f)
                 val x0 = fx.toInt()
@@ -137,7 +149,7 @@ object Recortes {
                 }
                 val p = fila[x]
                 val v = cuenta[0] * ((p shr 16) and 0xFF) / 255f + cuenta[1] * ((p shr 8) and 0xFF) / 255f + cuenta[2] * (p and 0xFF) / 255f + cuenta[3]
-                fila[x] = ((MascaraDeRecorte.decide(v, 0.08f, 0.92f) * 255f + 0.5f).toInt() shl 24) or (p and 0xFFFFFF)
+                fila[x] = ((MascaraDeRecorte.decide(v, 0.08f, 0.92f) * nace * 255f + 0.5f).toInt() shl 24) or (p and 0xFFFFFF)
             }
             sale.setPixels(fila, 0, lado, 0, y, lado, 1)
         }
@@ -226,18 +238,16 @@ object Recortes {
         val f = carpeta(context).listFiles { x -> x.name.startsWith("$clave-") }?.firstOrNull() ?: return null
         f.setLastModified(System.currentTimeMillis())
         val partes = f.nameWithoutExtension.split('-').drop(1).mapNotNull { it.toIntOrNull()?.div(1000f) }
-        // De cuando solo se sabía recortar a una persona y no se revisaba que saliera bien: se vuelve a ver.
-        if (partes.size == 3 || f.name == "$clave-no") { f.delete(); return null }
         if (partes.size < 3) return Hallado(null)
         val mapa = BitmapFactory.decodeFile(f.path) ?: return null
-        return Hallado(Recorte(mapa, LugarDeFigura(partes[0], partes[1], partes[2], partes.getOrElse(3) { 0f })))
+        return Hallado(Recorte(mapa, LugarDeFigura(partes[0], partes[1], partes[2], partes.getOrElse(3) { 0f }, partes.getOrElse(4) { 0f } > 0f)))
     }
 
     private fun guardar(context: Context, clave: String, r: Recorte?) {
         runCatching {
             val d = carpeta(context).apply { mkdirs() }
-            if (r == null) File(d, "$clave-no-2").createNewFile() else {
-                val nombre = listOf(r.lugar.alto, r.lugar.centro, r.lugar.pie, r.lugar.ancho).joinToString("-") { (it * 1000).toInt().toString() }
+            if (r == null) File(d, "$clave-no").createNewFile() else {
+                val nombre = listOf(r.lugar.alto, r.lugar.centro, r.lugar.pie, r.lugar.ancho, if (r.lugar.cortada) 1f else 0f).joinToString("-") { (it * 1000).toInt().toString() }
                 val a = File(d, "$clave.tmp")
                 @Suppress("DEPRECATION")
                 val formato = if (Build.VERSION.SDK_INT >= 30) Bitmap.CompressFormat.WEBP_LOSSY else Bitmap.CompressFormat.WEBP
