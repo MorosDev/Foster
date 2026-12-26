@@ -19,13 +19,13 @@ import java.util.concurrent.ConcurrentHashMap
 data class CancionGuardada(
     val ytId: String,
     val titulo: String,
-    val artista: String,
+    @Serializable(with = NombreDeArtista::class) val artista: String,
     /** Segundos. */
     val duracion: Int = 0,
     val portada: String? = null,
 ) {
     val id: Long get() = Remotas.idDe(ytId)
-    fun comoRecomendacion() = Recomendacion("yt:$ytId", titulo, artista, duracion, portada, null, ytId)
+    fun comoRecomendacion() = Recomendacion("yt:$ytId", titulo, ArtistasPerdidos.completar(ytId, artista), duracion, portada, null, ytId)
 }
 
 /**
@@ -129,8 +129,9 @@ object Remotas {
     fun uriDe(ytId: String): Uri = Uri.parse("$ESQUEMA://$ytId")
 
     /** La canción (sin preparar) de una recomendación que ya trae ID de YouTube. */
-    fun registrar(rec: Recomendacion): Song {
-        val ytId = requireNotNull(rec.ytId)
+    fun registrar(suya: Recomendacion): Song {
+        val ytId = requireNotNull(suya.ytId)
+        val rec = if (suya.artista.isBlank()) suya.copy(artista = ArtistasPerdidos.completar(ytId, "")) else suya
         porId[idDe(ytId)] = if (esSoundCloud(ytId)) rec.copy(portada = null) else rec
         return Song(
             id = idDe(ytId),

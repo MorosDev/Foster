@@ -150,7 +150,8 @@ workflow la usa como descripción del Release.
   canción que suena. En los diseños `sobreFoto` no se ve: la portada va en su lugar. Con un fondo propio el reproductor va oscuro en cualquier tema, y si la portada se mueve el fondo se queda quieto (`conPortada`).
 - Internet: datos con InnerTube → NewPipe → yt-dlp; links de audio/video con la cadena de `Enlaces` (cliente propio
   `ClienteYt` → NewPipe → yt-dlp). Todo lo de YouTube pasa por `NewPipeYt.Red.execute`; `ContadorYt` cuenta y frena lo
-  de fondo. `NewPipeYt.kt` y `YtDlp.kt` son los únicos lugares que usan esas bibliotecas.
+  de fondo. En la página de un álbum o sencillo las canciones no traen artista (es el de arriba, `conElArtistaDe`) y sí cuántas veces se han oído: `esCifra` lo reconoce,
+  un artista guardado se lee con `NombreDeArtista` (una cifra = no se sabe) y `ArtistasPerdidos` busca de fondo los que falten. `NewPipeYt.kt` y `YtDlp.kt` son los únicos lugares que usan esas bibliotecas.
 - `playback/`: `PlaybackService` (MediaSessionService), `OnixPlayer` (controlador para la UI), `Continuacion`, `Dj`.
 - Automix: `RejillaAutomix` (tempo, fase y dibujo del compás) y `PuntosDj` (dónde salir y dónde entrar: por la letra con tiempos o, si no
   hay, por el audio) → `planearDj` (`PlanDj`: qué pase y en qué golpe) →

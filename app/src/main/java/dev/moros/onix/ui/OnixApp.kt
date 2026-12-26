@@ -562,6 +562,16 @@ fun OnixApp(
             artistasElegir = artistas
             return
         }
+        val yt = rec?.ytId
+        if (song.artist.isBlank() && yt != null) {
+            // Se guardó sin decir de quién es: se pregunta ahora, en vez de abrir una página sin nombre.
+            scope.launch {
+                val suyo = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { dev.moros.onix.data.ArtistasPerdidos.preguntar(context, yt) }
+                if (suyo == null) android.widget.Toast.makeText(context, "No se pudo saber de quién es", android.widget.Toast.LENGTH_SHORT).show()
+                else abrirArtistaDeCancion(dev.moros.onix.data.InnerTube.ArtistaYt(dev.moros.onix.data.artistaPrincipal(suyo), "", null))
+            }
+            return
+        }
         val (nombre, canal) = artistas.firstOrNull() ?: (dev.moros.onix.data.artistaPrincipal(song.artist) to rec?.canal)
         abrirArtistaDeCancion(dev.moros.onix.data.InnerTube.ArtistaYt(nombre, canal.orEmpty(), null))
     }

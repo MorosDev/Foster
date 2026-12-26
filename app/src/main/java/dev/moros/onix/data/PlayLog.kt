@@ -17,7 +17,7 @@ import java.io.File
 data class Escucha(
     val id: Long,
     val titulo: String,
-    val artista: String,
+    @Serializable(with = NombreDeArtista::class) val artista: String,
     val inicio: Long,
     val escuchadoMs: Long,
     val duracionMs: Long,
@@ -38,6 +38,7 @@ data class Escucha(
 
 /** Registro de escuchas: un archivo de texto dentro de la app, una línea por escucha. */
 class PlayLog(context: Context) {
+    private val contexto = context.applicationContext
     private val archivo = File(context.filesDir, "escuchas.jsonl")
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -54,11 +55,20 @@ class PlayLog(context: Context) {
 
     /** Lee el archivo completo (la primera vez, o si se quiere asegurar). */
     suspend fun releer(): List<Escucha> = withContext(Dispatchers.IO) {
+        ArtistasPerdidos.cargar(contexto)
         if (!archivo.exists()) return@withContext emptyList<Escucha>().also { enMemoria = it }
         archivo.readLines().mapNotNull { linea ->
-            runCatching { json.decodeFromString<Escucha>(linea) }.getOrNull()
+            runCatching { json.decodeFromString<Escucha>(linea) }.getOrNull()?.completa()
         }.also { enMemoria = it }
     }
+
+    /** Lo que se acaba de averiguar entra a lo que ya estaba leído. */
+    fun completarArtistas() {
+        val l = enMemoria ?: return
+        if (l.any { it.artista.isBlank() && it.completa().artista.isNotBlank() }) enMemoria = l.map { it.completa() }
+    }
+
+    private fun Escucha.completa() = if (artista.isNotBlank() || ytId == null) this else copy(artista = ArtistasPerdidos.completar(ytId, artista))
 
     companion object {
         /** La última lectura, para pintar al instante al cambiar de pestaña (luego se relee). */

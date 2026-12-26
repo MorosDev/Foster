@@ -32,7 +32,7 @@ object FavoritasRemotas {
                 CancionGuardada(
                     ytId = o.getString("yt"),
                     titulo = o.optString("t"),
-                    artista = o.optString("a"),
+                    artista = o.optString("a").takeUnless(::esCifra).orEmpty(),
                     duracion = o.optInt("d"),
                     portada = o.optString("p").ifBlank { null },
                 )
@@ -51,6 +51,14 @@ object FavoritasRemotas {
             )
         }
         prefs(c).edit().putString("lista", arr.toString()).apply()
+    }
+
+    /** Les pone el artista a las que ya se les encontró. */
+    fun completarArtistas(c: Context) {
+        val nueva = lista.value.map { it.copy(artista = ArtistasPerdidos.completar(it.ytId, it.artista)) }
+        if (nueva == lista.value) return
+        nueva.forEach { Remotas.registrar(it) }
+        guardar(c, nueva)
     }
 
     fun tiene(ytId: String): Boolean = lista.value.any { it.ytId == ytId }

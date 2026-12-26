@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import dev.moros.onix.data.FotosDeArtista
 import dev.moros.onix.data.InnerTube
 import dev.moros.onix.data.artistaPrincipal
+import dev.moros.onix.data.esCifra
 import dev.moros.onix.data.normalTexto
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -38,7 +39,7 @@ import java.util.concurrent.ConcurrentHashMap
  * El artista principal de una página (la carta de cada día lleva SU foto): el que más se repite entre sus
  * canciones (por artista principal, "A, B" cuenta como A); si empatan, el que sale primero.
  */
-fun artistaDelDia(p: PaginaGrimorio): String? = p.artista ?: artistasDeLaPagina(p).firstOrNull()
+fun artistaDelDia(p: PaginaGrimorio): String? = p.artista?.takeUnless(::esCifra) ?: artistasDeLaPagina(p).firstOrNull()
 
 /** Los artistas principales de la página, del que más se repite al que menos (empates: el que sale primero). */
 fun artistasDeLaPagina(p: PaginaGrimorio): List<String> =

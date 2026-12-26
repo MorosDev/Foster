@@ -116,17 +116,20 @@ object HechasAMano {
     // ── Su portada, para enseñarla ──
 
     private val turno = Mutex()
+    /** Así dice la receta de un disco que no es de una sola persona: en la búsqueda estorba. */
+    private const val VARIOS = "Varios artistas"
 
     /** La portada del disco de [r]: la app no la trae, la busca en YouTube Music (una sola vez) y comprueba que sea ella. */
     suspend fun portadaDe(context: Context, r: RecetaDePortada): Bitmap? {
         val anotada = prefs(context).getString("portada:${r.clave}", null)
         anotada?.let { url -> ImagenRemota.cargarLista(url, true)?.let { return it.asAndroidBitmap() } }
-        val urls = turno.withLock {
-            withContext(Dispatchers.IO) {
-                InnerTube.buscarVarios("${r.titulo} ${r.artista}")?.albumes.orEmpty().sortedByDescending { InnerTube.mismoNombre(it.titulo, r.titulo) }.mapNotNull { it.portada }.distinct().take(4)
-            }
-        }
-        for (url in urls) {
+        val texto = if (r.artista == VARIOS) r.titulo else "${r.titulo} ${r.artista}"
+        // Un sencillo no siempre sale entre los discos: si ahí no está, se busca como canción.
+        val donde = listOf<() -> List<String>>(
+            { InnerTube.buscarVarios(texto)?.albumes.orEmpty().sortedByDescending { InnerTube.mismoNombre(it.titulo, r.titulo) }.mapNotNull { it.portada } },
+            { InnerTube.buscar(texto, InnerTube.SOLO_CANCIONES, 5).orEmpty().mapNotNull { it.portada } },
+        )
+        for (buscar in donde) for (url in turno.withLock { withContext(Dispatchers.IO) { buscar() } }.distinct().take(4)) {
             val b = ImagenRemota.cargarLista(url, true)?.asAndroidBitmap() ?: continue
             if (withContext(Dispatchers.Default) { de(b) }?.clave != r.clave) continue
             prefs(context).edit().putString("portada:${r.clave}", url).apply()

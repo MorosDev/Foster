@@ -34,7 +34,7 @@ data class Recomendacion(
     /** Única entre proveedores: "yt:<id>" o "dz:<id>". */
     val clave: String,
     val titulo: String,
-    val artista: String,
+    @Serializable(with = NombreDeArtista::class) val artista: String,
     /** Segundos (0 si no se sabe). */
     val duracion: Int = 0,
     val portada: String? = null,
@@ -447,9 +447,9 @@ object Recomendaciones {
     /**
      * [vuelta] > 0 = deslizaste para refrescar: otras semillas al azar y sin repetir lo que ya viste.
      */
-    /** Lo guardado de versiones viejas puede traer filas de Deezer: ya no sirven. */
+    /** Lo guardado de versiones viejas puede traer filas de Deezer, o «Más de 98 M reproducciones»: ya no sirven. */
     private fun sinDeezer(filas: List<FilaDescubrir>) =
-        filas.map { f -> f.copy(canciones = f.canciones.filter { it.ytId != null }) }.filter { it.canciones.isNotEmpty() }
+        filas.filterNot { f -> f.artistaSemilla?.let(::esCifra) == true }.map { f -> f.copy(canciones = f.canciones.filter { it.ytId != null }) }.filter { it.canciones.isNotEmpty() }
 
     suspend fun filas(
         context: Context,

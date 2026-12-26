@@ -29,7 +29,7 @@ data class Mostrada(
     /** [Gusto.clave] (título + artista). */
     val clave: String,
     val titulo: String = "",
-    val artista: String = "",
+    @Serializable(with = NombreDeArtista::class) val artista: String = "",
     /** [Aciertos.Nivel] ("" en un brinco). */
     val nivel: String = "",
     /** "m" = recomendada; "b" = la brincaste en menos de 5 s (esas no llegan al registro de escuchas). */

@@ -161,7 +161,8 @@ object InnerTube {
         val pares = pares(artistasRuns)
         val artista = pares.joinToString(", ") { it.first }.ifBlank {
             resto.mapNotNull { it.str("text")?.trim() }
-                .firstOrNull { it.isNotBlank() && it != "•" && it != "&" && it != "," && !DURACION.matches(it) && it.lowercase() !in PALABRAS_TIPO }
+                // En un álbum no viene el artista (es el de arriba) sino cuántas veces se ha oído.
+                .firstOrNull { it.isNotBlank() && it != "•" && it != "&" && it != "," && !DURACION.matches(it) && it.lowercase() !in PALABRAS_TIPO && !esCifra(it) }
                 .orEmpty()
         }
         val fija = r.arr("fixedColumns")?.firstOrNull()?.let { texto(it.obj("musicResponsiveListItemFixedColumnRenderer")?.get("text")) }
@@ -188,7 +189,7 @@ object InnerTube {
         val artistasRuns = linea.filter { browseDe(it)?.startsWith("UC") == true }
         val pares = pares(artistasRuns)
         val artista = pares.joinToString(", ") { it.first }
-            .ifBlank { linea.firstOrNull()?.str("text").orEmpty() }
+            .ifBlank { linea.firstOrNull()?.str("text").orEmpty().takeUnless(::esCifra).orEmpty() }
         return Recomendacion(
             clave = "yt:$vid",
             titulo = titulo,
@@ -207,7 +208,7 @@ object InnerTube {
         artistasRuns.mapNotNull { r -> val n = r.str("text")?.trim(); val c = browseDe(r); if (n.isNullOrBlank() || c == null) null else n to c }
             .distinctBy { it.first }
 
-    private fun cancionesDe(pagina: JsonObject, portadaComun: String? = null): List<Recomendacion> =
+    internal fun cancionesDe(pagina: JsonObject, portadaComun: String? = null): List<Recomendacion> =
         buscarTodas(pagina, "musicResponsiveListItemRenderer").mapNotNull { deFila(it, portadaComun) }.distinctBy { it.ytId }
 
     // ── Búsqueda ──
@@ -309,6 +310,10 @@ object InnerTube {
         buscarTodas(r, "playlistPanelVideoRenderer").mapNotNull(::dePanel).distinctBy { it.ytId }.take(cuantas)
     }?.takeIf { it.isNotEmpty() }
 
+    private fun artistaDeCrudo(vid: String): String? = siguiente(vid)?.let { r ->
+        buscarTodas(r, "playlistPanelVideoRenderer").firstOrNull { it.str("videoId") == vid }?.let(::dePanel)?.artista
+    }
+
     /** La radio de un artista (su "mix"), por el playlistId "RDEM…" de su página. */
     private fun radioDeListaCrudo(primera: String, lista: String, cuantas: Int = 50): List<Recomendacion>? = siguiente(primera, lista)?.let { r ->
         buscarTodas(r, "playlistPanelVideoRenderer").mapNotNull(::dePanel).distinctBy { it.ytId }.take(cuantas)
@@ -389,7 +394,7 @@ object InnerTube {
         val h = encabezado(p) ?: return null
         val portadaAlbum = imagen(h)?.let { portada(it, null) }
         val artista = texto(h["straplineTextOne"]) ?: runs(h["subtitle"]).firstOrNull { browseDe(it)?.startsWith("UC") == true }?.str("text") ?: ""
-        val canciones = cancionesDe(p, portadaAlbum).map { if (it.artista.isBlank()) it.copy(artista = YouTubeMusica.limpiarArtista(artista)) else it }
+        val canciones = conElArtistaDe(h, artista, cancionesDe(p, portadaAlbum))
         if (canciones.isEmpty()) return null
         val subtitulo = texto(h["subtitle"]).orEmpty()
         return ListaYt(
@@ -402,6 +407,14 @@ object InnerTube {
             album = browseId,
             anio = ANIO.find(subtitulo)?.value,
         )
+    }
+
+    /** En un álbum, las canciones que no dicen de quién son son del artista del álbum: con su nombre van sus canales, para que «Ir al artista» llegue al suyo. */
+    internal fun conElArtistaDe(encabezado: JsonObject, artista: String, canciones: List<Recomendacion>): List<Recomendacion> {
+        val pares = pares((runs(encabezado["straplineTextOne"]) + runs(encabezado["subtitle"])).filter { browseDe(it)?.startsWith("UC") == true })
+        val nombre = YouTubeMusica.limpiarArtista(pares.joinToString(", ") { it.first }.ifBlank { artista })
+        val canales = pares.map { it.second }.takeIf { nombre.split(", ").size == it.size }.orEmpty()
+        return canciones.map { if (it.artista.isBlank()) it.copy(artista = nombre, canal = it.canal ?: pares.firstOrNull()?.second, canales = canales) else it }
     }
 
     /** Las playlists (y álbumes, por su playlist) de una página de YouTube Music. */
@@ -754,6 +767,8 @@ object InnerTube {
     fun sugerencias(texto: String): List<String>? = seguro("sugerencias") { sugerenciasCrudo(texto) }
     fun radio(vid: String, cuantas: Int = 40): List<Recomendacion>? = seguro("radio") { radioCrudo(vid, cuantas) }
     fun radioDeLista(primera: String, lista: String, cuantas: Int = 50): List<Recomendacion>? = seguro("radioDeLista") { radioDeListaCrudo(primera, lista, cuantas) }
+    /** De quién es una canción. null = falló o no lo dice. */
+    fun artistaDe(vid: String): String? = seguro("artistaDe") { artistaDeCrudo(vid) }
     fun relacionadas(vid: String): List<Recomendacion>? = seguro("relacionadas") { relacionadasCrudo(vid) }
     fun lista(id: String, cuantas: Int = 50): ListaYt? = seguro("lista") { listaCrudo(id, cuantas) }
     fun album(browseId: String): ListaYt? = seguro("album") { albumCrudo(browseId) }

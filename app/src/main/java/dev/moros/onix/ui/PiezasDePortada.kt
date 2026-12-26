@@ -72,6 +72,7 @@ private fun pinta(p: Pieza, m: String, donde: Pair<Int, String>?): String = when
     TipoPieza.FARO -> "c = alumbra(c, ${tinta(p.color)}*$m*faro(v - ${par(p.x, p.y)}, ${n(p.radio)}, T*${n(p.ritmo)} + ${n(p.fase)})*(${n(p.cuanto)} + ${n(p.golpe)}*B));"
     TipoPieza.RAYOS -> "c = alumbra(c, ${tinta(p.color)}*$m*rayos(v - ${par(p.x, p.y)}, ${n(p.kx)}, T*${n(p.ritmo)} + ${n(p.fase)})*(${n(p.cuanto)} + ${n(p.golpe)}*B)*min(K, 1.3));"
     TipoPieza.VUELA -> "c = alumbra(c, ${tinta(p.color)}*$m*vuela(v, ${par(p.dx, p.dy)}, ${n(p.kx)}, ${n(p.radio)}, ${n(p.ritmo)}, ${n(p.fase)})*(${n(p.cuanto)} + ${n(p.golpe)}*B));"
+    TipoPieza.LLUEVE -> "c = alumbra(c, ${tinta(p.color)}*$m*llueve(v, ${par(p.dx, p.dy)}, ${n(p.kx)}, ${n(p.radio)}, ${n(p.ritmo)}, ${n(p.fase)})*(${n(p.cuanto)} + ${n(p.golpe)}*B));"
     TipoPieza.TITILA -> "c = alumbra(c, ${tinta(p.color)}*$m*titila(v, ${n(p.kx)}, ${n(p.radio)}, ${n(p.ritmo)}, ${n(p.fase)})*(${n(p.cuanto)} + ${n(p.golpe)}*B));"
     TipoPieza.PARPADEA -> "c = parpado(c, rot(${n(p.giro)})*(s - ${par(p.x, p.y)})/${par(p.radio, p.alto)}, mod(T + ${n(p.fase)}, ${n(p.ritmo.coerceAtLeast(1f))}), ${tinta(p.color)}, ${tinta(p.otro)});"
     else -> ""
@@ -123,6 +124,14 @@ float vuela(vec2 v, vec2 d, float k, float r, float w, float f) {
         float j = float(i), e = k*(1. + j*.7); vec2 p = (v - d*T*w*(1. - .3*j))*e + f + j*7.3, g = mod(floor(p), 289.), q = fract(p) - .5; float a = h2(g + .7), b = h2(g + 31.1);
         vec2 z = (vec2(a, h2(g + 5.3)) - .5)*.55 + .11*vec2(sin(T*2. + a*40.), cos(T*1.6 + b*40.)); float t = r*e*(.35 + .65*a);
         o += step(b, .5)*smoothstep(t, t*.25, length(q - z))*(.6 + .4*sin(T*(3. + 4.*a) + b*30.))*(1. - .35*j);
+    }
+    return o;
+}
+float llueve(vec2 v, vec2 d, float k, float l, float w, float f) {
+    float o = 0., r = max(length(d), .001); vec2 n = d/r, z = vec2(v.x*n.y - v.y*n.x, dot(v, n)); for (int i = 0; i<3; i++) {
+        float j = float(i), e = k*(1. + j*.6), x = z.x*e + j*3.3 + f, c = floor(x), a = h1(mod(c, 289.)*1.31 + j*17.), p = z.y - T*w*r*(.8 + .4*a)*(1. - .18*j) + a*9., q = fract(p);
+        float b = h2(vec2(mod(c, 289.) + .5, mod(floor(p), 289.) + j*7.));
+        o += step(.3, b)*smoothstep(.0011*e, .0002*e, abs(x - c - .5 - (b - .65)*.9))*smoothstep(0., l, q)*step(q, l)*(1. - .28*j);
     }
     return o;
 }

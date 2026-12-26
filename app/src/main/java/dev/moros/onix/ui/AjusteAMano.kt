@@ -68,7 +68,7 @@ internal val GOLPE_DE_MUESTRA: () -> Float = { RitmoDeCancion.empuje(SystemClock
 internal fun AjusteAMano(song: Song?, receta: RecetaDePortada?, /** Ya se dice en otro lado qué se mueve. */ yaSeDice: Boolean = false) {
     val context = LocalContext.current
     val activo = HechasAMano.activo
-    Interruptor("Portadas hechas a mano", "Algunos discos traen su propia animación. Se pone sola.", activo) { HechasAMano.activar(context, it) }
+    Interruptor("Portadas hechas a mano", "Algunas portadas traen su propia animación. Se pone sola; toca una para verla.", activo) { HechasAMano.activar(context, it) }
     if (!activo || song == null || receta == null) return
     val suya = rememberViva(song)
     if (ModoLigero.activo) { NotaA("El Modo ligero está prendido: la portada se queda quieta."); return }

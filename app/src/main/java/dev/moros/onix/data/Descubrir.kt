@@ -92,7 +92,7 @@ data class Capsula(
     val id: String = UUID.randomUUID().toString(),
     val cancionId: Long,
     val titulo: String,
-    val artista: String,
+    @Serializable(with = NombreDeArtista::class) val artista: String,
     val nota: String,
     val creada: Long = System.currentTimeMillis(),
     val abre: Long,

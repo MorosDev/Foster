@@ -39,7 +39,7 @@ data class EntradaGrimorio(
     /** De dónde salió: "gusto" (lo que te gusta), "descarga" (tus descargas), "nueva" (por descubrir). */
     val tipo: String,
     val titulo: String,
-    val artista: String,
+    @Serializable(with = dev.moros.onix.data.NombreDeArtista::class) val artista: String,
     /** Segundos. */
     val duracion: Int = 0,
 ) {

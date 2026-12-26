@@ -31,7 +31,7 @@ data class RecetaDePortada(
             piezas.size in 1..MAX_PIEZAS && piezas.all { p -> TipoPieza.de(p.tipo) != null && (p.zona.isEmpty() || p.zona in zonas) && p.sana }
 
     companion object {
-        const val MOTOR = 1
+        const val MOTOR = 2
         const val MAX_ZONAS = 12
         const val MAX_PIEZAS = 24
     }
@@ -134,6 +134,8 @@ enum class TipoPieza(val clave: String, /** Cambia de lugar lo que ya está; las
     RAYOS("rayos"),
     /** Cositas que vuelan hacia (dx, dy): brasas, burbujas, polvo. `kx` = cuántas a lo ancho; `radio` = su tamaño. */
     VUELA("vuela"),
+    /** Rayitas de lluvia que caen hacia (dx, dy), más rápido mientras más grande sea. `kx` = cuántas a lo ancho; `radio` = qué tan largas. */
+    LLUEVE("llueve"),
     /** Estrellas quietas que titilan. `kx` = cuántas a lo ancho. */
     TITILA("titila"),
     /** Un párpado: óvalo en (x, y) de `radio` × `alto`, ladeado `giro`, con `color` de piel y `otro` de raya. `ritmo` = segundos entre uno y otro. */

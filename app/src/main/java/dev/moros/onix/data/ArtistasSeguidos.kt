@@ -18,7 +18,7 @@ object ArtistasSeguidos {
     fun cargar(c: Context) {
         lista = prefs(c).getString("lista", "").orEmpty().split("\n").mapNotNull {
             val partes = it.split("\t")
-            if (partes[0].isBlank()) null else ArtistaSeguido(partes[0], partes.getOrElse(1) { "" })
+            if (partes[0].isBlank() || esCifra(partes[0])) null else ArtistaSeguido(partes[0], partes.getOrElse(1) { "" })
         }
     }
 

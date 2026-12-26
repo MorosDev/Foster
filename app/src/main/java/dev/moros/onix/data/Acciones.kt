@@ -20,7 +20,7 @@ import androidx.compose.runtime.setValue
  * por acción, con la hora. Desde v3.31; lo de antes no tiene fecha.
  */
 @Serializable
-data class Accion(val tipo: String, val id: Long, val cuando: Long, val titulo: String = "", val artista: String = "")
+data class Accion(val tipo: String, val id: Long, val cuando: Long, val titulo: String = "", @Serializable(with = NombreDeArtista::class) val artista: String = "")
 
 object Acciones {
     const val FAVORITA = "favorita"

@@ -50,7 +50,7 @@ object Estrenos {
         if (enMemoria == null) enMemoria = vigentes(leer(context).estrenos)
     }
 
-    private fun vigentes(l: List<Estreno>) = l.filter { System.currentTimeMillis() - it.visto < TREINTA_DIAS }.sortedByDescending { it.visto }
+    private fun vigentes(l: List<Estreno>) = l.filter { !esCifra(it.artista) && System.currentTimeMillis() - it.visto < TREINTA_DIAS }.sortedByDescending { it.visto }
 
     /** Revisa (una vez al día) lo nuevo de [artistas]. Todo de fondo: no compite con lo que estés haciendo. */
     suspend fun pedir(context: Context, artistas: List<String>) = candado.withLock {

@@ -186,7 +186,7 @@ fun ReproductorSello(
     val sigue = if (i >= 0) pares.getOrNull(i + 1) else null
     val sigueVelada = sigue != null && sigue.first.clave !in pagina.escuchadas
     val t by animateFloatAsState(if (verLetra) 1f else 0f, tween(500, easing = FastOutSlowInEasing), label = "letra")
-    val artista = Grimorio.sinRepetidos(pagina.artista ?: song?.artist.orEmpty()).substringBefore(",")
+    val artista = Grimorio.sinRepetidos(pagina.artista?.takeUnless { dev.moros.onix.data.esCifra(it) } ?: song?.artist.orEmpty()).substringBefore(",")
     val anillo = "· PÁGINA ${romano(pagina.numero)} · VERSO ${if (i >= 0) romano(i + 1) else "—"} DE ${romano(n)} · " +
         "${artista.uppercase()} · ${pagina.dia.format(java.time.format.DateTimeFormatter.ofPattern("d 'DE' MMMM", java.util.Locale("es", "MX"))).uppercase()} "
 

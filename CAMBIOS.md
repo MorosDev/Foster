@@ -3,9 +3,15 @@
 Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>` se publica sola como descripción de su
 Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
 
+## 4.57.1 — 26 dic 2026
+- **«98 M reproducciones» ya no es artista.** En los sencillos y los álbumes, Foster tomaba cuántas veces se había oído la canción como si fuera su artista, y hasta le abría un perfil. Las canciones que ya se guardaron así (en tus listas, tus favoritas y tu historial) recuperan su artista solas, de a poco.
+- **Seis portadas hechas a mano nuevas, ahora de canciones sueltas también:** Olimpo (se mece la cortina y se mueve el cabello de mármol), ATRAVESAO, Pvta Luna, La Gata Bajo La Lluvia (sí llueve), y las dos de Grand Theft Auto VI.
+- **Las ocho de antes se mueven más:** en varias casi no se notaba.
+- La portada que decía «Pero No Te Enamores» en realidad es la de **MALA MÍA**, de Fuerza Regida y Grupo Frontera.
+
 ## 4.57.0 — 26 dic 2026
 **Portadas hechas a mano.** Algunos discos ya traen su propia animación, pensada para su portada. Se pone sola en el reproductor cuando suena una de sus canciones.
-- **Las primeras ocho:** Un Verano Sin Ti (el corazón late y parpadea, nadan los delfines y se mecen las palmeras), YHLQMDLG, Pero No Te Enamores, El Comienzo, Revolución de Amor, AM, HIT ME HARD AND SOFT y Plastic Beach.
+- **Las primeras ocho:** Un Verano Sin Ti (el corazón late y parpadea, nadan los delfines y se mecen las palmeras), YHLQMDLG, MALA MÍA, El Comienzo, Revolución de Amor, AM, HIT ME HARD AND SOFT y Plastic Beach.
 - **Llegan nuevas sin actualizar Foster.**
 - Se ven y se apagan en Ajustes → Apariencia → **Portadas que se mueven**, donde ahora también están los Brillos. Con una de ellas sonando, el interruptor sale además en el ⋮ del reproductor.
 - En una sola canción puedes dejarla quieta o ponerle otro movimiento desde «Portada y fondo». Lo que tú pongas siempre gana.

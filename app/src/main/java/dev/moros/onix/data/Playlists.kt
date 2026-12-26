@@ -247,6 +247,11 @@ class PlaylistStore private constructor(context: Context) {
     private fun cambiarUna(id: String, transformar: (Playlist) -> Playlist) =
         cambiar { lista -> lista.map { if (it.id == id) transformar(it) else it } }
 
+    /** Les pone el artista a las canciones de internet que ya se les encontró. */
+    fun completarArtistas() = cambiar { lista ->
+        lista.map { p -> if (p.remotas.none { it.artista.isBlank() }) p else p.copy(remotas = p.remotas.map { it.copy(artista = ArtistasPerdidos.completar(it.ytId, it.artista)) }) }
+    }
+
     /** La primera tanda puede llegar antes de terminar de leer playlists.json. Crea una sola lista. */
     fun guardarMatch(id: String, pista: Song) {
         val guardada = Remotas.guardada(pista)
