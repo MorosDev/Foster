@@ -92,6 +92,8 @@ workflow la usa como descripción del Release.
   que se lea (`TemasSeLeenTest`); una portada sin color y el Grimorio dan `VINO_DE_FOSTER`. `HojaDeInicio` guarda los de cada disco y los mezcla al deslizar; se leen al dibujar (`pintada`), no al
   componer. Al bajar, el color de la portada se pierde poco a poco hacia el vino (`sePierde`, por secciones); el botón de Rolo es vino siempre. Quien vaya sobre la hoja usa `tarjetaDeInicio`: en las demás caras es la tarjeta del tema. Sus piezas están en `PiezasTocadiscos.kt`; `MixEnCuadro` hace la portada de cada mix con las de sus
   canciones. `TuSemana.kt` tiene la semana y el mes de todas las caras, y `tramoDe` sus cuentas.
+- Explorar usa la misma hoja (`HojaDeExplorar.kt`): `ConHojaDeExplorar` la pone alrededor de `DescubrirScreen` (en Disco no hace nada) y `TintasDeExplorar` le da el color de la carta de enfrente. Un género o la pantalla sin internet van en vino
+  (`sinPortada`). Todo va dentro de `ConVelo`: las tarjetas son un velo, y `OnixSheet` regresa sola al tema de verdad (`LocalTemaSinVelo`). Una lista larga va en `tarjetaDeInicio` del ancho de `anchoDeTarjeta`; junto a una foto, `fondoDeFoto`.
 - Mixes: `AparienciaMix` guarda dos cosas aparte. Por fuera (`EstiloMixFuera`, solo en Foster): `MixesDe` dibuja los de la cara del Inicio o, si la persona escogió otro, `MixesPorFuera`, que
   recibe todo en `MixesAfuera`. Por dentro (`EstiloMix`, con cualquier tema): `MixPorDentro` es el dueño de qué suena y de las acciones; los cinco primeros los dibuja él y los de
   `enEscena` van en `EscenasDeMix.kt` con `DatosMix`. Esas escenas usan `DeHoy` con las canciones del mix en lugar de «Para ti, hoy» (en Foto completa, con los mixes: deslizar abre el

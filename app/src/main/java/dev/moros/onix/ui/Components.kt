@@ -78,7 +78,7 @@ internal fun HojasOscuras(si: Boolean) = androidx.compose.runtime.DisposableEffe
 
 /** El tema de las hojas y las ventanas, leído al momento (para colores que se toman antes de abrirlas). */
 internal val Onix.hoja: dev.moros.onix.theme.ResolvedTheme
-    @Composable get() = temaNuevo(Onix.current.let { if (SobreElReproductor.oscuro) it.paraLaCancion() else it })
+    @Composable get() = temaNuevo((LocalTemaSinVelo.current ?: Onix.current).let { if (SobreElReproductor.oscuro) it.paraLaCancion() else it })
 
 @Composable
 private fun temaNuevo(actual: dev.moros.onix.theme.ResolvedTheme): dev.moros.onix.theme.ResolvedTheme {

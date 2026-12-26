@@ -3,6 +3,14 @@
 Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>` se publica sola como descripción de su
 Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
 
+## 4.56.0 — 26 dic 2026
+**Explorar con color.** Ya no es una lista sobre negro: arriba toma el color de la portada que tengas enfrente en tu mix, y cambia al pasar de una a otra.
+- **El color se va perdiendo al bajar,** en Explorar y también en el Inicio, hasta quedar en el vino oscuro de Foster.
+- **Las listas largas** («Tendencias», «Porque escuchas…», «Más de…») van en tarjetas que se deslizan.
+- **«Fuera de tu radar»:** cada artista sale sobre el color de su foto.
+- El buscador y los géneros van con los mismos colores.
+- En el Inicio, el botón de Rolo es siempre del vino de Foster.
+
 ## 4.55.0 — 26 dic 2026
 **El Inicio, de nuevo.** El Tocadiscos cambió completo: lo de hoy sale en un disco grande y su portada le da color a toda la pantalla. Con el Grimorio enfrente, o con una portada en blanco y negro, se pinta del vino de Foster. Ya no hay negro total.
 - **El Grimorio se pone desde ahí:** el botón sigue en el verso donde te quedaste. Tocar el disco abre la página.

@@ -1,5 +1,7 @@
 package dev.moros.onix.ui
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -16,14 +18,17 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.moros.onix.data.EtiquetasMb
@@ -37,12 +42,15 @@ import dev.moros.onix.data.normalTexto
 import dev.moros.onix.data.rememberArtwork
 import dev.moros.onix.data.rememberImagenRemota
 import dev.moros.onix.grimorio.FotosDelGrimorio
-import dev.moros.onix.theme.CormorantGaramond
 import dev.moros.onix.playback.PlayerState
+import dev.moros.onix.theme.CormorantGaramond
 import dev.moros.onix.theme.Diseno
 import dev.moros.onix.theme.DisenoElegido
 import dev.moros.onix.theme.Onix
 import dev.moros.onix.theme.inicio
+import dev.moros.onix.theme.tintasDeInicio
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 internal fun listaReproducible(lista: ListaYt, limite: Int = 50): ListaYt? {
     val temas = lista.canciones.filter { !it.ytId.isNullOrBlank() }.distinctBy { it.ytId }.take(limite)
@@ -137,11 +145,12 @@ internal fun TopMexicoExplorar(
     val o = Onix.current
     val e = Onix.inicio
     val acento = lerp(o.palette.accent, e.texto, .48f)
+    val hoja = LocalHojaDeInicio.current
     val cantidad = if (puestos.isNotEmpty()) top.total ?: top.canciones.size else top.canciones.size
     val forma = RoundedCornerShape(20.dp)
     Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 28.dp).clip(forma)
-        .background(Brush.linearGradient(listOf(lerp(e.tarjeta, o.palette.accent, .14f), e.tarjeta, e.tarjeta)))
-        .border(1.dp, e.texto.copy(alpha = .06f), forma).padding(horizontal = 12.dp).padding(bottom = 8.dp)) {
+        .then(if (hoja != null) Modifier.drawBehind { hoja.tintas().let { drawRect(Brush.linearGradient(listOf(it.boton, it.tarjeta, it.tarjeta))) } }
+            else Modifier.background(Brush.linearGradient(listOf(lerp(e.tarjeta, o.palette.accent, .14f), e.tarjeta, e.tarjeta))).border(1.dp, e.texto.copy(alpha = .06f), forma)).padding(horizontal = 12.dp).padding(bottom = 8.dp)) {
         Box(Modifier.fillMaxWidth().heightIn(min = 86.dp).clip(RoundedCornerShape(12.dp))) {
             OnixText(cantidad.toString(), 108.sp, acento.copy(alpha = .10f),
                 Modifier.matchParentSize().wrapContentHeight(unbounded = true).graphicsLayer { rotationZ = -10f }.padding(end = 16.dp),
@@ -171,9 +180,10 @@ internal fun RankingExplorar(
     titulo: String, lista: ListaYt, abrir: () -> Unit, tocar: (Int) -> Unit, menu: (Recomendacion) -> Unit,
 ) {
     EncabezadoExplorar(titulo, lista.titulo.takeUnless { it.equals(titulo, true) }?.let { listOf(it, lista.autor).filter(String::isNotBlank).joinToString(" · ") }, onAbrir = abrir)
-    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(32.dp)) {
+    val enTarjeta = LocalHojaDeInicio.current != null
+    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(if (enTarjeta) 12.dp else 32.dp)) {
         items((lista.canciones.size + 3) / 4) { bloque ->
-            Column(Modifier.fillParentMaxWidth()) {
+            Column(if (enTarjeta) Modifier.width(anchoDeTarjeta()).tarjetaDeInicio(RoundedCornerShape(16.dp)).padding(start = 4.dp, top = 8.dp, end = 8.dp, bottom = 8.dp) else Modifier.fillParentMaxWidth()) {
                 val primero = bloque * 4
                 for (i in primero until minOf(primero + 4, lista.canciones.size)) {
                     val c = lista.canciones[i]
@@ -184,8 +194,12 @@ internal fun RankingExplorar(
     }
 }
 
+/** Un grupo de canciones en su tarjeta, sobre la hoja: deja asomar la siguiente. */
 @Composable
-private fun PortadaSimple(titulo: String, artista: String, imagen: androidx.compose.ui.graphics.ImageBitmap?, onClick: () -> Unit) {
+internal fun anchoDeTarjeta(): Dp = (LocalConfiguration.current.screenWidthDp.dp - 56.dp).coerceAtMost(400.dp)
+
+@Composable
+private fun PortadaSimple(titulo: String, artista: String, imagen: ImageBitmap?, onClick: () -> Unit) {
     val o = Onix.current
     val e = Onix.inicio
     val lado = (LocalConfiguration.current.screenWidthDp * .293f).dp.coerceAtMost(166.dp)
@@ -255,10 +269,11 @@ internal fun CartaRadar(c: Recomendacion, filas: List<FilaDescubrir>, modifier: 
     val o = Onix.current
     val origen = remember(c, filas) { filas.firstOrNull { f -> !f.delMismo && f.canciones.any { it.clave == c.clave } }?.artistaSemilla }
     val artista = artistaPrincipal(c.artista)
-    val base = lerp(e.tarjeta, Color.Black, if (e.oscuro) .18f else .82f)
+    val foto = rememberImagenRemota(fotoConocida(c))
+    val base = if (LocalHojaDeInicio.current != null) fondoDeFoto(foto) else lerp(e.tarjeta, Color.Black, if (e.oscuro) .18f else .82f)
     Box(modifier.height(186.dp).clip(formaPortada(18.dp))
         .background(base).toqueSinOnda({ onTocar() }, { onMenu(c) })) {
-        ImagenSuave(rememberImagenRemota(fotoConocida(c)), Modifier.align(Alignment.CenterEnd).fillMaxHeight().fillMaxWidth(.69f))
+        ImagenSuave(foto, Modifier.align(Alignment.CenterEnd).fillMaxHeight().fillMaxWidth(.69f))
         Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(.31f to base, .87f to Color.Transparent))
             .background(Brush.verticalGradient(.36f to Color.Transparent, 1f to Color.Black.copy(alpha = .56f))))
         Column(Modifier.align(Alignment.BottomStart).padding(16.dp).fillMaxWidth(.84f)) {
@@ -274,6 +289,13 @@ internal fun CartaRadar(c: Recomendacion, filas: List<FilaDescubrir>, modifier: 
             }
         }
     }
+}
+
+/** En qué se deshace una foto que lleva texto claro al lado: su propio color, oscuro en cualquier tema. */
+@Composable
+private fun fondoDeFoto(foto: ImageBitmap?): Color {
+    val de by produceState<Color?>(null, foto) { if (foto != null) value = withContext(Dispatchers.Default) { colorDominante(foto) } }
+    return animateColorAsState(remember(de) { tintasDeInicio(de, oscuro = true).cabeza }, tween(300), label = "fondo de la foto").value
 }
 
 @Composable

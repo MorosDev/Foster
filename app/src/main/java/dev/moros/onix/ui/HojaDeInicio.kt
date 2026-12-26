@@ -27,6 +27,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.moros.onix.data.rememberArtwork
@@ -55,6 +56,8 @@ internal class HojaDeInicio(private val oscuro: Boolean) {
     var alto by mutableFloatStateOf(0f)
     var cual by mutableStateOf<DeHoy?>(null)
     var lista by mutableStateOf<LazyListState?>(null)
+    /** Las de arriba cuando no salen de los discos: en Explorar, de la carta de enfrente. */
+    var arriba by mutableStateOf<State<TintasDeInicio>?>(null)
 
     /** Cuántas secciones se han bajado. Va por pasos y con tope: si no, lo pintado se volvería a dibujar con cada punto que se mueve la lista. */
     private val bajadas by derivedStateOf {
@@ -63,8 +66,11 @@ internal class HojaDeInicio(private val oscuro: Boolean) {
         (van.coerceIn(0f, SIN_COLOR_DE_PORTADA) * PASOS).roundToInt() / PASOS
     }
 
+    /** Lo que se ve no tiene que ver con ninguna portada: todo en vino. */
+    var sinPortada by mutableStateOf(false)
+
     /** Las de donde va la lista; con [mas], las de esas secciones más abajo. */
-    fun tintas(mas: Float = 0f): TintasDeInicio = lerp(deLosDiscos(), sin, sePierde(bajadas + mas))
+    fun tintas(mas: Float = 0f): TintasDeInicio = if (sinPortada) sin else lerp(arriba?.value ?: deLosDiscos(), sin, sePierde(bajadas + mas))
 
     private fun deLosDiscos(): TintasDeInicio {
         val h = cual ?: return sin
@@ -113,15 +119,18 @@ internal fun FondoDelTocadiscos(h: DeHoy, hoja: HojaDeInicio, baja: () -> Dp) {
         val t = hoja.tintas()
         val abajo = hoja.tintas(mas = 1f).hojaAbajo
         drawRect(t.cabeza)
-        // Al llegar arriba la hoja se queda ahí: de lo que se baje después solo depende su color.
-        val y = hoja.alto - baja().toPx()
-        val desde = y.coerceAtLeast(0f)
-        val radio = ESQUINA_DE_HOJA.toPx().coerceAtMost(desde)
-        drawRoundRect(
-            Brush.verticalGradient(0f to t.hoja, 1f to abajo, startY = desde, endY = desde + size.height), topLeft = Offset(0f, desde),
-            size = Size(size.width, size.height - desde + radio), cornerRadius = CornerRadius(radio),
-        )
+        dibujaHoja(hoja.alto - baja().toPx(), t.hoja, abajo)
     })
+}
+
+/** La hoja desde [y] hasta el final. Al llegar arriba se queda ahí: de lo que se baje después solo depende su color. */
+internal fun DrawScope.dibujaHoja(y: Float, color: Color, abajo: Color) {
+    val desde = y.coerceAtLeast(0f)
+    val radio = ESQUINA_DE_HOJA.toPx().coerceAtMost(desde)
+    drawRoundRect(
+        Brush.verticalGradient(0f to color, 1f to abajo, startY = desde, endY = desde + size.height), topLeft = Offset(0f, desde),
+        size = Size(size.width, size.height - desde + radio), cornerRadius = CornerRadius(radio),
+    )
 }
 
 /** Anota las tintas de un disco. El Grimorio va en el vino de Foster. */

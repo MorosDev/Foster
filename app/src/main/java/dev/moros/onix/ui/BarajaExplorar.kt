@@ -1,6 +1,5 @@
 package dev.moros.onix.ui
 
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -21,11 +20,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -39,11 +40,8 @@ import dev.moros.onix.data.rememberImagenRemota
 import dev.moros.onix.data.Perfil
 import dev.moros.onix.data.Recomendacion
 import dev.moros.onix.theme.CormorantGaramond
-import dev.moros.onix.theme.LuzClara
 import dev.moros.onix.theme.Onix
 import dev.moros.onix.theme.inicio
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import kotlin.math.abs
 import kotlin.math.sign
 
@@ -59,11 +57,8 @@ internal fun CabeceraBaraja(
     val o = Onix.current
     val actual = cartas.getOrNull(posicion)
     val fotos = cartas.map { c -> key(c.clave) { rememberPortadaMix(c) } }
-    val foto = fotos.getOrNull(posicion)
-    val dominante by produceState<Color?>(null, foto) {
-        value = foto?.let { withContext(Dispatchers.Default) { colorDominante(it) } }
-    }
-    val tono by animateColorAsState(dominante ?: e.tarjeta, tween(360), label = "Color del momento")
+    val hoja = LocalHojaDeInicio.current
+    val prendido = tintaDe(e.tarjeta) { it.boton }
     var panel by rememberSaveable { mutableStateOf("") }
     val prefs = rememberPreferenciasMix()
     var fijos by remember { mutableStateOf(momentosFijos(prefs)) }
@@ -73,12 +68,7 @@ internal fun CabeceraBaraja(
         if (accesos.size >= 3) accesos.removeAt(2)
         accesos.add(momento)
     }
-    Box(Modifier.fillMaxWidth()) {
-    if (!e.oscuro) LuzDeArriba(foto, LuzClara.PANTALLA, e.fondo, .38f, Modifier.matchParentSize(), mas = 88.dp)
-    Column(Modifier.fillMaxWidth().then(if (!e.oscuro) Modifier else Modifier.background(Brush.verticalGradient(
-        0f to tono.copy(alpha = .17f), .41f to tono.copy(alpha = .66f),
-        .69f to tono.copy(alpha = .23f), 1f to Color.Transparent,
-    ))).windowInsetsPadding(WindowInsets.statusBars)) {
+    Column(Modifier.fillMaxWidth().onSizeChanged { hoja?.alto = it.height.toFloat() }.windowInsetsPadding(WindowInsets.statusBars).padding(bottom = 16.dp)) {
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 10.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             OnixText("Explorar", o.text(28), e.texto, Modifier.weight(1f), letterSpacing = (-.8).sp,
                 weight = FontWeight.ExtraBold, align = TextAlign.Start, numerosFijos = false)
@@ -187,7 +177,7 @@ internal fun CabeceraBaraja(
             accesos.forEach { m ->
                 val activo = m == momento
                 Row(Modifier.weight(1f).heightIn(min = 38.dp).clip(CircleShape)
-                    .background(if (activo) tono.copy(alpha = .32f) else e.texto.copy(alpha = .05f))
+                    .drawBehind { drawRect(if (activo) prendido() else e.texto.copy(alpha = .05f)) }
                     .border(1.dp, e.texto.copy(alpha = if (activo) .25f else .09f), CircleShape)
                     .clickableSinOnda { onElegir(m.clave) }.padding(horizontal = 4.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally)) {
@@ -200,7 +190,6 @@ internal fun CabeceraBaraja(
                 Icon(Icons.Outlined.GridView, "Todos los momentos", tint = e.texto, modifier = Modifier.size(18.dp))
             }
         }
-    }
     }
     PanelMomentos(panel, { panel = it }, momentos, momento, actual?.portada, filas, descubrir, onDescubrir, onElegir, fijos) { fijos = it; guardarFijos(prefs, it) }
 }

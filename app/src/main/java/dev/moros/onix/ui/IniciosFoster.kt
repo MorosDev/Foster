@@ -216,7 +216,7 @@ internal fun rememberDeHoy(
 }
 
 /** El tema tal cual, para lo que va encima de una foto y necesita su propio fondo; null = no se ha cambiado. */
-private val LocalTemaSinVelo = staticCompositionLocalOf<ResolvedTheme?> { null }
+internal val LocalTemaSinVelo = staticCompositionLocalOf<ResolvedTheme?> { null }
 
 /** Los colores y el molde de una cara. Donde el fondo lo pone la portada, las tarjetas son un velo ([sobreLaLuz]). */
 @Composable
@@ -228,6 +228,14 @@ internal fun ConCara(cara: CaraInicio, contenido: @Composable () -> Unit) {
         o.copy(base = base, palette = base.colores, coverRadius = if (moldeDe(cara).esquina < 1f) 0.dp else o.coverRadius)
     }
     CompositionLocalProvider(LocalMoldeInicio provides remember(cara) { moldeDe(cara) }, LocalTemaSinVelo provides o) { ConTema(tema, contenido) }
+}
+
+/** Los colores de una pantalla que lleva detrás el color de una portada. Lo que se abra encima (hojas, ventanas) sigue con los del tema. */
+@Composable
+internal fun ConVelo(contenido: @Composable () -> Unit) {
+    val o = Onix.current
+    val tema = remember(o) { o.base.sobreLaLuz().let { o.copy(base = it, palette = it.colores) } }
+    CompositionLocalProvider(LocalTemaSinVelo provides o) { ConTema(tema, contenido) }
 }
 
 /** Le da a la lista la hoja del Tocadiscos, con el tono de lo que haya enfrente. En las demás caras no hace nada. */

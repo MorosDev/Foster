@@ -1586,7 +1586,7 @@ fun OnixApp(
                                     }
                                 },
                             ) }
-                            Pestana.EXPLORAR -> dev.moros.onix.theme.ConLetraElegida(sobreLuz = true) { DescubrirScreen(
+                            Pestana.EXPLORAR -> dev.moros.onix.theme.ConLetraElegida(sobreLuz = true) { ConHojaDeExplorar { DescubrirScreen(
                                 biblioteca = songs.orEmpty(),
                                 porId = porId,
                                 capsulas = capsulas,
@@ -1661,7 +1661,7 @@ fun OnixApp(
                                 descargando = descargas.count {
                                     it.estado == EstadoDescarga.EN_COLA || it.estado == EstadoDescarga.DESCARGANDO || it.estado == EstadoDescarga.GUARDANDO
                                 },
-                            ) }
+                            ) } }
                             Pestana.BIBLIOTECA -> dev.moros.onix.theme.ConEstiloDeBiblioteca { LibraryScreen(
                                 songs = ordenadas,
                                 favorites = favoritos,

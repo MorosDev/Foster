@@ -316,7 +316,7 @@ internal fun BuscadorExplorar(onAbrir: () -> Unit, onDictar: () -> Unit, onRecon
     val e = Onix.inicio
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Row(
-            Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(24.dp)).background(e.tarjeta.copy(alpha = .62f)).border(1.dp, e.texto.copy(alpha = .18f), RoundedCornerShape(24.dp))
+            Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(24.dp)).background(if (LocalHojaDeInicio.current != null) e.tarjeta else e.tarjeta.copy(alpha = .62f)).border(1.dp, e.texto.copy(alpha = .18f), RoundedCornerShape(24.dp))
                 .clickableSinOnda(onAbrir).padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -335,7 +335,7 @@ internal fun BuscadorExplorar(onAbrir: () -> Unit, onDictar: () -> Unit, onRecon
 private fun CirculoBuscador(icono: ImageVector, descripcion: String, onClick: () -> Unit) {
     val e = Onix.inicio
     Box(
-        Modifier.size(48.dp).clip(CircleShape).background(e.tarjeta.copy(alpha = .62f)).border(1.dp, e.texto.copy(alpha = .18f), CircleShape).tocableHundido(onClick, 0.9f),
+        Modifier.size(48.dp).clip(CircleShape).background(if (LocalHojaDeInicio.current != null) e.tarjeta else e.tarjeta.copy(alpha = .62f)).border(1.dp, e.texto.copy(alpha = .18f), CircleShape).tocableHundido(onClick, 0.9f),
         contentAlignment = Alignment.Center,
     ) { Icon(icono, descripcion, tint = e.texto, modifier = Modifier.size(20.dp)) }
 }

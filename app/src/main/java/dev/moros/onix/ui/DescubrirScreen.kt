@@ -676,7 +676,10 @@ fun DescubrirScreen(
         }
     }
 
-    Box(Modifier.fillMaxSize().background(if (enPestanas) ei.fondo else p.background).clickableSinOnda {}) {
+    val listaExplorar = androidx.compose.foundation.lazy.rememberLazyListState()
+    val colorido = LocalHojaDeInicio.current.takeIf { enPestanas }
+    colorido?.let { TintasDeExplorar(it, cartas.getOrNull(posicion), listaExplorar, sinPortada = categoria != null || Conexion.soloLocal) }
+    Box(Modifier.fillMaxSize().then(colorido?.let { Modifier.colorDeExplorar(it, modoCielo) } ?: Modifier.background(if (enPestanas) ei.fondo else p.background)).clickableSinOnda {}) {
         Column(Modifier.fillMaxSize().then(if (modoCielo && !Conexion.soloLocal) Modifier else Modifier.margenSistema())) {
             if (enPestanas) {
                 // Se abrió la app sin internet: Explorar no muestra nada, solo el camino a tu música.
@@ -706,7 +709,6 @@ fun DescubrirScreen(
             ) {
             // Explorar y el buscador llevan listas aparte: cada uno conserva su posición y, al cambiar de uno a
             // otro, lo que sale no se desvanece encima de lo que entra.
-            val listaExplorar = androidx.compose.foundation.lazy.rememberLazyListState()
             val listaBuscar = androidx.compose.foundation.lazy.rememberLazyListState()
             val enBusqueda = enPestanas && categoria == null && (buscando || buscada != null)
             LaunchedEffect(buscada, filtro, soloTuyas) {
@@ -724,6 +726,7 @@ fun DescubrirScreen(
                 consulta = ""
                 listaExplorar.animateScrollToItem(0)
             }
+            if (modoCielo) colorido?.let { FondoDeExplorar(it, listaExplorar) }
             androidx.compose.runtime.key(enBusqueda) {
             LazyColumn(Modifier.fillMaxSize(), state = if (enBusqueda) listaBuscar else listaExplorar, contentPadding = PaddingValues(bottom = o.space(2) + LocalEspacioMini.current)) {
                 if (modoCielo && enDisco) {
@@ -762,7 +765,7 @@ fun DescubrirScreen(
                     // Buscador abierto: la barra (y, con resultados, las categorías) se queda arriba al bajar.
                     stickyHeader(key = "cabeza-busqueda") {
                         val conResultados = buscada != null && consulta.trim() == buscada && !soloTuyas && busqueda.resultados.tieneResultados
-                        Column(Modifier.fillMaxWidth().background(ei.fondo)) {
+                        Column(Modifier.fillMaxWidth().then(colorido?.let { Modifier.colorDeExplorar(it, conCartas = false) } ?: Modifier.background(ei.fondo))) {
                             BarraBusqueda(
                                 texto = consulta,
                                 onTexto = { consulta = it; escribiendo = it.isNotBlank() },
@@ -1462,12 +1465,13 @@ private fun FilaEnColumnas(
     val o = Onix.current
     val p = o.palette
     // Cada columna deja asomar la siguiente (así se nota que se desliza).
-    val ancho = (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp - 56).dp
+    val enTarjeta = LocalHojaDeInicio.current != null
+    val ancho = if (enTarjeta) anchoDeTarjeta() else (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp - 56).dp
     EncabezadoExplorar(fila.titulo, fila.subtitulo, accion = "Reproducir todo",
         onAbrir = if (fila.canciones.any { it.ytId != null }) onReproducirTodo else null)
-    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(if (enTarjeta) 12.dp else 16.dp)) {
         items(fila.canciones.distinctBy { it.clave }.chunked(4), key = { col -> "col-" + col.first().clave }) { col ->
-            Column(Modifier.width(ancho)) {
+            Column(if (enTarjeta) Modifier.width(ancho).tarjetaDeInicio(RoundedCornerShape(16.dp)).padding(start = 12.dp, top = 8.dp, end = 4.dp, bottom = 8.dp) else Modifier.width(ancho)) {
                 col.forEach { c ->
                     val esta = sonando == c.clave
                     val portada = rememberImagenRemota(c.portada)
