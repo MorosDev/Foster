@@ -417,7 +417,7 @@ fun ReproductorOnix(
             for (s in listOfNotNull(song, sigue)) if (RecorteEnLetra.de(s.id)) dev.moros.onix.data.Artwork.load(context, s.uri, 800)?.let { dev.moros.onix.data.Recortes.de(context, it, dev.moros.onix.data.Recortes.origen(s)) }
         }
     }
-    if (!enVivo) AdelantarBrillos(state.upNext.firstOrNull()?.song)
+    if (!enVivo) AdelantarPortada(state.upNext.firstOrNull()?.song)
     // Ancha y Enfoque: la portada se transforma en la caja de la letra (0 → 1).
     val apertura = remember { Animatable(0f) }
     LaunchedEffect(showLyrics, estiloLetra) {

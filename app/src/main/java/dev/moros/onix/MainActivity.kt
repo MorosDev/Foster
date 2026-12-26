@@ -64,6 +64,13 @@ class MainActivity : ComponentActivity() {
         // Después de Rendimiento: el modo ligero usa su "celular modesto".
         dev.moros.onix.data.ModoLigero.iniciar(applicationContext)
         dev.moros.onix.data.BrillosElegidos.iniciar(applicationContext)
+        dev.moros.onix.data.HechasAMano.iniciar(applicationContext)
+        // Las que ya están se leen enseguida; preguntar por nuevas espera a que la app termine de abrir.
+        lifecycleScope.launch {
+            dev.moros.onix.data.HechasAMano.cargar(applicationContext)
+            kotlinx.coroutines.delay(20_000)
+            dev.moros.onix.data.HechasAMano.buscarNuevas(applicationContext)
+        }
         dev.moros.onix.data.RecorteEnLetra.iniciar(applicationContext)
         // Ajustes también lo lee, y se puede llegar ahí sin haber abierto el reproductor.
         dev.moros.onix.ui.LetraReproductor.cargar(applicationContext)

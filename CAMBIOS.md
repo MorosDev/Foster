@@ -3,6 +3,16 @@
 Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>` se publica sola como descripción de su
 Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
 
+## 4.57.0 — 26 dic 2026
+**Portadas hechas a mano.** Algunos discos ya traen su propia animación, pensada para su portada. Se pone sola en el reproductor cuando suena una de sus canciones.
+- **Las primeras ocho:** Un Verano Sin Ti (el corazón late y parpadea, nadan los delfines y se mecen las palmeras), YHLQMDLG, Pero No Te Enamores, El Comienzo, Revolución de Amor, AM, HIT ME HARD AND SOFT y Plastic Beach.
+- **Llegan nuevas sin actualizar Foster.**
+- Se ven y se apagan en Ajustes → Apariencia → **Portadas que se mueven**, donde ahora también están los Brillos. Con una de ellas sonando, el interruptor sale además en el ⋮ del reproductor.
+- En una sola canción puedes dejarla quieta o ponerle otro movimiento desde «Portada y fondo». Lo que tú pongas siempre gana.
+- Piden Android 13 o más nuevo, como los demás movimientos.
+
+**Explorar:** detrás de tus momentos ahora va la portada misma, desenfocada, igual que en el reproductor.
+
 ## 4.56.1 — 26 dic 2026
 - **Explorar:** detrás de tus momentos el fondo siempre lo pone la portada de enfrente, también si es clara o en blanco y negro. De «En el mix» para abajo todo va en vino.
 - **Inicio:** el disco es un poco más chico y lo escrito ya no se le encima: va todo a su izquierda, arriba del play.

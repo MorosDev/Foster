@@ -182,6 +182,8 @@ internal fun AjustesScreen(
             Buscable("Mixes por fuera", Categoria.APARIENCIA) { irSiEsTuya(PAGINA_MIXES_FUERA) },
             Buscable("Mixes por dentro", Categoria.APARIENCIA) { ir(PAGINA_MIXES) },
             *(if (puedeDibujarse) arrayOf(
+                Buscable("Portadas que se mueven", Categoria.APARIENCIA) { ir(PAGINA_BRILLOS) },
+                Buscable("Portadas hechas a mano", Categoria.APARIENCIA) { ir(PAGINA_BRILLOS) },
                 Buscable("Brillos en la portada", Categoria.APARIENCIA) { ir(PAGINA_BRILLOS) },
                 Buscable("Portada animada", Categoria.APARIENCIA) { ir(PAGINA_BRILLOS) },
             ) else emptyArray()),
@@ -307,7 +309,7 @@ internal fun AjustesScreen(
                     }
                     arriba == PAGINA_LETRA_CANCIONES -> PaginaAjuste("Letra de las canciones", onAtras = ::atras) { PaginaLetraDeCanciones(remember(sonando?.id) { muestra() }) }
                     arriba == PAGINA_MIXES -> PaginaAjuste("Mixes por dentro", onAtras = ::atras) { PaginaMixes(remember(sonando?.id) { muestra() }) }
-                    arriba == PAGINA_BRILLOS -> PaginaAjuste("Brillos en la portada", onAtras = ::atras) { PaginaBrillos(remember(sonando?.id) { muestra() }.song) }
+                    arriba == PAGINA_BRILLOS -> PaginaAjuste("Portadas que se mueven", onAtras = ::atras) { PaginaPortadas(remember(sonando?.id) { muestra() }.song) }
                     arriba == PAGINA_LIGERO -> PaginaAjuste("Modo ligero", onAtras = ::atras) { PaginaModoLigero() }
                     arriba == PAGINA_LETRA -> ConTema(rememberTemaDe(Atuendo(Diseno.FOSTER, current))) { PaginaLetra(perfil.nombre, idsMusica, onAtras = ::atras) }
                     arriba == PAGINA_PROBLEMAS -> ProblemasComunes(onBack = ::atras, alReleer = onReleerMusica, alActualizar = onBuscarActualizacion)
@@ -340,7 +342,7 @@ private const val PAGINA_TEMA = "tema:"
 /** Arranca rápido y se asienta suave: la página "llega" en vez de deslizarse pareja. */
 private val SALIDA = androidx.compose.animation.core.CubicBezierEasing(0.2f, 0f, 0f, 1f)
 
-const val VERSION_ONIX = "v4.56.1 · Foster"
+const val VERSION_ONIX = "v4.57.0 · Foster"
 
 private fun nombreEntre(m: EntreCanciones) = when (m) {
     EntreCanciones.CORTE -> "Corte"

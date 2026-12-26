@@ -2,9 +2,11 @@ package dev.moros.onix.ui
 
 import dev.moros.onix.data.BrillosElegidos
 import dev.moros.onix.data.Dibujo
+import dev.moros.onix.data.HechasAMano
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import java.io.File
 
 /** Con qué empieza la foto en la página de cambiar portada, según lo que traía la canción. */
 class PintadoTest {
@@ -28,5 +30,17 @@ class PintadoTest {
     @Test fun `la que ya se mueve a su modo se queda asi`() {
         val otro = Movimiento.entries.first { it.clave != BrillosElegidos.CLAVE }
         assertEquals(otro, Pintado(Dibujo(otro.clave), conBrillos = true).movimiento)
+    }
+
+    @Test fun `una portada hecha a mano no se anota, y dejarla quieta si`() {
+        val receta = HechasAMano.leer(File("src/main/assets/portadas/hechas.json").readText()).portadas.first()
+        val suya = HechasAMano.dibujo(receta)
+        val p = Pintado(null).apply { elegir(receta) }
+        assertNull("ya le toca sola", BrillosElegidos.paraGuardar(p.movimiento(null), true, suya))
+        assertEquals("con otra fuerza sí hay que decirlo", 1.6f, BrillosElegidos.paraGuardar(p.apply { fuerza = 1.6f }.movimiento(null), true, suya)?.fuerza)
+        p.elegir(null as Movimiento?)
+        assertEquals(BrillosElegidos.QUIETA, BrillosElegidos.paraGuardar(p.movimiento(null), true, suya)?.cual)
+        p.elegir(Movimiento.BRILLOS)
+        assertEquals("escoger otro la quita", BrillosElegidos.CLAVE, p.movimiento(null)?.cual)
     }
 }

@@ -34,7 +34,7 @@ todos ven tu dirección IP.
 | **Shazam** | Cuando usas "¿Qué suena?"; y para el Top México solo si Apple Music no responde (ahí recibe solo el pedido de la lista) | Una huella de unos segundos de lo que escucha el micrófono, **no la grabación**. Como ubicación se manda siempre la misma (Ciudad de México), no la tuya. |
 | **Página de Foster** (Cloudflare) | Al compartir, abrir un link de Foster o mandar un reporte | Ver abajo. |
 | **Recortador de Foster** (Cloudflare) | Con el internet disponible, cuando una portada se va a ver con la persona separada del fondo (la letra Detrás, un movimiento) | La dirección de la portada o, si la canción es un archivo tuyo, la portada que trae dentro. Nunca una foto que hayas puesto tú. Ver abajo. |
-| **GitHub** | Una vez al día, y cuando buscas actualización | Pregunta si hay versión nueva y de ahí se baja. |
+| **GitHub** | Una vez al día, y cuando buscas actualización | Pregunta si hay versión nueva y de ahí se baja. También el archivo con las portadas hechas a mano, el mismo para todos. |
 | **Las páginas de los logos de radios** | Al ver radios | La petición de la imagen. |
 
 ### Compartir

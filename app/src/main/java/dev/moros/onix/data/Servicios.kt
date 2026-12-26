@@ -84,5 +84,5 @@ val INFO_SERVICIOS: List<Pair<String, String>> = listOf(
         "nombre y sus canciones. También recibe los reportes de fallos que tú decidas mandar.",
     "Recortador de Foster (Cloudflare)" to "Separa a quien sale en una portada, para la letra Detrás y las portadas que se mueven. Recibe la dirección de la " +
         "portada o, si la canción es un archivo, la portada que trae. Nunca una foto que pusiste tú.",
-    "GitHub" to "Las actualizaciones: una vez al día pregunta si hay versión nueva y de ahí se baja. Los reportes que mandas llegan ahí.",
+    "GitHub" to "Las actualizaciones: una vez al día pregunta si hay versión nueva y de ahí se baja. De ahí mismo llegan las portadas hechas a mano nuevas. Los reportes que mandas llegan ahí.",
 )

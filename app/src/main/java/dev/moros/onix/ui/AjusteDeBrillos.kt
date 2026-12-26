@@ -7,7 +7,6 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -15,7 +14,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -35,17 +33,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import dev.moros.onix.data.Brillo
 import dev.moros.onix.data.Brillos
 import dev.moros.onix.data.BrillosElegidos
+import dev.moros.onix.data.HechasAMano
 import dev.moros.onix.data.Metadatos
 import dev.moros.onix.data.ModoLigero
 import dev.moros.onix.data.Song
-import dev.moros.onix.data.rememberArtwork
 import dev.moros.onix.theme.Onix
 import dev.moros.onix.theme.inicio
 import kotlinx.coroutines.Dispatchers
@@ -66,7 +63,7 @@ internal fun loQueBrilla(b: Brillos): String {
  * del reproductor. [brillos] = lo que se encontró en la portada de [song], si ya se sabe.
  */
 @Composable
-internal fun AjusteDeBrillos(song: Song?, brillos: Brillos?) {
+internal fun AjusteDeBrillos(song: Song?, brillos: Brillos?, /** La portada de [song] es de las hechas a mano. */ aMano: Boolean = false) {
     val context = LocalContext.current
     val activo = BrillosElegidos.activo
     var abierto by rememberSaveable { mutableStateOf(false) }
@@ -95,11 +92,12 @@ internal fun AjusteDeBrillos(song: Song?, brillos: Brillos?) {
         ModoLigero.activo -> "El Modo ligero está prendido: la portada se queda quieta."
         suya?.quieta == true -> "Esta canción está sin movimiento."
         suya != null && suya.dibujo?.cual != BrillosElegidos.CLAVE -> "Esta portada ya se mueve a su modo, y ese es el que se ve."
+        aMano && HechasAMano.activo && suya == null -> "Esta portada trae la suya hecha a mano, y esa es la que se ve."
         brillos == null -> null
         else -> loQueBrilla(brillos)
     }
     val alcance = rememberCoroutineScope()
-    val sin = song.takeIf { activo && !ModoLigero.activo && suya?.quieta == true }
+    val sin = song.takeIf { activo && !aMano && !ModoLigero.activo && suya?.quieta == true }
     nota?.let { texto ->
         NotaA(texto) {
             if (sin != null) {
@@ -112,28 +110,5 @@ internal fun AjusteDeBrillos(song: Song?, brillos: Brillos?) {
                 ) { OnixText("Ponerle Brillos", size = Onix.current.text(14), color = Onix.inicio.texto, weight = FontWeight.SemiBold, numerosFijos = false) }
             }
         }
-    }
-}
-
-/** El mismo ajuste con la portada de lo que suena arriba, para ver qué hace. */
-@Composable
-internal fun PaginaBrillos(song: Song?) {
-    val arte = rememberArtwork(song?.uri, 232.dp)
-    val activo = BrillosElegidos.activo
-    val brillos = rememberBrillos(arte, hace = activo && !ModoLigero.activo, deCual = song?.uri)
-    if (arte != null) {
-        Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
-            Box(Modifier.size(232.dp).clip(RoundedCornerShape(16.dp))) {
-                Image(arte, "Portada", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                val viva = rememberVivaDelReproductor(song)
-                if (activo && viva?.dibujo?.cual == BrillosElegidos.CLAVE) MovimientoDePortada(viva, arte, anda = true, deCual = song?.uri)
-            }
-        }
-        Spacer(Modifier.height(16.dp))
-    }
-    Caja { AjusteDeBrillos(song, brillos) }
-    Caja {
-        NotaA("Se ve en el reproductor mientras suena la canción. En las listas y en la barra de abajo la portada se queda quieta.", arriba = false)
-        NotaA("La primera vez que sale una portada, Foster tarda unos segundos en buscarle qué brilla. Todo pasa en tu celular.")
     }
 }

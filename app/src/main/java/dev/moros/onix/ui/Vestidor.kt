@@ -80,6 +80,7 @@ import androidx.compose.ui.util.lerp
 import dev.moros.onix.R
 import dev.moros.onix.data.AparienciaMix
 import dev.moros.onix.data.BrillosElegidos
+import dev.moros.onix.data.HechasAMano
 import dev.moros.onix.data.ModoLigero
 import dev.moros.onix.theme.BarraElegida
 import dev.moros.onix.theme.ReproductorElegido
@@ -472,7 +473,8 @@ private fun OpcionesDelTema(
                     Renglon(IconosAjustes.mixes, "Mixes por dentro", valor = AparienciaMix.estilo.nombre, onClick = onMixes)
                     Separador()
                     if (puedeDibujarse) {
-                        Renglon(IconosAjustes.brillos, "Brillos en la portada", valor = if (BrillosElegidos.activo) "Prendido" else "Apagado", onClick = onBrillos)
+                        val prendidas = listOfNotNull("hechas a mano".takeIf { HechasAMano.activo }, "Brillos".takeIf { BrillosElegidos.activo })
+                        Renglon(IconosAjustes.brillos, "Portadas que se mueven", valor = prendidas.joinToString(" y ").replaceFirstChar { it.uppercase() }.ifEmpty { "Apagado" }, onClick = onBrillos)
                         Separador()
                     }
                     Renglon(IconosAjustes.pluma, "Modo ligero", "Menos animaciones", valor = ModoLigero.preferencia.nombre, onClick = onLigero)

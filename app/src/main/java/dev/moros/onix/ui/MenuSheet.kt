@@ -121,10 +121,11 @@ fun MenuSheet(
                     }
                     if (puedeDibujarse) {
                         Sec("Portada")
-                        Caja {
-                            val arte = dev.moros.onix.data.rememberArtwork(sonando?.uri, 232.dp)
-                            AjusteDeBrillos(sonando, rememberBrillos(arte, hace = BrillosElegidos.activo && !dev.moros.onix.data.ModoLigero.activo, deCual = sonando?.uri))
-                        }
+                        val arte = dev.moros.onix.data.rememberArtwork(sonando?.uri, 232.dp)
+                        // Solo si la que suena es de las hechas a mano: en las demás sería un interruptor que no hace nada.
+                        val receta = rememberReceta(arte)
+                        if (receta != null) Caja { AjusteAMano(sonando, receta) }
+                        Caja { AjusteDeBrillos(sonando, rememberBrillos(arte, hace = BrillosElegidos.activo && !dev.moros.onix.data.ModoLigero.activo, deCual = sonando?.uri), aMano = receta != null) }
                     }
                     if (clasico) {
                         Sec("Cómo se ve")

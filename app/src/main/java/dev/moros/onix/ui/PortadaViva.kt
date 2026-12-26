@@ -49,9 +49,13 @@ import dev.moros.onix.data.BrillosElegidos
 import dev.moros.onix.data.Capas
 import dev.moros.onix.data.CapasDePortada
 import dev.moros.onix.data.Recortes
+import dev.moros.onix.data.Dibujo
 import dev.moros.onix.data.Encuadre
+import dev.moros.onix.data.HechaAMano
+import dev.moros.onix.data.HechasAMano
 import dev.moros.onix.data.Metadatos
 import dev.moros.onix.data.ModoLigero
+import dev.moros.onix.data.PedazosDePortada
 import dev.moros.onix.data.PortadasVivas
 import dev.moros.onix.data.PrepararPortada
 import dev.moros.onix.data.Song
@@ -93,31 +97,40 @@ internal fun rememberVivaDeFoto(foto: String?): Viva? {
 /** El lado con que se busca lo que brilla: siempre el mismo, para que la que se buscó por adelantado sea la que se usa. */
 private const val LADO_BRILLOS = 800
 
-/** Lo que le toca a la portada de [song] en el reproductor: lo suyo o, si no trae nada, los brillos de todas. null también si se dejó quieta. */
+/** Lo que le toca a la portada de [song] en el reproductor: lo que le puso la persona, si no la que Foster le hizo a mano y, si tampoco, los brillos de todas. null también si se dejó quieta. */
 @Composable
 internal fun rememberVivaDelReproductor(song: Song?): Viva? {
     val suya = rememberViva(song)
     if (suya != null) return suya.takeUnless { it.quieta }
-    if (!BrillosElegidos.activo || !puedeDibujarse || song == null) return null
+    val conBrillos = BrillosElegidos.activo
+    val aMano = HechasAMano.activo
+    if (!conBrillos && !aMano || !puedeDibujarse || song == null) return null
     val mece = BrillosElegidos.mece
+    val recetas = HechasAMano.recetas
     // Con los colores de la portada desde el principio: si llegaran después, volvería a empezar.
     val arte = rememberArtwork(song.uri, 48.dp)
-    val viva by produceState<Viva?>(null, arte, mece) {
+    val viva by produceState<Viva?>(null, arte, mece, conBrillos, aMano, recetas) {
         value = null
-        if (arte != null) value = Viva(dibujo = BrillosElegidos.deTodas.copy(colores = withContext(Dispatchers.Default) { paletaDe(arte) }))
+        if (arte != null) value = withContext(Dispatchers.Default) {
+            val hecha = if (aMano) HechasAMano.de(arte.asAndroidBitmap()) else null
+            if (hecha != null) Viva(dibujo = HechasAMano.dibujo(hecha)) else if (conBrillos) Viva(dibujo = BrillosElegidos.deTodas.copy(colores = paletaDe(arte))) else null
+        }
     }
     return viva
 }
 
-/** Busca desde antes lo que brilla en la portada de la que sigue: son unos segundos de trabajo y así ya sale brillando. */
+/** Prepara desde antes la portada de la que sigue (sus pedazos si es de las hechas a mano, o lo que le brilla): son unos segundos de trabajo y así ya sale moviéndose. */
 @Composable
-internal fun AdelantarBrillos(sigue: Song?) {
-    if (sigue == null || !BrillosElegidos.activo || ModoLigero.activo || !puedeDibujarse) return
+internal fun AdelantarPortada(sigue: Song?) {
+    if (sigue == null || !BrillosElegidos.activo && !HechasAMano.activo || ModoLigero.activo || !puedeDibujarse) return
     val context = LocalContext.current
     LaunchedEffect(sigue.id) {
         // Primero termina de entrar la que suena.
         delay(6_000)
-        if (Metadatos.vivaDe(context, sigue.id) == null) Artwork.load(context, sigue.uri, LADO_BRILLOS)?.let { BrillosDePortada.de(context, it) }
+        if (Metadatos.vivaDe(context, sigue.id) != null) return@LaunchedEffect
+        val portada = Artwork.load(context, sigue.uri, LADO_BRILLOS) ?: return@LaunchedEffect
+        val hecha = if (HechasAMano.activo) withContext(Dispatchers.Default) { HechasAMano.de(portada) } else null
+        if (hecha != null) PedazosDePortada.de(hecha, portada) else if (BrillosElegidos.activo) BrillosDePortada.de(context, portada)
     }
 }
 
@@ -127,7 +140,7 @@ internal fun MovimientoDeLaCancion(song: Song?, foto: ImageBitmap?, anda: Boolea
     if (LocalEnMuestra.current) return
     val viva = rememberVivaDelReproductor(song) ?: return
     // Los brillos de todas no ponen a trabajar al celular con cada canción que suena: siguen el golpe si ya se sabe.
-    val golpe = if (viva.dibujo?.ritmo == true && puedeDibujarse && !ModoLigero.activo) rememberGolpe(song, aprende = rememberViva(song) != null) else SIN_GOLPE
+    val golpe = if (viva.dibujo?.ritmo == true && puedeDibujarse && !ModoLigero.activo) rememberGolpe(song, aprende = rememberViva(song) != null || HechasAMano.esDeAqui(viva.dibujo)) else SIN_GOLPE
     MovimientoDePortada(viva, foto, anda, marco = marco, origen = Recortes.origen(song), deCual = song?.uri, golpe = golpe)
 }
 
@@ -149,6 +162,7 @@ internal fun MovimientoDePortada(
     LoQueSeMueve(viva, modifier) { alEstar ->
         val archivo = remember { PortadasVivas.archivo(context, viva) }
         when {
+            HechasAMano.esDeAqui(viva.dibujo) -> rememberHecha(viva.dibujo, foto, deCual)?.let { DibujoVivo(viva.dibujo!!, foto, avanza, PUNTOS_A_MANO, hecha = it, alEstar = alEstar, golpe = golpe) }
             viva.dibujo != null -> {
                 val capas = rememberCapas(foto, viva.dibujo.pideCapas, origen)
                 val brillos = rememberBrillos(foto, viva.dibujo.pideBrillos, deCual)
@@ -176,6 +190,18 @@ internal fun rememberCapas(foto: ImageBitmap?, hace: Boolean, origen: Uri? = nul
         if (hace && foto != null) value = BusquedaDeCapas(true, CapasDePortada.de(context, foto.asAndroidBitmap(), origen))
     }
     return hallado
+}
+
+/** Los pedazos de [foto] si [dibujo] es de las hechas a mano: null mientras se sacan. [deCual] = la canción, si es la portada de una. */
+@Composable
+internal fun rememberHecha(dibujo: Dibujo?, foto: ImageBitmap?, deCual: Uri? = null): HechaAMano? {
+    val context = LocalContext.current
+    val receta = HechasAMano.receta(dibujo)
+    val hecha by produceState<HechaAMano?>(null, foto, receta) {
+        value = null
+        if (receta != null && foto != null) value = PedazosDePortada.de(receta, deCual?.let { Artwork.load(context, it, LADO_BRILLOS) } ?: foto.asAndroidBitmap())
+    }
+    return hecha
 }
 
 /** Lo que brilla en [foto], si [hace] falta: null mientras se busca. [deCual] = la canción, si es la portada de una. */

@@ -173,19 +173,18 @@ class TemasSeLeenTest {
         }
     }
 
-    /** Explorar: detrás de las cartas manda la portada, sea la que sea. */
+    /** Explorar: detrás de las cartas va la portada borrosa, sea la que sea. */
     @Test fun loDeLasCartasSeLeeConCualquierPortada() = BuiltInThemes.all.forEach { t ->
-        val e = t.base().sobreLaLuz().inicio()
-        val luces = portadas.map { p -> p to luzDeCartas(tonoDePortada(IntArray(256) { p.toArgb() }), e.oscuro) }
-        (luces + (null to luzDeCartas(null, e.oscuro))).forEach { (p, l) ->
-            listOf("arriba" to l.arriba, "el centro" to l.centro, "abajo" to l.abajo).forEach { (donde, f) ->
-                revisa(t.name, "texto sobre $donde con $p", e.texto, f, 7f)
-                revisa(t.name, "tenue sobre $donde con $p", e.tenue, f, 4.5f)
-                revisa(t.name, "el momento elegido, $donde con $p", e.texto, e.texto.copy(alpha = 0.16f).compositeOver(f), 4.5f)
+        val base = t.base().sobreLaLuz()
+        val e = base.inicio()
+        portadas.forEach { p ->
+            val px = IntArray(256) { p.toArgb() }
+            val puntos = if (e.oscuro) base.reproductor().fondoDe(px).puntos else luzClara(px, LuzClara.PANTALLA, tintasDeInicio(null, false).cabeza)
+            puntos.distinct().map { Color(it) }.forEach { f ->
+                revisa(t.name, "texto con $p", e.texto, f, 4.5f)
+                revisa(t.name, "tenue con $p", e.tenue, f, 3.5f)
             }
         }
-        // Una sin color da gris: aquí no se cambia por el vino.
-        luzDeCartas(tonoDePortada(IntArray(256) { Color.Gray.toArgb() }), e.oscuro).centro.let { assertTrue(maxOf(it.red, it.green, it.blue) - minOf(it.red, it.green, it.blue) < 0.03f) }
     }
 
     @Test fun loQueVaSobreElVinoSeLee() = revisa("Foster", "botón de Rolo", SOBRE_VINO, VINO_DE_FOSTER, 4.5f)

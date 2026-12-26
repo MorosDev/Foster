@@ -54,6 +54,7 @@ import dev.moros.onix.data.BrillosElegidos
 import dev.moros.onix.data.Capas
 import dev.moros.onix.data.CuentasDeBrillos
 import dev.moros.onix.data.Dibujo
+import dev.moros.onix.data.HechaAMano
 import dev.moros.onix.data.PortadasDePlaylist
 import dev.moros.onix.data.PortadasVivas
 import dev.moros.onix.data.PrepararPortada
@@ -80,6 +81,8 @@ internal val puedeDibujarse: Boolean get() = Build.VERSION.SDK_INT >= Build.VERS
 /** Lado con que se pinta cada cosa: se estira a su tamaño. En una escena no se nota; una foto necesita más para no verse blanda. */
 internal const val PUNTOS_ESCENA = 480
 internal const val PUNTOS_FOTO = 720
+/** Las hechas a mano traen muchas piezas: lo que mide la portada en un celular común, y ni uno más. */
+internal const val PUNTOS_A_MANO = 640
 internal const val PUNTOS_MUESTRA = 160
 
 /** El movimiento que le toca a un dibujo según lo que haya: no todos se pueden en cualquier portada ni en cualquier lugar. */
@@ -116,6 +119,7 @@ internal val Dibujo.pideBrillos: Boolean get() = Movimiento.de(cual)?.tipo == Ti
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 internal class Pincel private constructor(
     private val efecto: RuntimeShader, colores: List<Int>, private val foto: Bitmap?, private val capas: Capas?, brillos: Brillos?, cuales: Set<Brillo>, mece: Boolean,
+    private val hecha: HechaAMano? = null,
 ) {
     private val pintura = Paint()
     private var ancho = 0f
@@ -147,6 +151,7 @@ internal class Pincel private constructor(
                 efecto.setInputBuffer(n, BitmapShader(m, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply { filterMode = BitmapShader.FILTER_MODE_LINEAR })
             }
         }
+        hecha?.let { efecto.setInputBuffer("Q", BitmapShader(it.zonas, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply { filterMode = BitmapShader.FILTER_MODE_LINEAR }) }
         pintura.shader = efecto
     }
 
@@ -161,6 +166,7 @@ internal class Pincel private constructor(
         poner("R", w, h)
         lectura("I", capas?.fondo ?: foto ?: return)
         capas?.let { lectura("P", it.persona) }
+        hecha?.fondo?.let { lectura("F", it) }
     }
 
     /** La foto llena el lugar, recortada al centro, como la portada quieta que tiene debajo. */
@@ -181,6 +187,7 @@ internal class Pincel private constructor(
             poner("X", golpes)
             poner("E", entro)
         }
+        if (hecha != null) poner("X", golpes)
         poner("T", segundos)
         poner("B", golpe)
         poner("K", fuerza)
@@ -205,6 +212,11 @@ internal class Pincel private constructor(
                 )
             }.onFailure { Log.w("Foster", "No se pudo armar el dibujo ${d.cual}", it) }.getOrNull()
         }
+
+        /** El de una portada hecha a mano. */
+        fun de(hecha: HechaAMano): Pincel? = runCatching {
+            Pincel(RuntimeShader(traducir(programaDePiezas(hecha.receta))), SIN_COLOR, hecha.foto, null, null, emptySet(), false, hecha)
+        }.onFailure { Log.w("Foster", "No se pudo armar la portada ${hecha.receta.clave}", it) }.getOrNull()
 
         internal fun programa(escena: Escena?, papel: Papel?): String = when {
             escena != null -> CABEZA_DE_DIBUJO + escena.codigo + PIE_DE_DIBUJO
@@ -232,12 +244,14 @@ internal fun DibujoVivo(
     brillos: Brillos? = null,
     /** El cuadro del que se puede salir la persona; null si la portada no tiene orillas. */
     marco: MarcoSuelto? = null,
+    /** Los pedazos de [foto], si es una portada hecha a mano. */
+    hecha: HechaAMano? = null,
     alEstar: () -> Unit = {}, golpe: () -> Float = SIN_GOLPE,
 ) {
     if (!puedeDibujarse) return
     val cuales = if (brillos != null) BrillosElegidos.cuales else emptySet()
-    val pincel = remember(dibujo.cual, dibujo.atras, dibujo.mece, dibujo.colores, foto, capas, brillos, cuales, marco != null) {
-        Pincel.de(dibujo, foto?.asAndroidBitmap(), capas, marco != null, brillos, cuales)
+    val pincel = remember(dibujo.cual, dibujo.atras, dibujo.mece, dibujo.colores, foto, capas, brillos, cuales, marco != null, hecha) {
+        if (hecha != null) Pincel.de(hecha) else Pincel.de(dibujo, foto?.asAndroidBitmap(), capas, marco != null, brillos, cuales)
     } ?: return
     val papel = remember(dibujo.cual, dibujo.atras, capas, marco != null) { Papel.de(dibujo, capas, marco != null) }
     val seSale = papel?.movimiento == Movimiento.SE_SALE

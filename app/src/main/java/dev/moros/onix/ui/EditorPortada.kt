@@ -92,6 +92,9 @@ import dev.moros.onix.data.Metadatos
 import dev.moros.onix.data.ModoLigero
 import dev.moros.onix.data.PaletaDePortada
 import dev.moros.onix.data.PortadasDePlaylist
+import dev.moros.onix.data.HechaAMano
+import dev.moros.onix.data.HechasAMano
+import dev.moros.onix.data.RecetaDePortada
 import dev.moros.onix.data.PortadasVivas
 import dev.moros.onix.data.PrepararPortada
 import dev.moros.onix.data.Song
@@ -127,6 +130,9 @@ internal class Acomodo(val material: Material, /** Ancho entre alto de donde va.
  * escena), la foto empieza como cualquier otra: con [conBrillos] si están prendidos los de todas. Empezar sin nada la dejaba quieta sin que nadie lo pidiera.
  */
 internal class Pintado(antes: Dibujo?, conBrillos: Boolean = false) {
+    /** La que Foster le hizo a mano a esta portada, si es la que se escogió. */
+    var aMano by mutableStateOf(HechasAMano.receta(antes))
+        private set
     var escena by mutableStateOf(Escena.de(antes?.cual))
     var movimiento by mutableStateOf(Movimiento.de(if (conBrillos && (antes == null || escena != null)) BrillosElegidos.CLAVE else antes?.cual))
     /** Una escena con sus propios colores, no con los de la portada. */
@@ -138,8 +144,12 @@ internal class Pintado(antes: Dibujo?, conBrillos: Boolean = false) {
     /** En «Brillos», las letras también se mueven. */
     var mece by mutableStateOf(if (antes == null || escena != null) conBrillos && BrillosElegidos.mece else antes.mece)
 
+    /** Una de las de siempre; null = quieta. */
+    fun elegir(m: Movimiento?) { movimiento = m; aMano = null }
+    fun elegir(r: RecetaDePortada) { movimiento = null; aMano = r }
+
     fun escena(colores: List<Int>?) = escena?.let { Dibujo(it.clave, colores.takeUnless { suyos }, fuerza, ritmo) }
-    fun movimiento(colores: List<Int>?) = movimiento?.let { Dibujo(it.clave, colores, fuerza, ritmo, atras && it.tipo == TipoMovimiento.TAMBIEN_ATRAS, mece && it.tipo == TipoMovimiento.CON_BRILLO) }
+    fun movimiento(colores: List<Int>?) = aMano?.let { HechasAMano.dibujo(it).copy(fuerza = fuerza, ritmo = ritmo) } ?: movimiento?.let { Dibujo(it.clave, colores, fuerza, ritmo, atras && it.tipo == TipoMovimiento.TAMBIEN_ATRAS, mece && it.tipo == TipoMovimiento.CON_BRILLO) }
 }
 
 /** Los tres colores de una portada, para las escenas y las luces ([PaletaDePortada]). */
@@ -147,6 +157,14 @@ internal class Pintado(antes: Dibujo?, conBrillos: Boolean = false) {
 private fun rememberPaleta(imagen: ImageBitmap?): List<Int>? {
     val paleta by produceState<List<Int>?>(null, imagen) { value = imagen?.let { withContext(Dispatchers.Default) { paletaDe(it) } } }
     return paleta
+}
+
+/** La receta de esta portada, si Foster le hizo una. */
+@Composable
+internal fun rememberReceta(portada: ImageBitmap?): RecetaDePortada? {
+    val recetas = HechasAMano.recetas
+    val receta by produceState<RecetaDePortada?>(null, portada, recetas) { value = portada?.let { withContext(Dispatchers.Default) { HechasAMano.de(it.asAndroidBitmap()) } } }
+    return receta
 }
 
 internal fun paletaDe(imagen: ImageBitmap): List<Int>? = runCatching {
@@ -233,6 +251,18 @@ internal fun PaginaPortada(
         else -> actual
     }
     // Mientras se sacan los colores valen los que ya tenía: si no, guardar enseguida la dejaría sin ellos.
+    // La portada de un disco se reconoce venga del archivo o la haya puesto la persona. Mientras no hay recorte (al estar en la otra pestaña) vale lo que ya se supo de esta foto.
+    var receta by remember(cual, acomodo) { mutableStateOf<RecetaDePortada?>(null) }
+    val reconocible = quieta.takeIf { puedeDibujarse && (cual == CualPortada.ORIGINAL || cual == CualPortada.FOTO) }
+    LaunchedEffect(reconocible, cual, acomodo, HechasAMano.recetas) {
+        val foto = reconocible ?: return@LaunchedEffect
+        val hallada = withContext(Dispatchers.Default) { HechasAMano.de(foto.asAndroidBitmap()) }
+        if (hallada == null && pintado.aMano != null) pintado.elegir(if (BrillosElegidos.activo) Movimiento.BRILLOS else null)
+        // Si no le han puesto nada, la suya es la que ya se está viendo en el reproductor.
+        if (hallada != null && hallada != receta && HechasAMano.activo && (vivaDeAntes == null || cual != antes || acomodo != null)) pintado.elegir(hallada)
+        receta = hallada
+    }
+    val propia = receta?.takeIf { HechasAMano.activo }
     val coloresDeAntes = vivaDeAntes?.dibujo?.colores.takeIf { cual == antes && acomodo == null }
     val coloresDeLaCancion = rememberPaleta(original) ?: coloresDeAntes
     val coloresDeLaFoto = rememberPaleta(quieta) ?: coloresDeAntes
@@ -247,7 +277,8 @@ internal fun PaginaPortada(
     val brillos = rememberBrillos(quieta, hace = puedeDibujarse && (dibujo?.pideBrillos == true || parte == ParteDePortada.MOVIMIENTO && cual != CualPortada.SE_MUEVE && cual != CualPortada.ESCENA))
     val marco = remember { MarcoSuelto() }
     // El botón se queda con la función de la primera vez: lo que no es estado, `guardar` lo lee de aquí.
-    val dibujoAhora by rememberUpdatedState(if (puedeDibujarse && (cual == CualPortada.ORIGINAL || cual == CualPortada.FOTO)) BrillosElegidos.paraGuardar(dibujo) else dibujo)
+    val dibujoAhora by rememberUpdatedState(if (puedeDibujarse && (cual == CualPortada.ORIGINAL || cual == CualPortada.FOTO)) 
+        BrillosElegidos.paraGuardar(dibujo, BrillosElegidos.activo || propia != null, propia?.let { HechasAMano.dibujo(it) } ?: BrillosElegidos.deTodas) else dibujo)
 
     fun guardar() {
         if (ocupado) return
@@ -354,7 +385,7 @@ internal fun PaginaPortada(
             when (cual) {
                 CualPortada.SE_MUEVE -> Nota("Tu GIF o video ya se mueve solo. Los movimientos son para la original o para una foto.")
                 CualPortada.ESCENA -> Nota("Las escenas ya se mueven solas.")
-                else -> if (sinFoto) Nota("No hay una portada que mover. Ponle una foto tuya o una escena de Foster.") else Movimientos(pintado, quieta, coloresDeLaFoto, capas, brillos)
+                else -> if (sinFoto) Nota("No hay una portada que mover. Ponle una foto tuya o una escena de Foster.") else Movimientos(pintado, quieta, coloresDeLaFoto, capas, brillos, receta)
             }
             if (dibujo != null && !sinFoto) ComoSeSiente(pintado, song, conRitmo = true, separa = capas.capas != null, letras = brillos?.hayLetras == true)
             return@MarcoPortada
@@ -527,6 +558,10 @@ internal fun Escenas(elegida: Escena?, colores: List<Int>?, onElegir: (Escena) -
 /** El movimiento escogido, en grande y encima de la foto quieta. */
 @Composable
 private fun MovimientoDePrueba(dibujo: Dibujo, foto: ImageBitmap?, capas: BusquedaDeCapas, brillos: Brillos?, marco: MarcoSuelto, golpe: () -> Float = SIN_GOLPE) {
+    if (HechasAMano.esDeAqui(dibujo)) {
+        rememberHecha(dibujo, foto)?.let { DibujoVivo(dibujo, foto, anda = true, puntos = PUNTOS_A_MANO, hecha = it, golpe = golpe) }
+        return
+    }
     if (dibujo.pideCapas && !capas.lista || dibujo.pideBrillos && brillos == null) return
     // Cada uno entra de cero: el que se sale de su marco, desde la foto completa.
     key(dibujo.cual) {
@@ -538,21 +573,28 @@ private fun MovimientoDePrueba(dibujo: Dibujo, foto: ImageBitmap?, capas: Busque
 
 /** Los que separan a la persona solo salen si en esa portada se distingue bien. */
 @Composable
-private fun Movimientos(p: Pintado, foto: ImageBitmap?, colores: List<Int>?, capas: BusquedaDeCapas, brillos: Brillos?) {
+private fun Movimientos(p: Pintado, foto: ImageBitmap?, colores: List<Int>?, capas: BusquedaDeCapas, brillos: Brillos?, receta: RecetaDePortada? = null) {
     val hay = Movimiento.entries.filter { it.tipo != TipoMovimiento.CON_FIGURA || !capas.lista || capas.capas != null && (it != Movimiento.SE_SALE || capas.capas.puedeSalir) }
-    Rejilla(hay.size + 1, 3) { i, m ->
-        val mov = hay.getOrNull(i - 1)
+    // La hecha para esta portada, si hay una, va primero.
+    val primero = if (receta != null) 1 else 0
+    Rejilla(hay.size + 1 + primero, 3) { i, m ->
+        if (receta != null && i == 0) {
+            val hecha = rememberHecha(HechasAMano.dibujo(receta), foto)
+            OpcionPortada("Hecha a mano", foto, null, p.aMano == receta, m, muestra = hecha?.let { h -> { Muestra(0, HechasAMano.dibujo(receta), foto, hecha = h) } }) { p.elegir(receta) }
+            return@Rejilla
+        }
+        val mov = hay.getOrNull(i - 1 - primero)
         // Por movimiento y no por lugar: al saberse que no hay a quién separar, los demás se recorren sin volver a empezar.
         key(mov) {
             val marco = remember { MarcoSuelto() }
             val falta = mov?.tipo == TipoMovimiento.CON_FIGURA && !capas.lista || mov?.tipo == TipoMovimiento.CON_BRILLO && brillos == null
             OpcionPortada(
-                mov?.nombre ?: "Quieta", foto, null, p.movimiento == mov, m, marco = marco,
+                mov?.nombre ?: "Quieta", foto, null, p.aMano == null && p.movimiento == mov, m, marco = marco,
                 muestra = if (mov != null && foto != null && !falta) { { Muestra(i, Dibujo(mov.clave, colores), foto, capas.capas, brillos, marco) } } else null,
-            ) { p.movimiento = mov }
+            ) { p.elegir(mov) }
         }
     }
-    Nota(p.movimiento?.takeIf { it in hay }?.detalle ?: if (BrillosElegidos.activo) "Se queda quieta, aunque las demás brillen." else "Se queda como está.")
+    Nota(p.aMano?.que ?: p.movimiento?.takeIf { it in hay }?.detalle ?: if (BrillosElegidos.activo || receta != null && HechasAMano.activo) "Se queda quieta, aunque las demás se muevan." else "Se queda como está.")
     if (p.movimiento?.tipo == TipoMovimiento.CON_BRILLO && brillos != null) {
         Nota(loQueBrilla(brillos))
     }
@@ -562,10 +604,10 @@ private fun Movimientos(p: Pintado, foto: ImageBitmap?, colores: List<Int>?, cap
 
 /** Una muestra chica que se mueve. Van apareciendo de una en una: el celular arma cada programa la primera vez, y todos juntos se sentirían. */
 @Composable
-private fun Muestra(turno: Int, dibujo: Dibujo, foto: ImageBitmap?, capas: Capas? = null, brillos: Brillos? = null, marco: MarcoSuelto? = null) {
+private fun Muestra(turno: Int, dibujo: Dibujo, foto: ImageBitmap?, capas: Capas? = null, brillos: Brillos? = null, marco: MarcoSuelto? = null, hecha: HechaAMano? = null) {
     var toca by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { delay(120L + turno * 90L); toca = true }
-    if (toca) DibujoVivo(dibujo, foto, anda = true, puntos = PUNTOS_MUESTRA, cuadros = 15, capas = capas, brillos = brillos, marco = marco)
+    if (toca) DibujoVivo(dibujo, foto, anda = true, puntos = PUNTOS_MUESTRA, cuadros = 15, capas = capas, brillos = brillos, marco = marco, hecha = hecha)
 }
 
 @Composable
@@ -592,7 +634,7 @@ internal fun ComoSeSiente(
             p.ritmo,
         ) { p.ritmo = it }
         // En una escena la fuerza es la del golpe: sin él no cambia nada.
-        if (p.movimiento == null && !p.ritmo) return
+        if (p.movimiento == null && p.aMano == null && !p.ritmo) return
     }
     TituloDeAjuste("Fuerza", null)
     Seg(listOf(0.5f to "Suave", 1f to "Normal", 1.6f to "Fuerte"), p.fuerza, caja = e.tarjeta) { p.fuerza = it }

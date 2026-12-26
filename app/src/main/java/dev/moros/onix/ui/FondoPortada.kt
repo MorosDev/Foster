@@ -119,14 +119,37 @@ internal fun luzClaraDe(portada: ImageBitmap, nivel: LuzClara, papel: Color): Im
     return imagenDe(px)
 }
 
+/** La portada borrosa del reproductor, con su velo y ya desenfocada: detrás de una lista que se mueve, un desenfoque en vivo costaría en cada cuadro. */
+internal fun hondaDe(portada: ImageBitmap, e: EstiloReproductor): ImageBitmap {
+    val n = PUNTOS_FONDO_REPRO
+    val chica = Bitmap.createBitmap(e.fondoDe(puntosDe(portada, n)).puntos, n, n, Bitmap.Config.ARGB_8888)
+    val lado = n * 4
+    val px = IntArray(lado * lado)
+    Bitmap.createScaledBitmap(chica, lado, lado, true).getPixels(px, 0, lado, 0, 0, lado, lado)
+    difumina(px, lado, lado, 7)
+    return imagenDe(px)
+}
+
 /** Mientras llega la de otra canción se queda la que estaba. */
 @Composable
-private fun rememberLuzClara(portada: ImageBitmap?, nivel: LuzClara, papel: Color): ImageBitmap? {
-    val clave = portada?.let { "${it.asAndroidBitmap().generationId} $nivel $papel" }
+private fun rememberLuzClara(portada: ImageBitmap?, nivel: LuzClara, papel: Color): ImageBitmap? =
+    rememberBorrosa(portada, "$nivel $papel") { luzClaraDe(it, nivel, papel) }
+
+/** La portada borrosa detrás de las cartas de Explorar: oscura como la del reproductor o, en un tema claro, como luz sobre [papel]. */
+@Composable
+internal fun rememberFondoDeCartas(portada: ImageBitmap?, oscuro: Boolean, papel: Color): ImageBitmap? {
+    if (!oscuro) return rememberLuzClara(portada, LuzClara.PANTALLA, papel)
+    val e = Onix.reproductor
+    return rememberBorrosa(portada, "honda ${e.luzMinima} ${e.veloAbajo}") { hondaDe(it, e) }
+}
+
+@Composable
+private fun rememberBorrosa(portada: ImageBitmap?, como: String, haz: (ImageBitmap) -> ImageBitmap): ImageBitmap? {
+    val clave = portada?.let { "${it.asAndroidBitmap().generationId} $como" }
     var luz by remember { mutableStateOf(clave?.let(LUCES::get)) }
     LaunchedEffect(clave) {
         if (portada == null || clave == null) return@LaunchedEffect
-        luz = LUCES.get(clave) ?: withContext(Dispatchers.Default) { runCatching { luzClaraDe(portada, nivel, papel) }.getOrNull()?.also { LUCES.put(clave, it) } } ?: luz
+        luz = LUCES.get(clave) ?: withContext(Dispatchers.Default) { runCatching { haz(portada) }.getOrNull()?.also { LUCES.put(clave, it) } } ?: luz
     }
     return clave?.let(LUCES::get) ?: luz
 }

@@ -526,7 +526,7 @@ half4 main(float2 f) {
 """
 
 /** El lugar en partes de la portada (de 0 a 1, hacia arriba) aunque lo que se pinte no sea cuadrado; `tras(u)` lee ahí. */
-private const val LUGAR_EN_LA_FOTO = """
+internal const val LUGAR_EN_LA_FOTO = """
 float lado() { return max(R.x, R.y); }
 float px() { return 1. / lado(); }
 float luz(vec3 c) { return dot(c, vec3(.3, .59, .11)); }
