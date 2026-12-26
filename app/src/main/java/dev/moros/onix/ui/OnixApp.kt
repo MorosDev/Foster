@@ -1981,7 +1981,7 @@ fun OnixApp(
                         encogida = { encoge.encogida },
                         onAbrir = encoge::abrir,
                         grimorio = miniAqui && miniDeGrimorio,
-                        piso = HojaALaVista.hoja?.takeIf { !capaEncima }?.let { h -> { h.tintas(mas = 1f).hojaAbajo } },
+                        piso = { HojaALaVista.hoja?.takeIf { !capaEncima }?.tintas(mas = 1f)?.hojaAbajo },
                         mini = if (!miniAqui) null else ({
                             MiniArrastrable(
                                 state,

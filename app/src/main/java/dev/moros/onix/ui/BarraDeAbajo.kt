@@ -120,13 +120,13 @@ internal fun BarraDeAbajo(
     onAbrir: () -> Unit = {},
     /** Suena una página del Grimorio: los estilos en bloque se visten de vino completos, no solo la mini. */
     grimorio: Boolean = false,
-    /** De qué color es la página donde llega la barra; null = el fondo del tema. Se lee al dibujar, porque cambia al bajar. */
-    piso: (() -> Color)? = null,
+    /** De qué color es la página donde llega la barra; null = el fondo del tema. Se lee al dibujar, porque cambia al bajar y con cada pestaña. */
+    piso: () -> Color? = { null },
     mini: (@Composable () -> Unit)? = null,
 ) {
     val deLaApp = Onix.current
     val delTema = Onix.inicio.fondo
-    val fondo = piso ?: { delTema }
+    val fondo = { piso() ?: delTema }
     val enBloque = estilo == EstiloBarra.CAPSULA || estilo == EstiloBarra.UNA_PIEZA
     val vino = grimorio && enBloque
     // Un bloque va oscuro también en una app clara: es de la canción, como el reproductor que se abre desde ahí. En las otras las pestañas son
