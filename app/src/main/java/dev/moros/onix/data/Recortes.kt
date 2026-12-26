@@ -63,13 +63,13 @@ object Recortes {
     }
 
     /** Al cambiar qué recorte sirve se cambia el número, para volver a ver también las que se habían dado por perdidas. */
-    private fun carpeta(c: Context) = File(c.applicationContext.cacheDir, "recortes-4")
+    private fun carpeta(c: Context) = File(c.applicationContext.cacheDir, "recortes-5")
     @Volatile private var limpio = false
 
     private fun quitarLosDeAntes(c: Context) {
         if (limpio) return
         limpio = true
-        listOf("recortes", "recortes-3").forEach { File(c.applicationContext.cacheDir, it).deleteRecursively() }
+        listOf("recortes", "recortes-3", "recortes-4").forEach { File(c.applicationContext.cacheDir, it).deleteRecursively() }
     }
 
     /** El recorte de [portada] para ponerlo delante de algo, o null si no hay a quién recortar o no quedaría bien. */
@@ -131,12 +131,11 @@ object Recortes {
     internal fun armar(cuadro: Bitmap, figura: FloatArray, persona: FloatArray): Figura? {
         val n = MascaraDeRecorte.LADO
         fun aN(m: FloatArray) = MascaraDeRecorte.estirar(m, kotlin.math.sqrt(m.size.toFloat()).toInt(), n)
-        val f = aN(figura)
-        val p = aN(persona)
         val px = IntArray(n * n)
         cuadro.scale(n, n).getPixels(px, 0, n, 0, 0, n, n)
         fun canal(corre: Int) = FloatArray(n * n) { ((px[it] shr corre) and 0xFF) / 255f }
         val (r, g, b) = Triple(canal(16), canal(8), canal(0))
+        val (f, p) = LimpiezaDeRecorte.limpiar(r, g, b, aN(figura), aN(persona))
         fun con(figura: FloatArray, todas: Boolean): Figura? {
             val a = MascaraDeRecorte.seguirBordes(r, g, b, MascaraDeRecorte.juntar(figura, p))
             val chica = FloatArray(n * n) { MascaraDeRecorte.limpia(a, it, r[it], g[it], b[it]) }
@@ -150,7 +149,7 @@ object Recortes {
         if (completa?.lugar?.delante == true) return completa
         // Así no sirve. Muchas veces es porque el título está pegado a la cabeza: se quita lo que no es gente y se revisa a cada quien.
         val solo = MascaraDeRecorte.soloPersonas(f, p)
-        val gente = if (MascaraDeRecorte.acuerdo(solo, p) < 0.85f) null else con(solo, todas = true)
+        val gente = if (MascaraDeRecorte.acuerdo(solo, p) < 0.8f) null else con(solo, todas = true)
         return gente ?: completa
     }
 

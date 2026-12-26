@@ -49,6 +49,11 @@ class MascaraDeRecorteTest {
         assertEquals(0.7f, MascaraDeRecorte.lugar(busto(hasta = 70), n)!!.pie, 0.02f)
     }
 
+    @Test fun `una cabeza que flota sale con todo y barbilla`() {
+        assertEquals(0.9f, MascaraDeRecorte.lugar(cuadro { x, y -> y in 20..89 && (if (y < 80) x in 30..70 else x in 42..58) }, n)!!.pie, 0.02f)
+        assertEquals("unas piernas largas no: se verían colgando", 0.7f, MascaraDeRecorte.lugar(cuadro { x, y -> y in 20..95 && (if (y < 70) x in 30..70 else x in 42..58) }, n)!!.pie, 0.02f)
+    }
+
     /** Con la orilla manchada solo se acepta si los dos modelos vieron a la misma persona. */
     @Test fun `mientras menos seguros estan los modelos mas limpia tiene que salir`() {
         val manchada = FloatArray(n * n) { i -> val x = i % n; val y = i / n; if (y < 20) 0f else (if (x in 30..70) 1f else if (x in 22..78) 0.4f else 0f) }

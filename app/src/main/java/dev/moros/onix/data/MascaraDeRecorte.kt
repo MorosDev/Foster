@@ -44,14 +44,15 @@ internal object MascaraDeRecorte {
      * sabe dónde está la cabeza de nadie.
      */
     fun soloPersonas(figura: FloatArray, persona: FloatArray, n: Int = LADO): FloatArray {
+        val cerca = crecer(persona, n, max(1, n / 56))
+        return FloatArray(n * n) { min(figura[it], decide(cerca[it], 0.25f, 0.75f)) }
+    }
+
+    /** Cada punto toma lo más alto que haya a [r] puntos de él: lo que se ve crece por la orilla. */
+    fun crecer(m: FloatArray, n: Int, r: Int): FloatArray {
         val medio = FloatArray(n * n)
-        val r = max(1, n / 56)
-        for (y in 0 until n) for (x in 0 until n) { var v = 0f; for (k in max(0, x - r)..min(n - 1, x + r)) v = max(v, persona[y * n + k]); medio[y * n + x] = v }
-        return FloatArray(n * n) { i ->
-            var v = 0f
-            for (k in max(0, i / n - r)..min(n - 1, i / n + r)) v = max(v, medio[k * n + i % n])
-            min(figura[i], decide(v, 0.25f, 0.75f))
-        }
+        for (y in 0 until n) for (x in 0 until n) { var v = 0f; for (k in max(0, x - r)..min(n - 1, x + r)) v = max(v, m[y * n + k]); medio[y * n + x] = v }
+        return FloatArray(n * n) { i -> var v = 0f; for (k in max(0, i / n - r)..min(n - 1, i / n + r)) v = max(v, medio[k * n + i % n]); v }
     }
 
     /** Qué tanto ven lo mismo los dos modelos (0..1). Donde no se ponen de acuerdo, el recorte sale mordido. */
@@ -164,13 +165,13 @@ internal object MascaraDeRecorte {
         return sale
     }
 
-    /** true donde hay figura de verdad: el pedazo más grande y los que se le acercan en tamaño. Quita las migajas (una letra del título, una mancha). */
-    fun pedazos(m: FloatArray, n: Int = LADO): BooleanArray {
+    /** Los pedazos separados de [m] desde [corte]: de cuál es cada punto (0 = de ninguno) y cuántos puntos tiene cada uno. */
+    fun trozos(m: FloatArray, n: Int, corte: Float): Pair<IntArray, List<Int>> {
         val de = IntArray(n * n)
         val tam = ArrayList<Int>().apply { add(0) }
         val fila = IntArray(n * n)
         for (s in 0 until n * n) {
-            if (de[s] != 0 || m[s] < 0.35f) continue
+            if (de[s] != 0 || m[s] < corte) continue
             val yo = tam.size
             var lee = 0
             var pone = 0
@@ -179,7 +180,7 @@ internal object MascaraDeRecorte {
             while (lee < pone) {
                 val i = fila[lee++]
                 val x = i % n
-                fun ve(j: Int) { if (de[j] == 0 && m[j] >= 0.35f) { de[j] = yo; fila[pone++] = j } }
+                fun ve(j: Int) { if (de[j] == 0 && m[j] >= corte) { de[j] = yo; fila[pone++] = j } }
                 if (x > 0) ve(i - 1)
                 if (x < n - 1) ve(i + 1)
                 if (i >= n) ve(i - n)
@@ -187,6 +188,12 @@ internal object MascaraDeRecorte {
             }
             tam += pone
         }
+        return de to tam
+    }
+
+    /** true donde hay figura de verdad: el pedazo más grande y los que se le acercan en tamaño. Quita las migajas (una letra del título, una mancha). */
+    fun pedazos(m: FloatArray, n: Int = LADO): BooleanArray {
+        val (de, tam) = trozos(m, n, 0.35f)
         val minimo = (tam.maxOrNull() ?: 0) * 0.08f
         val base = BooleanArray(n * n) { de[it] != 0 && tam[de[it]] >= minimo }
         // Con un poco de orilla: la parte suave del borde queda por debajo del corte de arriba.
@@ -212,7 +219,9 @@ internal object MascaraDeRecorte {
         if (alto < 0) return null
         val masAncho = anchos.max()
         val pie = anchos.indexOfLast { it >= max(n * 0.12f, masAncho * 0.45f) }
-        if (pie < n * 0.6f) delante = false
+        // Si abajo le falta poco (una barbilla, unas puntas de pelo), va hasta donde termina: cortarla ahí se vería como un tajo.
+        val fin = anchos.indexOfLast { it >= n * 0.02f }.let { if (it - pie in 0..(n * 0.12f).toInt()) it else pie }
+        if (fin < n * 0.6f) delante = false
         val corte = if (alto < n * 0.02f) (0..(n * 0.02f).toInt()).maxOf { anchos[it] } else 0
         if (corte > n * (if (gente) 0.56f else 0f)) delante = false
         // Si no llega hasta abajo se mide completa: de un marco, el puro renglón de arriba parece macizo.
@@ -225,7 +234,7 @@ internal object MascaraDeRecorte {
         val centros = picos.takeIf { it.size > 1 }?.map { (donde, arriba) -> centro(m, n, donde, arriba) } ?: listOf(centro(m, n, 0 until n, alto))
         // Una cabeza mide de ancho como un quinto de su portada; de más, para que no quede pegada a la orilla.
         val ancho = max(if (centros.size < 2) 0f else (centros.max() - centros.min()) / n + 0.24f, 0.75f * masAncho / n)
-        return LugarDeFigura(alto.toFloat() / n, (centros.min() + centros.max()) / 2 / n, (pie + 1f) / n, ancho.coerceAtMost(1f), corte > 0, delante)
+        return LugarDeFigura(alto.toFloat() / n, (centros.min() + centros.max()) / 2 / n, (fin + 1f) / n, ancho.coerceAtMost(1f), corte > 0, delante)
     }
 
     /** Qué tan maciza es: de orilla a orilla de cada renglón, cuánto está lleno. Un cuerpo pasa de 0.9; unas letras sueltas o un marco, no. */

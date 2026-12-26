@@ -3,6 +3,13 @@
 Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>` se publica sola como descripción de su
 Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
 
+## 4.51.1 — 26 dic 2026
+**Recortes más limpios** en la letra Detrás y en las portadas que se mueven:
+- **El título de la portada ya no se queda pegado** a la persona cuando nada más la roza.
+- **Ya no sale ropa ni manchas que no existen:** a una cabeza flotando sobre un fondo liso le ponía unos hombros de ese color.
+- Las cabezas que flotan salen con todo y barbilla.
+- Las portadas ya recortadas se vuelven a hacer solas, así que la primera vez tardan un momento.
+
 ## 4.51.0 — 26 dic 2026
 **Portadas que se mueven con la persona recortada.** Foster separa a quien sale en la portada de lo que tiene atrás. Están en los tres puntos de la canción → «Cambiar portada» → «Movimiento» (Android 13 o más nuevo):
 - **Profundidad:** lo de atrás queda lejos, y se nota más al inclinar el celular.
