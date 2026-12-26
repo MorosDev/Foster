@@ -52,7 +52,7 @@ import dev.moros.onix.data.Lectura
 import dev.moros.onix.data.Material
 import dev.moros.onix.data.PrepararPortada
 import dev.moros.onix.data.Song
-import dev.moros.onix.theme.EstiloReproductor
+import dev.moros.onix.theme.HOLGURA_DEL_FONDO
 import dev.moros.onix.theme.Onix
 import dev.moros.onix.theme.inicio
 import dev.moros.onix.theme.reproductor
@@ -118,7 +118,7 @@ internal fun VistaDeFondo(f: EdicionDeFondo, ancho: Dp, portada: ImageBitmap?, c
     Box(Modifier.fillMaxSize().background(e.base)) {
         val nuevo = f.nuevo
         when {
-            !propio -> FondoDeSiempreChico(portada, e)
+            !propio -> FondoDeSiempreChico(portada)
             nuevo != null -> VistaDeMaterial(nuevo, ancho, activa, "Fondo: arrastra para acomodarlo")
             else -> {
                 val guardado = f.antes?.takeIf { f.cual == CualFondo.MIO }
@@ -127,15 +127,15 @@ internal fun VistaDeFondo(f: EdicionDeFondo, ancho: Dp, portada: ImageBitmap?, c
             }
         }
         if (propio) Box(Modifier.fillMaxSize().veloDeFondo { f.oscuro })
-        // Con un fondo propio las letras van claras en cualquier tema, igual que en el reproductor.
         ReproductorDeMuestra(portada, if (propio) Color.White else e.tinta)
     }
 }
 
 @Composable
-private fun FondoDeSiempreChico(portada: ImageBitmap?, e: EstiloReproductor) {
-    if (portada != null) Image(portada, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = 1.2f; scaleY = 1.2f; alpha = if (e.claro) 0.46f else 1f }.blur(16.dp))
-    Box(Modifier.fillMaxSize().drawBehind { drawRect(Brush.verticalGradient(0f to e.veloArriba, 0.5f to e.veloMedio, 1f to e.veloAbajo)) })
+private fun FondoDeSiempreChico(portada: ImageBitmap?) {
+    rememberFondoDePortada(portada, null)?.let {
+        Image(it.imagen, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = HOLGURA_DEL_FONDO; scaleY = HOLGURA_DEL_FONDO }.blur(16.dp))
+    }
 }
 
 @Composable
@@ -194,7 +194,7 @@ internal fun OpcionesDeFondo(
 
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         val r = Onix.reproductor
-        OpcionPortada("El de siempre", null, null, f.cual == CualFondo.SIEMPRE, Modifier.weight(1f), muestra = { FondoDeSiempreChico(portada, r) }) {
+        OpcionPortada("El de siempre", null, null, f.cual == CualFondo.SIEMPRE, Modifier.weight(1f), muestra = { FondoDeSiempreChico(portada) }) {
             if (!ocupado) { f.cual = CualFondo.SIEMPRE; onRecado(null) }
         }
         OpcionPortada("Tu foto, GIF o video", mia, Icons.Outlined.Image, f.cual == CualFondo.MIO, Modifier.weight(1f)) {

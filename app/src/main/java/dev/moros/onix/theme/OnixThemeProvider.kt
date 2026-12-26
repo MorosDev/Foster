@@ -63,7 +63,13 @@ data class ResolvedTheme(
 
 /** Los colores de un tema y su carácter, sin nada encima. */
 @Immutable
-data class BaseDeTema(val oscuro: Boolean, val colores: OnixPalette, val caracter: CaracterTema)
+data class BaseDeTema(
+    val oscuro: Boolean, val colores: OnixPalette, val caracter: CaracterTema,
+    /** Lo oscuro de una app clara (la barra de abajo): sobre blanco, el casi negro de siempre se ve como un hoyo. */
+    val sobreClaro: Boolean = false,
+    /** Un diseño del reproductor que va claro en cualquier tema (Galería). Los demás van siempre oscuros. */
+    val papel: Boolean = false,
+)
 
 fun OnixTheme.base() = BaseDeTema(dark, colors.resolve(), caracter)
 
@@ -192,6 +198,11 @@ fun OnixThemeProvider(theme: OnixTheme, content: @Composable () -> Unit) {
 
 /** Carbón ya resuelto: lo que siempre va oscuro (Grimorio, Rolo) se apoya en él. */
 internal val CARBON: BaseDeTema by lazy { BuiltInThemes.Carbon.base() }
+
+private val CARBON_SOBRE_CLARO: BaseDeTema by lazy { CARBON.copy(sobreClaro = true) }
+
+/** Con qué se viste lo que es de la canción que suena (la barra de abajo): oscuro también cuando la app es clara. */
+fun ResolvedTheme.paraLaCancion(): ResolvedTheme = if (base.oscuro) this else copy(base = CARBON_SOBRE_CLARO, palette = CARBON_SOBRE_CLARO.colores)
 
 /**
  * Pantallas de siempre dibujadas DENTRO del Grimorio (p. ej. Estadísticas): su fondo propio se ve detrás y los colores

@@ -5,7 +5,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -14,8 +14,8 @@ import androidx.compose.ui.text.font.FontWeight
 import dev.moros.onix.R
 
 /**
- * Colores y medidas del reproductor, la cola y los reproductores chicos. El fondo SIEMPRE sale de la portada: en un tema
- * oscuro se ve hundida bajo un velo negro; en uno claro ([claro]), aclarada, con la tinta del tema encima.
+ * Colores y medidas del reproductor, la cola y los reproductores chicos. El fondo SIEMPRE sale de la portada, hundida bajo un velo negro, también
+ * cuando la app es clara: ahí es donde la canción se ve de su color. El único claro ([claro]) es Galería.
  */
 @Immutable
 data class EstiloReproductor(
@@ -47,6 +47,8 @@ data class EstiloReproductor(
     val veloArriba: Color = Color(0x33000000),
     val veloMedio: Color = Color(0x52000000),
     val veloAbajo: Color = Color(0x9E000000),
+    /** Lo más oscuro que puede quedar el fondo: con una portada casi negra, ella se perdería en él. */
+    val luzMinima: LuzMinima = LuzMinima(0.34f, 0.08f),
     /** Velo sobre la portada cuando se ve la letra. */
     val veloLetra: Color = Color(0xA80A0A0A),
     /** El mini reproductor: con qué se mezcla el color de la portada y cómo se ve sin portada. */
@@ -78,6 +80,8 @@ data class EstiloReproductor(
     val deLaPortada: Boolean = false,
     /** El play dentro de un círculo claro. */
     val playRedondo: Boolean = false,
+    /** Va sobre una pantalla clara: el mini reproductor lleva más luz. */
+    val sobreClaro: Boolean = false,
 )
 
 @OptIn(ExperimentalTextApi::class)
@@ -93,11 +97,12 @@ val SoraLetra = FontFamily(
 )
 
 private val OSCURO = EstiloReproductor()
+private val SOBRE_CLARO = OSCURO.copy(sobreClaro = true, miniSinPortada = TonoMini(Color(0xFF2A2A2A), Color(0xFF3D3D3D)))
 
 fun BaseDeTema.reproductor(): EstiloReproductor {
     val c = colores
     return when {
-        !oscuro -> EstiloReproductor(
+        papel -> EstiloReproductor(
             claro = true,
             base = c.background,
             tinta = c.textPrimary,
@@ -121,6 +126,7 @@ fun BaseDeTema.reproductor(): EstiloReproductor {
             miniSinPortada = TonoMini(c.raised, c.raised),
             hueco = c.border,
         )
+        !oscuro || sobreClaro -> SOBRE_CLARO
         caracter.deLaPortada -> OSCURO.copy(
             base = c.background,
             tinta = c.textPrimary,
@@ -147,6 +153,7 @@ fun BaseDeTema.reproductor(): EstiloReproductor {
             veloMedio = Color(0x80000000),
             veloAbajo = Color(0xD9000000),
             miniBase = Color(0xFF080808),
+            luzMinima = LuzMinima(0.265f, 0.06f),
         )
         else -> OSCURO
     }
@@ -163,43 +170,37 @@ val Onix.reproductor: EstiloReproductor
 @Immutable
 data class TonoReproductor(val pildora: Color, val pildoraBorde: Color, val cola: Color)
 
-/** El color de la portada un poco más vivo; en claro, además, levantado: uno muy oscuro ensuciaría el fondo claro. */
-fun EstiloReproductor.vivo(color: Color): Color {
+/** El color de la portada un poco más vivo. */
+fun vivo(color: Color): Color {
     val gris = (color.red + color.green + color.blue) / 3f
     fun viva(x: Float) = (gris + (x - gris) * 1.3f).coerceIn(0f, 1f)
-    val tono = Color(viva(color.red), viva(color.green), viva(color.blue))
-    if (!claro) return tono
-    // Se aclara hacia el blanco solo lo necesario: conserva su tono y nunca apaga la tinta. Va por pasos porque la mezcla no
-    // sube la luz de forma pareja.
-    return (0..20).asSequence().map { lerp(tono, Color.White, it / 20f) }.first { it.luminance() >= LUZ_MINIMA }
+    return Color(viva(color.red), viva(color.green), viva(color.blue))
 }
 
-private const val LUZ_MINIMA = 0.24f
-
-/** El fondo liso del reproductor claro: el papel del tema teñido con la canción (en oscuro, la base de siempre). */
-fun EstiloReproductor.fondoDe(color: Color?): Color =
-    if (!claro || color == null) base else lerp(base, vivo(color), 0.42f)
-
-fun EstiloReproductor.tonoDe(color: Color?): TonoReproductor {
-    if (color == null || deLaPortada) return TonoReproductor(pildora, tinta.copy(alpha = 0.12f), cola)
-    val tono = vivo(color)
-    return TonoReproductor(
-        pildora = lerp(base, tono, if (claro) 0.5f else 0.34f).copy(alpha = 0.78f),
-        pildoraBorde = lerp(tinta, tono, 0.4f).copy(alpha = 0.18f),
-        cola = lerp(base, tono, if (claro) 0.36f else 0.22f),
-    )
+/** [fondo] = el que se está viendo: si Foster lo tuvo que aclarar, las píldoras y la cola suben con él. */
+fun EstiloReproductor.tonoDe(color: Color?, fondo: FondoDePortada? = null): TonoReproductor {
+    val suyo = if (color == null || deLaPortada) TonoReproductor(pildora, tinta.copy(alpha = 0.12f), cola) else {
+        val tono = vivo(color)
+        TonoReproductor(
+            pildora = lerp(base, tono, 0.34f).copy(alpha = 0.78f),
+            pildoraBorde = lerp(tinta, tono, 0.4f).copy(alpha = 0.18f),
+            cola = lerp(base, tono, 0.22f),
+        )
+    }
+    if (fondo == null || fondo.falta <= 0f || deLaPortada || claro) return suyo
+    return suyo.copy(pildora = lerp(suyo.pildora, tinta.copy(alpha = 0.12f), fondo.falta), cola = lerp(suyo.cola, fondo.piso, fondo.falta))
 }
 
 /**
  * Dibuja [content] con los colores del reproductor para que las piezas compartidas (barra de tiempo, botones, letra) se
- * vean igual que él. [siempreOscuro]: para lo que tiene su propia escena oscura en cualquier tema (Rolo). [propia]: los colores
- * de un diseño que no usa los del tema.
+ * vean igual que él. Con la app clara, van en carbón. [siempreOscuro]: en carbón también con otro tema oscuro, para lo que tiene su propia
+ * escena (Rolo). [propia]: los colores de un diseño que no usa los del tema.
  */
 @Composable
 fun ConEstiloDeReproductor(siempreOscuro: Boolean = false, propia: BaseDeTema? = null, content: @Composable () -> Unit) {
     val actual = Onix.current
     val tema = remember(actual, siempreOscuro, propia) {
-        val base = if (siempreOscuro) CARBON else propia ?: actual.base
+        val base = if (siempreOscuro) CARBON else propia ?: if (actual.base.oscuro) actual.base else CARBON
         val e = base.reproductor()
         actual.copy(
             base = base,
@@ -226,6 +227,7 @@ data class TonoMini(val fondo: Color, val luz: Color)
 
 fun EstiloReproductor.miniDe(color: Color?): TonoMini {
     if (color == null || deLaPortada) return miniSinPortada
+    if (sobreClaro) return tonoDePortada(intArrayOf(color.toArgb())).let { TonoMini(fondo = it.hondo(0.28f, 0.066f), luz = it.hondo(0.36f, 0.085f)) }
     val tono = vivo(color)
-    return TonoMini(fondo = lerp(miniBase, tono, if (claro) 0.24f else 0.16f), luz = lerp(miniBase, tono, if (claro) 0.46f else 0.36f))
+    return TonoMini(fondo = lerp(miniBase, tono, 0.16f), luz = lerp(miniBase, tono, 0.36f))
 }

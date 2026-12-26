@@ -142,6 +142,7 @@ import dev.moros.onix.data.cadaSegundos
 import dev.moros.onix.data.rememberArtwork
 import dev.moros.onix.data.rememberPortadaDePlaylist
 import dev.moros.onix.playback.PlayerState
+import dev.moros.onix.theme.LuzClara
 import dev.moros.onix.theme.Onix
 import dev.moros.onix.theme.biblioteca
 import dev.moros.onix.theme.toColor
@@ -1710,10 +1711,17 @@ private fun BotonSimple(icono: ImageVector, descripcion: String, onClick: () -> 
  * Detrás del abanico: la portada de enfrente desenfocada (como el fondo del reproductor) que se funde con el carbón.
  * Sube con la lista y se apaga al bajar. `desplazado` se lee solo al dibujar.
  * Velo ligero arriba y color un poco más vivo (si no, apenas se nota salvo con portadas de colores fuertes);
- * con portadas claras el velo sube, como en el reproductor, para que el título se siga leyendo.
+ * con portadas claras el velo sube, como en el reproductor, para que el título se siga leyendo. En una pantalla clara el color se le
+ * saca de otra manera ([LuzDeArriba]).
  */
 @Composable
 internal fun FondoDeAbanico(portada: androidx.compose.ui.graphics.ImageBitmap?, fondo: Color, tono: Color?, desplazado: () -> Float) {
+    val sube = Modifier.fillMaxWidth().height(560.dp).graphicsLayer {
+        val d = desplazado().coerceAtMost(size.height)
+        translationY = -d
+        alpha = (1f - d / size.height).coerceIn(0f, 1f)
+    }.clipToBounds()
+    if (tono == null && fondo.luminance() > 0.4f) return LuzDeArriba(portada, LuzClara.ABANICO, fondo, 0.34f, sube)
     val claridad by produceState(0f, portada) {
         val img = portada
         if (img != null) value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { luminanciaMedia(img) }
@@ -1725,13 +1733,7 @@ internal fun FondoDeAbanico(portada: androidx.compose.ui.graphics.ImageBitmap?, 
     val masVivo = remember {
         androidx.compose.ui.graphics.ColorFilter.colorMatrix(androidx.compose.ui.graphics.ColorMatrix().apply { setToSaturation(1.4f) })
     }
-    Box(
-        Modifier.fillMaxWidth().height(560.dp).graphicsLayer {
-            val d = desplazado().coerceAtMost(size.height)
-            translationY = -d
-            alpha = (1f - d / size.height).coerceIn(0f, 1f)
-        }.clipToBounds(),
-    ) {
+    Box(sube) {
         // Con un tono elegido, la luz es ese tono (de arriba hacia el carbón); si no, la portada de enfrente desenfocada.
         androidx.compose.animation.Crossfade(targetState = tono ?: portada, animationSpec = tween(700), label = "fondoAbanico") { cosa ->
             when (cosa) {

@@ -161,13 +161,13 @@ object LetraFoster {
 
 /**
  * Las pantallas del rediseño: títulos y texto con lo que eligió la persona. [reproductor] = el nombre de la canción
- * del reproductor usa su propia letra (si no eligió una, la de los títulos).
+ * del reproductor usa su propia letra (si no eligió una, la de los títulos). [sobreLuz] = lleva detrás la luz de una portada ([sobreLuzClara]).
  */
 @Composable
-fun ConLetraElegida(reproductor: Boolean = false, content: @Composable () -> Unit) {
+fun ConLetraElegida(reproductor: Boolean = false, sobreLuz: Boolean = false, content: @Composable () -> Unit) {
     val actual = Onix.current
     val l = LetraFoster.elegidas
-    val tema = remember(actual, l, reproductor) { conLetras(actual, l, reproductor) }
+    val tema = remember(actual, l, reproductor, sobreLuz) { conLetras(if (sobreLuz) actual.sobreLuzClara() else actual, l, reproductor) }
     ConTema(tema, content)
 }
 

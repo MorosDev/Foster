@@ -8,6 +8,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -55,6 +57,7 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import dev.moros.onix.data.AlTerminar
 import dev.moros.onix.data.Avance
 import dev.moros.onix.data.AvisoFallo
@@ -85,8 +88,6 @@ internal class DatosRepro(
     val onOpenMenu: () -> Unit,
     val onMenuCancion: (() -> Unit)?,
     val sonandoDesde: String?,
-    val onCompartir: (() -> Unit)?,
-    val onAgregarAPlaylist: (() -> Unit)?,
     val dobleVelocidad: Int,
     val remota: Boolean,
     val descargada: Boolean,
@@ -99,8 +100,6 @@ internal class DatosRepro(
     val onVideo: (Boolean) -> Unit,
     val alTerminar: AlTerminar,
     val onAlTerminar: (AlTerminar) -> Unit,
-    val velocidad: Float,
-    val onVelocidad: () -> Unit,
     val onSalida: () -> Unit,
     val aviso: AvisoFallo?,
     val avisoCorto: String?,
@@ -109,6 +108,8 @@ internal class DatosRepro(
     val onAvisoReintentar: (() -> Unit)?,
     val esFavorita: (Song) -> Boolean,
     val onAlternarFavorita: (Song) -> Unit,
+    /** Todo lo que se puede hacer con la canción, como en las píldoras del Clásico. */
+    val herramientas: List<Herramienta>,
     val traduccion: Traduccion,
     val conLetra: Boolean,
     val onLetra: (Boolean) -> Unit,
@@ -246,32 +247,59 @@ private fun Barra(d: DatosRepro, margen: Dp, grosor: Int, alArrastrar: Int, tiem
     }
 }
 
-private class AccionDeFila(val nombre: String, val icono: ImageVector, val puesta: Boolean = false, val alTocar: () -> Unit)
+private class AccionDeFila(val nombre: String, val icono: ImageVector, val puesta: Boolean = false, val vivo: (@Composable (Dp) -> Unit)? = null, val alTocar: () -> Unit)
 
-/** Letra, a playlist, compartir y una más: lo que más se usa. Lo demás está en el ⋮. */
+private val ORDEN_DE_FILA = with(IconosRepro) { listOf(aPlaylist, compartir, descargar, comentarios, temporizador, ecualizador, velocidad) }
+
+/** Letra, lo que sigue y todas las herramientas. Se desliza: la última se asoma a medias para que se note. */
 @Composable
 private fun Fila(d: DatosRepro, conCola: Boolean, margen: Dp = 4.dp, conVideo: Boolean = false) {
     val e = Onix.reproductor
     val acciones = buildList {
         if (!d.enVivo) add(AccionDeFila(if (d.conLetra) "Quitar la letra" else "Ver la letra", IconosRepro.letra, d.conLetra) { d.onLetra(!d.conLetra) })
-        d.onAgregarAPlaylist?.let { add(AccionDeFila("Añadir a playlist", IconosRepro.aPlaylist, alTocar = it)) }
-        d.onCompartir?.let { add(AccionDeFila("Compartir", IconosRepro.compartir, alTocar = it)) }
+        // Lo que más se usa va a la vista; lo demás, deslizando.
+        addAll(d.herramientas.sortedBy { ORDEN_DE_FILA.indexOf(it.icono) }.map { h -> AccionDeFila(h.nombre, h.icono, h.puesta, h.vivo, h.accion) })
+        if (conCola) add(minOf(size, 2), AccionDeFila("Lo que sigue", IconosRepro.cola, alTocar = d.onCola))
         if (conVideo && !d.enVivo && d.videoclip != null && d.tira.momento == null) add(AccionDeFila("Ver video", IconosRepro.video) { d.verVideo() })
-        if (conCola) add(AccionDeFila("Lo que sigue", IconosRepro.cola, alTocar = d.onCola))
-        else if (!d.enVivo) add(AccionDeFila(if (d.velocidad == 1f) "Velocidad" else "Velocidad: ${d.velocidad}×", IconosRepro.velocidad, d.velocidad != 1f, d.onVelocidad))
     }
-    // En una radio quedan una o dos: juntas al centro, no una en cada orilla.
-    Row(Modifier.fillMaxWidth().height(48.dp).padding(horizontal = margen), horizontalArrangement = if (acciones.size < 3) Arrangement.SpaceEvenly else Arrangement.SpaceBetween) {
-        acciones.forEach { a ->
-            ControlSlot(onClick = a.alTocar) {
-                val fondo by animateFloatAsState(if (a.puesta) 0.16f else 0f, tween(200), label = "puesta")
-                Box(Modifier.size(40.dp).drawBehind { drawCircle(e.tinta.copy(alpha = fondo)) }, contentAlignment = Alignment.Center) {
-                    Icon(a.icono, a.nombre, tint = e.tinta.copy(alpha = if (a.puesta) 1f else 0.85f), modifier = Modifier.size(24.dp))
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().height(48.dp)) {
+        val libre = maxWidth - margen * 2
+        val caben = libre / 48.dp
+        // Con más botones que lugar, cada uno mide lo justo para que el último se vea cortado a la mitad.
+        val paso = if (acciones.size <= caben) 48.dp else (maxWidth - margen) / (kotlin.math.floor((maxWidth - margen) / 56.dp - 0.5f) + 0.5f)
+        val fila = rememberScrollState()
+        Row(
+            (if (acciones.size <= caben) Modifier.fillMaxWidth() else Modifier.fillMaxWidth().seEscondeEnLasOrillas(fila, margen).horizontalScroll(fila)).height(48.dp).padding(horizontal = margen),
+            // En una radio quedan pocas: repartidas, no una en cada orilla.
+            horizontalArrangement = if (acciones.size <= caben) Arrangement.SpaceEvenly else Arrangement.Start,
+        ) {
+            acciones.forEach { a ->
+                Box(Modifier.width(paso), contentAlignment = Alignment.Center) {
+                    ControlSlot(onClick = a.alTocar) {
+                        val fondo by animateFloatAsState(if (a.puesta) 0.16f else 0f, tween(200), label = "puesta")
+                        Box(Modifier.size(40.dp).drawBehind { drawCircle(e.tinta.copy(alpha = fondo)) }, contentAlignment = Alignment.Center) {
+                            a.vivo?.invoke(24.dp) ?: Icon(a.icono, a.nombre, tint = e.tinta.copy(alpha = if (a.puesta) 1f else 0.85f), modifier = Modifier.size(24.dp))
+                        }
+                    }
                 }
             }
         }
     }
 }
+
+/** Los botones se desvanecen al llegar a la orilla por la que todavía hay más. */
+private fun Modifier.seEscondeEnLasOrillas(fila: androidx.compose.foundation.ScrollState, margen: Dp): Modifier =
+    graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
+        drawContent()
+        val w = (margen + 32.dp).toPx()
+        val antes = (fila.value / w).coerceIn(0f, 1f)
+        val despues = ((fila.maxValue - fila.value) / w).coerceIn(0f, 1f)
+        if (antes > 0f) drawRect(Brush.horizontalGradient(0f to Color.Black.copy(alpha = 1f - antes), 1f to Color.Black, endX = w), size = androidx.compose.ui.geometry.Size(w, size.height), blendMode = BlendMode.DstIn)
+        if (despues > 0f) drawRect(
+            Brush.horizontalGradient(0f to Color.Black, 1f to Color.Black.copy(alpha = 1f - despues), startX = size.width - w, endX = size.width),
+            topLeft = androidx.compose.ui.geometry.Offset(size.width - w, 0f), size = androidx.compose.ui.geometry.Size(w, size.height), blendMode = BlendMode.DstIn,
+        )
+    }
 
 /** Al abrir el reproductor, la portada crece a su lugar. */
 @Composable
@@ -294,6 +322,9 @@ private fun rememberVeloDeMas(d: DatosRepro): State<Float> {
     return animateFloatAsState(((claridad - 0.35f) / 0.4f).coerceIn(0f, 1f) * 0.3f, tween(700), label = "veloDeMas")
 }
 
+/** Lo que [VeloSangre] oscurece a cada altura de la pantalla. */
+private val VELO_SANGRE = VeloPropio("sangre") { y -> 0.27f * ((y - 0.4f) / 0.18f).coerceIn(0f, 1f) + 0.26f * ((y - 0.58f) / 0.42f).coerceIn(0f, 1f) }
+
 /** A sangre: el color de la portada, de orilla a orilla. Pasa junto con la foto. */
 @Composable
 internal fun FondoSangre(d: DatosRepro) {
@@ -305,14 +336,9 @@ internal fun FondoSangre(d: DatosRepro) {
     Box(Modifier.fillMaxSize().background(Onix.reproductor.base).luzDeCruce(d.tira.momento) { luz }) {
         Tira(
             d.tira, 48.dp, anda = false, modifier = Modifier.fillMaxSize(), capa = { alpha *= fundido(it) },
-            foto = { c, _ -> Difusa(c, 4, Modifier.fillMaxSize()) },
+            foto = { c, _ -> rememberFondoDePortada(c.uri, VELO_SANGRE)?.let { Image(it.imagen, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) } },
         )
     }
-}
-
-@Composable
-private fun Difusa(c: Carta, radio: Int, modifier: Modifier) {
-    rememberDifusa(c.uri, radio)?.let { Image(it, null, contentScale = ContentScale.Crop, modifier = modifier) }
 }
 
 /** Cuánto sobra de cada lado de la foto completa: es lo que se recorre al pasarla. */
@@ -325,7 +351,7 @@ internal fun FondoFoto(d: DatosRepro, abajo: Dp) {
     val mas = rememberVeloDeMas(d)
     val sola = animateFloatAsState(if (d.sola) 1f else 0f, tween(350), label = "sola")
     val abre = d.abreLetra
-    Box(Modifier.fillMaxSize().background(e.base).clipToBounds()) {
+    Box(Modifier.fillMaxSize().marcoDePortada(0.dp, funde = true).background(e.base).clipToBounds()) {
         Tira(
             d.tira, 480.dp, anda = d.state.isPlaying, modifier = Modifier.fillMaxSize(), capa = { alpha *= fundido(it) },
             foto = { c, arte ->
@@ -391,7 +417,7 @@ private fun EscenaSangre(d: DatosRepro, arriba: Dp) {
                         val h = limites.maxHeight + arriba.roundToPx() - 8.dp.roundToPx()
                         val p = medible.measure(Constraints.fixed(limites.maxWidth, h))
                         layout(limites.maxWidth, limites.maxHeight) { p.place(0, -arriba.roundToPx()) }
-                    }.then(d.gestos.modifier),
+                    }.marcoDePortada(0.dp, funde = true).then(d.gestos.modifier),
                 ) {
                     Box(
                         Modifier.fillMaxSize().graphicsLayer {
@@ -433,7 +459,7 @@ private fun EscenaSangre(d: DatosRepro, arriba: Dp) {
             }
             Titulo(d, MedidasTitulo(30, 19, 1, artista = 18), 72.dp, Alignment.CenterStart)
             Barra(d, 16.dp, 6, 10)
-            Controles(d.state, d.actions, d.alTerminar, d.onAlTerminar, MedidasControles(play = 54, lados = 42, conModos = false, margen = 40))
+            Controles(d.state, d.actions, d.alTerminar, d.onAlTerminar, MedidasControles(play = 54, lados = 42))
             Fila(d, conCola = true)
         }
     }
@@ -500,6 +526,9 @@ private fun BoxScope.Pasillo(d: DatosRepro) {
         val lado = minOf(maxWidth * 0.645f, (maxHeight - 24.dp) / 1.25f).coerceAtLeast(96.dp)
         val alto = lado * 1.25f + 8.dp
         val k = lado.value / LADO_PASILLO
+        val halo = rememberHalo()
+        val orilla = rememberOrilla()
+        Box(Modifier.align(Alignment.Center).size(lado, alto).zIndex(-9f)) { Box(Modifier.size(lado).haloDePortada { halo.value }) }
         Tira(
             d.tira, 240.dp, anda = d.state.isPlaying,
             modifier = Modifier.align(Alignment.Center).size(lado, alto),
@@ -510,7 +539,7 @@ private fun BoxScope.Pasillo(d: DatosRepro) {
             },
             foto = { c, arte ->
                 Column {
-                    Box(Modifier.size(lado).clip(RoundedCornerShape(10.dp))) { FotoDeCarta(c, arte, d.tira, d.state.isPlaying) }
+                    Box(Modifier.size(lado).then(if (c.lugar == 0) Modifier.marcoDePortada(10.dp) else Modifier).clip(RoundedCornerShape(10.dp)).orillaDePortada(10.dp) { if (c.lugar == 0) orilla.value else 0f }) { FotoDeCarta(c, arte, d.tira, d.state.isPlaying) }
                     Spacer(Modifier.height(8.dp))
                     Reflejo(lado) { if (arte != null) Image(arte, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
                 }
@@ -574,7 +603,7 @@ private fun EscenaGaleria(d: DatosRepro) {
                         },
                         foto = { c, arte ->
                             val forma = RoundedCornerShape(4.dp)
-                            Box(Modifier.fillMaxSize().shadow(24.dp, forma, ambientColor = Color.Black.copy(alpha = 0.5f), spotColor = Color.Black.copy(alpha = 0.7f)).clip(forma)) {
+                            Box(Modifier.fillMaxSize().then(if (c.lugar == 0) Modifier.marcoDePortada(4.dp) else Modifier).shadow(24.dp, forma, ambientColor = Color.Black.copy(alpha = 0.5f), spotColor = Color.Black.copy(alpha = 0.7f)).clip(forma)) {
                                 FotoDeCarta(c, arte, d.tira, d.state.isPlaying)
                             }
                         },
@@ -598,7 +627,9 @@ private fun EscenaCola(d: DatosRepro, cola: @Composable () -> Unit) {
         CabezaDeEscena(d, conDesde = true)
         Spacer(Modifier.height(8.dp))
         Row(Modifier.fillMaxWidth().padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(96.dp).creceAlAbrir().clip(RoundedCornerShape(8.dp)).then(d.gestos.modifier)) {
+            val halo = rememberHalo()
+            val orilla = rememberOrilla()
+            Box(Modifier.size(96.dp).haloDePortada { halo.value }.creceAlAbrir().marcoDePortada(8.dp).clip(RoundedCornerShape(8.dp)).orillaDePortada(8.dp) { orilla.value }.then(d.gestos.modifier)) {
                 Tira(
                     d.tira, 96.dp, anda = d.state.isPlaying, modifier = Modifier.fillMaxSize(),
                     capa = { alpha *= fundido(it) },

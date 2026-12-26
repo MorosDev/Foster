@@ -3,6 +3,23 @@
 Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>` se publica sola como descripción de su
 Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
 
+## 4.50.0 — 25 dic 2026
+**Las cuatro letras de pantalla completa ahora salen de la portada,** y al cerrarlas regresan a ella:
+- **Detrás:** su color llena la pantalla, la portada baja a su lugar y se queda solo la persona. Si salen dos personas, ahora pueden ir las dos.
+- **Vaho:** la portada crece y se empaña de las orillas al centro.
+- **Retrato:** la portada se deshace en las palabras de la canción.
+- **Acordeón:** la portada se dobla en tiras y cada tira se vuelve un renglón.
+- **Leer ya no mueve la canción.** Deslizas y lees el verso que quieras; si lo tocas, la canción se va ahí. «Seguir letra» te regresa a donde va. En Vaho te mueves con las rayitas de abajo.
+
+**El reproductor:**
+- **Con la app en claro también va oscuro,** con el color de la portada. Galería sigue clara.
+- **Las portadas casi negras ya no se pierden:** llevan una luz suave detrás y su orilla se nota.
+- **Todos los botones a la mano.** A sangre, Foto completa, Pasillo, Galería y Con la cola tienen una fila que se desliza, con el temporizador, el ecualizador, la velocidad y lo demás. A sangre ya trae aleatorio y repetir.
+
+**La app en claro:**
+- **La barra de abajo y el reproductor chico van oscuros,** con el color de lo que suena.
+- **Más color** en el Inicio, en Explorar y dentro de las playlists: sale de sus portadas.
+
 ## 4.49.0 — 25 dic 2026
 **Cuatro letras nuevas para el reproductor.** Llenan la pantalla y toman los colores de la portada. Se escogen en el ⋮ del reproductor, en Letra, o en Ajustes, en Apariencia:
 - **Detrás:** el verso en grande, por detrás de quien sale en la portada. Foster recorta a la persona en tu celular. Si no hay a quién recortar, la portada sale completa. Deslizas hacia arriba o hacia abajo para cambiar de verso.

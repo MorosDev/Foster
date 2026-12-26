@@ -151,27 +151,12 @@ internal fun EnChico(modifier: Modifier, contenido: @Composable (alto: Dp) -> Un
 
 // ── En el ⋮ del reproductor ──
 
-/** Lo que el diseño puesto no trae a la vista (el Clásico lo trae todo). */
+/** Lo que el diseño puesto no trae a la vista (el Clásico lo trae todo): a dónde suena. */
 @Composable
-internal fun accionesDeMas(
-    state: PlayerState, alTerminar: AlTerminar, onAlTerminar: (AlTerminar) -> Unit, onAleatorio: () -> Unit, onSalida: () -> Unit,
-    onComentarios: (() -> Unit)?, onDescargar: (() -> Unit)?,
-): List<AccionMenu> {
-    val estilo = estiloDelReproductor(enVideo = false) ?: return emptyList()
+internal fun accionesDeMas(onSalida: () -> Unit): List<AccionMenu> {
+    if (estiloDelReproductor(enVideo = false) == null) return emptyList()
     val salida by EstadoSalida.actual.collectAsState()
-    return buildList {
-        if (estilo == EstiloRepro.SANGRE) {
-            add(AccionMenu(IconosRepro.aleatorio, "Aleatorio", if (state.shuffle) "Encendido" else "Apagado", onAleatorio))
-            val repite = alTerminar == AlTerminar.REPETIR || alTerminar == AlTerminar.REPETIR_UNA
-            add(AccionMenu(
-                if (alTerminar == AlTerminar.REPETIR_UNA) IconosRepro.repetirUna else IconosRepro.repetir, "Repetir",
-                if (!repite) "Apagado" else if (alTerminar == AlTerminar.REPETIR) "La cola" else "La canción",
-            ) { onAlTerminar(siguienteRepeticion(alTerminar)) })
-        }
-        add(AccionMenu(iconoDeSalida(salida), "Salida", salida?.nombre ?: "Este celular", onSalida))
-        onComentarios?.let { add(AccionMenu(IconosRepro.comentarios, "Comentarios", "De YouTube", it)) }
-        onDescargar?.let { add(AccionMenu(IconosRepro.descargar, "Descargar", "Al celular", it)) }
-    }
+    return listOf(AccionMenu(iconoDeSalida(salida), "Salida", salida?.nombre ?: "Este celular", onSalida))
 }
 
 /** Los seis en fila, dibujados con la portada que suena: tocar uno cambia el de atrás en ese momento. */

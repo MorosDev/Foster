@@ -1507,7 +1507,7 @@ fun OnixApp(
                         CompositionLocalProvider(LocalAlTope provides (alTope[pestanaVista] ?: 0), LocalTapado provides pestanaTapada) {
                         estadoPestanas.SaveableStateProvider(pestanaVista.name) {
                         when (pestanaVista) {
-                            Pestana.INICIO -> dev.moros.onix.theme.ConLetraElegida { InicioOnix(
+                            Pestana.INICIO -> dev.moros.onix.theme.ConLetraElegida(sobreLuz = true) { InicioOnix(
                                 biblioteca = songs.orEmpty(),
                                 porId = porId,
                                 favoritos = favoritosQuietos,
@@ -1557,7 +1557,7 @@ fun OnixApp(
                                     }
                                 },
                             ) }
-                            Pestana.EXPLORAR -> dev.moros.onix.theme.ConLetraElegida { DescubrirScreen(
+                            Pestana.EXPLORAR -> dev.moros.onix.theme.ConLetraElegida(sobreLuz = true) { DescubrirScreen(
                                 biblioteca = songs.orEmpty(),
                                 porId = porId,
                                 capsulas = capsulas,
@@ -1738,7 +1738,7 @@ fun OnixApp(
                                     onSongMenu = { song -> menuSong = song },
                                 )
                             } else if (pl != null) {
-                                ConTema(temaDeHoja()) { PlaylistScreen(
+                                ConTema(temaSobreLuz()) { PlaylistScreen(
                                     playlist = pl,
                                     canciones = cancionesDe(pl).filter { enLinea || !it.esRemota },
                                     player = state,
@@ -1870,7 +1870,7 @@ fun OnixApp(
                                     onAbrirMix = { mixAbierto = it },
                                     onSaltar = player::jumpTo,
                                 ) }
-                            } else ConTema(temaDeHoja()) { PlaylistScreen(
+                            } else ConTema(temaSobreLuz()) { PlaylistScreen(
                                 playlist = m.comoPlaylist(),
                                 canciones = m.canciones.filter { enLinea || !it.esRemota },
                                 player = state,
@@ -2855,15 +2855,7 @@ fun OnixApp(
                 velocidad = player.velocidad(),
                 herramientasReproductor = showPlayer && paginaSonando == null,
                 sonando = state.song,
-                deMas = if (!showPlayer || paginaSonando != null) emptyList() else accionesDeMas(
-                    state, alTerminar,
-                    onAlTerminar = { m -> scope.launch { prefs.setAlTerminar(m) } },
-                    onAleatorio = acciones.onToggleShuffle,
-                    onSalida = { showMenu = false; showSalida = true },
-                    onComentarios = comentariosDeLaActual?.let { abrir -> { showMenu = false; abrir() } },
-                    onDescargar = descargarActual?.takeIf { state.song?.let { Remotas.recomendacion(it) }?.let { yaLaTienes(it) } != true && state.song?.id !in avancesPorCancion() }
-                        ?.let { bajar -> { showMenu = false; bajar() } },
-                ),
+                deMas = if (!showPlayer || paginaSonando != null) emptyList() else accionesDeMas(onSalida = { showMenu = false; showSalida = true }),
                 // En el Grimorio, una canción aún velada no abre su hoja (se vería el título).
                 onOpcionesCancion = state.song?.takeIf { infoMiniGrimorio?.velada != true }?.let { s -> { showMenu = false; menuSong = s } },
             )

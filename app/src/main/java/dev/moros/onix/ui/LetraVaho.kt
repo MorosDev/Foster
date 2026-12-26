@@ -1,12 +1,16 @@
 package dev.moros.onix.ui
 
 import android.graphics.Bitmap
+import android.graphics.BitmapShader
 import android.graphics.Canvas
+import android.graphics.ComposeShader
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
+import android.graphics.RadialGradient
 import android.graphics.RectF
+import android.graphics.Shader
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.exp
 import kotlin.math.hypot
@@ -16,7 +20,9 @@ import kotlin.random.Random
 
 /**
  * Vaho: un vidrio empañado y el verso escrito con el dedo. Por las letras se ve la portada, más honda para que se lean sobre piel o blanco. Al cambiar de
- * verso se vuelve a empañar y algunas letras escurren. Pasarle el dedo limpia el vidrio un rato.
+ * verso se vuelve a empañar y algunas letras escurren. Pasarle el dedo limpia el vidrio un rato; por eso la letra se recorre con las rayitas.
+ *
+ * Entra desde la portada: crece hasta las orillas y el vaho la va cerrando de afuera hacia el centro.
  *
  * Nada se recorta en cada cuadro: el vidrio es una sola imagen y lo «limpio» son letras y trazos pintados encima con la foto como color.
  */
@@ -29,6 +35,7 @@ internal class LetraVaho(d: DatosDeEscena) : EscenaDeLetra(d) {
     override val tinta = 0xFF121414.toInt()
     override val claraArriba = true
     override val pie: Int
+    override val conRayitas = true
 
     private val vidrio: Bitmap
     private val porLetra = Paint(LISO).apply { typeface = d.tipos.mano; style = Paint.Style.FILL_AND_STROKE; strokeJoin = Paint.Join.ROUND; strokeCap = Paint.Cap.ROUND }
@@ -39,12 +46,24 @@ internal class LetraVaho(d: DatosDeEscena) : EscenaDeLetra(d) {
     private val hechos = ConcurrentHashMap<Int, Escrito>()
     private val trazos = ArrayList<Trazo>()
     private var actual: Trazo? = null
+    /** El cuadro completo de la portada cuando ya llena la pantalla. */
+    private val lleno: RectF
+    private val pantalla = RectF(0f, 0f, w, h)
+    private val ve = RectF()
+    private val cuadro = RectF()
+    private val empana = Paint(LISO)
+    private val delVidrio: BitmapShader
+    /** El verso que se leía por su cuenta antes del de ahora, y hace cuánto se cambió. */
+    private var leido: Int? = null
+    private var salia: Int? = null
+    private var desdeCambio = 9f
 
     init {
         val foto = d.portada ?: Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888).apply { eraseColor(0xFF4A5054.toInt()) }
         val lado = max(w, h)
         val x = (w / 2 - d.encuadre.x * lado).coerceIn(w - lado, 0f)
         val y = (h - lado) / 2
+        lleno = RectF(x, y, x + lado, y + lado)
         // La niebla: la portada en chiquito y muy borrosa, con un velo blanco.
         val chica = Bitmap.createBitmap(72, 160, Bitmap.Config.ARGB_8888).also { b ->
             var f = foto
@@ -68,7 +87,6 @@ internal class LetraVaho(d: DatosDeEscena) : EscenaDeLetra(d) {
         }
         porLetra.shader = tintaDeFoto(honda, lado, x, y)
         gota.shader = porLetra.shader
-        limpio.shader = tintaDeFoto(foto, lado, x, y)
         limpio.shader = tintaDeFoto(foto, lado, x, y)
         val azar = Random(41)
         vidrio = Bitmap.createBitmap(d.ancho, d.alto, Bitmap.Config.ARGB_8888)
@@ -95,6 +113,7 @@ internal class LetraVaho(d: DatosDeEscena) : EscenaDeLetra(d) {
                 drawPoint(gx, gy + largo, e)
             }
         }
+        delVidrio = BitmapShader(vidrio, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
         // Lo de abajo, donde van los controles.
         val suelo = px.copyOfRange(72 * 128, px.size)
         fun medio(corre: Int) = suelo.sumOf { (it shr corre) and 0xFF } / suelo.size
@@ -140,29 +159,33 @@ internal class LetraVaho(d: DatosDeEscena) : EscenaDeLetra(d) {
     }
 
     override fun prepara(ms: Long) {
-        val i = versos.cual(ms)
+        val i = mira ?: versos.cual(ms)
         for (j in i - 1..i + 2) escrito(j)
     }
 
-    private fun pon(c: Canvas, i: Int, seVe: Float, ms: Long) {
+    /** [van] = cuántas palabras ya se escribieron al entrar. [suelto] = se lee por su cuenta: completo, más tenue y sin escurrir. */
+    private fun pon(c: Canvas, i: Int, seVe: Float, ms: Long, van: Float = 999f, suelto: Boolean = false) {
         if (seVe <= 0f) return
         val e = escrito(i) ?: return
         porLetra.textSize = e.tamano
         porLetra.strokeWidth = e.tamano * 0.065f
         orilla.textSize = e.tamano
         orilla.strokeWidth = e.tamano * 0.065f + 3.2f * dp
-        for (q in e.palabras) {
-            val va = ((ms - q.de.ms + 80) / (q.de.dura * 0.9f)).coerceIn(0f, 1f)
+        val fuerza = if (suelto) 0.62f * seVe else seVe
+        e.palabras.forEachIndexed { n, q ->
+            val llega = (van * e.palabras.size - n).coerceIn(0f, 1f)
+            val va = min(llega, if (suelto) 1f else ((ms - q.de.ms + 80) / (q.de.dura * 0.9f)).coerceIn(0f, 1f))
             val m = e.tamano * 0.14f
-            if (va < 1f) { porLetra.alpha = (52 * seVe).toInt(); c.drawText(q.texto, q.x, q.y, porLetra) }
-            if (va <= 0f) continue
+            if (va < 1f && !suelto) { porLetra.alpha = (52 * seVe * llega).toInt(); c.drawText(q.texto, q.x, q.y, porLetra) }
+            if (va <= 0f) return@forEachIndexed
             if (va < 1f) { c.save(); c.clipRect(q.x - m, q.y - e.tamano * 1.1f, q.x - m + (q.ancho + m * 2) * va, q.y + e.tamano * 0.5f) }
-            orilla.color = ((72 * seVe).toInt() shl 24)
+            orilla.color = ((72 * fuerza).toInt() shl 24)
             c.drawText(q.texto, q.x, q.y + 0.4f * dp, orilla)
-            porLetra.alpha = (255 * seVe).toInt()
+            porLetra.alpha = (255 * fuerza).toInt()
             c.drawText(q.texto, q.x, q.y, porLetra)
             if (va < 1f) c.restore()
         }
+        if (suelto || van < 1f) return
         for (g in e.gotas) {
             val t = (ms - g.desde) / 1000f
             if (t <= 0f) continue
@@ -172,30 +195,59 @@ internal class LetraVaho(d: DatosDeEscena) : EscenaDeLetra(d) {
         }
     }
 
-    override fun pinta(c: Canvas, ms: Long, dt: Float) {
-        c.drawBitmap(vidrio, 0f, 0f, null)
+    override fun dibuja(c: Canvas, ms: Long, dt: Float, k: Float) {
+        if (k >= 1f) c.drawBitmap(vidrio, 0f, 0f, null) else empieza(c, k)
         val van = trazos.iterator()
         while (van.hasNext()) {
             val t = van.next()
             if (t !== actual) t.edad += dt
             if (t.edad >= DURA_LIMPIO) { van.remove(); continue }
-            limpio.alpha = (255 * min(1f, (DURA_LIMPIO - t.edad) / 5f)).toInt()
+            limpio.alpha = (255 * min(1f, (DURA_LIMPIO - t.edad) / 5f) * parejo((k - 0.7f) / 0.3f)).toInt()
             c.drawPath(t.linea, limpio)
         }
-        seMueve = trazos.isNotEmpty()
+        if (mira != leido) { salia = leido; leido = mira; desdeCambio = 0f }
+        desdeCambio += dt
+        seMueve = trazos.isNotEmpty() || desdeCambio < 0.3f
+        val escritas = if (k >= 1f) 999f else (k - 0.72f) / 0.28f
+        if (escritas <= 0f) return
+        val entra = parejo(desdeCambio / 0.25f)
+        val sale = 1f - parejo(desdeCambio / 0.18f)
+        val lee = mira
+        if (lee != null) pon(c, lee, entra, ms, escritas, suelto = true) else conLaCancion(c, ms, entra, escritas)
+        if (sale > 0f) salia.let { if (it != null) pon(c, it, sale, ms, suelto = true) else if (lee != null) conLaCancion(c, ms, sale, escritas) }
+    }
+
+    /** El verso que suena, con el de antes borrándose. */
+    private fun conLaCancion(c: Canvas, ms: Long, seVe: Float, van: Float) {
         val i = versos.cual(ms)
         val v = versos.getOrNull(i) ?: return
         val desde = v.ms - ADELANTO_VERSO
         if (v.esMusica) {
             val antes = versos.getOrNull(i - 1) ?: return
-            pon(c, i - 1, 1f - parejo((ms - antes.fin) / 2400f), ms)
+            pon(c, i - 1, seVe * (1f - parejo((ms - antes.fin) / 2400f)), ms, van)
         } else {
-            pon(c, i - 1, 1f - parejo((ms - desde) / 240f), ms)
+            pon(c, i - 1, seVe * (1f - parejo((ms - desde) / 240f)), ms, van)
             val sigue = versos.getOrNull(i + 1)
             // Se empieza a empañar en cuanto se acaba de cantar.
             val tarda = if (sigue != null && !sigue.esMusica) 500f else 9000f
-            pon(c, i, parejo((ms - v.ms + 120) / 400f) * (1f - parejo((ms - v.fin - 20) / tarda) * 0.45f), ms)
+            pon(c, i, seVe * parejo((ms - v.ms + 120) / 400f) * (1f - parejo((ms - v.fin - 20) / tarda) * 0.45f), ms, van)
         }
+    }
+
+    /** La portada crece desde su marco y el vaho la cierra de las orillas al centro. */
+    private fun empieza(c: Canvas, k: Float) {
+        val a = vaiven(k / 0.52f)
+        ve.entre(marco.donde, pantalla, a)
+        cuadro.entre(cuadroDelMarco(), lleno, a)
+        val r = marco.radio * (1f - a)
+        ponPortada(c, cuadro, ve, r, llega(k))
+        val u = parejo((k - 0.3f) / 0.52f)
+        if (u <= 0f) return
+        val q = entre(1.3f, -0.35f, u)
+        val hasta = IntArray(9) { (255 * parejo((it / 8f - q) / 0.35f)).toInt() shl 24 }
+        val cierra = RadialGradient(w / 2, h * 0.4f, hypot(w, h) * 0.575f, hasta, null, Shader.TileMode.CLAMP)
+        empana.shader = ComposeShader(delVidrio, cierra, PorterDuff.Mode.DST_IN)
+        c.drawRoundRect(ve, r, r, empana)
     }
 
     override fun apoya(x: Float, y: Float) { actual = null }
@@ -212,7 +264,8 @@ internal class LetraVaho(d: DatosDeEscena) : EscenaDeLetra(d) {
         seMueve = true
     }
 
-    override fun suelta(dy: Float, ms: Long): Long? { actual = null; return null }
+    override fun suelta(dy: Float, vy: Float) { actual = null }
+    override fun toca(x: Float, y: Float, ms: Long): Long? = mira?.let(::momento)?.also { sigue() }
     override fun cancela() { actual = null }
 
     private companion object {

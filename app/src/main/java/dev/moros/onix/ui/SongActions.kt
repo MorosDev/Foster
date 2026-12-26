@@ -138,7 +138,7 @@ fun SongMenuSheet(
     onFavorita: (() -> Unit)? = null,
     /** Veces que la has puesto (va junto a "Tus números"). */
     veces: Int = 0,
-) {
+) = ConTema(Onix.hoja) {
     val e = Onix.inicio
     val grupo = e.grupoHoja
     var masAbierto by remember { mutableStateOf(false) }
@@ -295,7 +295,7 @@ internal fun OpcionMenu(icono: ImageVector, texto: String, onClick: () -> Unit) 
 /** Marco común de las ventanas de Foster. */
 @Composable
 internal fun OnixDialog(onDismiss: () -> Unit, content: @Composable () -> Unit) {
-    ConTema(temaDeHoja()) { DialogoOnix(onDismiss, content) }
+    ConTema(Onix.hoja) { DialogoOnix(onDismiss, content) }
 }
 
 @Composable

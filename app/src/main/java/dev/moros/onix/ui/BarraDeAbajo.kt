@@ -76,6 +76,7 @@ import dev.moros.onix.data.Song
 import dev.moros.onix.grimorio.ColoresGrimorio
 import dev.moros.onix.theme.BarraElegida
 import dev.moros.onix.theme.ConLetraElegida
+import dev.moros.onix.theme.BotonesDelSistemaClaros
 import dev.moros.onix.theme.ConTema
 import dev.moros.onix.theme.Diseno
 import dev.moros.onix.theme.DisenoElegido
@@ -84,6 +85,7 @@ import dev.moros.onix.theme.Onix
 import dev.moros.onix.theme.TonoMini
 import dev.moros.onix.theme.inicio
 import dev.moros.onix.theme.reproductor
+import dev.moros.onix.theme.paraLaCancion
 import dev.moros.onix.theme.temaDelGrimorio
 import kotlin.math.roundToInt
 
@@ -122,9 +124,14 @@ internal fun BarraDeAbajo(
 ) {
     val deLaApp = Onix.current
     val fondo = Onix.inicio.fondo
-    val vino = grimorio && (estilo == EstiloBarra.CAPSULA || estilo == EstiloBarra.UNA_PIEZA)
+    val enBloque = estilo == EstiloBarra.CAPSULA || estilo == EstiloBarra.UNA_PIEZA
+    val vino = grimorio && enBloque
+    // Un bloque va oscuro también en una app clara: es de la canción, como el reproductor que se abre desde ahí. En las otras las pestañas son
+    // parte de la página y solo la mini va oscura.
     // El mismo ConTema con otro valor, no un «if»: al cambiar de rama la mini perdería lo que lleva (que la estén jalando).
-    ConTema(remember(deLaApp, vino) { if (vino) temaDelGrimorio(deLaApp) else deLaApp }) {
+    ConTema(remember(deLaApp, vino, enBloque) { if (vino) temaDelGrimorio(deLaApp) else if (enBloque) deLaApp.paraLaCancion() else deLaApp }) {
+        // El de una sola pieza llega hasta detrás de los botones del celular.
+        if (estilo == EstiloBarra.UNA_PIEZA && !LocalSinMargenAbajo.current) BotonesDelSistemaClaros()
         if (estilo == EstiloBarra.CAPSULA) CapsulaDeAbajo(actual, onSelect, fondo, tonoDelBloque(song, vino), encogida, onAbrir, modifier, mini)
         else BarraPegada(estilo, actual, onSelect, tonoDelBloque(song, vino), modifier, mini)
     }

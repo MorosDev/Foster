@@ -134,6 +134,7 @@ import dev.moros.onix.theme.ReproductorElegido
 import dev.moros.onix.theme.ConLetraElegida
 import dev.moros.onix.theme.Onix
 import dev.moros.onix.theme.reproductor
+import dev.moros.onix.theme.sobreFondo
 import dev.moros.onix.theme.tonoDe
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -148,6 +149,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
@@ -183,12 +185,14 @@ object HerramientasReproductor {
     }
 }
 
-private class Herramienta(
+internal class Herramienta(
     val nombre: String,
     val icono: ImageVector,
     val accion: () -> Unit,
     /** Ícono animado (Descargar: flecha → círculo de avance → ✓); si es null, [icono] fijo. */
     val vivo: (@Composable (Dp) -> Unit)? = null,
+    /** Está cambiando algo ahora mismo (la velocidad). */
+    val puesta: Boolean = false,
 )
 
 /** Curva de los jalones (portada y cola): sale rápido y llega suave. */
@@ -321,9 +325,7 @@ fun ReproductorOnix(
     val estilo = estiloDelReproductor(enVideo)
     val fondoPropio = rememberFondoPara(estilo, state.song)
     val propia = if (estilo == EstiloRepro.GALERIA && fondoPropio == null) rememberBaseDeGaleria(state.song) else null
-    // Sobre un fondo propio (o encima de la portada misma) las letras van claras y el velo oscuro en cualquier tema: con tinta oscura
-    // no se leería sobre una foto.
-    ConEstiloDeReproductor(siempreOscuro = Onix.reproductor.claro && (fondoPropio != null || estilo?.sobreFoto == true), propia = propia) { ConTonoDeLaPortada(state.song, desfaseLetra(state, enVideo), papel = propia != null) {
+    ConEstiloDeReproductor(propia = propia) { ConTonoDeLaPortada(state.song, desfaseLetra(state, enVideo), papel = propia != null, conFondoPropio = fondoPropio != null) {
     MedirCuadros("Reproductor")
     val e = Onix.reproductor
     val song = state.song
@@ -340,8 +342,10 @@ fun ReproductorOnix(
     // Disco cambia lo de en medio; con el videoclip puesto se ve como siempre, porque ahí lo que importa es el cuadro.
     val enDisco = Onix.current.source.reproductor.diseno == dev.moros.onix.theme.DisenoReproductor.VINILO && !enVideo
     val fondoDisco = if (enDisco) rememberFondoDisco() else null
-    if (fondoPropio != null || estilo?.sobreFoto == true) dev.moros.onix.theme.IconosDelSistemaClaros()
-    else if (propia != null) dev.moros.onix.theme.IconosDelSistema(clara = true)
+    // Fuera de Galería la pantalla es oscura aunque la app sea clara. Disco pone los suyos con el color de la canción.
+    if (propia != null) dev.moros.onix.theme.IconosDelSistema(clara = true)
+    else if (fondoDisco == null || fondoPropio != null) dev.moros.onix.theme.IconosDelSistemaClaros()
+    HojasOscuras(propia == null)
     // Donde no hay un lugar propio para la salida de audio, va en el asa de la cola. Los otros diseños la dicen arriba cuando no es el
     // celular; para cambiarla, el ⋮.
     var cabeSalida by remember(enDisco, estilo) { mutableStateOf(!enDisco) }
@@ -394,11 +398,14 @@ fun ReproductorOnix(
     // ── La letra ──
     var letraAbierta by remember { mutableStateOf(false) }
     LaunchedEffect(enVivo) { if (enVivo) letraAbierta = false }
-    val letra = rememberLetra(song, cargar = letraAbierta || (!abajo && !enVivo && !enDisco && estilo == null))
+    val letra = rememberLetra(song, cargar = letraAbierta || !enVivo && (letraElegida.enEscena || !abajo && !enDisco && estilo == null))
     val traduccion = recordarTraduccion(song, letra)
     // Las que llenan la pantalla necesitan los tiempos; sin ellos la letra sale donde siempre. Mientras se busca, ya se ve su escena.
     val enEscena = letraAbierta && letraElegida.enEscena && !enVideo && (letra == null || letra is Letras.Letra.Sincronizada)
-    val escenaTapa = yaTapa(enEscena)
+    // La letra sale de la portada y regresa a ella: hasta que llena la pantalla se ven las dos cosas.
+    val entraLetra = remember { Animatable(0f) }
+    val escenaTapa by remember { derivedStateOf { entraLetra.value >= 1f } }
+    val marco = remember { MarcoDePortada() }
     val showLyrics = letraAbierta && !enEscena
     // El aviso de que algo falló va sobre la portada: tapado no serviría.
     LaunchedEffect(aviso) { if (aviso != null && letraElegida.enEscena) letraAbierta = false }
@@ -449,10 +456,11 @@ fun ReproductorOnix(
     val abreLetra = animateFloatAsState(if (showLyrics) 1f else 0f, tween(320, easing = ASENTAR), label = "abreLetra")
     val datos = if (gestos == null || tira == null) null else DatosRepro(
         state = state, liked = liked, actions = actions, onClose = onClose, onOpenMenu = onOpenMenu, onMenuCancion = onMenuCancion,
-        sonandoDesde = sonandoDesde, onCompartir = onCompartir, onAgregarAPlaylist = onAgregarAPlaylist, dobleVelocidad = dobleVelocidad,
+        sonandoDesde = sonandoDesde, dobleVelocidad = dobleVelocidad,
         remota = remota, descargada = descargada, avanceDescarga = avanceDescarga, onDescargar = onDescargar,
         onDetenerDescarga = onDetenerDescarga, onArtista = onArtista, enVivo = enVivo, videoclip = videoclip, onVideo = onVideo,
-        alTerminar = alTerminar, onAlTerminar = onAlTerminar, velocidad = velocidad, onVelocidad = onVelocidad,
+        alTerminar = alTerminar, onAlTerminar = onAlTerminar,
+        herramientas = herramientas(onAgregarAPlaylist, onCompartir, onComentarios, enVivo, velocidad, onVelocidad, onTemporizador, onEcualizador, remota, descargada, avanceDescarga, onDescargar, onDetenerDescarga),
         onSalida = { mostrarSalida = true }, aviso = aviso, avisoCorto = avisoCorto, onAvisoGuia = onAvisoGuia, onAvisoCerrar = onAvisoCerrar,
         onAvisoReintentar = onAvisoReintentar, esFavorita = esFavorita, onAlternarFavorita = onAlternarFavorita, traduccion = traduccion,
         conLetra = showLyrics, onLetra = { letraAbierta = it }, onCola = { soltarCola(0f, 1f) }, gestos = gestos, tira = tira, sola = sola,
@@ -500,7 +508,7 @@ fun ReproductorOnix(
         val alto = maxHeight
         val arribaInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
         val abajoInset = with(densidad) { WindowInsets.navigationBars.getBottom(this).toDp() }
-        Tapable(escenaTapa) {
+        CompositionLocalProvider(LocalMarcoPortada provides marco) { Tapable(escenaTapa) {
         if (fondoDisco != null) FondoDelReproductor(song, fondoPropio, anda = state.isPlaying && !colaTapa, quietoPorVideo = enVideo) {
             Box(Modifier.fillMaxSize().drawBehind { drawRect(fondoDisco.value) })
         } else FondoDeEscena(estilo, datos, song, fondoPropio, propia != null, anda = state.isPlaying && !colaTapa, enVideo = enVideo, abajo = abajoInset)
@@ -698,8 +706,8 @@ fun ReproductorOnix(
                 )
             }
         }
-        }
-        LetraEnEscena(enEscena, letraElegida, state, traduccion, LocalDesfaseLetra.current, velocidad, actions) { letraAbierta = false }
+        } }
+        LetraEnEscena(enEscena, letraElegida, state, traduccion, LocalDesfaseLetra.current, velocidad, actions, entraLetra, marco) { letraAbierta = false }
     }
 } } }
 
@@ -735,20 +743,20 @@ internal fun ReproductorDeMuestra(cual: EstiloRepro, state: PlayerState) {
     val song = state.song
     val fondoPropio = rememberFondoPara(estilo, song)
     val propia = if (estilo == EstiloRepro.GALERIA && fondoPropio == null) rememberBaseDeGaleria(song) else null
-    val oscuro = Onix.reproductor.claro && (fondoPropio != null || estilo?.sobreFoto == true)
-    ConEstiloDeReproductor(siempreOscuro = oscuro, propia = propia) {
-        ConTonoDeLaPortada(song, 0L, papel = propia != null) {
+    ConEstiloDeReproductor(propia = propia) {
+        ConTonoDeLaPortada(song, 0L, papel = propia != null, conFondoPropio = fondoPropio != null) {
             val e = Onix.reproductor
             val traduccion = recordarTraduccion(song, null)
             val gestos = remember { GestosPortada() }
             val tira = rememberTira(state, gestos, lejos = if (estilo == EstiloRepro.PASILLO) 2 else 1)
             val cerrada = remember { mutableStateOf(0f) }
             val nada = {}
+            val deMuestra = herramientas(nada, nada, nada, false, 1f, nada, nada, nada, false, false, null, nada, nada)
             val datos = DatosRepro(
                 state = state, liked = false, actions = SIN_ACCIONES, onClose = nada, onOpenMenu = nada, onMenuCancion = null, sonandoDesde = "Tu biblioteca",
-                onCompartir = nada, onAgregarAPlaylist = nada, dobleVelocidad = DOBLE_NO, remota = false, descargada = false, avanceDescarga = null,
+                dobleVelocidad = DOBLE_NO, remota = false, descargada = false, avanceDescarga = null,
                 onDescargar = nada, onDetenerDescarga = nada, onArtista = null, enVivo = false, videoclip = null, onVideo = {}, alTerminar = AlTerminar.SEGUIR,
-                onAlTerminar = {}, velocidad = 1f, onVelocidad = nada, onSalida = nada, aviso = null, avisoCorto = null, onAvisoGuia = nada, onAvisoCerrar = nada,
+                onAlTerminar = {}, herramientas = deMuestra, onSalida = nada, aviso = null, avisoCorto = null, onAvisoGuia = nada, onAvisoCerrar = nada,
                 onAvisoReintentar = null, esFavorita = { false }, onAlternarFavorita = {}, traduccion = traduccion, conLetra = false, onLetra = {}, onCola = nada,
                 gestos = gestos, tira = tira, sola = false, abreLetra = cerrada,
             )
@@ -770,7 +778,7 @@ internal fun ReproductorDeMuestra(cual: EstiloRepro, state: PlayerState) {
                         state = state, liked = false, actions = SIN_ACCIONES, onClose = nada, onOpenMenu = nada, onMenuCancion = null, sonandoDesde = "Tu biblioteca",
                         dobleVelocidad = DOBLE_NO, remota = false, onDescargar = nada, avanceDescarga = null, descargada = false, onDetenerDescarga = nada,
                         onArtista = null, enVivo = false, videoclip = null, enVideo = false, onVideo = {}, vistaVideo = {}, alTerminar = AlTerminar.SEGUIR,
-                        onAlTerminar = {}, herramientas = herramientas(nada, nada, nada, false, 1f, nada, nada, nada, false, false, null, nada, nada),
+                        onAlTerminar = {}, herramientas = deMuestra,
                         ancho = ancho, ladoAbajo = lado, ladoLateral = lado, altoParaPortadaYLetra = maxHeight - fijo, disposicion = { 1f }, showLyrics = false,
                         onLyrics = {}, onCabeSalida = {}, onAbrirSalida = nada, onJalarPortada = {}, onSoltarPortada = { _, _ -> }, desdeDisposicion = { 1f },
                         letra = null, traduccion = traduccion, estiloLetra = EstiloLetraRepro.PORTADA, escalaLetra = 1f, apertura = { 0f }, amplia = { 0f },
@@ -826,7 +834,10 @@ private fun desfaseLetra(state: PlayerState, enVideo: Boolean): Long {
 private fun ConTonoDeLaPortada(
     song: dev.moros.onix.data.Song?, desfase: Long,
     /** En Galería la cola y las píldoras son del mismo papel: con el color vivo de la portada rompían la pared. */
-    papel: Boolean = false, content: @Composable () -> Unit,
+    papel: Boolean = false,
+    /** Detrás no va la portada, sino lo que se le puso: sus topes de luz no aplican. */
+    conFondoPropio: Boolean = false,
+    content: @Composable () -> Unit,
 ) {
     val e = Onix.reproductor
     val chica = rememberArtwork(song?.uri, 48.dp)
@@ -834,7 +845,8 @@ private fun ConTonoDeLaPortada(
         val img = chica
         value = if (img == null) null else withContext(Dispatchers.Default) { colorDominante(img) }
     }
-    val meta = e.tonoDe(if (papel) null else color)
+    val fondo = if (papel || conFondoPropio || e.deLaPortada) null else rememberFondoDePortada(song?.uri)?.de
+    val meta = e.tonoDe(if (papel) null else color, fondo)
     val pildora by animateColorAsState(meta.pildora, tween(700), label = "pildora")
     val borde by animateColorAsState(meta.pildoraBorde, tween(700), label = "borde")
     val cola by animateColorAsState(meta.cola, tween(700), label = "cola")
@@ -842,6 +854,7 @@ private fun ConTonoDeLaPortada(
         LocalTonoRepro provides dev.moros.onix.theme.TonoReproductor(pildora, borde, cola),
         LocalDesfaseLetra provides desfase,
         LocalMomentoCruce provides rememberMomentoCruce(song),
+        LocalFondoRepro provides fondo,
         content = content,
     )
 }
@@ -907,7 +920,7 @@ private fun herramientas(
         )
     }
     onCompartir?.let { add(Herramienta("Compartir", IconosRepro.compartir, it)) }
-    if (!enVivo) add(Herramienta(if (velocidad == 1f) "Velocidad" else "Velocidad · ${velocidad}×", IconosRepro.velocidad, onVelocidad))
+    if (!enVivo) add(Herramienta(if (velocidad == 1f) "Velocidad" else "Velocidad · ${velocidad}×", IconosRepro.velocidad, onVelocidad, puesta = velocidad != 1f))
     add(Herramienta("Temporizador", IconosRepro.temporizador, onTemporizador))
     add(Herramienta("Ecualizador", IconosRepro.ecualizador, onEcualizador))
 }
@@ -1036,7 +1049,8 @@ private fun Contenido(
         Spacer(Modifier.height(8.dp))
         if (ap <= 0f) {
             // Lateral: la columna de herramientas mide lo mismo que la portada (repartida a lo alto); la letra va abajo.
-            Column(Modifier.fillMaxWidth().padding(horizontal = margenPortada).height(region)) {
+            // Hasta atrás: la luz de la portada se sale de su cuadro y no debe caer sobre las letras.
+            Column(Modifier.zIndex(-1f).fillMaxWidth().padding(horizontal = margenPortada).height(region)) {
                 Row(Modifier.fillMaxWidth().height(lado)) {
                     Box(Modifier.width(lado)) {
                         Box(Modifier.size(lado)) {
@@ -1186,7 +1200,7 @@ internal fun Cabeza(
         ControlSlot(onClick = onClose) { Icon(IconosRepro.minimizar, "Minimizar", tint = e.tinta) }
         if (enMedio != null) Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { enMedio() }
         else Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-            OnixText(if (sonandoDesde != null) "Sonando desde" else "Sonando", size = o.text(12), color = e.tenue)
+            OnixText(if (sonandoDesde != null) "Sonando desde" else "Sonando", size = o.text(12), color = e.tenue.sobreFondo(LocalFondoRepro.current))
             if (sonandoDesde != null) {
                 Spacer(Modifier.height(2.dp))
                 OnixText(
@@ -1326,7 +1340,7 @@ internal fun TituloYCorazon(
                 Spacer(Modifier.height(2.dp))
                 androidx.compose.animation.Crossfade(t.mezclando, animationSpec = tween(if (animar) 400 else 0), label = "mezclando") { mezclando ->
                     OnixText(
-                        mezclando ?: t.artista, size = o.text(m?.artista ?: e.artista), color = e.tinta.copy(alpha = 0.74f), weight = FontWeight.Medium,
+                        mezclando ?: t.artista, size = o.text(m?.artista ?: e.artista), color = e.tinta.copy(alpha = 0.74f + 0.14f * (LocalFondoRepro.current?.claro ?: 0f)), weight = FontWeight.Medium,
                         align = linea, numerosFijos = false,
                         modifier = Modifier.fillMaxWidth().then(
                             if (mezclando == null && t.esLaActual && song != null && song.artist.isNotBlank() && onArtista != null) Modifier.clickableSinOnda(onArtista) else Modifier,
@@ -1495,21 +1509,22 @@ internal fun siguienteRepeticion(actual: AlTerminar) = when (actual) {
     else -> AlTerminar.REPETIR
 }
 
-/** Los tamaños de los controles en un diseño: el dibujo del play, el de anterior y siguiente, y si van también aleatorio y repetir. */
-internal class MedidasControles(val play: Int = 52, val lados: Int = 36, val conModos: Boolean = true, val margen: Int = 4)
+/** Los tamaños de los controles en un diseño: el dibujo del play, y el de anterior y siguiente. */
+internal class MedidasControles(val play: Int = 52, val lados: Int = 36, val margen: Int = 4)
 
 private val CONTROLES_DE_SIEMPRE = MedidasControles()
 
 @Composable
 internal fun Controles(state: PlayerState, actions: PlayerActions, alTerminar: AlTerminar, onAlTerminar: (AlTerminar) -> Unit, m: MedidasControles = CONTROLES_DE_SIEMPRE) {
     val e = Onix.reproductor
+    val apagado = e.apagado.sobreFondo(LocalFondoRepro.current)
     Row(
         Modifier.fillMaxWidth().height(e.play.dp).padding(horizontal = m.margen.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (m.conModos) ControlSlot(onClick = actions.onToggleShuffle) {
-            Icon(IconosRepro.aleatorio, "Aleatorio", tint = if (state.shuffle) e.tinta else e.apagado, modifier = Modifier.size(24.dp))
+        ControlSlot(onClick = actions.onToggleShuffle) {
+            Icon(IconosRepro.aleatorio, "Aleatorio", tint = if (state.shuffle) e.tinta else apagado, modifier = Modifier.size(24.dp))
         }
         ControlSlot(size = 56, onClick = actions.onPrevious) {
             Icon(IconosRepro.anterior, "Anterior", tint = e.tinta, modifier = Modifier.size(m.lados.dp))
@@ -1519,7 +1534,7 @@ internal fun Controles(state: PlayerState, actions: PlayerActions, alTerminar: A
             Icon(IconosRepro.siguiente, "Siguiente", tint = e.tinta, modifier = Modifier.size(m.lados.dp))
         }
         // Repetir: apagado (sigue con parecidas o se detiene) → la cola → una canción → apagado.
-        if (m.conModos) ControlSlot(onClick = { onAlTerminar(siguienteRepeticion(alTerminar)) }) {
+        ControlSlot(onClick = { onAlTerminar(siguienteRepeticion(alTerminar)) }) {
             Icon(
                 if (alTerminar == AlTerminar.REPETIR_UNA) IconosRepro.repetirUna else IconosRepro.repetir,
                 when (alTerminar) {
@@ -1527,7 +1542,7 @@ internal fun Controles(state: PlayerState, actions: PlayerActions, alTerminar: A
                     AlTerminar.REPETIR_UNA -> "Repetir la canción"
                     else -> "Repetir apagado"
                 },
-                tint = if (alTerminar == AlTerminar.REPETIR || alTerminar == AlTerminar.REPETIR_UNA) e.tinta else e.apagado,
+                tint = if (alTerminar == AlTerminar.REPETIR || alTerminar == AlTerminar.REPETIR_UNA) e.tinta else apagado,
                 modifier = Modifier.size(24.dp),
             )
         }
@@ -1599,8 +1614,9 @@ internal fun BarraRepro(
             // Por segundo entero: el momento cambia en cada cuadro y el texto no.
             val nuevaMs by remember(momento) { derivedStateOf { ((momento?.posicionNueva ?: 0.0) / 1000).toLong() * 1000 } }
             val actualMs = arrastre?.let { (it * dura).toLong() } ?: if (enLaNueva) nuevaMs else posicion
-            OnixText(tiempo(actualMs), size = o.text(12), color = if (arrastre != null) tinta else (if (tinta == e.tinta) e.tenue else tinta), align = TextAlign.Start)
-            OnixText(tiempo(dura), size = o.text(12), color = (if (tinta == e.tinta) e.tenue else tinta), align = TextAlign.End)
+            val tenue = if (tinta == e.tinta) e.tenue.sobreFondo(LocalFondoRepro.current) else tinta
+            OnixText(tiempo(actualMs), size = o.text(12), color = if (arrastre != null) tinta else tenue, align = TextAlign.Start)
+            OnixText(tiempo(dura), size = o.text(12), color = tenue, align = TextAlign.End)
         }
     }
 }
@@ -1681,9 +1697,14 @@ private fun PortadaConGestos(
             Icon(Icons.Outlined.DarkMode, null, tint = e.tenue, modifier = Modifier.size(32.dp))
         }
     }
+    val halo = rememberHalo()
+    val orilla = rememberOrilla()
     Box(
         Modifier.fillMaxSize()
+            // La luz es de la que suena: se apaga mientras el dedo se la lleva.
+            .haloDePortada { halo.value.let { it.copy(alpha = it.alpha * ((entrada.value - 0.88f) / 0.12f).coerceIn(0f, 1f) * (1f - kotlin.math.abs(gestos.corrida) / separacion).coerceIn(0f, 1f)) } }
             .graphicsLayer { scaleX = entrada.value; scaleY = entrada.value; alpha = ((entrada.value - 0.88f) / 0.12f).coerceIn(0f, 1f) }
+            .marcoDePortada(e.radioPortada.dp)
             .then(gestos.modifier),
     ) {
         listOf(siguienteCancion to artSiguiente, anteriorCancion to artAnterior).forEachIndexed { i, (cancion, arte) ->
@@ -1714,7 +1735,7 @@ private fun PortadaConGestos(
                     shadowElevation = 12.dp.toPx() * x.sombra
                     shape = forma
                 }
-            }.clip(forma).then(if (momento != null) Modifier.brillo { momento.escena(enCarrusel).brilloSale } else Modifier),
+            }.clip(forma).orillaDePortada(e.radioPortada.dp) { orilla.value }.then(if (momento != null) Modifier.brillo { momento.escena(enCarrusel).brilloSale } else Modifier),
         ) {
             AnimatedContent(
                 targetState = song,
@@ -1879,64 +1900,36 @@ private fun AsaCola(
 
 
 /**
- * El fondo: la portada estirada a toda la pantalla y muy borrosa, con un velo que va de ligero arriba a más tupido
- * abajo (para que se lean los controles). En un tema oscuro la portada se hunde bajo negro; en uno claro se deja ver
- * apenas sobre el papel teñido con su color, así que sigue cambiando con la canción. La portada que pelea con la tinta
- * (clara en oscuro, oscura en claro) lleva más velo: si no, "Sonando desde" y los tiempos se pierden. Al cambiar de canción, una se funde en la otra. En Android 11 o menos no hay desenfoque real:
- * la portada chiquita estirada ya se ve borrosa.
+ * El fondo: la portada estirada a toda la pantalla y muy borrosa, hundida bajo un velo que va de ligero arriba a más tupido abajo. Todo eso ya
+ * viene hecho en sus puntos ([fondoDe][dev.moros.onix.theme.fondoDe]), con un tope de oscuro y otro de claro. Al cambiar de canción, una se funde
+ * en la otra.
  */
 @Composable
 private fun FondoDeLaPortada(song: dev.moros.onix.data.Song?) {
     val e = Onix.reproductor
-    val chica = rememberArtwork(song?.uri, 48.dp)
-    val claridad by produceState(0f, chica) {
-        val img = chica
-        if (img != null) value = withContext(Dispatchers.Default) { luminanciaMedia(img) }
-    }
-    val pelea = if (e.claro) (0.5f - claridad) / 0.4f else (claridad - 0.35f) / 0.4f
-    val extra by animateFloatAsState(if (chica == null) 0f else pelea.coerceIn(0f, 1f) * 0.3f, tween(700), label = "velo")
-    val propio by produceState<Color?>(null, chica) {
-        val img = chica
-        value = if (img == null) null else withContext(Dispatchers.Default) { colorDominante(img) }
-    }
-    val papel by animateColorAsState(e.fondoDe(propio), tween(700), label = "papel")
-    val fuerza = if (e.claro) 0.46f else 1f
-    val filtro = remember(e.claro) {
-        if (e.claro) androidx.compose.ui.graphics.ColorFilter.colorMatrix(androidx.compose.ui.graphics.ColorMatrix().apply { setToSaturation(1.5f) }) else null
-    }
+    val fondo = rememberFondoDePortada(song?.uri)
     val momento = LocalMomentoCruce.current
-    val vistaMezcla = vistaCrucePara(song)?.mezcla ?: 0f
+    val vista = vistaCrucePara(song)
+    val entra = (momento?.cruce ?: vista)?.let { rememberFondoDePortada(it.uri) }
     val arteNueva = rememberArtwork(momento?.cruce?.uri, 48.dp)
     val luz by produceState<Color?>(null, arteNueva) {
         val img = arteNueva
         value = if (img == null) null else withContext(Dispatchers.Default) { colorDominante(img) }
     }
-    Box(Modifier.fillMaxSize().background(papel).luzDeCruce(momento) { luz }) {
-        androidx.compose.animation.Crossfade(targetState = chica, animationSpec = tween(700), label = "fondo") { img ->
-            if (img != null) {
-                Image(
-                    img, null,
-                    contentScale = ContentScale.Crop,
-                    filterQuality = androidx.compose.ui.graphics.FilterQuality.High,
-                    colorFilter = filtro,
-                    modifier = Modifier.fillMaxSize()
-                        .graphicsLayer { scaleX = 1.2f; scaleY = 1.2f; alpha = fuerza }
-                        .blur(e.desenfoque.dp, androidx.compose.ui.draw.BlurredEdgeTreatment.Rectangle),
-                )
-            }
-        }
-        val enCurso = momento
-        ArteEntranteAutomix(enCurso?.cruce ?: vistaCrucePara(song), 48.dp, Modifier.fillMaxSize()
-            .graphicsLayer { scaleX = 1.2f; scaleY = 1.2f }
-            .blur(e.desenfoque.dp, androidx.compose.ui.draw.BlurredEdgeTreatment.Rectangle),
-            alfa = { (enCurso?.escena(carrusel = true)?.fondo ?: vistaMezcla) * fuerza })
-        Box(
-            Modifier.fillMaxSize().drawBehind {
-                fun velo(c: Color) = c.copy(alpha = (c.alpha + extra).coerceAtMost(0.9f))
-                drawRect(Brush.verticalGradient(0f to velo(e.veloArriba), 0.5f to velo(e.veloMedio), 1f to velo(e.veloAbajo)))
-            },
-        )
+    Box(Modifier.fillMaxSize().background(e.base).luzDeCruce(momento) { luz }) {
+        androidx.compose.animation.Crossfade(targetState = fondo, animationSpec = tween(700), label = "fondo") { f -> if (f != null) FondoBorroso(f) }
+        if (entra != null) FondoBorroso(entra, Modifier.graphicsLayer { alpha = momento?.escena(carrusel = true)?.fondo ?: vista?.mezcla ?: 0f })
     }
+}
+
+@Composable
+internal fun FondoBorroso(f: FondoListo, modifier: Modifier = Modifier) {
+    Image(
+        f.imagen, null, contentScale = ContentScale.Crop, filterQuality = androidx.compose.ui.graphics.FilterQuality.High,
+        modifier = modifier.fillMaxSize()
+            .graphicsLayer { scaleX = dev.moros.onix.theme.HOLGURA_DEL_FONDO; scaleY = dev.moros.onix.theme.HOLGURA_DEL_FONDO }
+            .blur(Onix.reproductor.desenfoque.dp, androidx.compose.ui.draw.BlurredEdgeTreatment.Rectangle),
+    )
 }
 
 /** Qué tan clara es la imagen en promedio (0 = negra, 1 = blanca). */
@@ -1994,7 +1987,7 @@ private fun LineaBajoPortada(lineas: List<Letras.Linea>, onTocar: () -> Unit) {
                 val proximo = if (siguiente != null && restante > 0) {
                     subcompose("siguiente") {
                         OnixText(
-                            siguiente, size = o.text(15), color = e.tenue.copy(alpha = 0.7f), align = TextAlign.Start,
+                            siguiente, size = o.text(15), color = e.tenue.copy(alpha = 0.7f + 0.3f * (LocalFondoRepro.current?.claro ?: 0f)).sobreFondo(LocalFondoRepro.current), align = TextAlign.Start,
                             maxLines = Int.MAX_VALUE, fontOverride = dev.moros.onix.theme.letraDeCanciones, numerosFijos = false,
                             modifier = Modifier.fillMaxWidth(),
                         )

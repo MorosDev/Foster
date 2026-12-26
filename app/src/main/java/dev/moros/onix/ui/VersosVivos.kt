@@ -122,6 +122,14 @@ internal fun List<VersoVivo>.cual(ms: Long): Int {
     return a - 1
 }
 
+/** El verso que se puede leer en [i] viniendo de [desde]: los ratos de música se brincan hacia donde se iba. null = no hay ninguno cantado. */
+internal fun List<VersoVivo>.paraLeer(i: Int, desde: Int): Int? {
+    val de = i.coerceIn(0, lastIndex.coerceAtLeast(0))
+    fun busca(paso: Int) = generateSequence(de) { it + paso }.takeWhile { it in indices }.firstOrNull { !this[it].esMusica }
+    val hacia = if (i >= desde) 1 else -1
+    return busca(hacia) ?: busca(-hacia)
+}
+
 /**
  * Maneras de partir unas palabras en renglones, cada renglón con las que lleva. Con pocas son todas; con muchas (serían miles), solo la más
  * pareja de cada cantidad de renglones, según lo que mide cada palabra.

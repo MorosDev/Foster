@@ -3,13 +3,19 @@ package dev.moros.onix.ui
 import android.content.Context
 import android.os.SystemClock
 import android.view.accessibility.AccessibilityManager
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -30,8 +36,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -56,6 +62,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
@@ -84,6 +93,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -142,27 +152,50 @@ private fun coloresDe(foto: android.graphics.Bitmap?, figura: Recorte?): Colores
 }
 
 /**
- * La letra llenando la pantalla, encima de cualquier reproductor. [abierta] false = se va con un fundido. Los controles se esconden solos y un toque los
- * regresa; arrastrar es de cada escena.
+ * La letra llenando la pantalla, encima de cualquier reproductor. Sale de su portada ([marco]) y al cerrarse regresa ahí; [entra] dice cuánto lleva
+ * (0..1). Los controles se esconden solos y un toque los regresa; arrastrar es de cada escena.
  */
 @Composable
 internal fun LetraEnEscena(
-    abierta: Boolean, estilo: EstiloLetraRepro, state: PlayerState, traduccion: Traduccion, desfase: Long, velocidad: Float, actions: PlayerActions, onCerrar: () -> Unit,
+    abierta: Boolean, estilo: EstiloLetraRepro, state: PlayerState, traduccion: Traduccion, desfase: Long, velocidad: Float, actions: PlayerActions,
+    entra: Animatable<Float, AnimationVector1D>, marco: MarcoDePortada, onCerrar: () -> Unit,
 ) {
+    if (!estilo.enEscena) return
     val context = LocalContext.current
     val song = state.song
     val posicion = LocalPosicion.current
-    var escena by remember { mutableStateOf<EscenaDeLetra?>(null) }
-    val seVe by animateFloatAsState(if (abierta && escena != null) 1f else 0f, tween(280), label = "escena")
-    if (!abierta && seVe <= 0f) { SideEffect { escena = null }; return }
-
-    val reloj = remember { RelojDeLetra(posicion.value) }
-    val pide = remember { Channel<Unit>(Channel.CONFLATED) }
+    val abiertaAhora by rememberUpdatedState(abierta)
     val tipos by produceState<TiposDeEscena?>(null) { value = withContext(Dispatchers.Default) { TiposDeEscena(context) } }
     val version by Metadatos.version.collectAsState()
     var portada by remember { mutableStateOf<PortadaDeEscena?>(null) }
-    LaunchedEffect(song?.id, song?.uri, version, estilo == EstiloLetraRepro.DETRAS) { if (abierta) portadaDeEscena(context, song, estilo == EstiloLetraRepro.DETRAS) { portada = it } }
+    // Desde antes de abrirla: esperar a que carguen la foto y las letras se sentía como un toque que no hizo nada.
+    LaunchedEffect(song?.id, song?.uri, version, estilo == EstiloLetraRepro.DETRAS) {
+        withTimeoutOrNull(800) { snapshotFlow { abiertaAhora }.first { it } }
+        portadaDeEscena(context, song, estilo == EstiloLetraRepro.DETRAS) { portada = it }
+    }
 
+    var escena by remember { mutableStateOf<EscenaDeLetra?>(null) }
+    /** De qué canción es: la misma, armada otra vez, sigue en el verso que se estaba leyendo. */
+    var deCual by remember { mutableStateOf<Long?>(null) }
+    var raiz by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    val dp = LocalDensity.current.density
+    val lista = escena != null
+    LaunchedEffect(abierta, lista) {
+        if (abierta && !lista) return@LaunchedEffect
+        marco.visto(raiz, dp)?.let { escena?.marco = it }
+        marco.prestada = !cruceQuieto
+        if (abierta) entra.entraLetra() else {
+            if (lista) entra.saleLetra() else entra.snapTo(0f)
+            marco.prestada = false
+            escena = null
+        }
+    }
+    DisposableEffect(marco) { onDispose { marco.prestada = false } }
+    val seVe by remember { derivedStateOf { entra.value > 0f } }
+    if (!abierta && !seVe) return
+
+    val reloj = remember { RelojDeLetra(posicion.value) }
+    val pide = remember { Channel<Unit>(Channel.CONFLATED) }
     val sonando = state.isPlaying
     val tapado = LocalTapado.current
     val ligero = ModoLigero.activo
@@ -182,7 +215,7 @@ internal fun LetraEnEscena(
         }
     }
 
-    BoxWithConstraints(Modifier.fillMaxSize().graphicsLayer { alpha = seVe }) {
+    BoxWithConstraints(Modifier.fillMaxSize().onGloballyPositioned { raiz = it }.graphicsLayer { alpha = if (cruceQuieto) entra.value else 1f }) {
         val densidad = LocalDensity.current
         val ancho = constraints.maxWidth
         val alto = constraints.maxHeight
@@ -190,7 +223,7 @@ internal fun LetraEnEscena(
         val abajo = WindowInsets.navigationBars.getBottom(densidad)
         val letra = traduccion.letra
         LaunchedEffect(estilo, portada, letra, tipos, ancho, alto, arriba, abajo, song?.id) {
-            // Al irse, la que estaba se queda hasta que termine el fundido.
+            // Al irse, la que estaba se queda hasta que termine de salir.
             if (!abierta) return@LaunchedEffect
             val p = portada ?: return@LaunchedEffect
             val t = tipos ?: return@LaunchedEffect
@@ -201,16 +234,21 @@ internal fun LetraEnEscena(
             val nueva = withContext(Dispatchers.Default) {
                 val versos = versosVivos((letra as? Letras.Letra.Sincronizada)?.lineas.orEmpty(), state.durationMs)
                 estilo.escena(DatosDeEscena(ancho, alto, densidad.density, arriba.toFloat(), abajo.toFloat(), versos, song?.title.orEmpty(), p.foto, p.figura, p.encuadre, p.colores, t, p.esperando))
-                    ?.also { it.prepara(reloj.ms - desfase) }
+                    ?.also { it.hereda(escena, deCual == song?.id); it.prepara(reloj.ms - desfase) }
             }
+            deCual = song?.id
             escena = nueva
             pide.trySend(Unit)
         }
         val e = escena ?: return@BoxWithConstraints
-        IconosDelSistema(clara = e.claraArriba)
+        // La portada ya va a medio camino: arriba manda la escena.
+        val aMedias by remember { derivedStateOf { entra.value > 0.5f } }
+        if (aMedias) IconosDelSistema(clara = e.claraArriba)
+        val conControles by remember { derivedStateOf { entra.value > LLEGAN_CONTROLES } }
+        fun k() = if (cruceQuieto) 1f else entra.value
         val desfaseAhora by rememberUpdatedState(desfase)
         LaunchedEffect(e) {
-            snapshotFlow { reloj.cuadro.longValue / 300_000_000L }.distinctUntilChanged().collect { withContext(Dispatchers.Default) { e.prepara(reloj.ms - desfaseAhora) } }
+            snapshotFlow { reloj.cuadro.longValue / 300_000_000L to e.mira }.distinctUntilChanged().collect { withContext(Dispatchers.Default) { e.prepara(reloj.ms - desfaseAhora) } }
         }
 
         var toques by remember { mutableIntStateOf(0) }
@@ -226,6 +264,7 @@ internal fun LetraEnEscena(
         fun brinca(a: Long) {
             val dura = duraAhora
             if (dura <= 0) return
+            e.sigue()
             reloj.brinca(a.coerceIn(0, dura))
             seekAhora((a.toFloat() / dura).coerceIn(0f, 1f))
             pide.trySend(Unit)
@@ -236,19 +275,23 @@ internal fun LetraEnEscena(
             Modifier.fillMaxSize().semantics { actual?.takeUnless { it.esMusica }?.let { contentDescription = it.texto } }.pointerInput(e) {
                 awaitEachGesture {
                     val dedo = awaitFirstDown()
-                    e.apoya(dedo.position.x, dedo.position.y)
+                    // De camino no se toca: lo de abajo todavía no es de nadie.
+                    val quieta = entra.value >= 1f && abiertaAhora
+                    if (quieta) e.apoya(dedo.position.x, dedo.position.y)
+                    val vuelo = VelocityTracker().apply { addPosition(dedo.uptimeMillis, dedo.position) }
                     var movio = false
                     while (true) {
                         val ev = awaitPointerEvent()
                         val c = ev.changes.firstOrNull { it.id == dedo.id }
+                        if (!quieta) { ev.changes.forEach { it.consume() }; if (c == null || !c.pressed) break; continue }
                         // Con dos dedos es el pellizco que cierra el reproductor.
                         if (c == null || c.isConsumed || ev.changes.size > 1) { e.cancela(); pide.trySend(Unit); break }
                         val d = c.position - dedo.position
+                        vuelo.addPosition(c.uptimeMillis, c.position)
                         if (!movio && d.getDistance() > viewConfiguration.touchSlop) movio = true
                         if (!c.pressed) {
-                            val ms = reloj.ms - desfaseAhora
-                            val a = if (movio) e.suelta(d.y, ms) else e.toca(c.position.x, c.position.y, ms)
-                            if (a != null) brinca(a + desfaseAhora) else if (!movio) { controles = !controles; toques++ }
+                            if (movio) e.suelta(d.y, vuelo.calculateVelocity().y)
+                            else e.toca(c.position.x, c.position.y, reloj.ms - desfaseAhora).let { a -> if (a != null) brinca(a + desfaseAhora) else { controles = !controles; toques++ } }
                             pide.trySend(Unit)
                             break
                         }
@@ -263,41 +306,53 @@ internal fun LetraEnEscena(
                     val ahora = reloj.cuadro.longValue
                     val dt = if (ligero) 1f else if (antes[0] == 0L) 0f else ((ahora - antes[0]) / 1e9f).coerceIn(0f, 0.1f)
                     antes[0] = ahora
-                    drawIntoCanvas { cual.pinta(it.nativeCanvas, reloj.ms - desfaseAhora, dt) }
+                    drawIntoCanvas { cual.pinta(it.nativeCanvas, reloj.ms - desfaseAhora, dt, k()) }
                 })
             }
         }
 
         val ve by animateFloatAsState(if (enseña) 1f else 0f, tween(320, easing = ASENTAR), label = "controles")
-        if (!e.traeTexto) Traducido(actual?.debajo.orEmpty(), with(densidad) { abajo.toDp() } + if (enseña) 136.dp else 24.dp)
-        if (ve > 0.01f) {
-            Box(Modifier.fillMaxSize().graphicsLayer { alpha = ve }) {
-                ArribaDeEscena(
-                    song, ajustando, onListo = { ajustando = false; toques++ }, onOpciones = { opciones = true }, onCerrar,
-                    Modifier.align(Alignment.TopCenter).padding(top = with(densidad) { arriba.toDp() }),
+        if (conControles) {
+            Box(Modifier.fillMaxSize().graphicsLayer { alpha = lleganControles(k()) }) {
+                AlPieDeLaLetra(
+                    with(densidad) { abajo.toDp() } + if (!enseña) 24.dp else if (e.conRayitas) 176.dp else 136.dp, traduce = actual?.debajo.orEmpty().takeUnless { e.traeTexto }.orEmpty(),
+                    leyendo = e.mira != null, onSeguir = { e.sigue(); pide.trySend(Unit) },
                 )
-                AbajoDeEscena(
-                    song?.title.orEmpty(), song?.artist.orEmpty(), sonando || state.reintentoPendiente, state.durationMs, actions, Color(e.tinta), Color(e.pie),
-                    onSeek = { f -> toques++; brinca((f * state.durationMs).toLong()) }, onToque = { toques++ },
-                    abajo = with(densidad) { abajo.toDp() }, modifier = Modifier.align(Alignment.BottomCenter).graphicsLayer { translationY = (1f - ve) * 16.dp.toPx() },
-                )
+                if (ve > 0.01f) Box(Modifier.fillMaxSize().graphicsLayer { alpha = ve }) {
+                    ArribaDeEscena(
+                        song, ajustando, onListo = { ajustando = false; toques++ }, onOpciones = { opciones = true }, onCerrar,
+                        Modifier.align(Alignment.TopCenter).padding(top = with(densidad) { arriba.toDp() }),
+                    )
+                    AbajoDeEscena(
+                        song?.title.orEmpty(), song?.artist.orEmpty(), sonando || state.reintentoPendiente, state.durationMs, actions, Color(e.tinta), Color(e.pie),
+                        onSeek = { f -> toques++; brinca((f * state.durationMs).toLong()) }, onToque = { toques++ },
+                        abajo = with(densidad) { abajo.toDp() }, modifier = Modifier.align(Alignment.BottomCenter).graphicsLayer { translationY = (1f - ve) * 16.dp.toPx() },
+                        rayitas = if (!e.conRayitas) null else { { Rayitas(e.losVersos.size, { reloj.cuadro.longValue; e.enCual(reloj.ms - desfaseAhora) }, Color(e.tinta), { e.lee(it); toques++; pide.trySend(Unit) }) } },
+                    )
+                }
             }
         }
         if (opciones) OpcionesDeLetra(song, letra is Letras.Letra.Sincronizada, traduccion, onSincronia = { opciones = false; ajustando = true }) { opciones = false; toques++ }
     }
 }
 
-private fun EscenaDeLetra.versoEn(ms: Long): VersoVivo? = losVersos.getOrNull(losVersos.cual(ms))
+/** El verso que se está viendo: el que se lee por su cuenta o el que suena. */
+private fun EscenaDeLetra.enCual(ms: Long): Int = mira ?: losVersos.cual(ms)
+private fun EscenaDeLetra.versoEn(ms: Long): VersoVivo? = losVersos.getOrNull(enCual(ms))
 
-/** La traducción del verso, como subtítulo: las escenas son de puras letras grandes y no le dejan lugar. */
+/** Lo que va justo arriba de los controles: regresar a la canción, y la traducción del verso como subtítulo (las escenas son de puras letras grandes y no le dejan lugar). */
 @Composable
-private fun BoxScope.Traducido(texto: String, abajo: Dp) {
-    val sube by animateDpAsState(abajo, tween(320, easing = ASENTAR), label = "traducido")
-    if (texto.isBlank()) return
-    Box(
-        Modifier.align(Alignment.BottomCenter).offset { IntOffset(0, -sube.roundToPx()) }.padding(horizontal = 16.dp)
-            .clip(RoundedCornerShape(8.dp)).background(Color.Black.copy(alpha = 0.56f)).padding(horizontal = 12.dp, vertical = 8.dp),
-    ) { OnixText(texto, size = Onix.current.text(16), color = Color.White, weight = FontWeight.SemiBold, maxLines = 3, numerosFijos = false) }
+private fun BoxScope.AlPieDeLaLetra(abajo: Dp, traduce: String, leyendo: Boolean, onSeguir: () -> Unit) {
+    val sube by animateDpAsState(abajo, tween(320, easing = ASENTAR), label = "alPie")
+    Column(
+        Modifier.align(Alignment.BottomCenter).offset { IntOffset(0, -sube.roundToPx()) }.padding(horizontal = 16.dp), horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        AnimatedVisibility(leyendo, enter = fadeIn(tween(200)), exit = fadeOut(tween(160))) { BotonSeguir(onSeguir) }
+        if (traduce.isNotBlank()) Box(Modifier.clip(RoundedCornerShape(8.dp)).background(Color.Black.copy(alpha = 0.56f)).padding(horizontal = 12.dp, vertical = 8.dp)) {
+            OnixText(traduce, size = Onix.current.text(16), color = Color.White, weight = FontWeight.SemiBold, maxLines = 3, numerosFijos = false)
+        }
+    }
 }
 
 /** Arriba van sobre cualquier color: cada botón trae su propio velo oscuro y no la tinta de la escena. */
@@ -352,13 +407,14 @@ private val VELO = Color.Black.copy(alpha = 0.42f)
 @Composable
 internal fun AbajoDeEscena(
     titulo: String, artista: String, sonando: Boolean, duraMs: Long, actions: PlayerActions, tinta: Color, pie: Color, onSeek: (Float) -> Unit, onToque: () -> Unit,
-    abajo: Dp, modifier: Modifier = Modifier,
+    abajo: Dp, modifier: Modifier = Modifier, rayitas: (@Composable () -> Unit)? = null,
 ) {
     val o = Onix.current
     Column(
         modifier.fillMaxWidth().background(Brush.verticalGradient(0f to pie.copy(alpha = 0f), 0.64f to pie, 1f to pie))
             .padding(top = 48.dp, bottom = abajo + 8.dp).padding(horizontal = 16.dp),
     ) {
+        rayitas?.invoke()
         Row(Modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 OnixText(titulo, size = o.text(16), color = tinta, weight = FontWeight.Bold, align = TextAlign.Start, maxLines = 1, numerosFijos = false, modifier = Modifier.fillMaxWidth())

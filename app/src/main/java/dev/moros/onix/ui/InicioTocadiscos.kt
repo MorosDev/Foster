@@ -83,6 +83,7 @@ import kotlinx.coroutines.launch
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+import dev.moros.onix.theme.LuzClara
 import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -294,6 +295,7 @@ private fun cajaBorrosa(de: IntArray, a: IntArray, lado: Int, radio: Int, horizo
 @Composable
 private fun LuzDeLaPortada(portada: ImageBitmap?, grimorio: Boolean, modifier: Modifier) {
     val e = Onix.inicio
+    if (!e.oscuro) return LuzDeArriba(portada, LuzClara.PANTALLA, e.fondo, 0.38f, modifier, mas = 88.dp)
     val borrosa by produceState<ImageBitmap?>(null, portada) {
         value = portada?.let { img ->
             withContext(Dispatchers.Default) {

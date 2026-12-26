@@ -39,6 +39,7 @@ import dev.moros.onix.data.rememberImagenRemota
 import dev.moros.onix.data.Perfil
 import dev.moros.onix.data.Recomendacion
 import dev.moros.onix.theme.CormorantGaramond
+import dev.moros.onix.theme.LuzClara
 import dev.moros.onix.theme.Onix
 import dev.moros.onix.theme.inicio
 import kotlinx.coroutines.Dispatchers
@@ -72,10 +73,12 @@ internal fun CabeceraBaraja(
         if (accesos.size >= 3) accesos.removeAt(2)
         accesos.add(momento)
     }
-    Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(
-        0f to tono.copy(alpha = .17f), .41f to tono.copy(alpha = if (e.oscuro) .66f else .34f),
+    Box(Modifier.fillMaxWidth()) {
+    if (!e.oscuro) LuzDeArriba(foto, LuzClara.PANTALLA, e.fondo, .38f, Modifier.matchParentSize(), mas = 88.dp)
+    Column(Modifier.fillMaxWidth().then(if (!e.oscuro) Modifier else Modifier.background(Brush.verticalGradient(
+        0f to tono.copy(alpha = .17f), .41f to tono.copy(alpha = .66f),
         .69f to tono.copy(alpha = .23f), 1f to Color.Transparent,
-    )).windowInsetsPadding(WindowInsets.statusBars)) {
+    ))).windowInsetsPadding(WindowInsets.statusBars)) {
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 10.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             OnixText("Explorar", o.text(28), e.texto, Modifier.weight(1f), letterSpacing = (-.8).sp,
                 weight = FontWeight.ExtraBold, align = TextAlign.Start, numerosFijos = false)
@@ -197,6 +200,7 @@ internal fun CabeceraBaraja(
                 Icon(Icons.Outlined.GridView, "Todos los momentos", tint = e.texto, modifier = Modifier.size(18.dp))
             }
         }
+    }
     }
     PanelMomentos(panel, { panel = it }, momentos, momento, actual?.portada, filas, descubrir, onDescubrir, onElegir, fijos) { fijos = it; guardarFijos(prefs, it) }
 }

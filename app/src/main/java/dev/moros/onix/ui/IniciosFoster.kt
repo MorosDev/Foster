@@ -101,6 +101,7 @@ import dev.moros.onix.grimorio.rememberGrimorioDeHoy
 import dev.moros.onix.playback.PlayerState
 import dev.moros.onix.theme.CaraInicio
 import dev.moros.onix.theme.ConTema
+import dev.moros.onix.theme.LuzClara
 import dev.moros.onix.theme.Onix
 import dev.moros.onix.theme.ResolvedTheme
 import dev.moros.onix.theme.aLaLuz
@@ -267,18 +268,19 @@ internal fun FotoEncuadrada(h: DeHoy, i: Int, lado: Dp, holgura: Dp, modifier: M
 /** Las manchas ya hechas: al regresar al Inicio salen de una, sin volver a sacar la cuenta. */
 private val MANCHAS = android.util.LruCache<String, ImageBitmap>(16)
 
-/** La portada vuelta manchas de su color y con un tope de luz ([aLaLuz]), para poder escribir encima sea cual sea. */
+/** La portada vuelta manchas de su color y con un tope de luz ([aLaLuz], [luzClaraDe]), para poder escribir encima sea cual sea. */
 @Composable
 internal fun rememberManchas(song: Song?): ImageBitmap? {
-    val oscuro = Onix.inicio.oscuro
+    val e = Onix.inicio
+    val oscuro = e.oscuro
     val chica = rememberArtwork(song?.uri, 48.dp)
-    val clave = "${song?.uri}$oscuro"
+    val clave = "${song?.uri}${e.fondo}"
     val hechas by produceState(MANCHAS.get(clave), chica, clave) {
         val ya = MANCHAS.get(clave)
         value = ya
         val img = chica
         if (ya == null && img != null) value = withContext(Dispatchers.Default) {
-            runCatching { difumina(img.asAndroidBitmap(), 9) { aLaLuz(it, oscuro) }.asImageBitmap() }.getOrNull()
+            runCatching { if (oscuro) difumina(img.asAndroidBitmap(), 9) { aLaLuz(it, true) }.asImageBitmap() else luzClaraDe(img, LuzClara.PANTALLA, e.fondo) }.getOrNull()
         }?.also { MANCHAS.put(clave, it) }
     }
     return hechas
@@ -767,7 +769,9 @@ private fun CabezaLista(h: DeHoy, perfil: Perfil) {
         }
         VeloDeArriba(p)
         val v = velo()
-        Box(Modifier.fillMaxWidth().padding(top = foto * 0.3f).height(foto * 0.7f).background(Brush.verticalGradient(0f to v.copy(alpha = 0f), 0.4f to v.copy(alpha = 0.5f), 0.7f to v.copy(alpha = 0.34f), 1f to v.copy(alpha = 0f))))
+        // En claro la tinta es negra: detrás del saludo, una portada oscura necesita más velo que una clara en oscuro.
+        val (medio, bajo) = if (e.oscuro) 0.5f to 0.34f else 0.8f to 0.6f
+        Box(Modifier.fillMaxWidth().padding(top = foto * 0.3f).height(foto * 0.7f).background(Brush.verticalGradient(0f to v.copy(alpha = 0f), 0.4f to v.copy(alpha = medio), 0.7f to v.copy(alpha = bajo), 1f to v.copy(alpha = 0f))))
         Column {
             Arriba(perfil, p)
             Spacer(Modifier.height((foto * 0.58f - p.arriba - 56.dp).coerceAtLeast(16.dp)))

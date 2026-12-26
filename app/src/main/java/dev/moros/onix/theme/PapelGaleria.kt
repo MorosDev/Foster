@@ -43,5 +43,6 @@ fun baseDeGaleria(portada: Color?): BaseDeTema {
             textPrimary = tinta, textSecondary = tenue, principal = tinta, onPrincipal = papel, accent = tinta, onAccent = papel,
         ),
         caracter = CaracterTema(Separacion.SOMBRA, luz = 0f),
+        papel = true,
     )
 }

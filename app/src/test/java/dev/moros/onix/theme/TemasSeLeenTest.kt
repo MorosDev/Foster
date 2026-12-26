@@ -3,6 +3,7 @@ package dev.moros.onix.theme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -57,14 +58,74 @@ class TemasSeLeenTest {
         for (tono in 0 until 360 step 15) for (s in listOf(0.3f, 0.7f, 1f)) for (l in listOf(0.1f, 0.3f, 0.5f, 0.7f, 0.9f)) add(Color.hsl(tono.toFloat(), s, l))
     }
 
-    @Test fun elReproductorClaroSeLeeConCualquierPortada() = BuiltInThemes.all.filter { !it.dark }.forEach { t ->
+    /** Una portada en puntos: de un solo color, y con lo negro y lo blanco que casi todas traen. */
+    private fun puntosDe(c: Color): List<IntArray> {
+        val n = 16
+        return listOf(
+            IntArray(n * n) { c.toArgb() },
+            IntArray(n * n) { if (it / n < n / 2) c.toArgb() else Color.Black.toArgb() },
+            IntArray(n * n) { if (it % n < n / 2) c.toArgb() else Color.White.toArgb() },
+        )
+    }
+
+    @Test fun elReproductorSeLeeConCualquierPortada() = BuiltInThemes.all.forEach { t ->
         val r = t.base().reproductor()
         portadas.forEach { p ->
+            for (px in puntosDe(p)) {
+                val f = r.fondoDe(px)
+                // Lo claro de la foto queda donde está: se mide contra el punto más claro que tiene letras encima.
+                val peor = f.puntos.map { Color(it) }.maxBy { it.luminance() }
+                revisa(t.name, "título sobre el fondo de $p", r.tinta, peor, 4.5f)
+                revisa(t.name, "artista sobre el fondo de $p", r.tenue.sobreFondo(f), peor, 4.5f)
+                val tono = r.tonoDe(p, f)
+                revisa(t.name, "título sobre la cola de $p", r.tinta, tono.cola, 4.5f)
+                revisa(t.name, "artista sobre la cola de $p", r.tenue, tono.cola, 3f)
+            }
             val mini = r.miniDe(p)
-            val tono = r.tonoDe(p)
-            listOf("fondo" to r.fondoDe(p), "cola" to tono.cola, "mini" to mini.fondo, "luz del mini" to mini.luz).forEach { (donde, fondo) ->
-                revisa(t.name, "título sobre $donde de $p", r.tinta, fondo.compositeOver(r.base), 4.5f)
-                revisa(t.name, "artista sobre $donde de $p", r.tenue, fondo.compositeOver(r.base), 3f)
+            listOf("mini" to mini.fondo, "luz del mini" to mini.luz).forEach { (donde, fondo) ->
+                revisa(t.name, "título sobre $donde de $p", r.tinta, fondo, 4.5f)
+                revisa(t.name, "artista sobre $donde de $p", r.tenue, fondo, 3f)
+            }
+        }
+    }
+
+    /** Una portada negra no se pierde en su fondo: siempre queda algo de luz detrás de ella. */
+    @Test fun unaPortadaNegraNoSePierde() = BuiltInThemes.all.forEach { t ->
+        val r = t.base().reproductor()
+        val f = r.fondoDe(IntArray(256) { Color.Black.toArgb() })
+        assertEquals("${t.name}: le falta toda la luz", 1f, f.falta, 0.01f)
+        val claro = f.puntos.map { Tinte.de(it).luz }
+        assertTrue("${t.name}: el fondo queda en ${claro.max()}", claro.max() > r.luzMinima.luz * 0.95f)
+        assertTrue("${t.name}: las orillas quedan en ${claro.min()}", claro.min() > r.luzMinima.luz * 0.6f)
+        assertTrue(f.orilla > 0f && f.halo.alpha > 0f)
+    }
+
+    /** Las que ya se ven bien se quedan como estaban: solo llevan el velo de siempre. */
+    @Test fun unaPortadaQueSeVeBienCasiNoCambia() {
+        val r = BuiltInThemes.Carbon.base().reproductor()
+        for (c in listOf(Color(0xFFC0392B), Color(0xFF2E86C1), Color(0xFF7D3C98), Color(0xFF1E8449))) {
+            val f = r.fondoDe(IntArray(256) { c.toArgb() })
+            assertEquals("$c", 0f, f.falta, 0.2f)
+            val medio = Tinte.de(f.puntos[256 / 2]).luz
+            val antes = Tinte.de(Color(c.red * 0.7f, c.green * 0.7f, c.blue * 0.7f).toArgb()).luz
+            assertEquals("$c", antes, medio, 0.07f)
+        }
+    }
+
+    /** Con la app clara el reproductor sigue oscuro: solo Galería es de papel. */
+    @Test fun conLaAppClaraElReproductorEsOscuro() = BuiltInThemes.all.forEach { t ->
+        val r = t.base().reproductor()
+        assertTrue(t.name, !r.claro && r.base.luminance() < 0.05f)
+        assertEquals("${t.name}: el mini lleva más luz sobre una pantalla clara", !t.dark, r.sobreClaro)
+    }
+
+    /** La luz de color de las pantallas claras tiene que dejar leer lo que va encima, y no quedar gris. */
+    @Test fun laLuzClaraDejaLeer() = BuiltInThemes.all.filter { !it.dark }.forEach { t ->
+        val e = t.base().sobreLuzClara().inicio()
+        portadas.forEach { p ->
+            for (px in puntosDe(p)) for (nivel in LuzClara.entries) luzClara(px, nivel, e.fondo).map { Color(it) }.distinct().forEach { luz ->
+                revisa(t.name, "texto sobre la luz $nivel de $p", e.texto, luz, 7f)
+                revisa(t.name, "tenue sobre la luz $nivel de $p", e.tenue, luz, if (nivel == LuzClara.PANTALLA) 4.5f else 3f)
             }
         }
     }
@@ -81,9 +142,9 @@ class TemasSeLeenTest {
         }
     }
 
-    @Test fun elReproductorClaroCambiaConLaCancion() = BuiltInThemes.all.filter { !it.dark }.forEach { t ->
+    @Test fun elReproductorCambiaConLaCancion() = BuiltInThemes.all.forEach { t ->
         val r = t.base().reproductor()
-        val fondos = listOf(Color.Red, Color.Blue, Color(0xFF1B8A3A), Color(0xFFE8A317)).map { r.fondoDe(it) }
+        val fondos = listOf(Color.Red, Color.Blue, Color(0xFF1B8A3A), Color(0xFFE8A317)).map { c -> r.fondoDe(IntArray(64) { c.toArgb() }).puntos[32] }
         assertEquals("${t.name}: cada canción da su propio fondo", fondos.size, fondos.distinct().size)
     }
 

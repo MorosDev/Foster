@@ -3,9 +3,9 @@ package dev.moros.onix.ui
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
-import android.graphics.Path
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
+import android.graphics.Rect
 import android.graphics.RectF
 import android.text.Layout
 import android.text.SpannableString
@@ -13,16 +13,25 @@ import android.text.StaticLayout
 import android.text.TextPaint
 import android.text.style.ForegroundColorSpan
 import androidx.compose.ui.graphics.toArgb
+import kotlin.math.PI
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.sin
 import kotlin.math.sqrt
+import kotlin.random.Random
 
 /**
  * Retrato: toda la letra de la canción, apretada, forma la portada. Empieza en gris y cada palabra que se canta toma su pedazo de foto: la portada es la
- * barra de avance. Abajo va el verso en grande para leerlo. Pasarle el dedo enseña el verso que tocas; soltar brinca ahí.
+ * barra de avance. Abajo va el verso en grande para leerlo. Pasarle el dedo enseña el verso que tocas; tocarlo brinca ahí.
+ *
+ * Entra desde la portada: ahí mismo se deshace en palabras y cada una viaja a su lugar.
  */
 internal class LetraRetrato(d: DatosDeEscena) : EscenaDeLetra(d) {
-    private class Palabra(val texto: String, val verso: Int, val de: PalabraViva) { var ancho = 0f; var x = 0f; var renglon = 0 }
+    private class Palabra(val texto: String, val verso: Int, val de: PalabraViva) {
+        var ancho = 0f; var x = 0f; var renglon = 0
+        /** Cuánto se tarda en salir y hacia dónde se desvía al viajar: todas a la vez y derechitas parecerían una sola imagen. */
+        var tarda = 0f; var haciaX = 0f; var haciaY = 0f
+    }
     private class Renglon { val palabras = ArrayList<Palabra>(); var ancho = 0f; var estira = 1f }
 
     override val tinta = 0xFFFFFFFF.toInt()
@@ -49,23 +58,31 @@ internal class LetraRetrato(d: DatosDeEscena) : EscenaDeLetra(d) {
     private val cuadro: Bitmap?
     private val conFoto: Bitmap
     private val forma: Bitmap
-    private val blanco = Paint(LISO).apply { color = 0xFFFFFFFF.toInt() }
+    /** El cuadro completo de la portada dentro del retrato: de ahí se sabe qué pedazo de foto es cada palabra. */
+    private val enRetrato: RectF
+    private val blanco = Paint(LISO).apply { typeface = d.tipos.ancha(800).typeface; color = 0xFFFFFFFF.toInt() }
     private val apagado = Paint(LISO).apply { color = 0x24FFFFFF }
-    private val camino = Path()
+    private val suelta = Paint(LISO)
+    private val de = Rect()
+    private val a = RectF()
 
     private val leer: TextPaint = d.tipos.deTexto(700).apply { textSize = 22 * dp; color = 0xFFFFFFFF.toInt() }
     private val chico: TextPaint = d.tipos.deTexto(500).apply { textSize = 15 * dp; color = 0xB3FFFFFF.toInt() }
     private var leyendo: Triple<Int, Int, StaticLayout>? = null
     private var debajo: Pair<Int, StaticLayout>? = null
 
-    /** El verso que toca el dedo. */
-    private var mira: Int? = null
-
     init {
         val p = d.tipos.ancha(800).apply { textSize = 100f; color = 0xFFFFFFFF.toInt() }
         val esp = 22f
         var todo = 0f
-        for (q in palabras) { q.ancho = p.measureText(q.texto); todo += q.ancho + esp }
+        val azar = Random(9)
+        for (q in palabras) {
+            q.ancho = p.measureText(q.texto)
+            todo += q.ancho + esp
+            q.tarda = azar.nextFloat() * 0.18f
+            q.haciaX = (azar.nextFloat() - 0.5f) * 56 * dp
+            q.haciaY = (azar.nextFloat() - 0.5f) * 56 * dp
+        }
         // El tamaño con que todo cabe justo en el recuadro; luego se ajusta porque los renglones nunca salen parejos.
         var s = if (todo > 0f) sqrt(ancho * alto / (0.76f * todo / 100f)).coerceAtMost(alto * 0.4f) else 20 * dp
         fun arma() {
@@ -88,10 +105,12 @@ internal class LetraRetrato(d: DatosDeEscena) : EscenaDeLetra(d) {
 
         val an = ancho.toInt().coerceAtLeast(1)
         val al = alto.toInt().coerceAtLeast(1)
+        val lado = max(alto * d.encuadre.cerca, ancho)
+        val fx = (ancho / 2 - d.encuadre.x * lado).coerceIn(ancho - lado, 0f)
+        val fy = (alto * 0.46f - d.encuadre.y * lado).coerceIn(alto - lado, 0f)
+        enRetrato = RectF(x0 + fx, y0 + fy, x0 + fx + lado, y0 + fy + lado)
+        blanco.textSize = s
         cuadro = d.portada?.let { f ->
-            val lado = max(alto * d.encuadre.cerca, ancho)
-            val fx = (ancho / 2 - d.encuadre.x * lado).coerceIn(ancho - lado, 0f)
-            val fy = (alto * 0.46f - d.encuadre.y * lado).coerceIn(alto - lado, 0f)
             Bitmap.createBitmap(an, al, Bitmap.Config.ARGB_8888).also { Canvas(it).drawBitmap(f, null, RectF(fx, fy, fx + lado, fy + lado), Paint(LISO)) }
         }
         forma = Bitmap.createBitmap(an, al, Bitmap.Config.ALPHA_8)
@@ -129,37 +148,74 @@ internal class LetraRetrato(d: DatosDeEscena) : EscenaDeLetra(d) {
         return palabras.getOrNull(a - 1)
     }
 
-    override fun pinta(c: Canvas, ms: Long, dt: Float) {
+    override fun dibuja(c: Canvas, ms: Long, dt: Float, k: Float) {
+        fondo.alpha = (255 * parejo(k / 0.45f)).toInt()
         c.drawRect(0f, 0f, w, h, fondo)
+        if (k < 1f) ponPortada(c, cuadroDelMarco(), marco.donde, marco.radio, llega(k) * (1f - parejo((k - 0.12f) / 0.3f)))
         c.save()
         c.translate(x0, y0)
-        cuadro?.let { foto.alpha = 18; c.drawBitmap(it, 0f, 0f, foto) }
-        c.drawBitmap(forma, 0f, 0f, apagado)
+        val llego = parejo((k - 0.75f) / 0.25f)
+        if (llego > 0f) cuadro?.let { foto.alpha = (18 * llego).toInt(); c.drawBitmap(it, 0f, 0f, foto) }
+        if (k >= 1f) c.drawBitmap(forma, 0f, 0f, apagado)
         hasta(ms)?.let { u ->
             val arriba = u.renglon * deAlto
             val r = renglones[u.renglon]
             fun lo(de: Float, a: Float, y: Float, y2: Float) {
                 c.save()
                 c.clipRect(de, y, a, y2)
-                cuadro?.let { foto.alpha = 107; c.drawBitmap(it, 0f, 0f, foto) }
-                c.drawBitmap(conFoto, 0f, 0f, null)
+                cuadro?.let { foto.alpha = (107 * llego).toInt(); c.drawBitmap(it, 0f, 0f, foto) }
+                if (k >= 1f) c.drawBitmap(conFoto, 0f, 0f, null)
                 c.restore()
             }
+            if (llego <= 0f) return@let
             if (arriba > 0f) lo(0f, ancho, 0f, arriba)
             lo(0f, (u.x + u.ancho * escala * cantado(u.de, ms)) * r.estira, arriba, arriba + deAlto)
         }
-        // El verso de ahorita, en blanco para encontrarlo entre todos.
+        c.restore()
+        if (k < 1f) viajan(c, ms, k)
         val i = mira ?: versos.cual(ms)
-        camino.rewind()
+        if (llego > 0f) enBlanco(c, i, ms, llego)
+        if (llego < 1f) c.saveLayerAlpha(0f, y0 + alto, w, h, (255 * llego).toInt()) else c.save()
+        if (llego > 0f) escribe(c, i, ms)
+        c.restore()
+    }
+
+    /** Cada palabra, desde su pedazo de la portada hasta su lugar en el retrato. */
+    private fun viajan(c: Canvas, ms: Long, k: Float) {
+        val seVe = parejo((k - 0.06f) / 0.2f)
+        if (seVe <= 0f) return
+        val m = cuadroDelMarco()
+        val e = m.width() / enRetrato.width()
+        for (q in palabras) {
+            val estira = renglones[q.renglon].estira
+            val x = q.x * estira - 1
+            val y = q.renglon * deAlto
+            de.set(x.toInt().coerceAtLeast(0), y.toInt(), (x + q.ancho * escala * estira + 3).toInt().coerceAtMost(conFoto.width), (y + deAlto + 1).toInt().coerceAtMost(conFoto.height))
+            if (de.isEmpty) continue
+            val t = vaiven((k - 0.2f - q.tarda) / 0.6f)
+            val vuela = sin(PI.toFloat() * t)
+            val f = entre(e, 1f, t)
+            val nx = entre(m.left + (x0 + de.left - enRetrato.left) * e, x0 + de.left, t) + vuela * q.haciaX
+            val ny = entre(m.top + (y0 + de.top - enRetrato.top) * e, y0 + de.top, t) + vuela * q.haciaY
+            a.set(nx, ny, nx + de.width() * f, ny + de.height() * f)
+            suelta.alpha = (255 * seVe * if (q.de.ms <= ms) 1f else 1f - 0.86f * t).toInt()
+            c.drawBitmap(conFoto, de, a, suelta)
+        }
+    }
+
+    /** El verso [i], en blanco para encontrarlo entre todos. Se escribe entero: recortado de su renglón, una Ñ perdía la tilde. */
+    private fun enBlanco(c: Canvas, i: Int, ms: Long, seVe: Float) {
+        blanco.alpha = (255 * seVe).toInt()
         for (q in deVerso(i)) {
             if (mira == null && q.de.ms > ms) continue
-            val k = renglones[q.renglon].estira
-            val hastaDonde = if (mira != null) 1f else cantado(q.de, ms)
-            camino.addRect(q.x * k - 1, q.renglon * deAlto, (q.x + q.ancho * escala * hastaDonde) * k + 1, (q.renglon + 1) * deAlto, Path.Direction.CW)
+            val va = if (mira != null) 1f else cantado(q.de, ms)
+            c.save()
+            c.translate(x0, y0 + (q.renglon + 0.95f) * deAlto)
+            c.scale(renglones[q.renglon].estira, 1f)
+            if (va < 1f) c.clipRect(q.x - 1, -deAlto * 1.3f, q.x + q.ancho * escala * va + 1, deAlto * 0.3f)
+            c.drawText(q.texto, q.x, 0f, blanco)
+            c.restore()
         }
-        if (!camino.isEmpty) { c.save(); c.clipPath(camino); c.drawBitmap(forma, 0f, 0f, blanco); c.restore() }
-        c.restore()
-        escribe(c, i, ms)
     }
 
     private val primera = IntArray(versos.size + 1).also { ini ->
@@ -199,15 +255,13 @@ internal class LetraRetrato(d: DatosDeEscena) : EscenaDeLetra(d) {
         return (r.palabras.lastOrNull { x0 + it.x * r.estira <= x } ?: r.palabras.first()).verso
     }
 
-    override fun apoya(x: Float, y: Float) { mira = null }
-    override fun arrastra(x: Float, y: Float, dy: Float) { en(x, y)?.let { mira = it } }
-    override fun suelta(dy: Float, ms: Long): Long? = mira?.let(::momento).also { mira = null }
-    override fun toca(x: Float, y: Float, ms: Long): Long? = en(x, y)?.let(::momento)
-    override fun cancela() { mira = null }
+    override fun arrastra(x: Float, y: Float, dy: Float) { en(x, y)?.let(::lee) }
+    /** Un verso del retrato, o el que se está leyendo si se tocó abajo, donde va escrito. */
+    override fun toca(x: Float, y: Float, ms: Long): Long? = (en(x, y) ?: mira)?.let(::momento)?.also { sigue() }
 
     private companion object {
-        /** Lo que ocupan el verso escrito y los controles. */
+        /** Lo que ocupan el verso escrito y, con el botón de seguir y los controles, todo lo de abajo. */
         const val ALTO_TEXTO = 96
-        const val ALTO_ABAJO = 232
+        const val ALTO_ABAJO = 280
     }
 }

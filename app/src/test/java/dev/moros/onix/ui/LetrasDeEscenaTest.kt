@@ -26,4 +26,16 @@ class LetrasDeEscenaTest {
         assertEquals(0, fila.first())
         assertEquals(255, fila.last())
     }
+
+    @Test fun `las curvas de la entrada empiezan y acaban donde deben`() {
+        for ((nombre, curva) in listOf("vaiven" to ::vaiven, "frena" to ::frena, "parejo" to ::parejo)) {
+            assertEquals(nombre, 0f, curva(-1f), 1e-4f)
+            assertEquals(nombre, 0f, curva(0f), 1e-4f)
+            assertEquals(nombre, 1f, curva(1f), 1e-4f)
+            assertEquals(nombre, 1f, curva(3f), 1e-4f)
+            assertTrue("$nombre nunca regresa", (0..100).map { curva(it / 100f) }.zipWithNext { a, b -> b >= a }.all { it })
+        }
+        assertEquals("los controles no salen antes de tiempo", 0f, lleganControles(LLEGAN_CONTROLES), 0f)
+        assertEquals("y ya están cuando termina", 1f, lleganControles(1f), 0f)
+    }
 }

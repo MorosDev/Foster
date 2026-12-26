@@ -78,3 +78,9 @@ fun BaseDeTema.sobreLaLuz(): BaseDeTema {
         caracter = caracter.copy(separacion = Separacion.RELLENO),
     )
 }
+
+/** Una pantalla clara con la luz de la portada detrás de lo de arriba: lo tenue va un poco más marcado, para que se lea también donde hay más color. */
+fun BaseDeTema.sobreLuzClara(): BaseDeTema =
+    if (oscuro || caracter.deLaPortada) this else copy(colores = colores.copy(textSecondary = lerp(colores.textSecondary, colores.textPrimary, 0.35f)))
+
+fun ResolvedTheme.sobreLuzClara(): ResolvedTheme = base.sobreLuzClara().let { if (it == base) this else copy(base = it, palette = it.colores) }

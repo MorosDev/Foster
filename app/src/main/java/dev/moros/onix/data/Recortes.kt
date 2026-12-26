@@ -89,17 +89,26 @@ object Recortes {
     internal fun armar(cuadro: Bitmap, figura: FloatArray, persona: FloatArray): Recorte? {
         val n = MascaraDeRecorte.LADO
         fun aN(m: FloatArray) = MascaraDeRecorte.estirar(m, kotlin.math.sqrt(m.size.toFloat()).toInt(), n)
-        val m = MascaraDeRecorte.juntar(aN(figura), aN(persona))
+        val f = aN(figura)
+        val p = aN(persona)
         val px = IntArray(n * n)
         cuadro.scale(n, n).getPixels(px, 0, n, 0, 0, n, n)
         fun canal(corre: Int) = FloatArray(n * n) { ((px[it] shr corre) and 0xFF) / 255f }
         val (r, g, b) = Triple(canal(16), canal(8), canal(0))
-        val a = MascaraDeRecorte.seguirBordes(r, g, b, m)
-        val chica = FloatArray(n * n) { MascaraDeRecorte.limpia(a, it, r[it], g[it], b[it]) }
-        val si = MascaraDeRecorte.pedazos(chica)
-        for (i in chica.indices) if (!si[i]) chica[i] = 0f
-        val lugar = MascaraDeRecorte.lugar(chica) ?: return null
-        return Recorte(pintar(cuadro, a, si, n, lugar.pie), lugar)
+        fun con(figura: FloatArray, todas: Boolean): Recorte? {
+            val a = MascaraDeRecorte.seguirBordes(r, g, b, MascaraDeRecorte.juntar(figura, p))
+            val chica = FloatArray(n * n) { MascaraDeRecorte.limpia(a, it, r[it], g[it], b[it]) }
+            val si = MascaraDeRecorte.pedazos(chica)
+            for (i in chica.indices) if (!si[i]) chica[i] = 0f
+            val lugar = MascaraDeRecorte.lugar(chica, todas = todas) ?: return null
+            return Recorte(pintar(cuadro, a, si, n, lugar.pie), lugar)
+        }
+        // Donde los dos modelos ven cosas distintas (quien canta pegado a un coche), el recorte sale mordido: mejor la portada completa.
+        if (MascaraDeRecorte.acuerdo(f, p) >= 0.7f) con(f, todas = false)?.let { return it }
+        // Con dos personas, o con el título pegado a la cabeza: se quita lo que no es gente y se revisa a cada quien. Aquí tienen que verlos casi
+        // igual, porque ya no hay otra cosa que avise que salió mal cortado.
+        val solo = MascaraDeRecorte.soloPersonas(f, p)
+        return if (MascaraDeRecorte.acuerdo(solo, p) < 0.9f) null else con(solo, todas = true)
     }
 
     /** La foto a su tamaño con la máscara puesta. Las cuentas del borde se estiran, no la máscara: así el pelo sale con los puntos de la foto. */
@@ -217,16 +226,18 @@ object Recortes {
         val f = carpeta(context).listFiles { x -> x.name.startsWith("$clave-") }?.firstOrNull() ?: return null
         f.setLastModified(System.currentTimeMillis())
         val partes = f.nameWithoutExtension.split('-').drop(1).mapNotNull { it.toIntOrNull()?.div(1000f) }
+        // De cuando solo se sabía recortar a una persona y no se revisaba que saliera bien: se vuelve a ver.
+        if (partes.size == 3 || f.name == "$clave-no") { f.delete(); return null }
         if (partes.size < 3) return Hallado(null)
         val mapa = BitmapFactory.decodeFile(f.path) ?: return null
-        return Hallado(Recorte(mapa, LugarDeFigura(partes[0], partes[1], partes[2])))
+        return Hallado(Recorte(mapa, LugarDeFigura(partes[0], partes[1], partes[2], partes.getOrElse(3) { 0f })))
     }
 
     private fun guardar(context: Context, clave: String, r: Recorte?) {
         runCatching {
             val d = carpeta(context).apply { mkdirs() }
-            if (r == null) File(d, "$clave-no").createNewFile() else {
-                val nombre = listOf(r.lugar.alto, r.lugar.centro, r.lugar.pie).joinToString("-") { (it * 1000).toInt().toString() }
+            if (r == null) File(d, "$clave-no-2").createNewFile() else {
+                val nombre = listOf(r.lugar.alto, r.lugar.centro, r.lugar.pie, r.lugar.ancho).joinToString("-") { (it * 1000).toInt().toString() }
                 val a = File(d, "$clave.tmp")
                 @Suppress("DEPRECATION")
                 val formato = if (Build.VERSION.SDK_INT >= 30) Bitmap.CompressFormat.WEBP_LOSSY else Bitmap.CompressFormat.WEBP

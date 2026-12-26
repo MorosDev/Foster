@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -34,6 +36,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.material.icons.outlined.Download
 import dev.moros.onix.theme.CoverFrame
 import dev.moros.onix.theme.Onix
+import dev.moros.onix.theme.paraLaCancion
+import dev.moros.onix.theme.sobreLuzClara
 import dev.moros.onix.theme.ThumbStyle
 
 /** Ícono de control: todo el cuadro de 48dp responde al toque, no solo el dibujo. */
@@ -52,7 +56,7 @@ fun OnixSheet(
     onDismiss: () -> Unit,
     content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
 ) {
-    dev.moros.onix.theme.ConTema(temaDeHoja()) { HojaOnix(onDismiss, content) }
+    dev.moros.onix.theme.ConTema(Onix.hoja) { HojaOnix(onDismiss, content) }
 }
 
 /**
@@ -62,9 +66,19 @@ fun OnixSheet(
 @Composable
 internal fun temaDeHoja(): dev.moros.onix.theme.ResolvedTheme = temaNuevo(Onix.current)
 
-/** El tema de las hojas: lo de [temaDeHoja] leído al momento (para colores que se toman antes de abrirla). */
+/** El de una página que lleva detrás la luz de una portada. */
+@Composable
+internal fun temaSobreLuz(): dev.moros.onix.theme.ResolvedTheme = temaDeHoja().let { t -> remember(t) { t.sobreLuzClara() } }
+
+/** El reproductor oscuro está abierto: lo que se abre encima (sus opciones, «Añadir a playlist») va oscuro también con la app clara. */
+internal object SobreElReproductor { var oscuro by mutableStateOf(false) }
+
+@Composable
+internal fun HojasOscuras(si: Boolean) = androidx.compose.runtime.DisposableEffect(si) { SobreElReproductor.oscuro = si; onDispose { SobreElReproductor.oscuro = false } }
+
+/** El tema de las hojas y las ventanas, leído al momento (para colores que se toman antes de abrirlas). */
 internal val Onix.hoja: dev.moros.onix.theme.ResolvedTheme
-    @Composable get() = temaDeHoja()
+    @Composable get() = temaNuevo(Onix.current.let { if (SobreElReproductor.oscuro) it.paraLaCancion() else it })
 
 @Composable
 private fun temaNuevo(actual: dev.moros.onix.theme.ResolvedTheme): dev.moros.onix.theme.ResolvedTheme {

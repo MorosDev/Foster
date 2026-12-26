@@ -31,6 +31,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import dev.moros.onix.theme.BuiltInThemes
 import dev.moros.onix.theme.ConLetraElegida
+import dev.moros.onix.theme.ConTema
 import dev.moros.onix.theme.EstiloRepro
 import dev.moros.onix.theme.ReproductorElegido
 import dev.moros.onix.theme.Onix
@@ -67,7 +68,7 @@ fun MenuSheet(
     onOpcionesCancion: (() -> Unit)? = null,
     sonando: dev.moros.onix.data.Song? = null,
     deMas: List<AccionMenu> = emptyList(),
-) {
+) = ConTema(Onix.hoja) {
     val e = Onix.inicio
     val o = Onix.current
     val context = androidx.compose.ui.platform.LocalContext.current

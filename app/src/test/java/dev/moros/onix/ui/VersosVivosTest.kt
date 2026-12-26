@@ -52,6 +52,16 @@ class VersosVivosTest {
         assertEquals(emptyList<VersoVivo>(), versosVivos(emptyList(), 1_000))
     }
 
+    @Test fun `al leer se brincan los ratos de musica`() {
+        val v = versosVivos(letra, 40_000)
+        val medio = v.indices.first { it > 0 && v[it].esMusica }
+        assertEquals("para abajo", medio + 1, v.paraLeer(medio, desde = medio - 1))
+        assertEquals("para arriba", medio - 1, v.paraLeer(medio, desde = medio + 1))
+        assertEquals("antes del principio", 1, v.paraLeer(-4, desde = 2))
+        assertEquals("después del final", v.indexOfLast { !it.esMusica }, v.paraLeer(99, desde = 2))
+        assertEquals(null, versosVivos(emptyList(), 1_000).paraLeer(0, desde = 0))
+    }
+
     @Test fun `el verso se pone poquito antes`() {
         val v = versosVivos(letra, 40_000)
         val i = v.indexOfFirst { it.ms == 11_000L }

@@ -11,6 +11,8 @@ data class LugarDeFigura(
     val centro: Float,
     /** Hasta dónde llega el cuerpo por abajo: de ahí para abajo ya no hay figura. */
     val pie: Float,
+    /** Con dos o más personas, de la orilla de una cabeza a la de la otra: lo que tiene que caber a lo ancho. */
+    val ancho: Float = 0f,
 )
 
 /**
@@ -29,6 +31,29 @@ internal object MascaraDeRecorte {
     }
 
     fun juntar(figura: FloatArray, persona: FloatArray): FloatArray = FloatArray(figura.size) { decide(max(figura[it], persona[it]), 0.12f, 0.8f) }
+
+    /**
+     * [figura] sin lo que el modelo de personas no ve ni de cerca: un título grande o un coche resaltan igual que quien canta, y pegados a él ya no se
+     * sabe dónde está la cabeza de nadie.
+     */
+    fun soloPersonas(figura: FloatArray, persona: FloatArray, n: Int = LADO): FloatArray {
+        val medio = FloatArray(n * n)
+        val r = max(1, n / 56)
+        for (y in 0 until n) for (x in 0 until n) { var v = 0f; for (k in max(0, x - r)..min(n - 1, x + r)) v = max(v, persona[y * n + k]); medio[y * n + x] = v }
+        return FloatArray(n * n) { i ->
+            var v = 0f
+            for (k in max(0, i / n - r)..min(n - 1, i / n + r)) v = max(v, medio[k * n + i % n])
+            min(figura[i], decide(v, 0.25f, 0.75f))
+        }
+    }
+
+    /** Qué tanto ven lo mismo los dos modelos (0..1). Donde no se ponen de acuerdo, el recorte sale mordido. */
+    fun acuerdo(figura: FloatArray, persona: FloatArray): Float {
+        var dos = 0
+        var alguno = 0
+        for (i in figura.indices) { val f = figura[i] > 0.5f; val p = persona[i] > 0.5f; if (f && p) dos++; if (f || p) alguno++ }
+        return if (alguno == 0) 0f else dos.toFloat() / alguno
+    }
 
     /** Un cuadro de [de] × [de] estirado a [a] × [a]. */
     fun estirar(m: FloatArray, de: Int, a: Int): FloatArray {
@@ -168,9 +193,9 @@ internal object MascaraDeRecorte {
 
     /**
      * Dónde está la figura, o null si así no se puede poner delante de algo: la foto le corta la cabeza, no llega hasta abajo (quedaría
-     * flotando), está hueca o es casi toda la portada.
+     * flotando), está hueca o es casi toda la portada. Si hay varias personas, se acomoda para que quepan; [todas] = además, cada una tiene que servir.
      */
-    fun lugar(m: FloatArray, n: Int = LADO): LugarDeFigura? {
+    fun lugar(m: FloatArray, n: Int = LADO, todas: Boolean = false): LugarDeFigura? {
         val area = m.sum() / m.size
         if (area < 0.12f || area > 0.85f) return null
         val anchos = IntArray(n) { y -> (0 until n).count { m[y * n + it] > 0.5f } }
@@ -178,16 +203,37 @@ internal object MascaraDeRecorte {
         if (alto < n * 0.02f) return null
         val pie = anchos.indexOfLast { it >= n * 0.24f }
         if (pie < n * 0.9f) return null
-        // La cabeza: por dónde va lo de hasta arriba.
+        val suyas = cabezas(m, n).map { (donde, arriba) -> entero(m, n, donde, arriba, pie) }
+        if (todas && null in suyas) return null
+        val centros = suyas.filterNotNull().takeIf { it.size > 1 && null !in suyas } ?: listOf(entero(m, n, 0 until n, alto, pie) ?: return null)
+        val centro = (centros.min() + centros.max()) / 2
+        // Una cabeza mide de ancho como un quinto de su portada; de más, para que no quede pegada a la orilla.
+        return LugarDeFigura(alto.toFloat() / n, centro / n, (pie + 1f) / n, if (centros.size < 2) 0f else ((centros.max() - centros.min()) / n + 0.24f).coerceAtMost(1f))
+    }
+
+    /** El centro de la cabeza que empieza en [arriba] dentro de las columnas [donde], o null si debajo de ella no hay cuerpo hasta [pie]. */
+    private fun entero(m: FloatArray, n: Int, donde: IntRange, arriba: Int, pie: Int): Float? {
         var peso = 0f
         var suma = 0f
-        for (y in alto until min(n, alto + (n * 0.14f).toInt())) for (x in 0 until n) { val v = m[y * n + x]; peso += v; suma += v * x }
+        for (y in arriba until min(n, arriba + (n * 0.14f).toInt())) for (x in donde) { val v = m[y * n + x]; peso += v; suma += v * x }
         if (peso <= 0f) return null
         val cx = suma / peso
         var lleno = 0f
         var van = 0
-        for (y in alto + (n * 0.06f).toInt()..pie) for (x in (cx - n * 0.03f).toInt().coerceAtLeast(0)..(cx + n * 0.03f).toInt().coerceAtMost(n - 1)) { lleno += m[y * n + x]; van++ }
-        if (van == 0 || lleno / van < 0.88f) return null
-        return LugarDeFigura(alto.toFloat() / n, cx / n, (pie + 1f) / n)
+        for (y in arriba + (n * 0.06f).toInt()..pie) for (x in (cx - n * 0.03f).toInt().coerceAtLeast(0)..(cx + n * 0.03f).toInt().coerceAtMost(n - 1)) { lleno += m[y * n + x]; van++ }
+        return if (van == 0 || lleno / van < 0.88f) null else cx
+    }
+
+    /** Cada pico de la silueta que se separa del de junto por un valle: entre qué columnas está y dónde empieza. */
+    private fun cabezas(m: FloatArray, n: Int): List<Pair<IntRange, Int>> {
+        val techo = FloatArray(n) { x -> ((0 until n).firstOrNull { m[it * n + x] > 0.5f } ?: n).toFloat() }
+        val suave = FloatArray(n) { x -> (x - 4..x + 4).map { techo[it.coerceIn(0, n - 1)] }.average().toFloat() }
+        val picos = ArrayList<Int>()
+        for (x in suave.indices.sortedBy { suave[it] }) {
+            // De la mitad para abajo ya no son cabezas: son manos, o lo que cargan.
+            if (suave[x] > n * 0.6f) break
+            if (picos.all { q -> (min(x, q)..max(x, q)).maxOf { suave[it] } - suave[x] >= n * 0.05f }) picos += x
+        }
+        return picos.map { x -> (x - (n * 0.12f).toInt()).coerceAtLeast(0)..(x + (n * 0.12f).toInt()).coerceAtMost(n - 1) to suave[x].toInt() }
     }
 }

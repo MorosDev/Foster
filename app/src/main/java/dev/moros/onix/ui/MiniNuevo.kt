@@ -286,8 +286,7 @@ internal fun MiniBarraOnix(
     if (hablaRolo != null) ultimaRolo = hablaRolo
     val kRolo by animateFloatAsState(if (hablaRolo != null) 1f else 0f, tween(600), label = "miniRolo")
     val avanceRolo = avanceHabla(hablaRolo)
-    // La tinta de Rolo es clara (vive en lo oscuro): en un mini claro se usa el color lleno del bloque, más hondo.
-    val tintaRolo = DJ.colorDe(ultimaRolo?.tema).let { if (e.claro) androidx.compose.ui.graphics.lerp(it.color, e.tinta, 0.4f) else it.tinta }
+    val tintaRolo = DJ.colorDe(ultimaRolo?.tema).tinta
 
     Box(Modifier.fillMaxWidth().height(MedidasMini.espacio).padding(MedidasMini.margen), contentAlignment = Alignment.Center) {
         Box(

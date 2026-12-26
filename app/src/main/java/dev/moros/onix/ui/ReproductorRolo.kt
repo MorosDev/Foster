@@ -99,6 +99,7 @@ fun ReproductorRolo(
     onOpcionesCancion: () -> Unit,
 ) = ConEstiloDeReproductor(siempreOscuro = true) {
     dev.moros.onix.theme.IconosDelSistemaClaros()
+    HojasOscuras(true)
     MedirCuadros("Rolo")
     val song = state.song
     val habla = Dj.habla

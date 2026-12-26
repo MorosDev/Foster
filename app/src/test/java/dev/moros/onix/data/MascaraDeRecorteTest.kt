@@ -44,6 +44,28 @@ class MascaraDeRecorteTest {
         assertTrue(p[60 * n + 70])
     }
 
+    /** La de la derecha es más alta. */
+    private fun dos(pieIzq: Int = n) = cuadro { x, y -> (if (y < 60) x in 16..34 && y >= 40 else x in 4..46 && y < pieIzq) || (if (y < 45) x in 66..84 && y >= 25 else x in 54..96) }
+
+    @Test fun `dos personas se pueden poner delante si las dos sirven`() {
+        val l = MascaraDeRecorte.lugar(dos(), n)!!
+        assertEquals(0.25f, l.alto, 0.02f)
+        assertEquals("en medio de las dos", 0.50f, l.centro, 0.02f)
+        assertTrue("caben las dos cabezas ${l.ancho}", l.ancho in 0.68f..0.8f)
+        assertNull("una se queda sin cuerpo", MascaraDeRecorte.lugar(dos(pieIzq = 75), n, todas = true))
+        assertEquals("una sola no aparta más", 0f, MascaraDeRecorte.lugar(busto(), n, todas = true)!!.ancho, 0f)
+    }
+
+    @Test fun `el titulo pegado a la cabeza se quita`() {
+        val gente = busto()
+        val conTitulo = FloatArray(n * n) { if (it / n in 4..19 && it % n in 10..90) 1f else gente[it] }
+        val solo = MascaraDeRecorte.soloPersonas(conTitulo, gente, n)
+        assertEquals(0f, solo[8 * n + 20], 0f)
+        assertEquals(1f, solo[60 * n + 50], 0f)
+        assertTrue(MascaraDeRecorte.acuerdo(conTitulo, gente) < 0.85f)
+        assertEquals(1f, MascaraDeRecorte.acuerdo(gente, gente), 0f)
+    }
+
     @Test fun `el promedio no cambia lo parejo ni inventa luz`() {
         MascaraDeRecorte.promedio(FloatArray(n * n) { 0.4f }, n, 8).forEach { assertEquals(0.4f, it, 1e-3f) }
         MascaraDeRecorte.promedio(busto(), n, 8).forEach { assertTrue(it in -1e-3f..1.001f) }

@@ -408,7 +408,7 @@ private fun Etiqueta(state: PlayerState, m: MedidasDisco, fondo: () -> Color, vi
     val song = state.song
     val lado = (m.etiqueta * 2f).dp
     val momento = LocalMomentoCruce.current
-    Box(Modifier.offset((m.centro.x - m.etiqueta).dp, (m.centro.y - m.etiqueta).dp).size(lado), contentAlignment = Alignment.Center) {
+    Box(Modifier.offset((m.centro.x - m.etiqueta).dp, (m.centro.y - m.etiqueta).dp).size(lado).marcoDePortada(lado / 2, funde = true), contentAlignment = Alignment.Center) {
         Box(Modifier.fillMaxSize().graphicsLayer { rotationZ = giro(); clip = true; shape = CircleShape }.background(e.hueco)) {
             PortadaDeEtiqueta(song, momento, lado) { s, arte -> MovimientoDeLaCancion(s, arte, anda = viva && momento == null && s?.id == song?.id) }
         }

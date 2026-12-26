@@ -469,7 +469,7 @@ internal fun PantallaAbriendose(
 ) {
     val densidad = LocalDensity.current
     val tono = tonoMini(song)
-    val arte = dev.moros.onix.data.rememberArtwork(song.uri, 120.dp)
+    val fondo = rememberFondoDePortada(song.uri)
     // Curva suave: arranca lento con los dedos y se acelera al final.
     val k = avance * avance * (3f - 2f * avance)
     val x = desde.x * (1f - k)
@@ -487,14 +487,8 @@ internal fun PantallaAbriendose(
             .graphicsLayer { alpha = (avance * 2.5f).coerceAtMost(1f); shape = forma; clip = true }
             .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(tono.luz, tono.fondo, Onix.reproductor.base))),
     ) {
-        // La portada desenfocada, como el fondo del grande (el desenfoque solo se ve en Android 12+).
-        if (arte != null) {
-            androidx.compose.foundation.Image(
-                arte, null,
-                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                modifier = Modifier.fillMaxSize().blur(40.dp).graphicsLayer { alpha = 0.45f * k },
-            )
-        }
+        // El mismo fondo del grande, para que al llegar no cambie de color.
+        fondo?.let { FondoBorroso(it, Modifier.graphicsLayer { alpha = k }) }
         // Velo gris que se aclara hacia el final: "una pantalla expandiéndose".
         Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.35f * (1f - k))))
     }
