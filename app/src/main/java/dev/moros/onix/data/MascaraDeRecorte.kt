@@ -208,9 +208,10 @@ internal object MascaraDeRecorte {
     /**
      * Dónde está la figura, o null si no sirve: está hueca, es muy chica, es casi toda la portada o su orilla sale borrosa (es como se ve cuando los
      * modelos no supieron por dónde cortar). Del pie para abajo no importa: ahí termina la pantalla. [acuerdo] es qué tanto vieron lo mismo los dos modelos y [gente] si el de personas vio a alguien: mientras menos seguros
-     * estén, más limpia tiene que salir. [todas] = si hay varias personas, cada una tiene que tener su cuerpo.
+     * estén, más limpia tiene que salir. [todas] = si hay varias personas, cada una tiene que tener su cuerpo. [nitida] = la silueta la hizo el servidor
+     * ([SiluetaDeInternet]): sus huecos son de verdad (entre un brazo y el cuerpo, entre dos personas) y lo angosto de abajo son pies, no migajas.
      */
-    fun lugar(m: FloatArray, n: Int = LADO, acuerdo: Float = 1f, gente: Boolean = true, todas: Boolean = false): LugarDeFigura? {
+    fun lugar(m: FloatArray, n: Int = LADO, acuerdo: Float = 1f, gente: Boolean = true, todas: Boolean = false, nitida: Boolean = false): LugarDeFigura? {
         val area = m.sum() / m.size
         if (area < 0.05f || area > (if (gente) 0.86f else 0.6f)) return null
         var delante = area >= 0.1f
@@ -220,12 +221,12 @@ internal object MascaraDeRecorte {
         val masAncho = anchos.max()
         val pie = anchos.indexOfLast { it >= max(n * 0.12f, masAncho * 0.45f) }
         // Si abajo le falta poco (una barbilla, unas puntas de pelo), va hasta donde termina: cortarla ahí se vería como un tajo.
-        val fin = anchos.indexOfLast { it >= n * 0.02f }.let { if (it - pie in 0..(n * 0.12f).toInt()) it else pie }
+        val fin = anchos.indexOfLast { it >= n * 0.02f }.let { if (pie >= 0 && it - pie in 0..(if (nitida) n else (n * 0.12f).toInt())) it else pie }
         if (fin < n * 0.6f) delante = false
         val corte = if (alto < n * 0.02f) (0..(n * 0.02f).toInt()).maxOf { anchos[it] } else 0
         if (corte > n * (if (gente) 0.56f else 0f)) delante = false
         // Si no llega hasta abajo se mide completa: de un marco, el puro renglón de arriba parece macizo.
-        if (relleno(m, n, alto, if (pie < n * 0.6f) anchos.indexOfLast { it > 0 } else pie) < (if (gente) 0.8f else 0.9f)) return null
+        if (relleno(m, n, alto, if (pie < n * 0.6f) anchos.indexOfLast { it > 0 } else pie) < (if (!gente) 0.9f else if (nitida) 0.5f else 0.8f)) return null
         val limpia = if (!gente) 2.6f else if (acuerdo >= 0.7f) 6.6f else if (acuerdo >= 0.5f) 5.2f else 3f
         if (difusa(m, n) > limpia) return null
 

@@ -131,7 +131,7 @@ internal suspend fun portadaDeEscena(context: Context, song: Song?, conFigura: B
     val base = withContext(Dispatchers.Default) { PortadaDeEscena(song?.id, foto, foto?.let(::encuadreDe) ?: MiraDeFoto(), coloresDe(foto, null), null) }
     if (!conFigura || foto == null) { alTener(base); return }
     kotlinx.coroutines.coroutineScope {
-        val pide = async { if (recortando) Recortes.de(context, foto) else Recortes.guardado(context, foto) }
+        val pide = async { if (recortando) Recortes.de(context, foto, Recortes.origen(song)) else Recortes.guardado(context, foto) }
         // Casi siempre ya está hecho desde que empezó la canción. Si tarda, sale primero el verso solo sobre su color.
         if (withTimeoutOrNull(700) { pide.await(); true } == null) alTener(PortadaDeEscena(base.de, foto, base.encuadre, base.colores, null, esperando = true))
         val figura = pide.await()

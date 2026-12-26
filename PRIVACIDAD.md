@@ -16,7 +16,8 @@ lo que escuchas. Este documento dice qué se queda en tu celular y qué sale de 
 Rolo (el DJ) elige la música, entiende tus pedidos y habla **en tu celular**. El dictado usa solo el reconocimiento de
 voz del propio celular; si tu celular no lo tiene, puedes escribir el pedido.
 
-Las portadas que se recortan para la letra Detrás también se recortan **en tu celular**: no se manda ninguna foto.
+Las letras y las luces de una portada (el movimiento «Brillos») se buscan **en tu celular**. **Una foto que pongas tú, en una
+canción o en una playlist, nunca sale de él.**
 
 ## Lo que sale de tu celular
 
@@ -32,6 +33,7 @@ todos ven tu dirección IP.
 | **Apple Music** (feed público) | Al abrir Explorar, como mucho cada 6 horas | Solo el pedido de la lista del Top México; nada tuyo. |
 | **Shazam** | Cuando usas "¿Qué suena?"; y para el Top México solo si Apple Music no responde (ahí recibe solo el pedido de la lista) | Una huella de unos segundos de lo que escucha el micrófono, **no la grabación**. Como ubicación se manda siempre la misma (Ciudad de México), no la tuya. |
 | **Página de Foster** (Cloudflare) | Al compartir, abrir un link de Foster o mandar un reporte | Ver abajo. |
+| **Recortador de Foster** (Cloudflare) | Con el internet disponible, cuando una portada se va a ver con la persona separada del fondo (la letra Detrás, un movimiento) | La dirección de la portada o, si la canción es un archivo tuyo, la portada que trae dentro. Nunca una foto que hayas puesto tú. Ver abajo. |
 | **GitHub** | Una vez al día, y cuando buscas actualización | Pregunta si hay versión nueva y de ahí se baja. |
 | **Las páginas de los logos de radios** | Al ver radios | La petición de la imagen. |
 
@@ -42,6 +44,13 @@ todos ven tu dirección IP.
   página para que el link funcione.
 - **"Oculta"**: el link no dice qué canción es hasta que la otra persona la escucha.
 - Si algo falla, siempre puedes compartir solo el nombre, sin link.
+
+### Recortar portadas
+
+Un recortador en internet separa a quien sale en la portada mucho mejor que el celular. Recibe solo la imagen, no de qué
+canción es ni quién la pide. De una portada de internet guarda el recorte, para no repetirlo; la que viene dentro de tus
+archivos la recorta y la olvida. Se apaga en **Ajustes → Privacidad → «Recortar portadas en internet»**, y entonces las
+recorta tu celular y no sale ninguna.
 
 ### Reportes de fallos
 

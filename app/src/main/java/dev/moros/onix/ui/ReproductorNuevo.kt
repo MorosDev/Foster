@@ -413,7 +413,7 @@ fun ReproductorOnix(
     if (letraElegida == EstiloLetraRepro.DETRAS && !enVivo) {
         val sigue = state.upNext.firstOrNull()?.song
         LaunchedEffect(song?.id, sigue?.id) {
-            for (s in listOfNotNull(song, sigue)) dev.moros.onix.data.Artwork.load(context, s.uri, 800)?.let { dev.moros.onix.data.Recortes.de(context, it) }
+            for (s in listOfNotNull(song, sigue)) dev.moros.onix.data.Artwork.load(context, s.uri, 800)?.let { dev.moros.onix.data.Recortes.de(context, it, dev.moros.onix.data.Recortes.origen(s)) }
         }
     }
     // Ancha y Enfoque: la portada se transforma en la caja de la letra (0 → 1).

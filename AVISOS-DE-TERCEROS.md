@@ -18,9 +18,10 @@ aquí está quién lo hizo y bajo qué licencia. Los textos completos van dentro
 | Jetpack Compose, Material 3 e íconos, AndroidX (core, activity, lifecycle, datastore, work, profileinstaller) | La interfaz y el sistema | Apache-2.0 |
 | Kotlin y kotlinx.serialization (JetBrains) | El lenguaje y el JSON | Apache-2.0 |
 | Guava (Google) | Utilidades que pide Media3 | Apache-2.0 |
-| LiteRT (Google) | Corre en el celular los dos modelos que recortan a quien sale en una portada | Apache-2.0 |
+| LiteRT (Google) | Corre en el celular los modelos que leen una portada | Apache-2.0 |
 | ↳ U²-Net, versión chica (Xuebin Qin y otros) | Encuentra lo que resalta en la portada | Apache-2.0 |
-| ↳ MediaPipe, segmentación de varias clases (Google) | Encuentra a las personas | Apache-2.0 |
+| ↳ MediaPipe, segmentación de varias clases (Google) | Encuentra a las personas y los lentes | Apache-2.0 |
+| ↳ PP-OCRv3, detección de texto (PaddlePaddle) | Encuentra dónde hay letras, sin leerlas | Apache-2.0 |
 | desugar_jdk_libs (Google) | Funciones de Java en Androids viejos | GPL-2.0 con Classpath Exception |
 
 JUnit (EPL-1.0) solo se usa en las pruebas y no va dentro de la app.

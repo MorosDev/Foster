@@ -113,6 +113,12 @@ workflow la usa como descripción del Release.
   hace sin Android. Los `Movimiento` que son `CON_FIGURA` definen `vec4 ver(vec2 u)` y leen `tras`, `quien` y `lejos` (`CABEZA_DE_FIGURA`); los `TAMBIEN_ATRAS` se pueden poner nada más en lo de
   atrás (`Dibujo.atras`). `Papel` decide qué se dibuja de verdad según lo que haya: sin recorte, Respira; sin marco del que salir, Profundidad. Un lugar donde la portada es un cuadro con
   orillas pasa su `MarcoSuelto`, y mientras `fuera` pase de 0 no dibuja ni la foto quieta (`bajoElMarco`) ni su orilla: el cuadro ya es más chico y se verían por detrás.
+- Brillos (`Movimiento.BRILLOS`, tipo `CON_BRILLO`): `BrillosDePortada` busca una vez por portada qué brilla y lo guarda; `CuentasDeBrillos` hace las cuentas sin Android. El modelo de letras
+  (`letras.tflite`) solo dice por dónde va cada renglón: `separar` decide qué es letra por sus dos colores, y lo dudoso se deja fuera. Se ve también la portada en chico porque de cerca no reconoce
+  los títulos enormes. El programa lee dos imágenes con números, no colores (`CABEZA_DE_BRILLO`): sus tamaños van escritos ahí y los cuida `DibujosDePortadaTest`. `Dibujo.mece` = las letras también se mueven.
+- Recorte en internet: `RecorteDeInternet` le pide la silueta al recortador (`recorte/` en el repo de la página, un Worker de Cloudflare) y `SiluetaDeInternet` decide si se usa. Es una mejora, nunca un requisito: lo del
+  celular se hace igual y se guarda como pendiente hasta que llegue. Solo sale la portada original (`Recortes.origen`, null si la persona puso la suya); la imagen se lee ahí mismo del archivo, no se recibe de
+  quien la enseña. Que la silueta venga del servidor no basta: a veces deja fuera a la persona y se queda con un objeto, por eso se compara con el modelo de personas.
 - Recorte de personas: `Recortes` saca a quien sale en una portada con dos modelos chicos (`assets/recorte/`, con LiteRT) y `MascaraDeRecorte` hace las cuentas sin Android. Se hace una
   vez por portada, por adelantado con la que sigue, y se guarda (también que no había a quién). Regresa null si no quedaría bien (`lugar`): quien lo use necesita su versión sin
   recorte. `de` es para ponerla sola delante de unas letras y `figura` para encima de su propia portada, que acepta más (`LugarDeFigura.delante`). Lo que decide es qué tan limpia sale la orilla: mientras menos coinciden los dos modelos (`acuerdo`), más limpia tiene que estar. No usar `acuerdo` solo como freno: tira la mitad de las buenas (sombreros, pelo, dibujos).

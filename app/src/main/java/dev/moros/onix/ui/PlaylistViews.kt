@@ -217,7 +217,7 @@ internal fun PortadaDePlaylistAdentro(
             cancion != null -> {
                 val arte = rememberArtwork(cancion.uri, lado)
                 ImagenSuave(arte, Modifier.fillMaxSize())
-                if (LocalAlFrente.current) MovimientoDePortada(rememberViva(cancion), arte, anda = true)
+                if (LocalAlFrente.current) MovimientoDePortada(rememberViva(cancion), arte, anda = true, origen = dev.moros.onix.data.Recortes.origen(cancion))
             }
             else -> OnixText(
                 dev.moros.onix.data.inicial(playlist.nombre),
@@ -246,7 +246,7 @@ private fun PortadaSimple(song: Song?, fondo: Color, lado: Dp) {
 @Composable
 internal fun PortadaDeAbanico(song: Song, lado: Dp) {
     PortadaSimple(song, Onix.current.palette.surface, lado)
-    if (LocalAlFrente.current) MovimientoDePortada(rememberViva(song), rememberArtwork(song.uri, lado), anda = true)
+    if (LocalAlFrente.current) MovimientoDePortada(rememberViva(song), rememberArtwork(song.uri, lado), anda = true, origen = dev.moros.onix.data.Recortes.origen(song))
 }
 
 /**

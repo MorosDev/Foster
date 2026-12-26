@@ -3,6 +3,17 @@
 Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>` se publica sola como descripción de su
 Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
 
+## 4.52.0 — 26 dic 2026
+**Brillos, una forma nueva de mover la portada:** una luz pasa por las letras en el orden en que se leen. Está en los tres puntos de la canción → «Cambiar portada» → «Movimiento» (Android 13 o más nuevo).
+- **También los lentes** llevan su destello, el agua y el cromo brillan, y las luces de la foto parpadean como estrellitas.
+- **Tú decides si las letras se mueven** o nada más les pasa la luz: «También mover las letras».
+- Si la portada no trae letras, una luz suave pasa por toda ella.
+
+**Recortes mucho mejores.** Ahora los hace un recortador en internet, y salen bien muchas portadas que antes no se podían:
+- Se usan en la letra Detrás y en los movimientos que separan a la persona. Sin internet, o si tarda, los hace tu celular como antes.
+- Se manda la portada original de la canción, **nunca una foto que hayas puesto tú.** Se apaga en Ajustes → Privacidad → «Recortar portadas en internet».
+- Las portadas ya recortadas se vuelven a hacer solas.
+
 ## 4.51.1 — 26 dic 2026
 **Recortes más limpios** en la letra Detrás y en las portadas que se mueven:
 - **El título de la portada ya no se queda pegado** a la persona cuando nada más la roza.

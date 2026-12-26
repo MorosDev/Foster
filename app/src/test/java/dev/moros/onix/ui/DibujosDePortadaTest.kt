@@ -1,5 +1,7 @@
 package dev.moros.onix.ui
 
+import dev.moros.onix.data.BrillosDePortada
+import dev.moros.onix.data.CuentasDeBrillos
 import dev.moros.onix.data.Dibujo
 import dev.moros.onix.playback.RitmoDeCancion
 import org.junit.Assert.assertEquals
@@ -14,7 +16,8 @@ class DibujosDePortadaTest {
     private val escenas = Escena.entries.map { it.clave to it.codigo }
     private val movimientos = Movimiento.entries.map { it.clave to it.codigo }
     private val enCapas = Movimiento.entries.filter { it.tipo == TipoMovimiento.CON_FIGURA }
-    private val completos = Movimiento.entries - enCapas.toSet()
+    private val conBrillo = Movimiento.entries.filter { it.tipo == TipoMovimiento.CON_BRILLO }
+    private val completos = Movimiento.entries - enCapas.toSet() - conBrillo.toSet()
 
     @Test fun `cada uno se encuentra por su clave y ninguna se repite`() {
         val claves = (escenas + movimientos).map { it.first }
@@ -25,7 +28,7 @@ class DibujosDePortadaTest {
 
     @Test fun `todos traen su dibujo completo`() {
         for ((clave, codigo) in escenas + movimientos) {
-            assertTrue(clave, (if (enCapas.any { it.clave == clave }) "vec4 ver(vec2 u)" else "vec3 ver(vec2 p, vec2 uv)") in codigo)
+            assertTrue(clave, (if ((enCapas + conBrillo).any { it.clave == clave }) "vec4 ver(vec2 u)" else "vec3 ver(vec2 p, vec2 uv)") in codigo)
             for ((abre, cierra) in listOf('(' to ')', '{' to '}')) assertEquals(clave, codigo.count { it == abre }, codigo.count { it == cierra })
         }
     }
@@ -40,11 +43,22 @@ class DibujosDePortadaTest {
         for ((clave, codigo) in escenas + completos.map { it.clave to it.codigo }) assertTrue(clave, "quien(" !in codigo)
     }
 
+    @Test fun `la luz lee todo lo que se busco en la portada`() {
+        assertEquals(listOf(Movimiento.BRILLOS), conBrillo)
+        for (lee in listOf("brilla(", "resplandor(", "cerca(", "estrellas(", "tras(")) assertTrue(lee, lee in Movimiento.BRILLOS.codigo)
+        val codigo = Pincel.programa(null, Papel.de(Dibujo(Movimiento.BRILLOS.clave), hayCapas = false, puedeSalir = false)!!)
+        // El programa lleva los tamaños escritos: si cambian allá y aquí no, la luz sale corrida.
+        assertTrue("*${CuentasDeBrillos.LADO}." in codigo && "*${BrillosDePortada.HALO}." in codigo && "float3 S[${CuentasDeBrillos.LUCES}]" in codigo)
+        assertEquals(conBrillo, Movimiento.entries.filter { Dibujo(it.clave).pideBrillos })
+    }
+
     @Test fun `cada programa trae nada mas lo que ocupa`() {
         for (m in Movimiento.entries) for (capas in listOf(false, true)) for (atras in listOf(false, true)) {
             val papel = Papel.de(Dibujo(m.clave, atras = atras), hayCapas = capas, puedeSalir = capas)!!
             val codigo = Pincel.programa(null, papel)
             assertEquals("${m.clave} $capas $atras", papel.conCapas, "uniform shader P;" in codigo)
+            assertEquals("${m.clave} $capas $atras", papel.conBrillos, "uniform shader Q;" in codigo)
+            assertEquals("${m.clave} $capas $atras", 1, Regex("""vec3 tras\(vec2""").findAll(codigo).count() + if (papel.conCapas || papel.conBrillos) 0 else 1)
             assertEquals("${m.clave} $capas $atras", 1, Regex("""half4 main\(""").findAll(codigo).count())
         }
     }
@@ -62,7 +76,7 @@ class DibujosDePortadaTest {
 
     @Test fun `solo se busca el recorte cuando hace falta`() {
         assertTrue(enCapas.all { Dibujo(it.clave).pideCapas })
-        assertTrue(completos.none { Dibujo(it.clave).pideCapas })
+        assertTrue((completos + conBrillo).none { Dibujo(it.clave).pideCapas })
         assertEquals(completos.filter { it.tipo == TipoMovimiento.TAMBIEN_ATRAS }, completos.filter { Dibujo(it.clave, atras = true).pideCapas })
         assertTrue(Escena.entries.none { Dibujo(it.clave, atras = true).pideCapas })
     }
@@ -109,7 +123,7 @@ class DibujosDePortadaTest {
         val sinTope = Regex("""\b(pow|exp)\(""")
         for ((clave, codigo) in escenas + movimientos) assertTrue(clave, sinTope.find(codigo) == null)
         assertNotNull(sinTope.find(CABEZA_DE_DIBUJO))
-        assertNull(sinTope.find(CABEZA_DE_FIGURA + PIE_DE_FIGURA + PIE_DE_ATRAS))
+        assertNull(sinTope.find(CABEZA_DE_FIGURA + CABEZA_DE_BRILLO + PIE_DE_FIGURA + PIE_DE_ATRAS))
     }
 
     @Test fun `sin sensor se mece y con el se endereza solo`() {

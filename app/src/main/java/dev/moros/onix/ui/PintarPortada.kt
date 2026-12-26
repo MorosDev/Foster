@@ -48,7 +48,9 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Constraints
+import dev.moros.onix.data.Brillos
 import dev.moros.onix.data.Capas
+import dev.moros.onix.data.CuentasDeBrillos
 import dev.moros.onix.data.Dibujo
 import dev.moros.onix.data.PortadasDePlaylist
 import dev.moros.onix.data.PortadasVivas
@@ -80,6 +82,7 @@ internal const val PUNTOS_MUESTRA = 160
 
 /** El movimiento que le toca a un dibujo según lo que haya: no todos se pueden en cualquier portada ni en cualquier lugar. */
 internal class Papel(val movimiento: Movimiento, /** Va en capas: necesita el recorte. */ val conCapas: Boolean) {
+    val conBrillos: Boolean get() = movimiento.tipo == TipoMovimiento.CON_BRILLO
     /** Solo se mueve lo de atrás. */
     val atras: Boolean get() = conCapas && movimiento.tipo == TipoMovimiento.TAMBIEN_ATRAS
 
@@ -104,18 +107,20 @@ internal class Papel(val movimiento: Movimiento, /** Va en capas: necesita el re
 internal val Dibujo.pideCapas: Boolean
     get() = Movimiento.de(cual)?.let { it.tipo == TipoMovimiento.CON_FIGURA || atras && it.tipo == TipoMovimiento.TAMBIEN_ATRAS } ?: false
 
+/** true si hay que buscar primero qué brilla en la portada. */
+internal val Dibujo.pideBrillos: Boolean get() = Movimiento.de(cual)?.tipo == TipoMovimiento.CON_BRILLO
+
 /** El programa de un [Dibujo] ya armado, con sus colores y su foto puestos. */
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-internal class Pincel private constructor(private val efecto: RuntimeShader, colores: List<Int>, private val foto: Bitmap?, private val capas: Capas?) {
+internal class Pincel private constructor(
+    private val efecto: RuntimeShader, colores: List<Int>, private val foto: Bitmap?, private val capas: Capas?, brillos: Brillos?, mece: Boolean,
+) {
     private val pintura = Paint()
     private var ancho = 0f
     private var alto = 0f
 
     init {
-        listOf("C0", "C1", "C2").forEachIndexed { i, n ->
-            val c = colores[i]
-            poner(n, ((c shr 16) and 0xFF) / 255f, ((c shr 8) and 0xFF) / 255f, (c and 0xFF) / 255f)
-        }
+        listOf("C0", "C1", "C2").forEachIndexed { i, n -> poner(n, *colores[i].enPartes()) }
         capas?.let {
             poner("L", it.cabezaX, it.cabezaY)
             poner("F", if (it.libreIzq) 1f else 0f, if (it.libreDer) 1f else 0f)
@@ -123,8 +128,23 @@ internal class Pincel private constructor(private val efecto: RuntimeShader, col
             // Trae números, no colores: ni se corrigen ni se mezclan con los de junto.
             efecto.setInputBuffer("D", BitmapShader(it.lejos, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply { filterMode = BitmapShader.FILTER_MODE_NEAREST })
         }
+        brillos?.let { b ->
+            poner("O", if (mece) 1f else 0f)
+            // Con puros reflejos o puntos de luz se notaría muy poco: también le pasa la luz por toda ella, más tenue.
+            poner("A", if (b.hayLetras) 1f else if (b.hay) 0.35f else 0f)
+            // Los lugares van hacia arriba, como todo en los programas. Las que falten quedan en cero y no se dibujan.
+            poner("S", *FloatArray(CuentasDeBrillos.LUCES * 3).also { o ->
+                b.luces.forEachIndexed { i, l -> o[i * 3] = l.x; o[i * 3 + 1] = 1f - l.y; o[i * 3 + 2] = (l.lado * 1.5f).coerceIn(0.012f, 0.03f) }
+            })
+            poner("H", *FloatArray(CuentasDeBrillos.LUCES * 3).also { o -> b.colores.forEachIndexed { i, c -> c.enPartes().copyInto(o, i * 3) } })
+            for ((n, m) in listOf("Q" to b.mapa, "G" to b.halo)) {
+                efecto.setInputBuffer(n, BitmapShader(m, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply { filterMode = BitmapShader.FILTER_MODE_LINEAR })
+            }
+        }
         pintura.shader = efecto
     }
+
+    private fun Int.enPartes() = floatArrayOf(((this shr 16) and 0xFF) / 255f, ((this shr 8) and 0xFF) / 255f, (this and 0xFF) / 255f)
 
     private fun poner(nombre: String, vararg v: Float) = efecto.setFloatUniform(nombre, v)
 
@@ -167,19 +187,23 @@ internal class Pincel private constructor(private val efecto: RuntimeShader, col
         internal var traducir: (String) -> String = { it }
 
         /** null si es algo que esta versión no conoce, si le falta la foto o si el celular no acepta el programa. */
-        fun de(d: Dibujo, foto: Bitmap?, capas: Capas? = null, conMarco: Boolean = false): Pincel? {
+        fun de(d: Dibujo, foto: Bitmap?, capas: Capas? = null, conMarco: Boolean = false, brillos: Brillos? = null): Pincel? {
             val escena = Escena.de(d.cual)
             val papel = if (escena == null && foto != null) Papel.de(d, capas, conMarco) else null
-            if (escena == null && papel == null) return null
+            if (escena == null && papel == null || papel?.conBrillos == true && brillos == null) return null
             val colores = d.colores?.takeIf { it.size == 3 } ?: escena?.colores ?: SIN_COLOR
             return runCatching {
-                Pincel(RuntimeShader(traducir(programa(escena, papel))), colores, foto.takeIf { escena == null }, capas.takeIf { papel?.conCapas == true })
+                Pincel(
+                    RuntimeShader(traducir(programa(escena, papel))), colores, foto.takeIf { escena == null }, capas.takeIf { papel?.conCapas == true },
+                    brillos.takeIf { papel?.conBrillos == true }, d.mece,
+                )
             }.onFailure { Log.w("Foster", "No se pudo armar el dibujo ${d.cual}", it) }.getOrNull()
         }
 
         internal fun programa(escena: Escena?, papel: Papel?): String = when {
             escena != null -> CABEZA_DE_DIBUJO + escena.codigo + PIE_DE_DIBUJO
             papel == null -> error("sin dibujo")
+            papel.conBrillos -> CABEZA_DE_DIBUJO + CABEZA_DE_BRILLO + papel.movimiento.codigo + PIE_DE_FIGURA
             !papel.conCapas -> CABEZA_DE_DIBUJO + papel.movimiento.codigo + PIE_DE_DIBUJO
             papel.atras -> CABEZA_DE_DIBUJO + CABEZA_DE_FIGURA + papel.movimiento.codigo + PIE_DE_ATRAS
             else -> CABEZA_DE_DIBUJO + CABEZA_DE_FIGURA + papel.movimiento.codigo + PIE_DE_FIGURA
@@ -198,12 +222,16 @@ internal fun DibujoVivo(
     dibujo: Dibujo, foto: ImageBitmap?, anda: Boolean, puntos: Int, modifier: Modifier = Modifier, cuadros: Int = 30,
     /** Para los que separan a la persona. Quien las tenga las pasa; si no, se ven en su versión de foto completa. */
     capas: Capas? = null,
+    /** Lo que brilla en [foto], para los que lo necesitan ([Dibujo.pideBrillos]): sin ellos no se dibuja nada. */
+    brillos: Brillos? = null,
     /** El cuadro del que se puede salir la persona; null si la portada no tiene orillas. */
     marco: MarcoSuelto? = null,
     alEstar: () -> Unit = {}, golpe: () -> Float = SIN_GOLPE,
 ) {
     if (!puedeDibujarse) return
-    val pincel = remember(dibujo.cual, dibujo.atras, dibujo.colores, foto, capas, marco != null) { Pincel.de(dibujo, foto?.asAndroidBitmap(), capas, marco != null) } ?: return
+    val pincel = remember(dibujo.cual, dibujo.atras, dibujo.mece, dibujo.colores, foto, capas, brillos, marco != null) {
+        Pincel.de(dibujo, foto?.asAndroidBitmap(), capas, marco != null, brillos)
+    } ?: return
     val papel = remember(dibujo.cual, dibujo.atras, capas, marco != null) { Papel.de(dibujo, capas, marco != null) }
     val seSale = papel?.movimiento == Movimiento.SE_SALE
     // No empieza de cero: al volver a abrir el reproductor el mar no arranca siempre en la misma ola.

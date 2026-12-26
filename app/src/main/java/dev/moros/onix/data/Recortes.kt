@@ -10,9 +10,11 @@ import android.graphics.Paint
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
 import android.graphics.Shader
+import android.net.Uri
 import android.os.Build
 import android.os.SystemClock
 import androidx.core.graphics.scale
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -32,20 +34,25 @@ class Recorte(val mapa: Bitmap, val lugar: LugarDeFigura)
 class Figura(val entera: Bitmap, val lugar: LugarDeFigura)
 
 /**
- * Recorta a quien sale en una portada, en el celular: nada se manda a ningún lado. Se hace una vez por portada y se guarda, porque tarda un par de
- * segundos y ocupa bastante memoria mientras trabaja. La portada se reconoce por cómo se ve, no por la canción: un disco entero comparte el
+ * Recorta a quien sale en una portada. El celular lo hace siempre y, si hay internet, el servidor ([RecorteDeInternet]) pone una orilla mucho mejor. Se hace
+ * una vez por portada y se guarda, porque tarda un par de segundos y ocupa bastante memoria mientras trabaja. La portada se reconoce por cómo se ve, no por la canción: un disco entero comparte el
  * mismo recorte y, si alguien cambia la portada, se hace otro.
  */
 object Recortes {
     private const val LADO_MAX = 800
     private const val FIGURA = 224
-    private const val PERSONA = 256
-    private const val CLASES = 6
+    internal const val PERSONA = 256
+    internal const val CLASES = 6
     /** Hasta dónde baja el desvanecido de una cabeza cortada, en partes de la portada. */
     private const val DESVANECE = 0.1f
     /** Los que se guardan (cada uno pesa unos 60 KB). */
-    private const val GUARDADOS = 120
-    private val turno = Mutex()
+    private const val GUARDADOS = 300
+    /** Lo que se espera al servidor desde que se le pidió. Si llega después, sirve para la próxima vez. */
+    private const val ESPERA_MS = 5_000L
+    /** Cuando ya hay uno hecho en el celular y nada más se quiere mejorar. */
+    private const val ESPERA_CORTA_MS = 1_200L
+    /** Los modelos trabajan de uno en uno (también el de [BrillosDePortada]): dos cargados a la vez no caben en un celular con poca memoria. */
+    internal val turno = Mutex()
     /** Las que no se pudieron y cuándo: no se vuelve a intentar en cada verso, pero sí al rato (casi siempre es que en ese momento no había memoria). */
     private val fallaron = HashMap<String, Long>()
     private const val OTRA_VEZ_MS = 60_000L
@@ -59,37 +66,46 @@ object Recortes {
     fun resumen(): String? {
         val (con, sin) = van.get(0) to van.get(1)
         if (con + sin == 0 && falla == null) return null
-        return listOfNotNull("$con con figura", "$sin sin figura", if (con + sin > 0) "el último en ${tardo / 1000f} s" else null, falla?.let { "falló: $it" }).joinToString(" · ")
+        return listOfNotNull("$con con figura", "$sin sin figura", if (con + sin > 0) "el último en ${tardo / 1000f} s" else null, RecorteDeInternet.resumen(), falla?.let { "falló: $it" }).joinToString(" · ")
     }
 
     /** Al cambiar qué recorte sirve se cambia el número, para volver a ver también las que se habían dado por perdidas. */
-    private fun carpeta(c: Context) = File(c.applicationContext.cacheDir, "recortes-5")
+    private fun carpeta(c: Context) = File(c.applicationContext.cacheDir, "recortes-6")
     @Volatile private var limpio = false
 
     private fun quitarLosDeAntes(c: Context) {
         if (limpio) return
         limpio = true
-        listOf("recortes", "recortes-3", "recortes-4").forEach { File(c.applicationContext.cacheDir, it).deleteRecursively() }
+        listOf("recortes", "recortes-3", "recortes-4", "recortes-5").forEach { File(c.applicationContext.cacheDir, it).deleteRecursively() }
     }
 
-    /** El recorte de [portada] para ponerlo delante de algo, o null si no hay a quién recortar o no quedaría bien. */
-    suspend fun de(context: Context, portada: Bitmap): Recorte? = withContext(Dispatchers.Default) { buscar(context, portada)?.takeIf { it.lugar.delante }?.let(::soloHastaElPie) }
+    /** De qué canción es la portada que se está viendo, para pedirle su recorte al servidor; null si le pusiste una tuya, que nunca sale del celular. */
+    fun origen(song: Song?): Uri? = song?.uri?.takeUnless(Metadatos::conPortada)
+
+    /** El recorte de [portada] para ponerlo delante de algo, o null si no hay a quién recortar o no quedaría bien. [origen] = [Recortes.origen]. */
+    suspend fun de(context: Context, portada: Bitmap, origen: Uri?): Recorte? = withContext(Dispatchers.Default) { buscar(context, portada, origen)?.takeIf { it.lugar.delante }?.let(::soloHastaElPie) }
 
     /** Quien sale en [portada], aunque la foto no lo traiga completo: para mover por separado lo de atrás. */
-    suspend fun figura(context: Context, portada: Bitmap): Figura? = withContext(Dispatchers.Default) { buscar(context, portada) }
+    suspend fun figura(context: Context, portada: Bitmap, origen: Uri?): Figura? = withContext(Dispatchers.Default) { buscar(context, portada, origen) }
 
-    private suspend fun buscar(context: Context, portada: Bitmap): Figura? =
+    private suspend fun buscar(context: Context, portada: Bitmap, origen: Uri?): Figura? =
         runCatching {
             val cuadro = cuadrada(portada, LADO_MAX)
             val clave = huella(cuadro)
             quitarLosDeAntes(context)
-            leer(context, clave)?.let { return@runCatching it.figura }
+            fun puedeMejorar() = origen != null && RecorteDeInternet.puede(context, clave)
+            fun Hallado.yaEsta() = !pendiente || !puedeMejorar()
+            leer(context, clave)?.takeIf { it.yaEsta() }?.let { return@runCatching it.figura }
+            // Se pide antes de esperar turno: así va adelantando mientras aquí trabajan los modelos.
+            val desde = SystemClock.elapsedRealtime()
+            val pedido = if (origen != null && puedeMejorar()) RecorteDeInternet.pedir(context, origen, clave) else null
             turno.withLock {
                 // Mientras esperaba su turno pudo hacerlo otro (la que suena y la que sigue son del mismo disco).
-                leer(context, clave)?.let { return@withLock it.figura }
-                if (fallaron[clave]?.let { SystemClock.elapsedRealtime() - it < OTRA_VEZ_MS } == true) return@withLock null
-                val listo = hacer(context, cuadro)
-                if (listo == null) { fallaron[clave] = SystemClock.elapsedRealtime(); null } else { guardar(context, clave, listo.figura); listo.figura }
+                val antes = leer(context, clave)
+                if (antes?.yaEsta() == true) return@withLock antes.figura
+                if (antes == null && fallaron[clave]?.let { SystemClock.elapsedRealtime() - it < OTRA_VEZ_MS } == true) return@withLock null
+                val listo = hacer(context, cuadro, pedido, desde, antes, origen != null)
+                if (listo == null) { fallaron[clave] = SystemClock.elapsedRealtime(); null } else { if (listo !== antes) guardar(context, clave, listo); listo.figura }
             }
         }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; falla = "${it.javaClass.simpleName}: ${it.message?.take(160)}" }.getOrNull()
 
@@ -98,8 +114,8 @@ object Recortes {
         runCatching { leer(context, huella(cuadrada(portada, LADO_MAX)))?.figura?.takeIf { it.lugar.delante }?.let(::soloHastaElPie) }.getOrNull()
     }
 
-    /** [figura] null = ya se vio que no hay. */
-    private class Hallado(val figura: Figura?)
+    /** [figura] null = ya se vio que no hay. [pendiente] = lo hizo solo el celular y falta ver si el servidor lo mejora. */
+    private class Hallado(val figura: Figura?, val pendiente: Boolean)
 
     /** Lo que sirve delante de unas letras: hasta donde llega el cuerpo y, si la foto le corta la cabeza, desvaneciéndose arriba. */
     internal fun soloHastaElPie(f: Figura): Recorte {
@@ -118,13 +134,56 @@ object Recortes {
         return Recorte(suave, f.lugar)
     }
 
-    private fun hacer(context: Context, cuadro: Bitmap): Hallado? {
+    /** [antes] = el que hizo solo el celular: los modelos ya no trabajan otra vez hasta que el servidor conteste. */
+    private suspend fun hacer(context: Context, cuadro: Bitmap, pedido: Deferred<ByteArray?>?, pidio: Long, antes: Hallado?, conOrigen: Boolean): Hallado? {
         val desde = SystemClock.elapsedRealtime()
-        val (figura, persona) = mirar(context, cuadro) ?: return null
-        val listo = Hallado(armar(cuadro, figura, persona))
+        var mejor = if (antes == null) null else pedido?.let { RecorteDeInternet.esperar(it, cuadro, ESPERA_CORTA_MS) } ?: return antes
+        val vio = mirar(context, cuadro)
+        val delCelular = vio?.let { (figura, persona) -> armar(cuadro, figura, persona) }
+        if (mejor == null && pedido != null) mejor = RecorteDeInternet.esperar(pedido, cuadro, (pidio + ESPERA_MS - SystemClock.elapsedRealtime()).coerceAtLeast(ESPERA_CORTA_MS))
+        if (vio == null && mejor == null) return null
+        val figura = if (mejor == null) delCelular else conLaDeInternet(cuadro, mejor, vio?.second, delCelular)
         tardo = SystemClock.elapsedRealtime() - desde
-        van.incrementAndGet(if (listo.figura != null) 0 else 1)
-        return listo
+        van.incrementAndGet(if (figura != null) 0 else 1)
+        return Hallado(figura, pendiente = conOrigen && (mejor == null || vio == null))
+    }
+
+    /** La silueta del servidor ([nube]) con lo que el celular sabe de la foto. Sin [persona] (no hubo memoria para los modelos) se toma como viene. */
+    internal fun conLaDeInternet(cuadro: Bitmap, nube: Bitmap, persona: FloatArray?, delCelular: Figura?): Figura? {
+        val n = MascaraDeRecorte.LADO
+        val grande = nube.width
+        val px = IntArray(grande * grande).also { nube.getPixels(it, 0, grande, 0, 0, grande, grande) }
+        val silueta = SiluetaDeInternet.achicar(FloatArray(px.size) { (px[it] ushr 24) / 255f }, grande, n)
+        val gente = persona?.let { MascaraDeRecorte.estirar(it, kotlin.math.sqrt(it.size.toFloat()).toInt(), n) } ?: silueta
+        val junta = SiluetaDeInternet.juntar(silueta, gente, delCelular?.lugar) ?: return delCelular
+        // Los colores son siempre los de la portada que ya se tiene; del servidor solo se usa la silueta.
+        val lado = cuadro.width
+        val suya = if (grande == lado) nube else nube.scale(lado, lado)
+        val sale = Bitmap.createBitmap(lado, lado, Bitmap.Config.ARGB_8888)
+        val fila = IntArray(lado)
+        val alfa = IntArray(lado)
+        val paso = n.toFloat() / lado
+        val queda = junta.queda
+        for (y in 0 until lado) {
+            cuadro.getPixels(fila, 0, lado, 0, y, lado, 1)
+            suya.getPixels(alfa, 0, lado, 0, y, lado, 1)
+            val fy = ((y + 0.5f) * paso - 0.5f).coerceIn(0f, n - 1f)
+            val y0 = fy.toInt()
+            val y1 = minOf(y0 + 1, n - 1)
+            val ky = fy - y0
+            for (x in 0 until lado) {
+                val a = alfa[x] ushr 24
+                if (a == 0) { fila[x] = 0; continue }
+                val fx = ((x + 0.5f) * paso - 0.5f).coerceIn(0f, n - 1f)
+                val x0 = fx.toInt()
+                val x1 = minOf(x0 + 1, n - 1)
+                val kx = fx - x0
+                val k = (queda[y0 * n + x0] * (1 - kx) + queda[y0 * n + x1] * kx) * (1 - ky) + (queda[y1 * n + x0] * (1 - kx) + queda[y1 * n + x1] * kx) * ky
+                fila[x] = ((a * k + 0.5f).toInt() shl 24) or (fila[x] and 0xFFFFFF)
+            }
+            sale.setPixels(fila, 0, lado, 0, y, lado, 1)
+        }
+        return Figura(sale, junta.lugar)
     }
 
     /** De lo que vieron los modelos ([figura] y [persona], cuadros de cualquier lado) al recorte. */
@@ -196,8 +255,8 @@ object Recortes {
             val menos = figura.min()
             val mas = figura.max()
             for (i in figura.indices) figura[i] = (figura[i] - menos) / (mas - menos + 1e-6f)
-            val clases = correr(context, "recorte/persona.tflite", entradaPersona(cuadro), PERSONA * PERSONA * CLASES)
-            figura to FloatArray(PERSONA * PERSONA) { i -> 1f - fondoDe(clases, i * CLASES) }
+            val clases = clasesDePersona(context, cuadro)
+            figura to FloatArray(PERSONA * PERSONA) { i -> 1f - clases[i * CLASES] }
         } catch (x: Throwable) {
             // Sin memoria, o un celular donde el motor no arranca: la portada sale completa.
             falla = "${x.javaClass.simpleName}: ${x.message?.lineSequence()?.first()?.take(160)}"
@@ -205,34 +264,39 @@ object Recortes {
         }
     }
 
-    /** Qué tan seguro está de que ese punto es fondo (la primera de sus clases). */
-    private fun fondoDe(z: FloatArray, desde: Int): Float {
-        var tope = z[desde]
-        for (k in 1 until CLASES) tope = max(tope, z[desde + k])
-        var suma = 0f
-        for (k in 0 until CLASES) suma += exp(z[desde + k] - tope)
-        return exp(z[desde] - tope) / suma
+    /** Qué tan seguro está el modelo de personas de cada una de sus clases, punto por punto: fondo, pelo, piel, cara, ropa y accesorios. */
+    internal fun clasesDePersona(context: Context, cuadro: Bitmap): FloatArray {
+        val z = correr(context, "recorte/persona.tflite", entradaPersona(cuadro), PERSONA * PERSONA * CLASES)
+        for (desde in z.indices step CLASES) {
+            var tope = z[desde]
+            for (k in 1 until CLASES) tope = max(tope, z[desde + k])
+            var suma = 0f
+            for (k in 0 until CLASES) { z[desde + k] = exp(z[desde + k] - tope); suma += z[desde + k] }
+            for (k in 0 until CLASES) z[desde + k] /= suma
+        }
+        return z
     }
 
     private fun entradaFigura(cuadro: Bitmap): ByteBuffer {
         val px = puntos(cuadro, FIGURA)
         var tope = 1
         for (p in px) tope = max(tope, max((p shr 16) and 0xFF, max((p shr 8) and 0xFF, p and 0xFF)))
-        return entrada(px) { v, c -> (v / tope - MEDIAS[c]) / DESVIOS[c] }
+        return entrada(px) { p, c -> (((p shr (16 - 8 * c)) and 0xFF).toFloat() / tope - MEDIAS[c]) / DESVIOS[c] }
     }
 
-    private fun entradaPersona(cuadro: Bitmap) = entrada(puntos(cuadro, PERSONA)) { v, _ -> v / 255f }
+    private fun entradaPersona(cuadro: Bitmap) = entrada(puntos(cuadro, PERSONA)) { p, c -> ((p shr (16 - 8 * c)) and 0xFF) / 255f }
 
     private fun puntos(cuadro: Bitmap, lado: Int) = IntArray(lado * lado).also { cuadro.scale(lado, lado).getPixels(it, 0, lado, 0, 0, lado, lado) }
 
-    private inline fun entrada(px: IntArray, pone: (Float, Int) -> Float): ByteBuffer {
+    /** Tres números por punto; [pone] saca cada uno del color. */
+    internal inline fun entrada(px: IntArray, pone: (Int, Int) -> Float): ByteBuffer {
         val b = ByteBuffer.allocateDirect(px.size * 12).order(ByteOrder.nativeOrder())
-        for (p in px) for (c in 0..2) b.putFloat(pone(((p shr (16 - 8 * c)) and 0xFF).toFloat(), c))
+        for (p in px) for (c in 0..2) b.putFloat(pone(p, c))
         b.rewind()
         return b
     }
 
-    private fun correr(context: Context, archivo: String, entra: ByteBuffer, cuantos: Int): FloatArray {
+    internal fun correr(context: Context, archivo: String, entra: ByteBuffer, cuantos: Int): FloatArray {
         val bytes = context.assets.open(archivo).use { it.readBytes() }
         val modelo = ByteBuffer.allocateDirect(bytes.size).order(ByteOrder.nativeOrder()).put(bytes).also { it.rewind() }
         val sale = ByteBuffer.allocateDirect(cuantos * 4).order(ByteOrder.nativeOrder())
@@ -242,8 +306,8 @@ object Recortes {
         return FloatArray(cuantos).also { sale.asFloatBuffer().get(it) }
     }
 
-    private val MEDIAS = floatArrayOf(0.485f, 0.456f, 0.406f)
-    private val DESVIOS = floatArrayOf(0.229f, 0.224f, 0.225f)
+    internal val MEDIAS = floatArrayOf(0.485f, 0.456f, 0.406f)
+    internal val DESVIOS = floatArrayOf(0.229f, 0.224f, 0.225f)
 
     // ── Guardados ──
 
@@ -256,7 +320,7 @@ object Recortes {
     }
 
     /** Un número que sale de cómo se ve la portada: la misma da el mismo aunque venga de otra canción. */
-    private fun huella(cuadro: Bitmap): String {
+    internal fun huella(cuadro: Bitmap): String {
         val px = puntos(cuadro, 16)
         var h = -3750763034362895579L
         for (p in px) for (c in 0..2) h = (h xor (((p shr (16 - 8 * c)) and 0xF0).toLong())) * 1099511628211L
@@ -266,23 +330,30 @@ object Recortes {
     private fun leer(context: Context, clave: String): Hallado? {
         val f = carpeta(context).listFiles { x -> x.name.startsWith("$clave-") }?.firstOrNull() ?: return null
         f.setLastModified(System.currentTimeMillis())
+        val pendiente = f.nameWithoutExtension.endsWith(PENDIENTE)
         val partes = f.nameWithoutExtension.split('-').drop(1).mapNotNull { it.toIntOrNull()?.div(1000f) }
-        if (partes.size < 3) return Hallado(null)
+        if (partes.size < 3) return Hallado(null, pendiente)
         val mapa = BitmapFactory.decodeFile(f.path) ?: return null
-        return Hallado(Figura(mapa, LugarDeFigura(partes[0], partes[1], partes[2], partes.getOrElse(3) { 0f }, partes.getOrElse(4) { 0f } > 0f, partes.getOrElse(5) { 0f } > 0f)))
+        return Hallado(Figura(mapa, LugarDeFigura(partes[0], partes[1], partes[2], partes.getOrElse(3) { 0f }, partes.getOrElse(4) { 0f } > 0f, partes.getOrElse(5) { 0f } > 0f)), pendiente)
     }
 
-    private fun guardar(context: Context, clave: String, r: Figura?) {
+    private const val PENDIENTE = "-p"
+
+    private fun guardar(context: Context, clave: String, h: Hallado) {
         runCatching {
             val d = carpeta(context).apply { mkdirs() }
-            if (r == null) File(d, "$clave-no").createNewFile() else {
+            val r = h.figura
+            val fin = if (h.pendiente) PENDIENTE else ""
+            val viejos = d.listFiles { x -> x.name.startsWith("$clave-") }.orEmpty()
+            val nuevo = if (r == null) File(d, "$clave-no$fin").apply { createNewFile() } else {
                 val nombre = listOf(r.lugar.alto, r.lugar.centro, r.lugar.pie, r.lugar.ancho, if (r.lugar.cortada) 1f else 0f, if (r.lugar.delante) 1f else 0f).joinToString("-") { (it * 1000).toInt().toString() }
                 val a = File(d, "$clave.tmp")
                 @Suppress("DEPRECATION")
                 val formato = if (Build.VERSION.SDK_INT >= 30) Bitmap.CompressFormat.WEBP_LOSSY else Bitmap.CompressFormat.WEBP
                 a.outputStream().use { r.entera.compress(formato, 90, it) }
-                a.renameTo(File(d, "$clave-$nombre.webp"))
+                File(d, "$clave-$nombre$fin.webp").also { a.renameTo(it) }
             }
+            viejos.forEach { if (it != nuevo) it.delete() }
             d.listFiles()?.sortedByDescending { it.lastModified() }?.drop(GUARDADOS)?.forEach { it.delete() }
         }
     }

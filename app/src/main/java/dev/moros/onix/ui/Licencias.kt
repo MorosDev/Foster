@@ -49,6 +49,7 @@ private val BIBLIOTECAS = listOf(
     PiezaLicencia("LiteRT", "Apache-2.0", "Apache-2.0.txt"),
     PiezaLicencia("U²-Net", "Apache-2.0", "Apache-2.0.txt"),
     PiezaLicencia("MediaPipe", "Apache-2.0", "Apache-2.0.txt"),
+    PiezaLicencia("PP-OCR (PaddlePaddle)", "Apache-2.0", "Apache-2.0.txt"),
     PiezaLicencia("desugar_jdk_libs", "GPL-2.0 con Classpath Exception", "GPL-2.0-con-Classpath-Exception.txt"),
 )
 

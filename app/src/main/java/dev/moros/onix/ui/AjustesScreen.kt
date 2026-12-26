@@ -199,6 +199,7 @@ internal fun AjustesScreen(
             Buscable("Respaldo", Categoria.ESPACIO),
             Buscable("Exportar e importar perfil", Categoria.ESPACIO),
             Buscable("Servicios de internet", Categoria.PRIVACIDAD),
+            Buscable("Recortar portadas en internet", Categoria.PRIVACIDAD),
             Buscable("MusicBrainz y radios", Categoria.PRIVACIDAD),
             Buscable("Problemas comunes", Categoria.AYUDA),
             Buscable("Últimas pausas", Categoria.AYUDA),
@@ -333,7 +334,7 @@ private const val PAGINA_TEMA = "tema:"
 /** Arranca rápido y se asienta suave: la página "llega" en vez de deslizarse pareja. */
 private val SALIDA = androidx.compose.animation.core.CubicBezierEasing(0.2f, 0f, 0f, 1f)
 
-const val VERSION_ONIX = "v4.51.1 · Foster"
+const val VERSION_ONIX = "v4.52.0 · Foster"
 
 private fun nombreEntre(m: EntreCanciones) = when (m) {
     EntreCanciones.CORTE -> "Corte"
@@ -888,6 +889,13 @@ private fun Privacidad() {
             if (i > 0) Spacer(Modifier.height(12.dp))
             OnixText(nombre, size = o.text(14), color = e.texto, weight = FontWeight.SemiBold, align = TextAlign.Start, modifier = Modifier.fillMaxWidth())
             OnixText(texto, size = o.text(13), color = e.tenue, align = TextAlign.Start, maxLines = 8, modifier = Modifier.fillMaxWidth())
+        }
+    }
+    Sec("Portadas")
+    Caja {
+        val recortes = dev.moros.onix.data.Servicio.RECORTES
+        Interruptor("Recortar portadas en internet", "Quedan mucho mejor. Apagado, las recorta tu celular y no sale ninguna.", recortes.activo) {
+            dev.moros.onix.data.Servicios.poner(context, recortes, it)
         }
     }
     Sec("Géneros y radios")

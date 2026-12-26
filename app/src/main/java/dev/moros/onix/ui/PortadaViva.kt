@@ -41,8 +41,11 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
+import dev.moros.onix.data.Brillos
+import dev.moros.onix.data.BrillosDePortada
 import dev.moros.onix.data.Capas
 import dev.moros.onix.data.CapasDePortada
+import dev.moros.onix.data.Recortes
 import dev.moros.onix.data.Encuadre
 import dev.moros.onix.data.Metadatos
 import dev.moros.onix.data.ModoLigero
@@ -89,17 +92,18 @@ internal fun MovimientoDeLaCancion(song: Song?, foto: ImageBitmap?, anda: Boolea
     if (LocalEnMuestra.current) return
     val viva = rememberViva(song) ?: return
     val golpe = if (viva.dibujo?.ritmo == true && puedeDibujarse && !ModoLigero.activo) rememberGolpe(song) else SIN_GOLPE
-    MovimientoDePortada(viva, foto, anda, marco = marco, golpe = golpe)
+    MovimientoDePortada(viva, foto, anda, marco = marco, origen = Recortes.origen(song), golpe = golpe)
 }
 
 /**
  * Lo que se mueve, encima de la foto fija [foto] (que ya debe estar dibujada debajo): aparece con un fundido cuando su primera
  * imagen está lista. [anda] = que avance; si no, se queda en donde iba. Con el modo ligero no se carga nada y queda la foto. [marco] = el
- * cuadro de esa portada, si tiene orillas de las que alguien se pueda salir.
+ * cuadro de esa portada, si tiene orillas de las que alguien se pueda salir. [origen] = [Recortes.origen].
  */
 @Composable
 internal fun MovimientoDePortada(
-    viva: Viva?, foto: ImageBitmap?, anda: Boolean, modifier: Modifier = Modifier, enElEditor: Boolean = false, marco: MarcoSuelto? = null, golpe: () -> Float = SIN_GOLPE,
+    viva: Viva?, foto: ImageBitmap?, anda: Boolean, modifier: Modifier = Modifier, enElEditor: Boolean = false, marco: MarcoSuelto? = null, origen: Uri? = null,
+    golpe: () -> Float = SIN_GOLPE,
 ) {
     if (viva == null || ModoLigero.activo || (EditandoPortada.abierto && !enElEditor)) return
     if (viva.dibujo != null && !puedeDibujarse) return
@@ -109,11 +113,12 @@ internal fun MovimientoDePortada(
         val archivo = remember { PortadasVivas.archivo(context, viva) }
         when {
             viva.dibujo != null -> {
-                val capas = rememberCapas(foto, viva.dibujo.pideCapas)
-                // Mientras se busca a la persona se queda la foto quieta: dos segundos, y solo la primera vez que se ve esa portada.
-                if (capas.lista) DibujoVivo(
+                val capas = rememberCapas(foto, viva.dibujo.pideCapas, origen)
+                val brillos = rememberBrillos(foto, viva.dibujo.pideBrillos)
+                // Mientras se busca a la persona o lo que brilla se queda la foto quieta: dos segundos, y solo la primera vez que se ve esa portada.
+                if (capas.lista && (brillos != null || !viva.dibujo.pideBrillos)) DibujoVivo(
                     viva.dibujo, foto, avanza, if (Escena.de(viva.dibujo.cual) != null) PUNTOS_ESCENA else Movimiento.de(viva.dibujo.cual)?.puntos ?: PUNTOS_FOTO,
-                    capas = capas.capas, marco = marco, alEstar = alEstar, golpe = golpe,
+                    capas = capas.capas, brillos = brillos, marco = marco, alEstar = alEstar, golpe = golpe,
                 )
             }
             viva.esVideo -> VideoEnVuelta(archivo, avanza, alEstar)
@@ -125,15 +130,26 @@ internal fun MovimientoDePortada(
 /** Las capas de una portada. [lista] = ya se sabe; [capas] null = no se distingue bien a nadie. */
 internal class BusquedaDeCapas(val lista: Boolean, val capas: Capas? = null)
 
-/** Separa a quien sale en [foto] de lo que tiene atrás, si [hace] falta. */
+/** Separa a quien sale en [foto] de lo que tiene atrás, si [hace] falta. [origen] = [Recortes.origen]; sin él se hace solo en el celular. */
 @Composable
-internal fun rememberCapas(foto: ImageBitmap?, hace: Boolean): BusquedaDeCapas {
+internal fun rememberCapas(foto: ImageBitmap?, hace: Boolean, origen: Uri? = null): BusquedaDeCapas {
     val context = LocalContext.current
     val hallado by produceState(BusquedaDeCapas(!hace), foto, hace) {
         value = BusquedaDeCapas(!hace)
-        if (hace && foto != null) value = BusquedaDeCapas(true, CapasDePortada.de(context, foto.asAndroidBitmap()))
+        if (hace && foto != null) value = BusquedaDeCapas(true, CapasDePortada.de(context, foto.asAndroidBitmap(), origen))
     }
     return hallado
+}
+
+/** Lo que brilla en [foto], si [hace] falta: null mientras se busca. */
+@Composable
+internal fun rememberBrillos(foto: ImageBitmap?, hace: Boolean): Brillos? {
+    val context = LocalContext.current
+    val hallados by produceState<Brillos?>(null, foto, hace) {
+        value = null
+        if (hace && foto != null) value = BrillosDePortada.de(context, foto.asAndroidBitmap())
+    }
+    return hallados
 }
 
 /** Carga lo que se mueve un momento después, encima de su foto, y lo aparece cuando avisa que su primera imagen ya está. */

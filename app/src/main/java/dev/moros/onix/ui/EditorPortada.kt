@@ -80,6 +80,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.SeekParameters
 import dev.moros.onix.data.Artwork
+import dev.moros.onix.data.Brillos
 import dev.moros.onix.data.Capas
 import dev.moros.onix.data.Dibujo
 import dev.moros.onix.data.Encuadre
@@ -130,9 +131,11 @@ internal class Pintado(antes: Dibujo?) {
     var ritmo by mutableStateOf(antes?.ritmo ?: true)
     /** Solo se mueve lo que está detrás de quien sale. */
     var atras by mutableStateOf(antes?.atras ?: false)
+    /** En «Brillos», las letras también se mueven. */
+    var mece by mutableStateOf(antes?.mece ?: false)
 
     fun escena(colores: List<Int>?) = escena?.let { Dibujo(it.clave, colores.takeUnless { suyos }, fuerza, ritmo) }
-    fun movimiento(colores: List<Int>?) = movimiento?.let { Dibujo(it.clave, colores, fuerza, ritmo, atras && it.tipo == TipoMovimiento.TAMBIEN_ATRAS) }
+    fun movimiento(colores: List<Int>?) = movimiento?.let { Dibujo(it.clave, colores, fuerza, ritmo, atras && it.tipo == TipoMovimiento.TAMBIEN_ATRAS, mece && it.tipo == TipoMovimiento.CON_BRILLO) }
 }
 
 /** Los tres colores de una portada, para las escenas y las luces ([PaletaDePortada]). */
@@ -234,7 +237,10 @@ internal fun PaginaPortada(
         CualPortada.ORIGINAL, CualPortada.FOTO -> pintado.movimiento(coloresDeLaFoto)
         CualPortada.SE_MUEVE -> null
     }
-    val capas = rememberCapas(quieta, hace = puedeDibujarse && (dibujo?.pideCapas == true || parte == ParteDePortada.MOVIMIENTO && cual != CualPortada.SE_MUEVE && cual != CualPortada.ESCENA))
+    val capas = rememberCapas(quieta, hace = puedeDibujarse && (dibujo?.pideCapas == true || parte == ParteDePortada.MOVIMIENTO && cual != CualPortada.SE_MUEVE && cual != CualPortada.ESCENA),
+        // Aunque ya tenga una puesta por ti, la original sí es la suya.
+        origen = song.uri.takeIf { cual == CualPortada.ORIGINAL })
+    val brillos = rememberBrillos(quieta, hace = puedeDibujarse && (dibujo?.pideBrillos == true || parte == ParteDePortada.MOVIMIENTO && cual != CualPortada.SE_MUEVE && cual != CualPortada.ESCENA))
     val marco = remember { MarcoSuelto() }
     // El botón se queda con la función de la primera vez: lo que no es estado, `guardar` lo lee de aquí.
     val dibujoAhora by rememberUpdatedState(dibujo)
@@ -325,7 +331,7 @@ internal fun PaginaPortada(
                     if (quieta != null) Image(quieta, "Portada", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().bajoElMarco(marco))
                     else if (acomodo == null) Icon(IconosRepro.cancion, "Sin portada", tint = e.tenue, modifier = Modifier.align(Alignment.Center).size(48.dp))
                     if (cual == CualPortada.SE_MUEVE) MovimientoDePortada(vivaDeAntes, null, anda = true, enElEditor = true)
-                    else if (dibujo != null) MovimientoDePrueba(dibujo, quieta, capas, marco, golpe)
+                    else if (dibujo != null) MovimientoDePrueba(dibujo, quieta, capas, brillos, marco, golpe)
                 }
             }
         },
@@ -344,9 +350,9 @@ internal fun PaginaPortada(
             when (cual) {
                 CualPortada.SE_MUEVE -> Nota("Tu GIF o video ya se mueve solo. Los movimientos son para la original o para una foto.")
                 CualPortada.ESCENA -> Nota("Las escenas ya se mueven solas.")
-                else -> if (sinFoto) Nota("No hay una portada que mover. Ponle una foto tuya o una escena de Foster.") else Movimientos(pintado, quieta, coloresDeLaFoto, capas)
+                else -> if (sinFoto) Nota("No hay una portada que mover. Ponle una foto tuya o una escena de Foster.") else Movimientos(pintado, quieta, coloresDeLaFoto, capas, brillos)
             }
-            if (dibujo != null && !sinFoto) ComoSeSiente(pintado, song, conRitmo = true, separa = capas.capas != null)
+            if (dibujo != null && !sinFoto) ComoSeSiente(pintado, song, conRitmo = true, separa = capas.capas != null, letras = brillos?.hayLetras == true)
             return@MarcoPortada
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -432,6 +438,7 @@ internal fun PaginaAcomodar(material: Material, playlistId: String, barras: Wind
     // Una playlist no tiene golpe: es de muchas canciones.
     val dibujo = if (esFoto) pintado.movimiento(colores)?.copy(ritmo = false) else null
     val capas = rememberCapas(recortada, hace = esFoto && puedeDibujarse && parte == ParteDePortada.MOVIMIENTO)
+    val brillos = rememberBrillos(recortada, hace = esFoto && puedeDibujarse && parte == ParteDePortada.MOVIMIENTO)
     val marco = remember { MarcoSuelto() }
     MarcoPortada(
         titulo = "Portada", barras = barras, luz = remember(material) { material.foto.asImageBitmap() },
@@ -466,15 +473,15 @@ internal fun PaginaAcomodar(material: Material, playlistId: String, barras: Wind
             if (parte == ParteDePortada.PORTADA || r == null) VistaDeMaterial(acomodo, lado, !ocupado)
             else {
                 Image(r, "Portada", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().bajoElMarco(marco))
-                if (dibujo != null) MovimientoDePrueba(dibujo, r, capas, marco)
+                if (dibujo != null) MovimientoDePrueba(dibujo, r, capas, brillos, marco)
             }
         },
         partes = if (esFoto && puedeDibujarse) { { Partes(listOf(ParteDePortada.PORTADA, ParteDePortada.MOVIMIENTO), parte) { parte = it } } } else null,
     ) {
         recado?.let { Nota(it, fuerte = true) }
         if (parte == ParteDePortada.MOVIMIENTO) {
-            Movimientos(pintado, recortada, colores, capas)
-            if (dibujo != null) ComoSeSiente(pintado, null, conRitmo = false, separa = capas.capas != null)
+            Movimientos(pintado, recortada, colores, capas, brillos)
+            if (dibujo != null) ComoSeSiente(pintado, null, conRitmo = false, separa = capas.capas != null, letras = brillos?.hayLetras == true)
         } else AjustesDeMaterial(acomodo, !ocupado)
         Spacer(Modifier.height(16.dp))
         if (!esFoto || dibujo != null) Nota(notaDeMovimiento("Se mueve al abrir la playlist. En la Biblioteca y el Inicio se queda quieta."))
@@ -515,49 +522,61 @@ internal fun Escenas(elegida: Escena?, colores: List<Int>?, onElegir: (Escena) -
 
 /** El movimiento escogido, en grande y encima de la foto quieta. */
 @Composable
-private fun MovimientoDePrueba(dibujo: Dibujo, foto: ImageBitmap?, capas: BusquedaDeCapas, marco: MarcoSuelto, golpe: () -> Float = SIN_GOLPE) {
-    if (dibujo.pideCapas && !capas.lista) return
+private fun MovimientoDePrueba(dibujo: Dibujo, foto: ImageBitmap?, capas: BusquedaDeCapas, brillos: Brillos?, marco: MarcoSuelto, golpe: () -> Float = SIN_GOLPE) {
+    if (dibujo.pideCapas && !capas.lista || dibujo.pideBrillos && brillos == null) return
     // Cada uno entra de cero: el que se sale de su marco, desde la foto completa.
     key(dibujo.cual) {
-        DibujoVivo(dibujo, foto, anda = true, puntos = Movimiento.de(dibujo.cual)?.puntos ?: PUNTOS_FOTO, capas = capas.capas, marco = marco, golpe = golpe)
+        DibujoVivo(
+            dibujo, foto, anda = true, puntos = Movimiento.de(dibujo.cual)?.puntos ?: PUNTOS_FOTO, capas = capas.capas, brillos = brillos, marco = marco, golpe = golpe,
+        )
     }
 }
 
 /** Los que separan a la persona solo salen si en esa portada se distingue bien. */
 @Composable
-private fun Movimientos(p: Pintado, foto: ImageBitmap?, colores: List<Int>?, capas: BusquedaDeCapas) {
+private fun Movimientos(p: Pintado, foto: ImageBitmap?, colores: List<Int>?, capas: BusquedaDeCapas, brillos: Brillos?) {
     val hay = Movimiento.entries.filter { it.tipo != TipoMovimiento.CON_FIGURA || !capas.lista || capas.capas != null && (it != Movimiento.SE_SALE || capas.capas.puedeSalir) }
     Rejilla(hay.size + 1, 3) { i, m ->
         val mov = hay.getOrNull(i - 1)
         // Por movimiento y no por lugar: al saberse que no hay a quién separar, los demás se recorren sin volver a empezar.
         key(mov) {
             val marco = remember { MarcoSuelto() }
-            val falta = mov?.tipo == TipoMovimiento.CON_FIGURA && !capas.lista
+            val falta = mov?.tipo == TipoMovimiento.CON_FIGURA && !capas.lista || mov?.tipo == TipoMovimiento.CON_BRILLO && brillos == null
             OpcionPortada(
                 mov?.nombre ?: "Quieta", foto, null, p.movimiento == mov, m, marco = marco,
-                muestra = if (mov != null && foto != null && !falta) { { Muestra(i, Dibujo(mov.clave, colores), foto, capas.capas, marco) } } else null,
+                muestra = if (mov != null && foto != null && !falta) { { Muestra(i, Dibujo(mov.clave, colores), foto, capas.capas, brillos, marco) } } else null,
             ) { p.movimiento = mov }
         }
     }
     Nota(p.movimiento?.takeIf { it in hay }?.detalle ?: "Se queda como está.")
+    if (p.movimiento?.tipo == TipoMovimiento.CON_BRILLO && brillos != null) {
+        if (!brillos.hay) Nota("En esta portada no se encontraron letras ni nada que brille: la luz pasa por toda ella.")
+    }
     if (!capas.lista) Nota("Buscando a quién separar del fondo…")
     else if (capas.capas == null) Nota("En esta portada no se distingue bien a nadie. Cuando sí, salen otros seis que separan a la persona del fondo.")
 }
 
 /** Una muestra chica que se mueve. Van apareciendo de una en una: el celular arma cada programa la primera vez, y todos juntos se sentirían. */
 @Composable
-private fun Muestra(turno: Int, dibujo: Dibujo, foto: ImageBitmap?, capas: Capas? = null, marco: MarcoSuelto? = null) {
+private fun Muestra(turno: Int, dibujo: Dibujo, foto: ImageBitmap?, capas: Capas? = null, brillos: Brillos? = null, marco: MarcoSuelto? = null) {
     var toca by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { delay(120L + turno * 90L); toca = true }
-    if (toca) DibujoVivo(dibujo, foto, anda = true, puntos = PUNTOS_MUESTRA, cuadros = 15, capas = capas, marco = marco)
+    if (toca) DibujoVivo(dibujo, foto, anda = true, puntos = PUNTOS_MUESTRA, cuadros = 15, capas = capas, brillos = brillos, marco = marco)
 }
 
 @Composable
-internal fun ComoSeSiente(p: Pintado, song: Song?, conRitmo: Boolean, /** Se distingue a la persona: se puede mover solo lo de atrás. */ separa: Boolean = false) {
+internal fun ComoSeSiente(
+    p: Pintado, song: Song?, conRitmo: Boolean, /** Se distingue a la persona: se puede mover solo lo de atrás. */ separa: Boolean = false,
+    /** La portada trae letras: en «Brillos» también se pueden mover. */ letras: Boolean = false,
+) {
     val e = Onix.inicio
     Spacer(Modifier.height(24.dp))
     if (separa && p.movimiento?.tipo == TipoMovimiento.TAMBIEN_ATRAS) {
         Interruptor("Solo lo de atrás", "Quien sale en la portada se queda quieto.", p.atras) { p.atras = it }
+        Spacer(Modifier.height(16.dp))
+    }
+    if (letras && p.movimiento?.tipo == TipoMovimiento.CON_BRILLO) {
+        Interruptor("También mover las letras", "Se mecen, y se levantan tantito cuando les pasa la luz.", p.mece) { p.mece = it }
         Spacer(Modifier.height(16.dp))
     }
     if (conRitmo) {

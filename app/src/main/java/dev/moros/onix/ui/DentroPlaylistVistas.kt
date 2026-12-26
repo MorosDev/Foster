@@ -129,7 +129,7 @@ internal fun PintarImagenArriba(img: ImagenArriba, playlist: Playlist, orden: Li
         is ImagenArriba.DeCancion -> Box(modifier.background(e.linea)) {
             val arte = rememberArtwork(img.song.uri, lado)
             ImagenSuave(arte, Modifier.fillMaxSize())
-            if (LocalAlFrente.current) MovimientoDePortada(rememberViva(img.song), arte, anda = true)
+            if (LocalAlFrente.current) MovimientoDePortada(rememberViva(img.song), arte, anda = true, origen = dev.moros.onix.data.Recortes.origen(img.song))
         }
         is ImagenArriba.Foto -> Box(modifier.background(e.linea)) {
             ImagenSuave(rememberPortadaDePlaylist(img.nombre), Modifier.fillMaxSize())

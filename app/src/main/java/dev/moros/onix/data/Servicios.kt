@@ -23,13 +23,15 @@ internal fun servidoresRadio(nombres: List<String>): List<String> =
 
 /**
  * Los servicios de internet con "puerta": el único lugar por donde sale cada uno (ver [exigir]). Todos van encendidos;
- * la puerta sirve para cerrarlo de golpe desde el código si algún día hace falta (p. ej. si YouTube da problemas).
+ * la puerta sirve para cerrarlo de golpe desde el código si algún día hace falta (p. ej. si YouTube da problemas). El de recortes además se apaga en Ajustes:
+ * sin él todo sigue funcionando, solo que el recorte lo hace el celular.
  * Lo que recibe cada servicio se explica a la persona en [INFO_SERVICIOS] (Ajustes) y en PRIVACIDAD.md.
  */
 enum class Servicio(val clave: String, val nombre: String) {
     YOUTUBE("youtube", "YouTube"),
     RADIOS("radios", "Radio Browser"),
     RECONOCER("reconocer", "¿Qué suena?"),
+    RECORTES("recortes", "El recorte de portadas"),
     COMPARTIR("compartir", "Los links para compartir"),
     ACTUALIZACIONES("actualizaciones", "La búsqueda automática de actualizaciones"),
     ;
@@ -80,5 +82,7 @@ val INFO_SERVICIOS: List<Pair<String, String>> = listOf(
         "Y el Top México si Apple Music no responde: ahí recibe solo el pedido de la lista.",
     "Página de Foster (Cloudflare)" to "Los links para compartir. Una canción va dentro del propio link; una playlist se guarda con su " +
         "nombre y sus canciones. También recibe los reportes de fallos que tú decidas mandar.",
+    "Recortador de Foster (Cloudflare)" to "Separa a quien sale en una portada, para la letra Detrás y las portadas que se mueven. Recibe la dirección de la " +
+        "portada o, si la canción es un archivo, la portada que trae. Nunca una foto que pusiste tú.",
     "GitHub" to "Las actualizaciones: una vez al día pregunta si hay versión nueva y de ahí se baja. Los reportes que mandas llegan ahí.",
 )

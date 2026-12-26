@@ -2,6 +2,7 @@ package dev.moros.onix.data
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.net.Uri
 import androidx.core.graphics.scale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -40,11 +41,11 @@ object CapasDePortada {
     private val turno = Mutex()
     private val ultimas = LinkedHashMap<Bitmap, Capas?>()
 
-    /** null si no se distingue a nadie o si la foto casi no trae fondo que mover. */
-    suspend fun de(context: Context, portada: Bitmap): Capas? = turno.withLock {
+    /** null si no se distingue a nadie o si la foto casi no trae fondo que mover. [origen] = [Recortes.origen]. */
+    suspend fun de(context: Context, portada: Bitmap, origen: Uri?): Capas? = turno.withLock {
         if (portada in ultimas) return@withLock ultimas[portada]
         val listas = withContext(Dispatchers.Default) {
-            Recortes.figura(context, portada)?.let { f -> runCatching { armar(Recortes.cuadrada(portada, LADO), f) }.getOrNull() }
+            Recortes.figura(context, portada, origen)?.let { f -> runCatching { armar(Recortes.cuadrada(portada, LADO), f) }.getOrNull() }
         }
         // Un fallo no se guarda: pudo ser que en ese momento no había memoria.
         if (listas != null) {
