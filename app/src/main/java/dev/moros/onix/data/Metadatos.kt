@@ -85,6 +85,9 @@ object Metadatos {
         guardarVarias(context, con.associateWith { de(context, it).copy(portada = false) })
     }
 
+    /** Le quita lo que se le puso para moverse (o quedarse quieta), sin tocar su foto: vuelve a hacer lo que las demás. */
+    fun comoLasDemas(context: Context, id: Long) = PortadasVivas.poner(context, nombreDePortada(id), null)
+
     /** Al descargar una de internet a la que ya le habías puesto portada, el archivo se queda con ella. */
     fun heredarPortada(context: Context, internet: Long, archivo: Long) {
         if (de(context, archivo).portada) return

@@ -61,14 +61,16 @@ private fun MixesDeMuestra(fuera: EstiloMixFuera, alto: Dp, mixes: List<Mix>) {
     val quieto = remember { PlayerState() }
     Box(Modifier.fillMaxSize().background(Onix.inicio.fondo)) {
         ConCara(cara) {
-            if (cara != CaraInicio.TOCADISCOS) {
-                val deReserva = remember(mixes) { mixes.firstOrNull()?.canciones.orEmpty().take(1).map { UnaDeHoy(it, "", null) } }
-                FondoDeInicio(cara, rememberDeHoy(if (lo.hoy.isEmpty()) deReserva else rememberLasDeHoy(lo.hoy), quieto, remember(alto) { PantallaInicio(360.dp, alto, 24.dp, 144.dp) })) { 0.dp }
-            }
-            Column(Modifier.fillMaxWidth().wrapContentHeight(Alignment.Top, unbounded = true)) {
-                if (mixes.isNotEmpty()) MixesDe(cara, MixesAfuera(mixes), fuera)
-                Spacer(Modifier.height(8.dp))
-                if (lo.accesos.size >= 4) AccesosDe(cara, lo.accesos) {}
+            val deReserva = remember(mixes) { mixes.firstOrNull()?.canciones.orEmpty().take(1).map { UnaDeHoy(it, "", null) } }
+            val deHoy = rememberDeHoy(if (lo.hoy.isEmpty()) deReserva else rememberLasDeHoy(lo.hoy), quieto, remember(alto) { PantallaInicio(360.dp, alto, 24.dp, 144.dp) })
+            ConHoja(cara, deHoy) {
+                // Con la lista ya bajada, que es donde van los mixes.
+                FondoDeInicio(cara, deHoy) { if (cara == CaraInicio.TOCADISCOS) alto else 0.dp }
+                Column(Modifier.fillMaxWidth().wrapContentHeight(Alignment.Top, unbounded = true)) {
+                    if (mixes.isNotEmpty()) MixesDe(cara, MixesAfuera(mixes), fuera)
+                    Spacer(Modifier.height(8.dp))
+                    if (lo.accesos.size >= 4) AccesosDe(cara, lo.accesos) {}
+                }
             }
         }
     }

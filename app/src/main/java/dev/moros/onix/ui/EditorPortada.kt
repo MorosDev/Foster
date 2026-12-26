@@ -122,10 +122,13 @@ internal class Acomodo(val material: Material, /** Ancho entre alto de donde va.
     var desde by mutableStateOf(0L)
 }
 
-/** Lo que va a pintar el celular, como se va escogiendo: una escena o la forma en que se mueve la foto. */
-internal class Pintado(antes: Dibujo?, /** Están prendidos los de todas: es lo que se ve en una portada sin nada suyo. */ conBrillos: Boolean = false) {
+/**
+ * Lo que va a pintar el celular, como se va escogiendo: una escena o la forma en que se mueve la foto. Si lo de antes no era de la foto (un GIF, un video o una
+ * escena), la foto empieza como cualquier otra: con [conBrillos] si están prendidos los de todas. Empezar sin nada la dejaba quieta sin que nadie lo pidiera.
+ */
+internal class Pintado(antes: Dibujo?, conBrillos: Boolean = false) {
     var escena by mutableStateOf(Escena.de(antes?.cual))
-    var movimiento by mutableStateOf(Movimiento.de(if (antes == null && conBrillos) BrillosElegidos.CLAVE else antes?.cual))
+    var movimiento by mutableStateOf(Movimiento.de(if (conBrillos && (antes == null || escena != null)) BrillosElegidos.CLAVE else antes?.cual))
     /** Una escena con sus propios colores, no con los de la portada. */
     var suyos by mutableStateOf(escena != null && antes?.colores == null)
     var fuerza by mutableFloatStateOf(antes?.fuerza ?: 1f)
@@ -133,7 +136,7 @@ internal class Pintado(antes: Dibujo?, /** Están prendidos los de todas: es lo 
     /** Solo se mueve lo que está detrás de quien sale. */
     var atras by mutableStateOf(antes?.atras ?: false)
     /** En «Brillos», las letras también se mueven. */
-    var mece by mutableStateOf(antes?.mece ?: (conBrillos && BrillosElegidos.mece))
+    var mece by mutableStateOf(if (antes == null || escena != null) conBrillos && BrillosElegidos.mece else antes.mece)
 
     fun escena(colores: List<Int>?) = escena?.let { Dibujo(it.clave, colores.takeUnless { suyos }, fuerza, ritmo) }
     fun movimiento(colores: List<Int>?) = movimiento?.let { Dibujo(it.clave, colores, fuerza, ritmo, atras && it.tipo == TipoMovimiento.TAMBIEN_ATRAS, mece && it.tipo == TipoMovimiento.CON_BRILLO) }
@@ -185,8 +188,7 @@ internal fun PaginaPortada(
 
     var cual by remember { mutableStateOf(alEmpezar?.let(::lugarDe) ?: antes) }
     var elegidas by remember { mutableStateOf<Map<CualPortada, Acomodo>>(alEmpezar?.let { mapOf(lugarDe(it) to Acomodo(it)) }.orEmpty()) }
-    // Con un GIF o un video no hay movimiento que escoger, y los brillos de todas no le tocan.
-    val pintado = remember { Pintado(vivaDeAntes?.dibujo, conBrillos = BrillosElegidos.activo && puedeDibujarse && vivaDeAntes == null) }
+    val pintado = remember { Pintado(vivaDeAntes?.dibujo, conBrillos = BrillosElegidos.activo && puedeDibujarse) }
     var parte by remember { mutableStateOf(ParteDePortada.PORTADA) }
     var todoElAlbum by remember { mutableStateOf(false) }
     var recado by remember { mutableStateOf<String?>(null) }

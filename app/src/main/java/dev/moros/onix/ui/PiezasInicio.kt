@@ -45,7 +45,7 @@ internal fun rememberFotoDeArtista(a: ArtistaRecomendado): androidx.compose.ui.g
 
 /** Un artista recomendado: su foto (la del canal de YouTube) o su inicial, y su nombre. */
 @Composable
-internal fun CirculoArtista(a: ArtistaRecomendado, onClick: () -> Unit) {
+internal fun CirculoArtista(a: ArtistaRecomendado, conQue: Boolean = true, onClick: () -> Unit) {
     val o = Onix.current
     val p = o.palette
     val foto = rememberFotoDeArtista(a)
@@ -57,6 +57,7 @@ internal fun CirculoArtista(a: ArtistaRecomendado, onClick: () -> Unit) {
         }
         Spacer(Modifier.height(8.dp))
         OnixText(a.nombre, size = o.text(13), color = p.textPrimary, weight = FontWeight.Medium, modifier = Modifier.fillMaxWidth())
+        if (!conQue) return@Column
         Spacer(Modifier.height(2.dp))
         OnixText("Artista", size = o.text(12), color = p.textSecondary, modifier = Modifier.fillMaxWidth())
     }

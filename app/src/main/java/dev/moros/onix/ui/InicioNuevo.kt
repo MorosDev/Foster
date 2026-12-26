@@ -1,22 +1,17 @@
 package dev.moros.onix.ui
 
-import dev.moros.onix.theme.tarjeta
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import dev.moros.onix.theme.SeccionInicio
-import dev.moros.onix.theme.InicioElegido
-import dev.moros.onix.theme.CaraInicio
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -25,7 +20,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -34,42 +28,37 @@ import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.ui.layout.boundsInWindow
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.em
+import dev.moros.onix.R
 import dev.moros.onix.data.ArtistaRecomendado
 import dev.moros.onix.data.ArtistasSeguidos
 import dev.moros.onix.data.Descubrimiento
 import dev.moros.onix.data.Ediciones
-import dev.moros.onix.data.Escucha
 import dev.moros.onix.data.Estrenos
 import dev.moros.onix.data.Mix
 import dev.moros.onix.data.Perfil
@@ -87,77 +76,46 @@ import dev.moros.onix.data.olvidadas
 import dev.moros.onix.data.rememberImagenRemota
 import dev.moros.onix.data.topArtistas
 import dev.moros.onix.playback.PlayerState
+import dev.moros.onix.theme.CaraInicio
+import dev.moros.onix.theme.ConTema
 import dev.moros.onix.theme.Diseno
 import dev.moros.onix.theme.DisenoElegido
+import dev.moros.onix.theme.InicioElegido
 import dev.moros.onix.theme.Onix
+import dev.moros.onix.theme.SeccionInicio
 import dev.moros.onix.theme.inicio
+import dev.moros.onix.theme.tintasDeInicio
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import java.text.SimpleDateFormat
-import java.util.Calendar
-import java.util.Date
-import java.util.Locale
+import kotlinx.coroutines.withContext
 
 /** Lo tuyo del Inicio nuevo, armado en segundo plano con lo escuchado al entrar. */
 private class TuyoNuevo(
     val top: List<Song> = emptyList(),
-    val semana: Semana? = null,
+    val semana: Tramo? = null,
     val haceUnAnio: List<Song> = emptyList(),
     val olvidadas: List<Pair<Song, Long>> = emptyList(),
     val franja: List<Song> = emptyList(),
     val nuevo: List<Pair<Song, Int>> = emptyList(),
     val epocas: List<Epoca> = emptyList(),
-    val mes: TuMes? = null,
     /** Para los accesos rápidos: tus artistas y álbumes con sus canciones, y la última vez que sonó cada canción. */
     val artistas: List<Pair<String, List<Song>>> = emptyList(),
     val albumes: List<Pair<String, List<Song>>> = emptyList(),
     val ultima: Map<Long, Long> = emptyMap(),
     /** Cuánto pesa hoy cada canción: ver [pesoDeUso]. */
     val peso: Map<Long, Double> = emptyMap(),
+    /** Las tuyas y las de internet que has oído, por su ID. */
+    val todas: Map<Long, Song> = emptyMap(),
 )
 
-/**
- * "Tu semana en Foster": horas, canciones (las que sonaron de verdad) y nuevas (oídas por primera vez) en 7 días, las
- * barritas por día y el artista que más sonó con su tiempo.
- */
-private class Semana(
-    val horas: Float, val canciones: Int, val nuevas: Int, val artista: String?, val artistaMs: Long, val artistaCancion: Song?,
-    val dias: List<Pair<String, Long>> = emptyList(),
-)
+/** Lo de arriba ya no se ve: en una pantalla acostada mide más que ella, así que su alto no alcanza para decirlo. */
+private val MUY_ABAJO = 4000.dp
 
 private const val DIA_MS = 24 * 60 * 60 * 1000L
 
-private fun semanaDe(r: List<Escucha>, porId: Map<Long, Song>, ahora: Long = System.currentTimeMillis()): Semana? {
-    val recientes = r.filter { ahora - it.inicio < 7 * DIA_MS }
-    if (recientes.isEmpty()) return null
-    val ms = recientes.sumOf { it.escuchadoMs }
-    val delArtista = recientes.filter { it.artista.isNotBlank() }.groupBy { artistaPrincipal(it.artista) }
-        .maxByOrNull { (_, l) -> l.sumOf { it.escuchadoMs } }
-    val antes = r.filter { ahora - it.inicio >= 7 * DIA_MS }.map { it.id }.toHashSet()
-    val canciones = recientes.count { it.completa || it.escuchadoMs >= 30_000 }
-    val nuevas = recientes.map { it.id }.distinct().count { it !in antes }
-    // Los 7 días (el último es hoy) con su inicial y lo escuchado, para las barritas.
-    val porDia = recientes.groupBy { diaDe(it.inicio) }.mapValues { (_, l) -> l.sumOf { it.escuchadoMs } }
-    val iniciales = arrayOf("D", "L", "M", "M", "J", "V", "S")
-    val siete = (6 downTo 0).map { atras ->
-        val c = Calendar.getInstance().apply { timeInMillis = ahora - atras * DIA_MS }
-        iniciales[c.get(Calendar.DAY_OF_WEEK) - 1] to (porDia[diaDe(c.timeInMillis)] ?: 0L)
-    }
-    return Semana(
-        ms / 3_600_000f, canciones, nuevas, delArtista?.key, delArtista?.value?.sumOf { it.escuchadoMs } ?: 0L,
-        delArtista?.value?.groupingBy { it.id }?.eachCount()?.maxByOrNull { it.value }?.key?.let { porId[it] }, siete,
-    )
-}
-
-private fun diaDe(ms: Long): Long {
-    val c = Calendar.getInstance().apply { timeInMillis = ms }
-    return c.get(Calendar.YEAR) * 400L + c.get(Calendar.DAY_OF_YEAR)
-}
-
 /**
- * El Inicio: arriba la firma y "Para ti, hoy" (las 10 de hoy en cartas, con la tira de las 10 abajo); luego el
- * Grimorio, tus mixes, volver a escuchar (rejilla de 3 filas), tu semana, estrenos de tus artistas, hace un año,
- * olvidadas y artistas que sigues. Como el de antes, no se mueve mientras lo ves: lo nuevo se ve al volver a entrar
- * o al deslizar para refrescar.
+ * El Inicio: arriba lo de hoy y debajo las secciones, en el orden de cada cara ([CaraInicio]). No se mueve mientras lo ves: lo nuevo sale al volver a entrar o al
+ * deslizar para refrescar.
  */
 @Composable
 internal fun InicioOnix(
@@ -196,6 +154,11 @@ internal fun InicioOnix(
     mixPuesto: (Mix) -> Boolean = { false },
     /** Pone un mix sin abrirlo, desde esa canción o desde el principio. */
     onTocarMix: (Mix, Song?) -> Unit = { _, _ -> },
+    onVerEstadisticas: () -> Unit = {},
+    /** Pone la página de hoy del Grimorio desde donde vas, o la pausa si ya es la que suena. */
+    onSonarGrimorio: (() -> Unit)? = null,
+    /** Qué verso de la página de hoy está puesto en el reproductor. */
+    versoPuesto: Int? = null,
 ) {
     MedirCuadros("Inicio")
     val o = Onix.current
@@ -206,7 +169,7 @@ internal fun InicioOnix(
     val soloLocal = Conexion.soloLocal
     val enDisco = DisenoElegido.diseno == Diseno.DISCO
     // Quién dibuja lo de arriba y en qué orden va lo demás. Disco trae lo suyo.
-    val cara = if (enDisco) CaraInicio.TOCADISCOS else InicioElegido.cara
+    val cara = if (enDisco) CaraInicio.DISCO else InicioElegido.cara
     // Volver a tocar la que suena la pausa: mandarla otra vez a la cola la empezaba desde el principio.
     val tocar: (List<Song>, Int) -> Unit = { l, i -> if (player.song != null && player.song.id == l.getOrNull(i)?.id) onAlternar() else onPlay(l, i) }
 
@@ -227,17 +190,17 @@ internal fun InicioOnix(
             .take(8).map { (n, l) -> n to l.sortedByDescending { veces[it.id] ?: 0 } }
         TuyoNuevo(
             top = masEscuchadas(r, todas),
-            semana = semanaDe(r, todas),
+            semana = tramoDe(r, todas, mes = false).takeIf { it.ms > 0 || it.hayAntes },
             haceUnAnio = haceUnAnio(r, porId),
             olvidadas = olvidadas(r, biblioteca).map { s -> s to (ultima[s.id] ?: (s.dateAdded * 1000)) },
             franja = deLaFranja(r, todas, Franja.ahora()),
             nuevo = nuevoQueTeGusto(r, todas),
             epocas = epocasDe(r, todas),
-            mes = tuMesDe(r, todas),
             artistas = artistas,
             albumes = albumes,
             ultima = ultima,
             peso = peso,
+            todas = todas,
         )
     }
     val top = if (soloLocal) tuyo.top.filterNot { it.esRemota } else tuyo.top
@@ -326,6 +289,10 @@ internal fun InicioOnix(
         filas.orEmpty().firstOrNull { f -> !f.delMismo && f.artistaSemilla != null && f.canciones.count { it.ytId != null } >= 4 }
             ?.let { f -> f.artistaSemilla!! to f.canciones.filter { it.ytId != null }.take(10).map { Remotas.registrar(it) } }
     }.takeUnless { soloLocal }
+    val masDe = remember(filas) {
+        filas.orEmpty().firstOrNull { f -> f.delMismo && f.artistaSemilla != null && f.canciones.count { it.ytId != null } >= 4 }
+            ?.let { f -> f.artistaSemilla!! to f.canciones.filter { it.ytId != null }.map { Remotas.registrar(it) } }
+    }.takeUnless { soloLocal }
 
     var refrescando by remember { mutableStateOf(false) }
     val lista = rememberLazyListState()
@@ -348,191 +315,193 @@ internal fun InicioOnix(
         val pantalla = remember(maxWidth, maxHeight, arriba, espacioAbajo) { PantallaInicio(maxWidth, maxHeight, arriba, espacioAbajo) }
         ConCara(cara) {
             val las = rememberLasDeHoy(hoy)
-            val deHoy = if (cara == CaraInicio.TOCADISCOS) null else rememberDeHoy(
-                las, player, pantalla, esperando = hoy.isEmpty() && enLinea && !soloLocal && !esperaVencida, tocar, onRecomendacionMenu, onAbrirGrimorio,
+            val deHoy = if (enDisco) null else rememberDeHoy(
+                las, player, pantalla, esperando = hoy.isEmpty() && enLinea && !soloLocal && !esperaVencida, tocar, onRecomendacionMenu, onAbrirGrimorio, onSonarGrimorio, versoPuesto,
             )
             val densidad = LocalDensity.current
-            // Se dibuja aparte de la lista: al bajar se queda quieto.
-            if (deHoy != null) FondoDeInicio(cara, deHoy) { if (lista.firstVisibleItemIndex > 0) pantalla.alto else with(densidad) { lista.firstVisibleItemScrollOffset.toDp() } }
-            DeslizarParaRefrescar(
-                refrescando = refrescando,
-                onRefrescar = {
-                    refrescando = true
-                    alcance.launch {
-                        registro = PlayLog(context).all()
-                        edicion = Ediciones.asegurar(
-                            context,
-                            dev.moros.onix.data.InsumosEdicion(
-                                registro = registro.orEmpty(), biblioteca = biblioteca, porId = porId, favoritos = favoritos, playlists = playlists,
-                                filas = Recomendaciones.enMemoria, comunidad = dev.moros.onix.data.ListasYt.estado["comunidad"],
-                                comunidadCargando = dev.moros.onix.data.ListasYt.cargando("comunidad"), enLinea = enLinea,
-                            ),
-                        )
-                        refrescando = false
-                    }
-                },
-                modifier = Modifier.fillMaxSize(),
-                tema = deSiempre,
-            ) {
-                LazyColumn(Modifier.fillMaxSize(), state = lista, contentPadding = PaddingValues(bottom = 16.dp + espacioAbajo)) {
-                    // 1 · Saludo y "Para ti, hoy" en el tocadiscos. Sale desde el primer instante con el disco del Grimorio, que
-                    // siempre es el primero; los de hoy se suman al llegar. Poner otra cosa mientras tanto hacía que el Inicio
-                    // cambiara de cara cada vez que se abría la app.
-                    item(key = "hoy") {
-                        if (enDisco) FundasParaTi(hoy, player, perfil, tocar, onRecomendacionMenu, onBuscar, onAbrirGrimorio)
-                        else if (deHoy != null) CabezaDeInicio(cara, deHoy, perfil)
-                        else TocadiscosInicio(hoy, player, perfil, tocar, onRecomendacionMenu, onOpenPerfil, onAbrirGrimorio)
-                    }
-
-                    if (enDisco) {
-                        if (listo && mixes.isNotEmpty()) itemSuave(key = "mixes-45") { EntraAlVer("mixes", vistas) {
-                            TituloInicio("Tus mixes en 45")
-                            MixesEn45(mixes, player, onOpenMix)
-                        } }
-                        if (aMedias.isNotEmpty()) itemSuave(key = "a-medias") { EntraAlVer("a-medias", vistas) {
-                            TituloInicio("A medias")
-                            aMedias.forEach { c ->
-                                FilaAMedias(c, player, onSeguir = { i -> onSeguirLista(c, i) }, onMantener = { c.playlist?.let { onOpenPlaylist(it.id) } })
-                            }
-                        } }
-                    }
-
-                    cara.orden.forEach { seccion -> when (seccion) {
-                        // Accesos rápidos: a lo tuyo que más abres.
-                        SeccionInicio.ACCESOS -> {
-                            if (accesos.size >= 4) itemSuave(key = "accesos") {
-                                AccesosDe(cara, accesos, abrirAcceso)
-                            }
+            ConHoja(cara, deHoy) {
+                // Se dibuja aparte de la lista: al bajar se queda quieto.
+                if (deHoy != null) FondoDeInicio(cara, deHoy) { if (lista.firstVisibleItemIndex > 0) MUY_ABAJO else with(densidad) { lista.firstVisibleItemScrollOffset.toDp() } }
+                DeslizarParaRefrescar(
+                    refrescando = refrescando,
+                    onRefrescar = {
+                        refrescando = true
+                        alcance.launch {
+                            registro = PlayLog(context).all()
+                            edicion = Ediciones.asegurar(
+                                context,
+                                dev.moros.onix.data.InsumosEdicion(
+                                    registro = registro.orEmpty(), biblioteca = biblioteca, porId = porId, favoritos = favoritos, playlists = playlists,
+                                    filas = Recomendaciones.enMemoria, comunidad = dev.moros.onix.data.ListasYt.estado["comunidad"],
+                                    comunidadCargando = dev.moros.onix.data.ListasYt.cargando("comunidad"), enLinea = enLinea,
+                                ),
+                            )
+                            refrescando = false
                         }
-                        // Rolo, el DJ (beta).
-                        SeccionInicio.ROLO -> {
-                            if (listo) itemSuave(key = "rolo") {
-                                TituloInicio("Rolo, tu DJ")
-                                CartaRoloNueva(tuyo.artistas.take(3).map { (n, l) -> n to l.firstOrNull() }, Modifier.padding(horizontal = if (cara == CaraInicio.MURO) 0.dp else orillaInicio()), esquinaInicio(20.dp))
-                            }
+                    },
+                    modifier = Modifier.fillMaxSize(),
+                    tema = deSiempre,
+                ) {
+                    LazyColumn(Modifier.fillMaxSize(), state = lista, contentPadding = PaddingValues(bottom = 16.dp + espacioAbajo)) {
+                        // Sale desde el primer instante con el Grimorio, que siempre es el primero; los de hoy se suman al llegar. Poner otra
+                        // cosa mientras tanto hacía que el Inicio cambiara de cara cada vez que se abría la app.
+                        item(key = "hoy") {
+                            if (enDisco) FundasParaTi(hoy, player, perfil, tocar, onRecomendacionMenu, onBuscar, onAbrirGrimorio)
+                            else if (deHoy != null) CabezaDeInicio(cara, deHoy, perfil)
                         }
-                        // Tus mixes.
-                        SeccionInicio.MIXES -> {
-                            if (!enDisco && listo && mixes.isNotEmpty()) itemSuave(key = "mixes") { EntraAlVer("mixes", vistas) {
-                                MixesDe(cara, MixesAfuera(mixes, player, mixPuesto, onOpenMix, onTocarMix, onSongMenu))
+
+                        if (enDisco) {
+                            if (listo && mixes.isNotEmpty()) itemSuave(key = "mixes-45") { EntraAlVer("mixes", vistas) {
+                                TituloInicio("Tus mixes en 45")
+                                MixesEn45(mixes, player, onOpenMix)
                             } }
-                        }
-                        // Para esta mañana / tarde / noche: lo que sueles poner a esta hora.
-                        SeccionInicio.FRANJA -> {
-                            if (tuyo.franja.size >= 3) itemSuave(key = "franja") { EntraAlVer("franja", vistas) {
-                                TituloInicio(Franja.ahora().titulo, "Lo que sueles poner a esta hora")
-                                tuyo.franja.forEachIndexed { i, s ->
-                                    FilaInicio(s, s.artist, sonando = player.song?.id == s.id, onClick = { onPlay(tuyo.franja, i) }, onMantener = { onSongMenu(s) })
+                            if (aMedias.isNotEmpty()) itemSuave(key = "a-medias") { EntraAlVer("a-medias", vistas) {
+                                TituloInicio("A medias")
+                                aMedias.forEach { c ->
+                                    FilaAMedias(c, player, onSeguir = { i -> onSeguirLista(c, i) }, onMantener = { c.playlist?.let { onOpenPlaylist(it.id) } })
                                 }
                             } }
                         }
-                        // Volver a escuchar: rejilla de 3 filas que se desliza.
-                        SeccionInicio.VOLVER -> {
-                            if (top.size >= 3) itemSuave(key = "volver") { EntraAlVer("volver", vistas) {
-                                TituloInicio("Volver a escuchar", accion = "Ver todo") {
-                                    onOpenMix(Mix("volver", "Volver a escuchar", "Lo que más pones en Foster", top))
+
+                        cara.orden.forEach { seccion -> when (seccion) {
+                            // Accesos rápidos: a lo tuyo que más abres.
+                            SeccionInicio.ACCESOS -> {
+                                if (accesos.size >= 4) itemSuave(key = "accesos") {
+                                    AccesosDe(cara, accesos, abrirAcceso)
                                 }
-                                VolverAEscuchar(top.take(18), player, onPlay, onSongMenu)
-                            } }
-                        }
-                        // Porque escuchas X.
-                        SeccionInicio.PORQUE -> {
-                            porque?.let { (artista, canciones) ->
-                                itemSuave(key = "porque") { EntraAlVer("porque", vistas) {
-                                    CabezaPorqueEscuchas(artista, tuyo.artistas.firstOrNull { it.first == artista }?.second?.firstOrNull())
+                            }
+                            // Rolo, el DJ (beta).
+                            SeccionInicio.ROLO -> {
+                                if (listo) itemSuave(key = "rolo") {
+                                    val tres = tuyo.artistas.take(3).map { (n, l) -> n to l.firstOrNull() }
+                                    if (cara == CaraInicio.TOCADISCOS) return@itemSuave RoloSuelto(tres)
+                                    TituloInicio("Rolo, tu DJ")
+                                    CartaRoloNueva(tres, Modifier.padding(horizontal = if (cara == CaraInicio.MURO) 0.dp else orillaInicio()), esquinaInicio(20.dp))
+                                }
+                            }
+                            // Tus mixes.
+                            SeccionInicio.MIXES -> {
+                                if (!enDisco && listo && mixes.isNotEmpty()) itemSuave(key = "mixes") { EntraAlVer("mixes", vistas) {
+                                    MixesDe(cara, MixesAfuera(mixes, player, mixPuesto, onOpenMix, onTocarMix, onSongMenu))
+                                } }
+                            }
+                            // Para esta mañana / tarde / noche: lo que sueles poner a esta hora.
+                            SeccionInicio.FRANJA -> {
+                                if (tuyo.franja.size >= 3) itemSuave(key = "franja") { EntraAlVer("franja", vistas) {
+                                    TituloInicio(Franja.ahora().titulo, "Lo que sueles poner a esta hora")
+                                    FilasEnColumnas(tuyo.franja, minOf(4, tuyo.franja.size), player, tocar, onSongMenu)
+                                } }
+                            }
+                            // Volver a escuchar: rejilla de 3 filas que se desliza.
+                            SeccionInicio.VOLVER -> {
+                                if (top.size >= 3) itemSuave(key = "volver") { EntraAlVer("volver", vistas) {
+                                    TituloInicio("Volver a escuchar", accion = "Ver todo") {
+                                        onOpenMix(Mix("volver", "Volver a escuchar", "Lo que más pones en Foster", top))
+                                    }
+                                    FilasEnColumnas(top.take(18), 3, player, tocar, onSongMenu)
+                                } }
+                            }
+                            // Porque escuchas X.
+                            SeccionInicio.PORQUE -> {
+                                porque?.let { (artista, canciones) ->
+                                    itemSuave(key = "porque") { EntraAlVer("porque", vistas) {
+                                        CabezaPorqueEscuchas(artista, tuyo.artistas.firstOrNull { it.first == artista }?.second?.firstOrNull())
+                                        LazyRow(contentPadding = PaddingValues(horizontal = orillaInicio()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                            itemsIndexed(canciones, key = { _, s -> "pq-" + s.id }) { i, s -> TarjetaCancion(s, player, onClick = { tocar(canciones, i) }, onMantener = { onSongMenu(s) }) }
+                                        }
+                                    } }
+                                }
+                            }
+                            // Tu semana en Foster.
+                            SeccionInicio.SEMANA -> {
+                                tuyo.semana?.let { s ->
+                                    itemSuave(key = "semana") { EntraAlVer("semana", vistas) {
+                                        TuSemana(registro.orEmpty(), tuyo.todas, s, onAbrirArtista, onVerEstadisticas)
+                                    } }
+                                }
+                            }
+                            // Lo nuevo que te gustó.
+                            SeccionInicio.NUEVO -> {
+                                if (tuyo.nuevo.size >= 2) itemSuave(key = "nuevo") { EntraAlVer("nuevo", vistas) {
+                                    TituloInicio("Lo nuevo que te gustó", "Lo descubriste hace poco y lo repites")
+                                    val canciones = tuyo.nuevo.map { it.first }
                                     LazyRow(contentPadding = PaddingValues(horizontal = orillaInicio()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                        itemsIndexed(canciones, key = { _, s -> "pq-" + s.id }) { i, s -> TarjetaCancion(s, player, onClick = { tocar(canciones, i) }, onMantener = { onSongMenu(s) }) }
+                                        itemsIndexed(tuyo.nuevo, key = { _, n -> "nv-" + n.first.id }) { i, (s, v) ->
+                                            TarjetaCancion(s, player, v, onClick = { tocar(canciones, i) }, onMantener = { onSongMenu(s) })
+                                        }
                                     }
                                 } }
                             }
-                        }
-                        // Tu semana en Foster.
-                        SeccionInicio.SEMANA -> {
-                            tuyo.semana?.let { s ->
-                                itemSuave(key = "semana") { EntraAlVer("semana", vistas) {
-                                    TituloInicio("Tu semana en Foster", "Los últimos 7 días")
-                                    TuSemana(s)
-                                } }
-                            }
-                        }
-                        // Lo nuevo que te gustó.
-                        SeccionInicio.NUEVO -> {
-                            if (tuyo.nuevo.size >= 2) itemSuave(key = "nuevo") { EntraAlVer("nuevo", vistas) {
-                                TituloInicio("Lo nuevo que te gustó", "Lo descubriste hace poco y lo repites")
-                                val canciones = tuyo.nuevo.map { it.first }
-                                LazyRow(contentPadding = PaddingValues(horizontal = orillaInicio()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    itemsIndexed(tuyo.nuevo, key = { _, n -> "nv-" + n.first.id }) { i, (s, v) ->
-                                        TarjetaCancion(s, player, v, onClick = { tocar(canciones, i) }, onMantener = { onSongMenu(s) })
+                            // Estrenos de tus artistas.
+                            SeccionInicio.ESTRENOS -> {
+                                if (estrenos.isNotEmpty()) itemSuave(key = "estrenos") { EntraAlVer("estrenos", vistas) {
+                                    TituloInicio("Estrenos de tus artistas")
+                                    LazyRow(contentPadding = PaddingValues(horizontal = orillaInicio()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                        items(estrenos, key = { "es-" + (it.lista.album ?: it.lista.id) }) { es -> TarjetaEstreno(es) { onAbrirEstreno(es.lista) } }
                                     }
-                                }
-                            } }
-                        }
-                        // Estrenos de tus artistas.
-                        SeccionInicio.ESTRENOS -> {
-                            if (estrenos.isNotEmpty()) itemSuave(key = "estrenos") { EntraAlVer("estrenos", vistas) {
-                                TituloInicio("Estrenos de tus artistas")
-                                LazyRow(contentPadding = PaddingValues(horizontal = orillaInicio()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    items(estrenos, key = { "es-" + (it.lista.album ?: it.lista.id) }) { es -> TarjetaEstreno(es) { onAbrirEstreno(es.lista) } }
-                                }
-                            } }
-                        }
-                        // Tus épocas.
-                        SeccionInicio.EPOCAS -> {
-                            if (tuyo.epocas.isNotEmpty()) itemSuave(key = "epocas") { EntraAlVer("epocas", vistas) {
-                                TituloInicio("Tus épocas", "Lo que más sonaba en cada temporada")
-                                LazyRow(contentPadding = PaddingValues(horizontal = orillaInicio()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    items(tuyo.epocas, key = { "ep-" + it.nombre }) { ep -> TarjetaEpoca(ep) { onPlay(ep.canciones, 0) } }
-                                }
-                            } }
-                        }
-                        // Hace un año.
-                        SeccionInicio.ANIO -> {
-                            if (tuyo.haceUnAnio.isNotEmpty()) itemSuave(key = "anio") { EntraAlVer("anio", vistas) {
-                                HaceUnAnioDe(cara, tuyo.haceUnAnio) { onPlay(tuyo.haceUnAnio, 0) }
-                            } }
-                        }
-                        // Tu mes.
-                        SeccionInicio.MES -> {
-                            tuyo.mes?.let { m ->
-                                itemSuave(key = "mes") { EntraAlVer("mes", vistas) {
-                                    TituloInicio("Tu ${m.nombre}", "Va del 1 al ${m.dia}")
-                                    val canciones = m.top.mapNotNull { (n, _) -> tuyo.artistas.firstOrNull { it.first == n }?.second?.take(5) }.flatten()
-                                    TarjetaTuMes(m) { if (canciones.isNotEmpty()) onPlay(canciones, 0) }
                                 } }
                             }
-                        }
-                        // Hace mucho no suenan (las olvidadas).
-                        SeccionInicio.OLVIDADAS -> {
-                            if (tuyo.olvidadas.size >= 3) itemSuave(key = "olvidadas") { EntraAlVer("olvidadas", vistas) {
-                                val canciones = tuyo.olvidadas.map { it.first }
-                                TituloInicio("Hace mucho no suenan", "Canciones tuyas que dejaste de poner", "Ver todo") {
-                                    onOpenMix(Mix("olvidadas", "Hace mucho no suenan", "Canciones tuyas que no pones hace mucho", canciones))
+                            // Tus épocas.
+                            SeccionInicio.EPOCAS -> {
+                                if (tuyo.epocas.isNotEmpty()) itemSuave(key = "epocas") { EntraAlVer("epocas", vistas) {
+                                    TituloInicio("Tus épocas", "Lo que más sonaba en cada temporada")
+                                    LazyRow(contentPadding = PaddingValues(horizontal = orillaInicio()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                        items(tuyo.epocas, key = { "ep-" + it.nombre }) { ep -> TarjetaEpoca(ep) { onPlay(ep.canciones, 0) } }
+                                    }
+                                } }
+                            }
+                            // Hace un año.
+                            SeccionInicio.ANIO -> {
+                                if (tuyo.haceUnAnio.isNotEmpty()) itemSuave(key = "anio") { EntraAlVer("anio", vistas) {
+                                    HaceUnAnioDe(cara, tuyo.haceUnAnio) { onPlay(tuyo.haceUnAnio, 0) }
+                                } }
+                            }
+                            // Más de X: las que no tienes de alguien que ya escuchas.
+                            SeccionInicio.MAS_DE -> {
+                                masDe?.let { (artista, canciones) ->
+                                    itemSuave(key = "mas-de") { EntraAlVer("mas-de", vistas) {
+                                        TituloInicio("Más de $artista", "Las que todavía no tienes")
+                                        LazyRow(contentPadding = PaddingValues(horizontal = orillaInicio()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                            itemsIndexed(canciones, key = { _, s -> "md-" + s.id }) { i, s ->
+                                                TarjetaCancion(s, player, conArtista = false, onClick = { tocar(canciones, i) }, onMantener = { onSongMenu(s) })
+                                            }
+                                        }
+                                    } }
                                 }
-                                tuyo.olvidadas.take(4).forEachIndexed { i, (s, cuando) ->
-                                    FilaOlvidada(s, haceCuanto(cuando), sonando = player.song?.id == s.id, onClick = { onPlay(canciones, i) }, onMantener = { onSongMenu(s) })
-                                }
-                            } }
-                        }
-                        // Artistas que sigues.
-                        SeccionInicio.SEGUIDOS -> {
-                            if (seguidos.isNotEmpty()) itemSuave(key = "seguidos") { EntraAlVer("seguidos", vistas) {
-                                SeguidosDe(cara, seguidos.map { ArtistaRecomendado(it.nombre, it.canal, emptyList()) }, onOpenArtista)
-                            } }
-                        }
-                    } }
+                            }
+                            // Hace mucho no suenan (las olvidadas).
+                            SeccionInicio.OLVIDADAS -> {
+                                if (tuyo.olvidadas.size >= 3) itemSuave(key = "olvidadas") { EntraAlVer("olvidadas", vistas) {
+                                    val canciones = tuyo.olvidadas.map { it.first }
+                                    TituloInicio("Hace mucho no suenan", "Canciones tuyas que dejaste de poner", "Ver todo") {
+                                        onOpenMix(Mix("olvidadas", "Hace mucho no suenan", "Canciones tuyas que no pones hace mucho", canciones))
+                                    }
+                                    tuyo.olvidadas.take(4).forEachIndexed { i, (s, cuando) ->
+                                        FilaOlvidada(s, haceCuanto(cuando), sonando = player.song?.id == s.id, onClick = { onPlay(canciones, i) }, onMantener = { onSongMenu(s) })
+                                    }
+                                } }
+                            }
+                            // Artistas que sigues.
+                            SeccionInicio.SEGUIDOS -> {
+                                if (seguidos.isNotEmpty()) itemSuave(key = "seguidos") { EntraAlVer("seguidos", vistas) {
+                                    SeguidosDe(cara, seguidos.map { ArtistaRecomendado(it.nombre, it.canal, emptyList()) }, onOpenArtista)
+                                } }
+                            }
+                        } }
 
-                    if (listo && biblioteca.isNotEmpty()) item(key = "fin") {
-                        OnixText("Eso es todo por hoy.", size = o.text(13), color = e.tenue, modifier = Modifier.fillMaxWidth().padding(top = 48.dp))
-                    }
+                        if (listo && biblioteca.isNotEmpty()) item(key = "fin") {
+                            OnixText("Eso es todo por hoy.", size = o.text(13), color = e.tenue, modifier = Modifier.fillMaxWidth().padding(top = 48.dp))
+                        }
 
-                    if (listo && biblioteca.isEmpty() && !cargando) itemSuave(key = "sin-musica") {
-                        Spacer(Modifier.height(24.dp))
-                        TarjetaGuia(
-                            titulo = "Aún no tienes música",
-                            texto = "Busca canciones en Explorar: escúchalas sin descargar o bájalas a tu celular. Lo que bajes aparece aquí.",
-                            boton = "Ir a Explorar",
-                            onClick = onIrAExplorar,
-                        )
+                        if (listo && biblioteca.isEmpty() && !cargando) itemSuave(key = "sin-musica") {
+                            Spacer(Modifier.height(24.dp))
+                            TarjetaGuia(
+                                titulo = "Aún no tienes música",
+                                texto = "Busca canciones en Explorar: escúchalas sin descargar o bájalas a tu celular. Lo que bajes aparece aquí.",
+                                boton = "Ir a Explorar",
+                                onClick = onIrAExplorar,
+                            )
+                        }
                     }
                 }
             }
@@ -564,19 +533,22 @@ internal fun luzDe(c: Color, oscuro: Boolean): Color {
     return if (oscuro) Color.hsl(hsv[0], 0.3f, 0.3f, alpha = 0.28f) else Color.hsl(hsv[0], 0.35f, 0.72f, alpha = 0.22f)
 }
 
-/** Volver a escuchar: 3 filas que se deslizan a los lados; cada columna mide casi el ancho (se asoma la siguiente). */
+/** Canciones en columnas de [filas] que se deslizan a los lados; cada una mide casi el ancho y deja ver que hay otra. */
 @Composable
-private fun VolverAEscuchar(canciones: List<Song>, player: PlayerState, onPlay: (List<Song>, Int) -> Unit, onMenu: (Song) -> Unit) {
-    val ancho = LocalConfiguration.current.screenWidthDp.dp - orillaInicio() * 2 - 32.dp
-    LazyHorizontalGrid(
-        rows = GridCells.Fixed(3),
-        modifier = Modifier.fillMaxWidth().height(64.dp * 3),
-        contentPadding = PaddingValues(horizontal = orillaInicio()),
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        itemsIndexed(canciones, key = { _, s -> "v-" + s.id }) { i, s ->
-            Box(Modifier.width(ancho)) {
-                FilaInicio(s, s.artist, sonando = player.song?.id == s.id, conMargen = false, onClick = { onPlay(canciones, i) }, onMantener = { onMenu(s) })
+private fun FilasEnColumnas(canciones: List<Song>, filas: Int, player: PlayerState, tocar: (List<Song>, Int) -> Unit, onMenu: (Song) -> Unit) {
+    val orilla = orillaInicio()
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val ancho = minOf(maxWidth - orilla * 2 - if (canciones.size > filas) 32.dp else 0.dp, 480.dp)
+        LazyHorizontalGrid(
+            rows = GridCells.Fixed(filas),
+            modifier = Modifier.fillMaxWidth().height(64.dp * filas),
+            contentPadding = PaddingValues(horizontal = orilla),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            itemsIndexed(canciones, key = { _, s -> "v-" + s.id }) { i, s ->
+                Box(Modifier.width(ancho)) {
+                    FilaInicio(s, s.artist, sonando = player.song?.id == s.id, onClick = { tocar(canciones, i) }, onMantener = { onMenu(s) })
+                }
             }
         }
     }
@@ -584,11 +556,11 @@ private fun VolverAEscuchar(canciones: List<Song>, player: PlayerState, onPlay: 
 
 /** Una canción en fila de 64: portada de 48, título y una línea tenue. La que suena, en negritas. */
 @Composable
-private fun FilaInicio(s: Song, linea: String, sonando: Boolean, conMargen: Boolean = true, onClick: () -> Unit, onMantener: () -> Unit) {
+private fun FilaInicio(s: Song, linea: String, sonando: Boolean, onClick: () -> Unit, onMantener: () -> Unit) {
     val o = Onix.current
     val e = Onix.inicio
     Row(
-        Modifier.fillMaxWidth().height(64.dp).toqueSinOnda(onClick, onMantener).then(if (conMargen) Modifier.padding(horizontal = orillaInicio()) else Modifier),
+        Modifier.fillMaxWidth().height(64.dp).toqueSinOnda(onClick, onMantener),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         ArtThumb(s, 48.dp)
@@ -602,101 +574,50 @@ private fun FilaInicio(s: Song, linea: String, sonando: Boolean, conMargen: Bool
     }
 }
 
-/** Tu semana: horas, canciones y nuevas; las 7 barritas (hoy resaltada) y abajo tu artista de la semana. */
-@Composable
-private fun TuSemana(s: Semana) {
-    val o = Onix.current
-    val e = Onix.inicio
-    val horas = if (s.horas < 1f) "${(s.horas * 60).toInt()} min" else String.format(Locale("es", "MX"), "%.1f h", s.horas)
-    Column(Modifier.padding(horizontal = orillaInicio()).fillMaxWidth().tarjeta(esquinaInicio(16.dp)).padding(16.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            listOf(horas to "escuchando", "${s.canciones}" to "canciones", "${s.nuevas}" to "nuevas").forEach { (valor, que) ->
-                Column(Modifier.weight(1f)) {
-                    OnixText(valor, size = 24.sp, color = e.texto, weight = FontWeight.Bold, letterSpacing = (-0.5).sp, align = TextAlign.Start)
-                    OnixText(que, size = o.text(13), color = e.tenue, align = TextAlign.Start)
-                }
-            }
-        }
-        if (s.dias.isNotEmpty()) {
-            val max = s.dias.maxOf { it.second }.coerceAtLeast(1L)
-            Row(Modifier.padding(top = 16.dp).fillMaxWidth().height(72.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                s.dias.forEachIndexed { i, (inicial, ms) ->
-                    val hoy = i == s.dias.lastIndex
-                    Column(Modifier.weight(1f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
-                        Box(Modifier.fillMaxWidth().height((50f * ms / max).coerceAtLeast(6f).dp).clip(RoundedCornerShape(4.dp))
-                            .background(if (hoy) e.acento else e.linea))
-                        Spacer(Modifier.height(6.dp))
-                        OnixText(inicial, size = o.text(11), color = e.tenue, weight = FontWeight.SemiBold)
-                    }
-                }
-            }
-        }
-        s.artista?.let { a ->
-            Spacer(Modifier.height(16.dp))
-            Box(Modifier.fillMaxWidth().height(1.dp).background(e.linea))
-            Spacer(Modifier.height(16.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                CaraArtista(a, s.artistaCancion, Modifier.size(40.dp))
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    OnixText("Tu artista de la semana", size = o.text(12), color = e.tenue, weight = FontWeight.SemiBold, align = TextAlign.Start)
-                    OnixText("$a · ${duracionHumana(s.artistaMs)}", size = o.text(15), color = e.texto, weight = FontWeight.Bold,
-                        align = TextAlign.Start, numerosFijos = false, modifier = Modifier.fillMaxWidth())
-                }
-            }
-        }
-    }
-}
-
-private fun duracionHumana(ms: Long): String {
-    val min = ms / 60_000
-    return if (min < 60) "$min min" else if (min % 60 == 0L) "${min / 60} h" else "${min / 60} h ${min % 60} min"
-}
-
-/** Un estreno en tarjeta ancha (280 × 160): de fondo su portada borrosa y oscura, la portada nítida a la derecha y, a la
- * izquierda, "NUEVO", el título y abajo el artista y el año. */
+/** Un estreno con el color de su portada: el nombre como en un cartel, de quién es y de cuándo, y la portada a la derecha. */
 @Composable
 private fun TarjetaEstreno(es: Estrenos.Estreno, onClick: () -> Unit) {
     val o = Onix.current
     val e = Onix.inicio
-    val forma = esquinaInicio(16.dp)
     val portada = rememberImagenRemota(es.lista.portada, grande = true)
     if (DisenoElegido.diseno == Diseno.DISCO) {
         FundaChica(portada, es.lista.titulo, listOfNotNull(es.artista, es.lista.anio?.toString()).joinToString(" · "), "NUEVO" to null,
             sonando = false, puesta = false, onClick = onClick, onMantener = {})
         return
     }
-    Box(Modifier.size(280.dp, 160.dp).clip(forma).background(e.tarjeta).tocableHundido(onClick, 0.97f)) {
-        // El desenfoque solo existe en Android 12+; antes queda la portada oscurecida, que también funciona de fondo.
-        ImagenSuave(portada, Modifier.fillMaxSize().graphicsLayer { scaleX = 1.2f; scaleY = 1.2f }.blur(20.dp))
-        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)))
-        Box(Modifier.align(Alignment.TopEnd).padding(16.dp).size(128.dp).clip(esquinaInicio(8.dp)).background(e.linea)) {
-            ImagenSuave(portada, Modifier.fillMaxSize())
-        }
-        Column(Modifier.padding(16.dp).width(116.dp).fillMaxHeight()) {
-            Box(Modifier.clip(RoundedCornerShape(6.dp)).background(e.sobreFoto).padding(horizontal = 6.dp, vertical = 2.dp)) {
-                OnixText("NUEVO", size = 10.sp, color = e.sobreBotonFoto, weight = FontWeight.ExtraBold, letterSpacing = 1.sp)
+    val color by produceState<Color?>(null, portada) { value = portada?.let { withContext(Dispatchers.Default) { colorDominante(it) } } }
+    val t = remember(color) { tintasDeInicio(color, true) }
+    val claro by animateColorAsState(lerp(t.boton, t.barra, 0.5f), tween(400), label = "estreno")
+    val oscuro by animateColorAsState(t.cabeza, tween(400), label = "estreno2")
+    Row(Modifier.size(296.dp, 168.dp).clip(esquinaInicio(16.dp)).drawBehind { drawRect(Brush.linearGradient(listOf(claro, oscuro), Offset(size.width, 0f), Offset(0f, size.height))) }
+        .tocableHundido(onClick, 0.97f).padding(16.dp)) {
+        Column(Modifier.weight(1f).fillMaxHeight()) {
+            ConTema(remember(o) { o.copy(titleFont = ANGOSTA, bodyFont = ANGOSTA) }) {
+                val titulo = remember(es.lista.titulo) { es.lista.titulo.uppercase() }
+                val ancho = with(LocalDensity.current) { ANCHO_DE_ESTRENO.roundToPx() }
+                OnixText(titulo, size = Onix.current.text(rememberTamanoDeTitulo(titulo, TITULO_DE_ESTRENO, ancho, FontWeight.Bold)), color = e.sobreFoto, weight = FontWeight.Bold, maxLines = 3,
+                    align = TextAlign.Start, numerosFijos = false, alto = 1.04.em, modifier = Modifier.fillMaxWidth())
             }
-            Spacer(Modifier.height(8.dp))
-            OnixText(es.lista.titulo, size = 17.sp, color = e.sobreFoto, weight = FontWeight.Bold, maxLines = 3,
-                align = TextAlign.Start, numerosFijos = false, modifier = Modifier.fillMaxWidth())
             Spacer(Modifier.weight(1f))
-            es.artista?.let {
-                OnixText(it, size = o.text(13), color = Color.White.copy(alpha = 0.75f), align = TextAlign.Start, numerosFijos = false, modifier = Modifier.fillMaxWidth())
-            }
-            es.lista.anio?.let {
-                OnixText(it.toString(), size = o.text(13), color = Color.White.copy(alpha = 0.75f), align = TextAlign.Start, numerosFijos = false, modifier = Modifier.fillMaxWidth())
+            listOfNotNull(es.artista, es.lista.anio?.toString()).forEach {
+                OnixText(it, size = o.text(13), color = e.sobreFoto.copy(alpha = 0.86f), weight = FontWeight.Medium, align = TextAlign.Start, numerosFijos = false, modifier = Modifier.fillMaxWidth())
             }
         }
+        Spacer(Modifier.width(16.dp))
+        Box(Modifier.size(136.dp).clip(esquinaInicio(8.dp)).background(t.boton)) { ImagenSuave(portada, Modifier.fillMaxSize()) }
     }
 }
+
+private val ANCHO_DE_ESTRENO = 112.dp
+private val TITULO_DE_ESTRENO = MedidasTitulo(32, 20, 3)
+private val ANGOSTA = FontFamily(Font(R.font.letra_archivo_angosta, FontWeight.Bold))
 
 private fun haceCuanto(ms: Long, ahora: Long = System.currentTimeMillis()): String {
     val dias = ((ahora - ms) / DIA_MS).coerceAtLeast(0)
     return when {
         ms <= 0 -> "hace mucho"
         dias < 60 -> "hace $dias días"
-        dias < 365 -> "hace ${dias / 30} meses"
+        dias < 345 -> "hace ${dias / 30} meses"
         dias < 730 -> "hace un año"
         else -> "hace ${dias / 365} años"
     }

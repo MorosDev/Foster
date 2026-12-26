@@ -152,8 +152,7 @@ private fun TarjetaAviso(
         Modifier
             .fillMaxWidth()
             .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp)
-            .border(1.dp, p.border, forma)
-            .background(p.surface, forma)
+            .then(if (LocalHojaDeInicio.current != null) Modifier.tarjetaDeInicio(forma) else Modifier.border(1.dp, p.border, forma).background(p.surface, forma))
             .padding(start = 16.dp, top = 16.dp, bottom = 16.dp, end = if (onCerrar != null) 0.dp else 16.dp),
         verticalAlignment = Alignment.Top,
     ) {

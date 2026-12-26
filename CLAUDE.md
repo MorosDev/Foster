@@ -85,8 +85,13 @@ workflow la usa como descripción del Release.
   sigue siendo la dueña de los datos y de la lista; cada cara dibuja lo de arriba (`CabezaDeInicio`), lo de atrás (`FondoDeInicio`, fuera de la lista: no se va al bajar) y las
   cuatro secciones que cambian de forma (`PiezasDeInicios.kt`: accesos, mixes, «Hace un año» y artistas). Las demás son las mismas y siguen el molde (`LocalMoldeInicio`:
   orilla y esquinas). `DeHoy` es «Para ti, hoy» para la cabeza y el fondo a la vez; el Grimorio es la primera. Donde el fondo lo pone la portada, sus puntos pasan por `aLaLuz` (un tope de
-  luz) y el tema por `sobreLaLuz` (tarjetas = velo): lo que necesite un fondo de verdad usa `LocalTemaSinVelo`. El Tocadiscos no pasa por nada de esto. Una cara nueva entra en `CaraInicio`,
+  luz) y el tema por `sobreLaLuz` (tarjetas = velo): lo que necesite un fondo de verdad usa `LocalTemaSinVelo`. `DISCO` es la
+  cara del tema Disco: no se escoge (`deFoster` son las que sí). Una cara nueva entra en `CaraInicio`,
   `CabezaDeInicio`, `FondoDeInicio`, `moldeDe` y los `when` de `PiezasDeInicios`; en Ajustes sale sola, dibujada con `LoDelInicio` (lo último que enseñó el Inicio).
+- El Tocadiscos (el Inicio de fábrica) toma su color del disco de enfrente: `tintasDeInicio` saca de su portada los de la cabeza, la hoja, las tarjetas y los botones, siempre con la misma luz para
+  que se lea (`TemasSeLeenTest`); una portada sin color y el Grimorio dan `VINO_DE_FOSTER`. `HojaDeInicio` guarda los de cada disco y los mezcla al deslizar; se leen al dibujar (`pintada`, `pintadoDe`), no al
+  componer. Quien vaya sobre la hoja usa `tarjetaDeInicio`: en las demás caras es la tarjeta del tema. Sus piezas están en `PiezasTocadiscos.kt`; `MixEnCuadro` hace la portada de cada mix con las de sus
+  canciones. `TuSemana.kt` tiene la semana y el mes de todas las caras, y `tramoDe` sus cuentas.
 - Mixes: `AparienciaMix` guarda dos cosas aparte. Por fuera (`EstiloMixFuera`, solo en Foster): `MixesDe` dibuja los de la cara del Inicio o, si la persona escogió otro, `MixesPorFuera`, que
   recibe todo en `MixesAfuera`. Por dentro (`EstiloMix`, con cualquier tema): `MixPorDentro` es el dueño de qué suena y de las acciones; los cinco primeros los dibuja él y los de
   `enEscena` van en `EscenasDeMix.kt` con `DatosMix`. Esas escenas usan `DeHoy` con las canciones del mix en lugar de «Para ti, hoy» (en Foto completa, con los mixes: deslizar abre el

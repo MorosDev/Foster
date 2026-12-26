@@ -670,28 +670,37 @@ private fun BurbujaRolo(texto: String) {
     }
 }
 
+/** Lo que hace tocar a Rolo en el Inicio: prenderlo o, si ya suena, pedirle algo. */
+@Composable
+internal fun rememberTocarARolo(): () -> Unit {
+    val prender = rememberPrender(Dj.Fuente.INICIO)
+    return remember(prender) { { if (Dj.activo) abrirPedirARolo(Dj.Fuente.INICIO) else prender() } }
+}
+
+/** Lo que dice en el Inicio: lo que va a poner con tus artistas o, prendido, lo que suena. */
+internal fun fraseDeRolo(nombres: List<String>): String = when {
+    Dj.activo -> Dj.bloqueSonando?.let { "Ahorita suena «$it». Pídeme lo que quieras." } ?: "Estoy armando lo que sigue. Pídeme lo que quieras."
+    Dj.preparando -> "Preparando tu primer bloque…"
+    nombres.size >= 3 -> "Hoy te sueno a ${nombres[0]} y ${nombres[1]}, con algo de ${nombres[2]} en medio."
+    nombres.size == 2 -> "Hoy te sueno a ${nombres[0]} y ${nombres[1]}, y lo que va con ellos."
+    nombres.size == 1 -> "Hoy te sueno a ${nombres[0]} y a lo que se le parece."
+    else -> "Pongo tu música y hablo entre canciones."
+}
+
 /**
  * Rolo en el Inicio: carta en blanco y negro con lo que va a poner dicho como frase ("Hoy te sueno a…"), las caras de
  * tus artistas encimadas y un play blanco. Prendido, la frase dice lo que suena y el botón es para pedirle algo.
  */
 @Composable
 internal fun CartaRoloNueva(artistas: List<Pair<String, Song?>>, modifier: Modifier = Modifier, forma: RoundedCornerShape = RoundedCornerShape(20.dp)) = ConLetraDeRolo {
-    val prender = rememberPrender(Dj.Fuente.INICIO)
+    val tocar = rememberTocarARolo()
     val prendido = Dj.activo
     val tinta = Color(0xFFF2F2F2)
     val tenue = Color(0xFF9B9B9B)
-    val nombres = artistas.map { it.first }
-    val frase = when {
-        prendido -> Dj.bloqueSonando?.let { "Ahorita suena «$it». Pídeme lo que quieras." } ?: "Estoy armando lo que sigue. Pídeme lo que quieras."
-        Dj.preparando -> "Preparando tu primer bloque…"
-        nombres.size >= 3 -> "Hoy te sueno a ${nombres[0]} y ${nombres[1]}, con algo de ${nombres[2]} en medio."
-        nombres.size == 2 -> "Hoy te sueno a ${nombres[0]} y ${nombres[1]}, y lo que va con ellos."
-        nombres.size == 1 -> "Hoy te sueno a ${nombres[0]} y lo que va con él."
-        else -> "Pongo tu música y hablo entre canciones."
-    }
+    val frase = fraseDeRolo(artistas.map { it.first })
     Column(
         modifier.fillMaxWidth().clip(forma).background(Color(0xFF0F0F0F)).border(1.dp, Color(0xFF2A2A2A), forma)
-            .tocableHundido(if (prendido) ({ abrirPedirARolo(Dj.Fuente.INICIO) }) else prender, 0.98f).padding(20.dp),
+            .tocableHundido(tocar, 0.98f).padding(20.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             BarrasVoz(listOf(8.dp, 16.dp, 20.dp, 12.dp), 3.dp, 3.dp, tinta, activo = prendido || Dj.preparando)
@@ -720,7 +729,7 @@ internal fun CartaRoloNueva(artistas: List<Pair<String, Song?>>, modifier: Modif
             Spacer(Modifier.width(12.dp))
             Box(
                 Modifier.size(48.dp).clip(CircleShape).background(Color.White)
-                    .tocableHundido(if (prendido) ({ abrirPedirARolo(Dj.Fuente.INICIO) }) else prender, 0.9f),
+                    .tocableHundido(tocar, 0.9f),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(if (prendido) IconosRepro.microfono else IconosRepro.play, if (prendido) "Pídele algo" else "Prender a Rolo",

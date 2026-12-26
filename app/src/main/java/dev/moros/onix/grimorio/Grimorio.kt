@@ -326,6 +326,10 @@ object Grimorio {
     /** Las canciones de una página como Song, en su orden. */
     fun cancionesDe(p: PaginaGrimorio, porId: Map<Long, Song>): List<Song> = resolver(p, porId).map { it.second }
 
+    /** En qué canción de la página vas: la primera que falta por sonar. Con todas escuchadas, desde el principio. */
+    fun porDondeVas(p: PaginaGrimorio, claves: List<String> = p.entradas.map { it.clave }, puede: (Int) -> Boolean = { true }): Int =
+        claves.indices.firstOrNull { claves[it] !in p.escuchadas && puede(it) } ?: claves.indices.firstOrNull(puede) ?: 0
+
     /** La clave (de su entrada) de una canción en esa página, o null si no es de ella. */
     fun claveEnPagina(p: PaginaGrimorio, song: Song, porId: Map<Long, Song>): String? =
         resolver(p, porId).firstOrNull { it.second.id == song.id }?.first?.clave

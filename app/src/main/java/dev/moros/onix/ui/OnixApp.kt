@@ -1541,6 +1541,21 @@ fun OnixApp(
                                 onOpenPerfil = { showPerfil = true },
                                 onOpenPlaylist = { abierta = it },
                                 cargando = songs == null,
+                                onVerEstadisticas = { showEstadisticas = true },
+                                onSonarGrimorio = {
+                                    val p = paginasGrimorio.lastOrNull()?.takeIf { it.dia == dev.moros.onix.grimorio.Grimorio.hoy() }
+                                    val pares = p?.let { dev.moros.onix.grimorio.Grimorio.resolver(it, porId) }.orEmpty()
+                                    when {
+                                        p == null || pares.isEmpty() -> grimorioAbierto = true
+                                        p.fecha == fechaGrimorio -> player.togglePlay()
+                                        else -> {
+                                            val desde = dev.moros.onix.grimorio.Grimorio.porDondeVas(p, pares.map { it.first.clave }) { enLinea || !pares[it].second.esRemota }
+                                            reproducir(pares.map { it.second }, desde, nombreDesde = "Grimorio · ${p.numero}")
+                                            dev.moros.onix.playback.ModoGrimorio.empezar(p.fecha)
+                                        }
+                                    }
+                                },
+                                versoPuesto = infoMiniGrimorio?.verso?.takeIf { it > 0 && paginaSonando?.dia == dev.moros.onix.grimorio.Grimorio.hoy() },
                                 onAbrirBiblioteca = { f ->
                                     PedidoBiblioteca.filtro = f
                                     irA(Pestana.BIBLIOTECA)

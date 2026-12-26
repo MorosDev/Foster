@@ -11,14 +11,17 @@ class IniciosFosterTest {
     @Test fun cadaCaraTieneSuClaveYSuNombre() {
         assertEquals(CaraInicio.entries.size, CaraInicio.entries.map { it.clave }.distinct().size)
         assertEquals(CaraInicio.entries.size, CaraInicio.entries.map { it.nombre }.distinct().size)
-        CaraInicio.entries.forEach { assertEquals(it, CaraInicio.de(it.clave)) }
+        CaraInicio.deFoster.forEach { assertEquals(it, CaraInicio.de(it.clave)) }
     }
 
     @Test fun quienNoHaEscogidoSigueConElDeSiempre() {
         assertEquals(CaraInicio.TOCADISCOS, CaraInicio.de(null))
         assertEquals(CaraInicio.TOCADISCOS, CaraInicio.de("no-existe"))
-        assertEquals("el de siempre no cambia de orden", SeccionInicio.entries.toList(), CaraInicio.TOCADISCOS.orden)
+        assertEquals("el de Disco no se escoge", CaraInicio.TOCADISCOS, CaraInicio.de(CaraInicio.DISCO.clave))
     }
+
+    @Test fun lasClavesGuardadasNoCambian() =
+        assertEquals(listOf("tocadiscos", "sangre", "foto", "pasillo", "galeria", "lista", "muro"), CaraInicio.deFoster.map { it.clave })
 
     /** Cambiar de cara acomoda las secciones de otro modo, pero no quita ninguna ni la repite. */
     @Test fun ningunaCaraPierdeSecciones() = CaraInicio.entries.forEach { c ->

@@ -142,6 +142,28 @@ class TemasSeLeenTest {
         }
     }
 
+    /** El Tocadiscos se pinta con la portada del disco: lo escrito tiene que leerse en cada parte, y nunca queda negro ni gris. */
+    @Test fun elTocadiscosSeLeeConCualquierPortada() = BuiltInThemes.all.forEach { t ->
+        val e = t.base().sobreLaLuz().inicio()
+        (portadas + null).forEach { p ->
+            val c = tintasDeInicio(p, e.oscuro)
+            listOf("cabeza" to c.cabeza, "hoja" to c.hoja, "hoja abajo" to c.hojaAbajo, "tarjeta" to c.tarjeta, "botón" to c.boton).forEach { (donde, f) ->
+                revisa(t.name, "texto sobre $donde con $p", e.texto, f, 7f)
+                if (donde != "botón") revisa(t.name, "tenue sobre $donde con $p", e.tenue, f, 4.5f)
+                assertTrue("${t.name} · $donde con $p quedó gris: $f", maxOf(f.red, f.green, f.blue) - minOf(f.red, f.green, f.blue) > if (e.oscuro) 0.015f else 0.008f)
+            }
+            revisa(t.name, "lo de adentro del botón fuerte con $p", SOBRE_FUERTE, c.fuerte, 4.5f)
+            revisa(t.name, "una barra con $p", c.barra, c.tarjeta, 1.4f)
+        }
+        val otras = listOf(Color.Red, Color.Blue, Color(0xFF1B8A3A), Color(0xFFE8A317)).map { tintasDeInicio(it, e.oscuro).cabeza }
+        assertEquals(otras.size, otras.distinct().size)
+    }
+
+    /** Una portada en blanco y negro no deja la pantalla gris: toma el vino de Foster. */
+    @Test fun sinColorSeVaAlVino() = listOf(Color.Black, Color.White, Color.Gray, null).forEach { p ->
+        assertEquals(tintasDeInicio(VINO_DE_FOSTER, true), tintasDeInicio(p, true))
+    }
+
     @Test fun elReproductorCambiaConLaCancion() = BuiltInThemes.all.forEach { t ->
         val r = t.base().reproductor()
         val fondos = listOf(Color.Red, Color.Blue, Color(0xFF1B8A3A), Color(0xFFE8A317)).map { c -> r.fondoDe(IntArray(64) { c.toArgb() }).puntos[32] }

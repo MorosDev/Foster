@@ -51,7 +51,7 @@ private fun estadoDe(p: PaginaGrimorio?): String = when {
     p == null -> "Preparándose…"
     p.estado == EstadoPagina.ESCUCHADA -> "Página escuchada"
     p.hechas == 0 -> "${p.entradas.size} versos · se revelan al sonar"
-    else -> "${p.hechas} de ${p.entradas.size} versos"
+    else -> "Verso ${Grimorio.porDondeVas(p) + 1} de ${p.entradas.size}"
 }
 
 /** Una bolita por canción de la página: lacre las que ya sonaron, solo el contorno las que faltan. */

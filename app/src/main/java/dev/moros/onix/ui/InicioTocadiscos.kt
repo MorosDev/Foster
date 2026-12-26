@@ -1,13 +1,9 @@
 package dev.moros.onix.ui
 
-import dev.moros.onix.theme.tarjeta
-import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -15,25 +11,24 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.PagerState
-import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -42,126 +37,165 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.max
+import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
-import dev.moros.onix.R
-import dev.moros.onix.data.Descubrimiento
-import dev.moros.onix.data.Perfil
-import dev.moros.onix.data.Recomendacion
-import dev.moros.onix.data.Remotas
-import dev.moros.onix.data.Song
-import dev.moros.onix.data.rememberImagenRemota
-import dev.moros.onix.grimorio.ColoresGrimorio
-import dev.moros.onix.grimorio.MiniaturaGrimorio
-import dev.moros.onix.grimorio.Sellitos
-import dev.moros.onix.grimorio.rememberGrimorioDeHoy
-import dev.moros.onix.playback.PlayerState
-import dev.moros.onix.theme.Onix
-import dev.moros.onix.theme.inicio
-import dev.moros.onix.theme.TintasPortada
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
-import dev.moros.onix.theme.LuzClara
-import kotlinx.coroutines.withContext
+import dev.moros.onix.R
+import dev.moros.onix.data.Perfil
+import dev.moros.onix.data.rememberArtwork
+import dev.moros.onix.data.rememberImagenRemota
+import dev.moros.onix.grimorio.ColoresGrimorio
+import dev.moros.onix.grimorio.MiniaturaGrimorio
+import dev.moros.onix.theme.Onix
+import dev.moros.onix.theme.TintasPortada
+import dev.moros.onix.theme.inicio
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import kotlin.math.abs
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+/** Dónde va el disco y lo escrito, desde debajo del logo. El disco se sale por la derecha y lo escrito se le encima. */
+private class MedidasDelPlato(p: PantallaInicio, /** Lo que miden el nombre y lo de arriba de él. */ val alto: Dp) {
+    val lado = min(p.ancho * 0.69f, 320.dp)
+    val izquierda = p.ancho - lado * 0.79f
+    /** Con la letra del celular en grande lo escrito ocupa más y empuja al disco para abajo. */
+    val centro = max(lado / 2 + 8.dp, alto + 16.dp)
+    val abajo = centro + lado / 2
+    /** Lo que camina un disco para que entre el que sigue: justo lo que tarda en salirse entero. */
+    val paso = izquierda + lado
+    val ancho = p.ancho * 0.6f
+}
 
 /**
- * Arriba del Inicio: el logo y tu foto, el saludo con la fecha y "Para ti, hoy" como un tocadiscos. El disco de
- * enfrente gira con la portada de su canción en la etiqueta; se desliza para cambiarlo o se toca uno del cajón de
- * abajo. El Grimorio es el primer disco, con lacre alrededor de la etiqueta. Detrás de todo, la luz de la portada del
- * disco que está enfrente.
+ * Arriba del Inicio: un disco enorme que se sale por la orilla y gira con la portada en la etiqueta. Se desliza para cambiarlo o se toca uno de los de abajo. El
+ * Grimorio es el primero.
  */
 @Composable
-internal fun TocadiscosInicio(
-    hoy: List<Descubrimiento>,
-    player: PlayerState,
-    perfil: Perfil,
-    /** Tocar una: suena o, si ya es la que suena, pausa o sigue. */
-    onTocar: (List<Song>, Int) -> Unit,
-    onMenu: (Recomendacion) -> Unit,
-    onOpenPerfil: () -> Unit,
-    /** Con Grimorio, su disco va PRIMERO. */
-    onAbrirGrimorio: (() -> Unit)?,
-    /** Cuánto dejar para la barra de la hora; null = lo que mida. Las muestras de Ajustes ya están debajo de ella. */
-    arriba: Dp? = null,
-) {
-    val extra = if (onAbrirGrimorio != null) 1 else 0
-    // En una muestra, una canción: es lo que va a verse casi siempre.
-    val estado = rememberPagerState(if (LocalEnMuestra.current && hoy.isNotEmpty()) extra else 0) { hoy.size + extra }
-    val canciones = remember(hoy) { hoy.map { Remotas.registrar(it.rec) } }
-    val grimorio = if (extra == 1) rememberGrimorioDeHoy() else null
-    val fotoGrimorio = rememberImagenRemota(grimorio?.foto, grande = true)
-    // La portada del disco de enfrente pone la luz de fondo.
-    val actual = estado.currentPage
-    val portadaActual = if (actual < extra) fotoGrimorio else rememberImagenRemota(hoy.getOrNull(actual - extra)?.rec?.portada, grande = true)
-
-    Box {
-        LuzDeLaPortada(portadaActual, grimorio = actual < extra, modifier = Modifier.matchParentSize())
-        Column(if (arriba != null) Modifier.padding(top = arriba) else Modifier.windowInsetsPadding(WindowInsets.statusBars)) {
-            CabezaInicio(perfil, onOpenPerfil)
-            if (!LocalEnMuestra.current) AvisoConexion()
-            if (hoy.size + extra > 0) HorizontalPager(
-                estado,
-                Modifier.fillMaxWidth().padding(top = 16.dp),
-                key = { if (it < extra) "grimorio" else hoy[it - extra].rec.clave },
-            ) { p ->
-                if (p < extra && grimorio != null) {
-                    DiscoEnElPlato(
-                        estado, p, fotoGrimorio, lacre = true,
-                        etiqueta = "Grimorio · ${grimorio.pagina}", colorEtiqueta = ColoresGrimorio.tintaTenue,
-                        titulo = grimorio.artista ?: "Artista del día",
-                        subtitulo = grimorio.estado,
-                        onTocar = { onAbrirGrimorio?.invoke() }, onMantener = {},
-                    ) { if (grimorio.total > 0) Sellitos(grimorio.total, grimorio.hechas) }
-                } else {
-                    val i = p - extra
-                    val d = hoy[i]
-                    val portada = rememberImagenRemota(d.rec.portada, grande = true)
-                    val esta = player.song?.id == canciones[i].id
-                    DiscoEnElPlato(
-                        estado, p, portada, lacre = false,
-                        etiqueta = "Para ti · ${i + 1} de ${hoy.size}", colorEtiqueta = Onix.inicio.sobreFotoTenue,
-                        titulo = d.rec.titulo, subtitulo = d.rec.artista,
-                        onTocar = { onTocar(canciones, i) }, onMantener = { onMenu(d.rec) },
-                    ) {
-                        Box(
-                            Modifier.size(48.dp).clip(CircleShape).background(Onix.inicio.sobreFoto).tocableHundido({ onTocar(canciones, i) }, 0.9f),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(if (esta && player.isPlaying) IconosRepro.pausa else IconosRepro.play, if (esta && player.isPlaying) "Pausar" else "Escuchar",
-                                tint = TintasPortada.carbon, modifier = Modifier.size(24.dp))
-                        }
-                    }
+internal fun CabezaTocadiscos(h: DeHoy, perfil: Perfil) {
+    val e = Onix.inicio
+    val p = h.pantalla
+    val escrito = renglones(14) * 1.5f + renglones(TITULO.grande) * 2.5f + 4.dp
+    val m = remember(p, escrito) { MedidasDelPlato(p, escrito) }
+    val hoja = LocalHojaDeInicio.current
+    val foto = rememberImagenRemota(h.grimorio?.foto, grande = true)
+    Column(Modifier.fillMaxWidth().onSizeChanged { hoja?.alto = it.height.toFloat() }) {
+        Arriba(perfil, p)
+        Box(Modifier.fillMaxWidth().height(m.abajo)) {
+            val vuelta by cicloInfinito(0f, 360f, infiniteRepeatable(tween(8000, easing = LinearEasing), RepeatMode.Restart), "vuelta")
+            Cerca(h, 1) { i ->
+                Box(Modifier.offset(m.izquierda, m.centro - m.lado / 2).graphicsLayer {
+                    val d = h.lugar(i)
+                    alpha = if (abs(d) >= 1f) 0f else 1f
+                    translationX = d * m.paso.toPx()
+                }) {
+                    val portada = if (h.esGrimorio(i)) foto else rememberArtwork(h.cancion(i)?.uri, 160.dp)
+                    // Rueda hacia donde se va, además de su vuelta.
+                    Disco(portada, lacre = h.esGrimorio(i) && foto == null, m.lado) { vuelta - h.lugar(i) * 160f }
                 }
             }
-            CajonDeDiscos(hoy, extra, estado)
-            Spacer(Modifier.height(16.dp))
+            Gestos(h, p.ancho, Modifier.fillMaxSize())
+            LoEscrito(h, m, e.texto)
+            // En claro, la tinta oscura se perdería donde se le encima al disco: ahí, y solo ahí, va clara.
+            if (!e.oscuro) LoEscrito(h, m, e.sobreFoto, Modifier.clearAndSetSemantics {}.drawWithContent {
+                val en = h.estado.currentPage
+                val discos = Path().apply {
+                    for (i in en - 1..en + 1) if (i in 0 until h.total && abs(h.lugar(i)) < 1f) {
+                        val x = (m.izquierda + m.lado / 2 + m.paso * h.lugar(i)).toPx()
+                        addOval(Rect(Offset(x, m.centro.toPx()), m.lado.toPx() / 2))
+                    }
+                }
+                clipPath(discos) { this@drawWithContent.drawContent() }
+            })
+            BotonPlay(h, h.enfrente(), Modifier.offset(16.dp, m.centro + 8.dp), 48.dp)
+        }
+        // Sin internet queda solo el Grimorio: no hay nada que escoger.
+        if (h.total > 1 || h.esperando) FilaDeDiscos(h, foto) else Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(16.dp))
+    }
+}
+
+/** Qué es, cómo se llama y, junto al botón, de quién es. Al deslizar se va uno y entra el otro. */
+@Composable
+private fun LoEscrito(h: DeHoy, m: MedidasDelPlato, tinta: Color, modifier: Modifier = Modifier) {
+    val o = Onix.current
+    val anchoPx = with(LocalDensity.current) { m.ancho.roundToPx() }
+    Box(modifier.fillMaxSize()) {
+        Cerca(h, 1) { i ->
+            Box(Modifier.fillMaxSize().graphicsLayer {
+                val d = h.lugar(i)
+                alpha = (1f - 2f * abs(d)).coerceIn(0f, 1f)
+                translationX = d * 56.dp.toPx()
+            }) {
+                Column(Modifier.offset(16.dp, m.centro - 8.dp - m.alto).size(m.ancho, m.alto), verticalArrangement = Arrangement.Bottom) {
+                    OnixText(if (h.esGrimorio(i)) "Grimorio de hoy" else "Para ti, hoy", size = o.text(14), color = tinta, weight = FontWeight.Medium, align = TextAlign.Start, numerosFijos = false)
+                    Spacer(Modifier.height(4.dp))
+                    val titulo = h.titulo(i)
+                    OnixText(titulo, size = o.text(rememberTamanoDeTitulo(titulo, TITULO, anchoPx, FontWeight.Bold)), color = tinta, weight = FontWeight.Bold, letterSpacing = (-0.5).sp,
+                        maxLines = 2, align = TextAlign.Start, numerosFijos = false, alto = 1.08.em, modifier = Modifier.fillMaxWidth())
+                }
+                Box(Modifier.offset(76.dp, m.centro + 8.dp).size(m.ancho - 60.dp, 48.dp), contentAlignment = Alignment.CenterStart) {
+                    OnixText(h.linea(i), size = o.text(14), color = tinta, weight = FontWeight.SemiBold, maxLines = 2, align = TextAlign.Start, numerosFijos = false, alto = 1.2.em)
+                }
+            }
+        }
+    }
+}
+
+private val TITULO = MedidasTitulo(38, 24, 2)
+
+/** Los discos de hoy en chiquito: el de enfrente va enmarcado. */
+@Composable
+private fun FilaDeDiscos(h: DeHoy, foto: ImageBitmap?) {
+    val e = Onix.inicio
+    val alcance = rememberCoroutineScope()
+    val lista = rememberLazyListState()
+    val en = h.enfrente()
+    LaunchedEffect(en) {
+        val v = lista.layoutInfo
+        val suyo = v.visibleItemsInfo.firstOrNull { it.index == en }
+        val seVe = suyo != null && suyo.offset >= 0 && suyo.offset + suyo.size <= v.viewportEndOffset
+        if (v.totalItemsCount > 0 && !seVe) lista.animateScrollToItem((en - 3).coerceAtLeast(0))
+    }
+    LazyRow(Modifier.fillMaxWidth().height(48.dp), lista, contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        items(h.total, key = { h.clave(it) }) { i ->
+            val si by animateFloatAsState(if (i == en) 1f else 0f, tween(250), label = "enFila")
+            val forma = RoundedCornerShape(8.dp)
+            Box(
+                Modifier.size(40.dp).graphicsLayer { alpha = 0.6f + 0.4f * si }.clip(forma).border(2.dp, e.texto.copy(alpha = si), forma)
+                    .semantics { contentDescription = h.titulo(i) }.clickableSinOnda { alcance.launch { h.estado.animateScrollToPage(i) } },
+            ) {
+                val portada = if (h.esGrimorio(i)) foto else rememberArtwork(h.cancion(i)?.uri, 64.dp)
+                if (h.esGrimorio(i) && foto == null) MiniaturaGrimorio(Modifier.fillMaxSize()) else ImagenSuave(portada, Modifier.fillMaxSize())
+            }
         }
     }
 }
@@ -234,26 +268,6 @@ internal fun FirmaInicio(perfil: Perfil, onBuscar: (() -> Unit)?, margen: Dp = 1
 }
 
 /**
- * El logo a la izquierda y tu foto a la derecha; debajo el saludo según la hora y la fecha. Va también cuando aún no
- * hay "Para ti, hoy".
- */
-@Composable
-internal fun CabezaInicio(perfil: Perfil, onOpenPerfil: () -> Unit) {
-    val o = Onix.current
-    val e = Onix.inicio
-    val s = rememberSaludo(perfil)
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-        FirmaInicio(perfil, onBuscar = null, margen = 0.dp)
-        Spacer(Modifier.height(8.dp))
-        OnixText(if (s.nombre.isEmpty()) s.saludo else "${s.saludo},\n${s.nombre}", size = o.text(28), color = e.texto, weight = FontWeight.Bold,
-            letterSpacing = (-0.5).sp, maxLines = 2, align = TextAlign.Start, numerosFijos = false, modifier = Modifier.fillMaxWidth())
-        Spacer(Modifier.height(4.dp))
-        OnixText(s.fecha, size = o.text(13), color = e.tenue, weight = FontWeight.SemiBold, align = TextAlign.Start,
-            numerosFijos = false, modifier = Modifier.fillMaxWidth())
-    }
-}
-
-/**
  * La portada chica y ya desenfocada. Achicarla sin desenfocar dejaba cuadros al estirarla a toda la pantalla (cada
  * pixel se volvía un bloque); con el desenfoque hecho aquí, estirarla queda liso en cualquier Android (el `blur` de
  * Compose solo existe desde Android 12) y se calcula una vez por portada.
@@ -291,80 +305,6 @@ private fun cajaBorrosa(de: IntArray, a: IntArray, lado: Int, radio: Int, horizo
     }
 }
 
-/** La portada de enfrente, muy desenfocada, detrás de lo de arriba; se apaga hacia el carbón. */
-@Composable
-private fun LuzDeLaPortada(portada: ImageBitmap?, grimorio: Boolean, modifier: Modifier) {
-    val e = Onix.inicio
-    if (!e.oscuro) return LuzDeArriba(portada, LuzClara.PANTALLA, e.fondo, 0.38f, modifier, mas = 88.dp)
-    val borrosa by produceState<ImageBitmap?>(null, portada) {
-        value = portada?.let { img ->
-            withContext(Dispatchers.Default) {
-                runCatching {
-                    val original = img.asAndroidBitmap()
-                    val suave = if (original.config == android.graphics.Bitmap.Config.HARDWARE) original.copy(android.graphics.Bitmap.Config.ARGB_8888, false) else original
-                    luzDesenfocada(suave).asImageBitmap()
-                }.getOrNull()
-            }
-        }
-    }
-    Box(modifier) {
-        Crossfade(borrosa, animationSpec = tween(700), label = "luzInicio") { img ->
-            if (img != null) Image(
-                img, null, contentScale = ContentScale.Crop, filterQuality = FilterQuality.High,
-                alpha = e.caracter.luz,
-                // El Grimorio, más hacia el vino de su papel.
-                colorFilter = if (grimorio) ColorFilter.tint(ColoresGrimorio.vino.copy(alpha = 0.35f), androidx.compose.ui.graphics.BlendMode.SrcAtop) else null,
-                modifier = Modifier.fillMaxSize(),
-            )
-        }
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to e.fondo.copy(alpha = 0.1f), 0.55f to e.fondo.copy(alpha = 0.45f), 1f to e.fondo)))
-    }
-}
-
-/**
- * Una página del tocadiscos: el disco (gira solo el de enfrente) y a su lado qué es. Al deslizar, el disco rueda
- * hacia el lado al que se va y el texto se desvanece.
- */
-@Composable
-private fun DiscoEnElPlato(
-    estado: PagerState,
-    pagina: Int,
-    etiquetaImagen: ImageBitmap?,
-    lacre: Boolean,
-    etiqueta: String,
-    colorEtiqueta: Color,
-    titulo: String,
-    subtitulo: String,
-    onTocar: () -> Unit,
-    onMantener: () -> Unit,
-    abajo: @Composable () -> Unit,
-) {
-    val e = Onix.inicio
-    val pantalla = LocalConfiguration.current.screenWidthDp
-    val lado = (pantalla * 0.46f).coerceIn(144f, 200f).dp
-    val vuelta by cicloInfinito(0f, 360f, infiniteRepeatable(tween(8000, easing = LinearEasing), RepeatMode.Restart), "vuelta")
-    fun desfase() = (estado.currentPage - pagina) + estado.currentPageOffsetFraction
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp).toqueSinOnda(onTocar, onMantener),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Disco(etiquetaImagen, lacre, lado) { if (estado.settledPage == pagina) vuelta + desfase() * 160f else desfase() * 160f }
-        Spacer(Modifier.width(16.dp))
-        Column(Modifier.weight(1f).graphicsLayer { alpha = (1f - abs(desfase()) * 1.6f).coerceIn(0f, 1f) }) {
-            OnixText(etiqueta.uppercase(), size = 11.sp, color = colorEtiqueta, weight = FontWeight.Bold, letterSpacing = 1.2.sp,
-                align = TextAlign.Start, maxLines = 2, numerosFijos = false, modifier = Modifier.fillMaxWidth())
-            Spacer(Modifier.height(6.dp))
-            OnixText(titulo, size = 22.sp, color = e.texto, weight = FontWeight.ExtraBold, letterSpacing = (-0.4).sp,
-                align = TextAlign.Start, maxLines = 2, numerosFijos = false, modifier = Modifier.fillMaxWidth())
-            Spacer(Modifier.height(4.dp))
-            OnixText(subtitulo, size = 14.sp, color = e.tenue, weight = FontWeight.Medium, align = TextAlign.Start,
-                maxLines = 2, numerosFijos = false, modifier = Modifier.fillMaxWidth())
-            Spacer(Modifier.height(16.dp))
-            abajo()
-        }
-    }
-}
-
 /**
  * Un vinilo: surcos y brillo quietos (son círculos y la luz no se mueve con el disco); solo la etiqueta gira, que
  * es donde se nota la vuelta.
@@ -386,44 +326,5 @@ internal fun Disco(etiqueta: ImageBitmap?, lacre: Boolean, lado: Dp, giro: () ->
             else if (lacre) MiniaturaGrimorio(Modifier.fillMaxSize())
         }
         Box(Modifier.size(lado * 0.04f).clip(CircleShape).background(TintasPortada.disco))
-    }
-}
-
-/** El Grimorio y las 10 de hoy. */
-private const val FUNDAS = 11
-
-/** Las de hoy como fundas en un cajón: la de enfrente sobresale. Tocar una la pone en el plato. */
-@Composable
-private fun CajonDeDiscos(hoy: List<Descubrimiento>, extra: Int, estado: PagerState) {
-    val e = Onix.inicio
-    val alcance = rememberCoroutineScope()
-    Row(
-        Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 16.dp).padding(top = 0.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-        verticalAlignment = Alignment.Bottom,
-    ) {
-        val total = hoy.size + extra
-        // Con menos discos de los de siempre (aún no llegan, o no hay internet), cada funda conserva su ancho.
-        for (p in 0 until maxOf(total, FUNDAS)) {
-            if (p >= total) {
-                Spacer(Modifier.weight(1f))
-                continue
-            }
-            val elegida = estado.currentPage == p
-            val alto by animateDpAsState(if (elegida) 56.dp else 40.dp, tween(250), label = "funda")
-            val forma = RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp)
-            Box(
-                Modifier.weight(1f).height(alto).graphicsLayer { alpha = if (elegida) 1f else 0.6f }
-                    .tarjeta(forma)
-                    .clickableSinOnda { alcance.launch { estado.animateScrollToPage(p) } },
-            ) {
-                if (p < extra) {
-                    MiniaturaGrimorio(Modifier.fillMaxSize())
-                    Box(Modifier.fillMaxWidth().height(3.dp).background(ColoresGrimorio.lacre))
-                } else {
-                    ImagenSuave(rememberImagenRemota(hoy[p - extra].rec.portada), Modifier.fillMaxSize())
-                }
-            }
-        }
     }
 }

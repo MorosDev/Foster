@@ -3,6 +3,19 @@
 Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>` se publica sola como descripción de su
 Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
 
+## 4.55.0 — 26 dic 2026
+**El Inicio, de nuevo.** El Tocadiscos cambió completo: lo de hoy sale en un disco grande y su portada le da color a toda la pantalla. Con el Grimorio enfrente, o con una portada en blanco y negro, se pinta del vino de Foster. Ya no hay negro total.
+- **El Grimorio se pone desde ahí:** el botón sigue en el verso donde te quedaste. Tocar el disco abre la página.
+- **Tus accesos,** en cuadros con su portada: tus artistas van en círculo y las demás páginas se deslizan.
+- **Tus mixes,** en dos filas y cada uno con su dibujo, hecho con las portadas de sus canciones: el de esta hora trae la luz del día o de la noche, y «Tu semana», lo que más sonó.
+- **Tu semana y tu mes van juntos:** escoges cuál, las flechas te llevan a los de antes, y de ahí pasas a tus estadísticas.
+- **«Más de…»** es una sección nueva con un artista que escuchas mucho. Los estrenos salen en cartel y «Hace mucho no suenan» dice hace cuánto.
+- Los otros estilos de Inicio siguen en Ajustes → Apariencia → Inicio, también con el play del Grimorio y la semana y el mes juntos.
+
+**Brillos, arreglado:**
+- Si una canción está sin movimiento, el ajuste te lo dice y trae un botón para ponerle Brillos.
+- Al regresar de un GIF, un video o una escena a la foto de siempre, la portada sigue con sus Brillos. Antes se quedaba quieta.
+
 ## 4.54.0 — 26 dic 2026
 **Comparte versos.** Escoge hasta cuatro versos seguidos de una canción y mándalos como imagen o como video con su pedazo de canción, del tamaño de una historia.
 - **Seis estilos:** Surco (la letra va en los surcos del disco), Funda, Etiqueta, Sencilla, Portada y Librito. Todos toman los colores de la portada, y puedes cambiarlos con las bolitas de color.

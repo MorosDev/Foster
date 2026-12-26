@@ -66,14 +66,15 @@ import dev.moros.onix.theme.tarjeta
  * siempre y solo siguen el molde (su orilla y sus esquinas).
  */
 
-/** La orilla de las secciones, qué tan redondas van sus esquinas (1 = como siempre) y el aire de sus títulos. */
-internal class MoldeInicio(val margen: Dp = 16.dp, val esquina: Float = 1f, val aireArriba: Dp = 40.dp, val aireAbajo: Dp = 16.dp)
+/** La orilla de las secciones, qué tan redondas van sus esquinas (1 = como siempre), el aire de sus títulos y si llevan su línea de abajo. */
+internal class MoldeInicio(val margen: Dp = 16.dp, val esquina: Float = 1f, val aireArriba: Dp = 40.dp, val aireAbajo: Dp = 16.dp, val conSub: Boolean = true)
 
 internal val LocalMoldeInicio = staticCompositionLocalOf { MoldeInicio() }
 
 internal fun moldeDe(cara: CaraInicio): MoldeInicio = when (cara) {
     CaraInicio.GALERIA -> MoldeInicio(margen = MARGEN_DE_PARED, esquina = 0.25f, aireArriba = 48.dp, aireAbajo = 24.dp)
     CaraInicio.MURO -> MoldeInicio(esquina = 0f)
+    CaraInicio.TOCADISCOS -> MoldeInicio(conSub = false)
     else -> MoldeInicio()
 }
 
@@ -87,9 +88,10 @@ internal fun esquinaInicio(radio: Dp) = RoundedCornerShape(radio * LocalMoldeIni
 
 @Composable
 internal fun AccesosDe(cara: CaraInicio, accesos: List<Acceso>, onAbrir: (Acceso) -> Unit) {
-    if (cara != CaraInicio.FOTO) TituloInicio("Accesos rápidos")
+    if (cara != CaraInicio.FOTO && cara != CaraInicio.TOCADISCOS) TituloInicio("Accesos rápidos")
     when (cara) {
-        CaraInicio.TOCADISCOS, CaraInicio.PASILLO -> AccesosRapidos(accesos, onAbrir)
+        CaraInicio.TOCADISCOS -> AccesosEnCuadros(accesos, onAbrir)
+        CaraInicio.DISCO, CaraInicio.PASILLO -> AccesosRapidos(accesos, onAbrir)
         CaraInicio.SANGRE -> AccesosRapidos(accesos, onAbrir) { a, m, abrir -> AccesoFundido(a, m, abrir) }
         CaraInicio.GALERIA -> AccesosRapidos(accesos, onAbrir) { a, m, abrir -> AccesoSuelto(a, m, abrir) }
         CaraInicio.LISTA -> AccesosRapidos(accesos, onAbrir) { a, m, abrir -> AccesoCuadrado(a, m, abrir) }
@@ -105,7 +107,7 @@ internal fun AccesosDe(cara: CaraInicio, accesos: List<Acceso>, onAbrir: (Acceso
 
 /** La foto de un acceso, sin recorte: la forma la pone quien la usa. */
 @Composable
-private fun FotoAcceso(a: Acceso, lado: Dp, modifier: Modifier) {
+internal fun FotoAcceso(a: Acceso, lado: Dp, modifier: Modifier) {
     Box(modifier.clipToBounds().background(Onix.inicio.linea), contentAlignment = Alignment.Center) {
         val s = when (a) {
             is Acceso.Favoritas -> a.portada
@@ -189,6 +191,7 @@ internal fun Modifier.deshecha(brocha: Brush): Modifier = graphicsLayer { compos
 internal fun MixesDe(cara: CaraInicio, d: MixesAfuera, fuera: EstiloMixFuera = AparienciaMix.fuera) {
     TituloInicio("Tus mixes", "Los arma Foster con lo que escuchas")
     if (fuera != EstiloMixFuera.INICIO) return MixesPorFuera(fuera, d)
+    if (cara == CaraInicio.TOCADISCOS) return MixesEnCuadros(d)
     if (cara == CaraInicio.LISTA) return AlgunosMixes(d.mixes, MIXES_EN_LISTA) { m -> MixEnRenglon(m) { d.abrir(m) } }
     LazyRow(contentPadding = PaddingValues(horizontal = orillaInicio()), horizontalArrangement = Arrangement.spacedBy(aireEntreMixes(cara))) {
         items(d.mixes, key = { it.id }) { m -> TarjetaDeMix(cara, m) { d.abrir(m) } }
@@ -205,7 +208,8 @@ internal fun TarjetaDeMix(cara: CaraInicio, m: Mix, abrir: () -> Unit) = when (c
     CaraInicio.PASILLO -> MixEnPasillo(m, abrir)
     CaraInicio.GALERIA -> MixColgado(m, abrir)
     CaraInicio.MURO -> MixPegado(m, abrir)
-    CaraInicio.TOCADISCOS, CaraInicio.LISTA -> TarjetaMixCarta(m, abrir)
+    CaraInicio.TOCADISCOS -> MixEnCuadro(m, abrir)
+    CaraInicio.DISCO, CaraInicio.LISTA -> TarjetaMixCarta(m, abrir)
 }
 
 /** Los primeros, uno debajo de otro; los demás salen al pedirlos. */
@@ -347,7 +351,7 @@ private fun MixPegado(m: Mix, onClick: () -> Unit) {
 internal fun HaceUnAnioDe(cara: CaraInicio, canciones: List<Song>, onClick: () -> Unit) {
     TituloInicio("Hace un año")
     when (cara) {
-        CaraInicio.TOCADISCOS, CaraInicio.PASILLO, CaraInicio.LISTA -> HaceUnAnioFoto(canciones, onClick)
+        CaraInicio.TOCADISCOS, CaraInicio.DISCO, CaraInicio.PASILLO, CaraInicio.LISTA -> HaceUnAnioFoto(canciones, onClick)
         CaraInicio.SANGRE, CaraInicio.FOTO -> AnioEnGrande(
             canciones, Modifier.fillMaxWidth().height(if (cara == CaraInicio.FOTO) 248.dp else 280.dp),
             foto = Modifier.deshecha(Brush.verticalGradient(0f to Color.Transparent, 0.25f to Color.Black, 0.72f to Color.Black, 1f to Color.Transparent)), abajo = 48.dp, onClick = onClick,
@@ -404,7 +408,7 @@ internal fun SeguidosDe(cara: CaraInicio, artistas: List<ArtistaRecomendado>, on
     }
     LazyRow(contentPadding = PaddingValues(horizontal = orillaInicio()), horizontalArrangement = Arrangement.spacedBy(if (retrato == null) 16.dp else 12.dp)) {
         items(artistas, key = { "s-" + it.nombre }) { a ->
-            if (retrato == null) CirculoArtista(a) { onAbrir(a) } else RetratoArtista(a, retrato.first, retrato.second) { onAbrir(a) }
+            if (retrato == null) CirculoArtista(a, conQue = LocalMoldeInicio.current.conSub) { onAbrir(a) } else RetratoArtista(a, retrato.first, retrato.second) { onAbrir(a) }
         }
     }
 }

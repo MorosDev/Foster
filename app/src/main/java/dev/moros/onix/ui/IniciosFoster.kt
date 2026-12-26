@@ -35,6 +35,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
@@ -116,7 +117,7 @@ import kotlin.math.roundToInt
 
 /*
  * Lo de hasta arriba del Inicio en cada cara (ver CaraInicio): «Para ti, hoy» y lo que va detrás de toda la lista. InicioOnix sigue
- * siendo la dueña de los datos y del orden de las secciones; aquí solo se dibuja. El Tocadiscos vive en InicioTocadiscos.kt.
+ * siendo la dueña de los datos y del orden de las secciones; aquí solo se dibuja. El Tocadiscos vive en InicioTocadiscos.kt y HojaDeInicio.kt.
  */
 
 /** Una de las de hoy. En un mix por dentro es una de sus canciones o, si se pasan mixes, un mix con la foto de su primera canción. */
@@ -147,6 +148,10 @@ internal class DeHoy(
     val colores: SnapshotStateMap<Any, State<Color>>,
     /** La misma fila repetida para dar la vuelta: una canción sale varias veces y ya no sirve de clave. */
     private val daVuelta: Boolean = false,
+    /** Pone o pausa la página de hoy; null = tocarla solo la abre. */
+    private val onSonarGrimorio: (() -> Unit)? = null,
+    /** El verso de la página de hoy que está puesto en el reproductor. */
+    private val versoPuesto: Int? = null,
 ) {
     val extra = if (grimorio != null) 1 else 0
     val total = las.size + extra
@@ -163,12 +168,15 @@ internal class DeHoy(
     fun cancion(i: Int): Song? = las.getOrNull(i - extra)?.cancion
     fun clave(i: Int): Any = if (daVuelta) i else if (esGrimorio(i)) "grimorio" else las.getOrNull(i - extra)?.cancion?.id ?: i
     fun titulo(i: Int) = if (esGrimorio(i)) grimorio?.artista ?: "Artista del día" else las[i - extra].titulo
-    fun linea(i: Int) = if (esGrimorio(i)) grimorio?.estado.orEmpty() else las[i - extra].linea
+    fun linea(i: Int) = if (esGrimorio(i)) versoPuesto?.let { "Verso $it de ${grimorio?.total}" } ?: grimorio?.estado.orEmpty() else las[i - extra].linea
     fun porque(i: Int) = if (esGrimorio(i)) "Grimorio · ${grimorio?.pagina}" else las[i - extra].porque
-    fun puesta(i: Int) = !esGrimorio(i) && player.song != null && player.song.id == cancion(i)?.id
+    fun puesta(i: Int) = if (esGrimorio(i)) versoPuesto != null else player.song != null && player.song.id == cancion(i)?.id
     fun suena(i: Int) = puesta(i) && player.isPlaying
 
     fun tocar(i: Int) { if (esGrimorio(i)) onAbrirGrimorio() else if (i < total) onTocar(canciones, i - extra) }
+    /** El botón de la del Grimorio: antes de que haya página no hay qué poner, solo se abre. */
+    fun suenaAlTocar(i: Int) = !esGrimorio(i) || (onSonarGrimorio != null && (grimorio?.total ?: 0) > 0)
+    fun sonar(i: Int) { if (esGrimorio(i) && suenaAlTocar(i)) onSonarGrimorio?.invoke() else tocar(i) }
     fun menu(i: Int) { las.getOrNull(i - extra)?.let(onMenu) }
 }
 
@@ -184,6 +192,8 @@ internal fun rememberDeHoy(
     onTocar: (List<Song>, Int) -> Unit = { _, _ -> },
     onMenu: (Recomendacion) -> Unit = {},
     onAbrirGrimorio: (() -> Unit)? = {},
+    onSonarGrimorio: (() -> Unit)? = {},
+    versoPuesto: Int? = null,
 ): DeHoy {
     val extra = if (onAbrirGrimorio != null) 1 else 0
     val grimorio = if (onAbrirGrimorio != null) rememberGrimorioDeHoy() else null
@@ -197,8 +207,10 @@ internal fun rememberDeHoy(
     val tocar by rememberUpdatedState(onTocar)
     val menu by rememberUpdatedState(onMenu)
     val abrir by rememberUpdatedState(onAbrirGrimorio)
-    return remember(las, grimorio?.artista, grimorio?.pagina, grimorio?.estado, grabado, player.song?.id, player.isPlaying, pantalla, esperando) {
-        DeHoy(las, grimorio, grabado, estado, puesta, player, { l, i -> tocar(l, i) }, { una -> una.rec?.let { menu(it) } }, { abrir?.invoke() }, pantalla, esperando, colores)
+    val sonar by rememberUpdatedState(onSonarGrimorio)
+    return remember(las, grimorio?.artista, grimorio?.pagina, grimorio?.estado, grabado, player.song?.id, player.isPlaying, pantalla, esperando, onSonarGrimorio != null, versoPuesto) {
+        DeHoy(las, grimorio, grabado, estado, puesta, player, { l, i -> tocar(l, i) }, { una -> una.rec?.let { menu(it) } }, { abrir?.invoke() }, pantalla, esperando, colores,
+            onSonarGrimorio = if (onSonarGrimorio != null) ({ sonar?.invoke() }) else null, versoPuesto = versoPuesto)
     }
 }
 
@@ -208,13 +220,23 @@ private val LocalTemaSinVelo = staticCompositionLocalOf<ResolvedTheme?> { null }
 /** Los colores y el molde de una cara. Donde el fondo lo pone la portada, las tarjetas son un velo ([sobreLaLuz]). */
 @Composable
 internal fun ConCara(cara: CaraInicio, contenido: @Composable () -> Unit) {
-    if (cara == CaraInicio.TOCADISCOS) return contenido()
+    if (cara == CaraInicio.DISCO) return contenido()
     val o = Onix.current
     val tema = remember(o, cara) {
         val base = o.base.sobreLaLuz()
         o.copy(base = base, palette = base.colores, coverRadius = if (moldeDe(cara).esquina < 1f) 0.dp else o.coverRadius)
     }
     CompositionLocalProvider(LocalMoldeInicio provides remember(cara) { moldeDe(cara) }, LocalTemaSinVelo provides o) { ConTema(tema, contenido) }
+}
+
+/** Le da a la lista la hoja del Tocadiscos, con el tono de lo que haya enfrente. En las demás caras no hace nada. */
+@Composable
+internal fun ConHoja(cara: CaraInicio, h: DeHoy?, contenido: @Composable () -> Unit) {
+    if (cara != CaraInicio.TOCADISCOS || h == null) return contenido()
+    val oscuro = Onix.inicio.oscuro
+    val hoja = remember(oscuro) { HojaDeInicio(oscuro).also { it.cual = h } }
+    SideEffect { hoja.cual = h }
+    CompositionLocalProvider(LocalHojaDeInicio provides hoja, content = contenido)
 }
 
 /** Lo último que enseñó el Inicio: con eso se pintan sus muestras en Ajustes, sin volver a armarlo. */
@@ -325,7 +347,7 @@ internal fun VeloDeArriba(pantalla: PantallaInicio, fuerza: Float = 0.55f) {
 
 /** El logo y tu foto. El aviso de que no hay internet va con los colores de siempre: es una tarjeta, no parte del fondo. */
 @Composable
-private fun Arriba(perfil: Perfil, pantalla: PantallaInicio, margen: Dp = 16.dp) {
+internal fun Arriba(perfil: Perfil, pantalla: PantallaInicio, margen: Dp = 16.dp) {
     Column(Modifier.padding(top = pantalla.arriba)) {
         FirmaInicio(perfil, onBuscar = null, margen = margen)
         if (!LocalEnMuestra.current) ConTema(LocalTemaSinVelo.current ?: Onix.current) { AvisoConexion() }
@@ -337,14 +359,14 @@ private fun Arriba(perfil: Perfil, pantalla: PantallaInicio, margen: Dp = 16.dp)
 internal fun renglones(sp: Int): Dp = with(LocalDensity.current) { sp.sp.toDp() }
 
 @Composable
-private fun BotonPlay(h: DeHoy, i: Int, modifier: Modifier = Modifier, lado: Dp = 56.dp) {
+internal fun BotonPlay(h: DeHoy, i: Int, modifier: Modifier = Modifier, lado: Dp = 56.dp) {
     if (h.total == 0) return
     val e = Onix.inicio
-    Box(modifier.size(lado).clip(CircleShape).background(e.principal).tocableHundido({ h.tocar(i) }, 0.9f), contentAlignment = Alignment.Center) {
-        val grimorio = h.esGrimorio(i)
+    Box(modifier.size(lado).clip(CircleShape).background(e.principal).tocableHundido({ h.sonar(i) }, 0.9f), contentAlignment = Alignment.Center) {
+        val abre = !h.suenaAlTocar(i)
         Icon(
-            if (grimorio) IconosAjustes.grimorio else if (h.suena(i)) IconosRepro.pausa else IconosRepro.play,
-            if (grimorio) "Abrir el Grimorio" else if (h.suena(i)) "Pausar" else "Escuchar",
+            if (abre) IconosAjustes.grimorio else if (h.suena(i)) IconosRepro.pausa else IconosRepro.play,
+            if (abre) "Abrir el Grimorio" else if (h.suena(i)) "Pausar" else "Escuchar",
             tint = e.sobrePrincipal, modifier = Modifier.size(lado * 0.46f),
         )
     }
@@ -425,7 +447,8 @@ internal fun Gestos(h: DeHoy, paso: Dp, modifier: Modifier, alTocar: (x: Dp) -> 
 internal fun FondoDeInicio(cara: CaraInicio, h: DeHoy, baja: () -> Dp) {
     val e = Onix.inicio
     when (cara) {
-        CaraInicio.TOCADISCOS -> Unit
+        CaraInicio.DISCO -> Unit
+        CaraInicio.TOCADISCOS -> LocalHojaDeInicio.current?.let { FondoDelTocadiscos(h, it, baja) }
         CaraInicio.SANGRE, CaraInicio.PASILLO -> Box(Modifier.fillMaxSize().background(e.fondo)) {
             Cerca(h, 1) { i -> Manchas(h, i, Modifier.fillMaxSize().zIndex(-i.toFloat()).graphicsLayer { alpha = fundido(h.lugar(i)) }) }
         }
@@ -460,7 +483,7 @@ private fun ColorDeUna(h: DeHoy, i: Int) {
         value = if (h.esGrimorio(i)) TintasGrimorio.cera else chica?.let { withContext(Dispatchers.Default) { colorDominante(it) } }
     }
     val pared = animateColorAsState(paredDe(de, oscuro), tween(500), label = "pared")
-    androidx.compose.runtime.SideEffect { h.colores[h.clave(i)] = pared }
+    SideEffect { h.colores[h.clave(i)] = pared }
 }
 
 /** La portada llena la pantalla; [desde] donde hay algo escrito se vuelve manchas, y al bajar la lista se vuelve toda. */
@@ -500,7 +523,8 @@ internal fun FondoFotoCompleta(h: DeHoy, desde: Dp, baja: () -> Dp) {
 @Composable
 internal fun CabezaDeInicio(cara: CaraInicio, h: DeHoy, perfil: Perfil) {
     when (cara) {
-        CaraInicio.TOCADISCOS -> Unit
+        CaraInicio.DISCO -> Unit
+        CaraInicio.TOCADISCOS -> CabezaTocadiscos(h, perfil)
         CaraInicio.SANGRE -> CabezaSangre(h, perfil)
         CaraInicio.FOTO -> CabezaFoto(h, perfil)
         CaraInicio.PASILLO -> CabezaPasillo(h, perfil)

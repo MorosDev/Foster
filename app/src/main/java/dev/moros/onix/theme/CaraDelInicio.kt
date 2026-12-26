@@ -9,7 +9,7 @@ import dev.moros.onix.theme.SeccionInicio.ANIO
 import dev.moros.onix.theme.SeccionInicio.EPOCAS
 import dev.moros.onix.theme.SeccionInicio.ESTRENOS
 import dev.moros.onix.theme.SeccionInicio.FRANJA
-import dev.moros.onix.theme.SeccionInicio.MES
+import dev.moros.onix.theme.SeccionInicio.MAS_DE
 import dev.moros.onix.theme.SeccionInicio.MIXES
 import dev.moros.onix.theme.SeccionInicio.NUEVO
 import dev.moros.onix.theme.SeccionInicio.OLVIDADAS
@@ -20,54 +20,60 @@ import dev.moros.onix.theme.SeccionInicio.SEMANA
 import dev.moros.onix.theme.SeccionInicio.VOLVER
 
 /** Las secciones del Inicio que van debajo de «Para ti, hoy». */
-enum class SeccionInicio { ACCESOS, ROLO, MIXES, FRANJA, VOLVER, PORQUE, SEMANA, NUEVO, ESTRENOS, EPOCAS, ANIO, MES, OLVIDADAS, SEGUIDOS }
+enum class SeccionInicio { ACCESOS, ROLO, MIXES, FRANJA, VOLVER, PORQUE, SEMANA, NUEVO, ESTRENOS, EPOCAS, ANIO, MAS_DE, OLVIDADAS, SEGUIDOS }
 
 /**
  * Quién dibuja el Inicio de Foster: cómo se ven las de hoy, los accesos, los mixes, «Hace un año» y tus artistas, y en qué orden van las
  * secciones. Lo que hay adentro es lo mismo en todos. Disco trae el suyo.
  */
 enum class CaraInicio(val clave: String, val nombre: String, val corto: String, val orden: List<SeccionInicio>) {
+    /** Un disco que se sale por la orilla y, encima, una hoja con lo demás; todo con el tono de su portada. */
     TOCADISCOS(
-        "tocadiscos", "Tocadiscos", "Lo de hoy en discos, y el de enfrente gira",
-        SeccionInicio.entries,
+        "tocadiscos", "Tocadiscos", "Lo de hoy en un disco, y su color pinta todo",
+        listOf(ACCESOS, FRANJA, MIXES, ROLO, SEMANA, ESTRENOS, MAS_DE, OLVIDADAS, SEGUIDOS, VOLVER, PORQUE, NUEVO, ANIO, EPOCAS),
     ),
     /** La foto de orilla a orilla, que se deshace en su propio color. */
     SANGRE(
         "sangre", "A sangre", "La foto llega a las orillas y su color pinta todo",
-        listOf(ACCESOS, MIXES, FRANJA, ANIO, ROLO, VOLVER, PORQUE, SEMANA, NUEVO, ESTRENOS, EPOCAS, MES, OLVIDADAS, SEGUIDOS),
+        listOf(ACCESOS, MIXES, FRANJA, ANIO, ROLO, VOLVER, PORQUE, SEMANA, NUEVO, ESTRENOS, EPOCAS, MAS_DE, OLVIDADAS, SEGUIDOS),
     ),
     /** La foto es el fondo de la pantalla; al bajar se queda atrás, desenfocada. */
     FOTO(
         "foto", "Foto completa", "La canción de hoy llena la pantalla",
-        listOf(ACCESOS, MIXES, ESTRENOS, FRANJA, ANIO, PORQUE, SEGUIDOS, ROLO, SEMANA, VOLVER, NUEVO, EPOCAS, MES, OLVIDADAS),
+        listOf(ACCESOS, MIXES, ESTRENOS, FRANJA, ANIO, PORQUE, SEGUIDOS, ROLO, SEMANA, VOLVER, NUEVO, EPOCAS, MAS_DE, OLVIDADAS),
     ),
     /** Paradas en fila, con su reflejo. */
     PASILLO(
         "pasillo", "Pasillo", "Las de hoy en fila, con su reflejo",
-        listOf(ACCESOS, MIXES, FRANJA, ROLO, VOLVER, PORQUE, ANIO, SEMANA, NUEVO, ESTRENOS, EPOCAS, MES, OLVIDADAS, SEGUIDOS),
+        listOf(ACCESOS, MIXES, FRANJA, ROLO, VOLVER, PORQUE, ANIO, SEMANA, NUEVO, ESTRENOS, EPOCAS, MAS_DE, OLVIDADAS, SEGUIDOS),
     ),
     /** Una pared con el color de la portada. */
     GALERIA(
         "galeria", "Galería", "Cuadros en una pared, con mucho aire",
-        listOf(MIXES, ACCESOS, ANIO, FRANJA, PORQUE, SEGUIDOS, SEMANA, ROLO, VOLVER, NUEVO, ESTRENOS, EPOCAS, MES, OLVIDADAS),
+        listOf(MIXES, ACCESOS, ANIO, FRANJA, PORQUE, SEGUIDOS, SEMANA, ROLO, VOLVER, NUEVO, ESTRENOS, EPOCAS, MAS_DE, OLVIDADAS),
     ),
     /** Las de hoy en renglones. */
     LISTA(
         "lista", "Con la lista", "Lo de hoy de un vistazo: tocas una y suena",
-        listOf(MIXES, ACCESOS, ROLO, VOLVER, PORQUE, ANIO, ESTRENOS, SEMANA, FRANJA, NUEVO, EPOCAS, MES, OLVIDADAS, SEGUIDOS),
+        listOf(MIXES, ACCESOS, ROLO, VOLVER, PORQUE, ANIO, ESTRENOS, SEMANA, FRANJA, NUEVO, EPOCAS, MAS_DE, OLVIDADAS, SEGUIDOS),
     ),
     /** Las diez y el Grimorio, pegados. */
     MURO(
         "muro", "Muro", "Todas las de hoy pegadas, de orilla a orilla",
-        listOf(ACCESOS, MIXES, FRANJA, ANIO, ROLO, VOLVER, PORQUE, SEGUIDOS, SEMANA, NUEVO, ESTRENOS, EPOCAS, MES, OLVIDADAS),
+        listOf(ACCESOS, MIXES, FRANJA, ANIO, ROLO, VOLVER, PORQUE, SEGUIDOS, SEMANA, NUEVO, ESTRENOS, EPOCAS, MAS_DE, OLVIDADAS),
     ),
+    /** El tema Disco: dibuja lo suyo y no se escoge aquí. */
+    DISCO("disco", "Disco", "El del tema Disco", SeccionInicio.entries),
     ;
 
     companion object {
+        /** Las que se pueden escoger. */
+        val deFoster: List<CaraInicio> = entries - DISCO
+
         /** La que trae la app si nadie ha escogido otra. */
         val DE_FABRICA = TOCADISCOS
 
-        fun de(clave: String?): CaraInicio = entries.firstOrNull { it.clave == clave } ?: DE_FABRICA
+        fun de(clave: String?): CaraInicio = deFoster.firstOrNull { it.clave == clave } ?: DE_FABRICA
     }
 }
 

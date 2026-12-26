@@ -27,7 +27,7 @@ import dev.moros.onix.theme.inicio
 internal fun PaginaInicio(tuyas: PlayerState) {
     val context = LocalContext.current
     val deReserva = remember(tuyas) { (listOfNotNull(tuyas.song) + tuyas.upNext.map { it.song }).distinctBy { it.id }.take(10) }
-    MuestrasDeDos(CaraInicio.entries, InicioElegido.cara, { it.nombre }, { it.corto }, onElegir = { InicioElegido.elegir(context, it) }) { c, m ->
+    MuestrasDeDos(CaraInicio.deFoster, InicioElegido.cara, { it.nombre }, { it.corto }, onElegir = { InicioElegido.elegir(context, it) }) { c, m ->
         EnChico(m) { alto -> InicioDeMuestra(c, alto, deReserva) }
     }
 }
@@ -39,17 +39,16 @@ private fun InicioDeMuestra(cara: CaraInicio, alto: Dp, deReserva: List<Song>) {
     val quieto = remember { PlayerState() }
     Box(Modifier.fillMaxSize().background(Onix.inicio.fondo)) {
         ConCara(cara) {
-            val deHoy = if (cara == CaraInicio.TOCADISCOS) null else {
-                val las = if (lo.hoy.isEmpty()) remember(deReserva) { deReserva.map { UnaDeHoy(it, "Para ti", null) } } else rememberLasDeHoy(lo.hoy)
-                rememberDeHoy(las, quieto, remember(alto) { PantallaInicio(360.dp, alto, 24.dp, 144.dp) })
-            }
-            if (deHoy != null) FondoDeInicio(cara, deHoy) { 0.dp }
-            Column(Modifier.fillMaxWidth().wrapContentHeight(Alignment.Top, unbounded = true)) {
-                if (deHoy != null) CabezaDeInicio(cara, deHoy, lo.perfil)
-                else TocadiscosInicio(lo.hoy, quieto, lo.perfil, { _, _ -> }, {}, {}, {}, arriba = 24.dp)
-                cara.orden.filter { it == SeccionInicio.ACCESOS || it == SeccionInicio.MIXES }.forEach { s ->
-                    if (s == SeccionInicio.ACCESOS && lo.accesos.size >= 4) AccesosDe(cara, lo.accesos) {}
-                    if (s == SeccionInicio.MIXES && lo.mixes.isNotEmpty()) MixesDe(cara, MixesAfuera(lo.mixes), EstiloMixFuera.INICIO)
+            val las = if (lo.hoy.isEmpty()) remember(deReserva) { deReserva.map { UnaDeHoy(it, "Para ti", null) } } else rememberLasDeHoy(lo.hoy)
+            val deHoy = rememberDeHoy(las, quieto, remember(alto) { PantallaInicio(360.dp, alto, 24.dp, 144.dp) })
+            ConHoja(cara, deHoy) {
+                FondoDeInicio(cara, deHoy) { 0.dp }
+                Column(Modifier.fillMaxWidth().wrapContentHeight(Alignment.Top, unbounded = true)) {
+                    CabezaDeInicio(cara, deHoy, lo.perfil)
+                    cara.orden.filter { it == SeccionInicio.ACCESOS || it == SeccionInicio.MIXES }.forEach { s ->
+                        if (s == SeccionInicio.ACCESOS && lo.accesos.size >= 4) AccesosDe(cara, lo.accesos) {}
+                        if (s == SeccionInicio.MIXES && lo.mixes.isNotEmpty()) MixesDe(cara, MixesAfuera(lo.mixes), EstiloMixFuera.INICIO)
+                    }
                 }
             }
         }

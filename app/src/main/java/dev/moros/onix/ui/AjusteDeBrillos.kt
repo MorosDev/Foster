@@ -9,6 +9,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
@@ -26,6 +28,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -34,15 +37,19 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import dev.moros.onix.data.Brillo
 import dev.moros.onix.data.Brillos
 import dev.moros.onix.data.BrillosElegidos
+import dev.moros.onix.data.Metadatos
 import dev.moros.onix.data.ModoLigero
 import dev.moros.onix.data.Song
 import dev.moros.onix.data.rememberArtwork
 import dev.moros.onix.theme.Onix
 import dev.moros.onix.theme.inicio
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 /** Lo que se encontró en una portada, dicho en un renglón. */
 internal fun loQueBrilla(b: Brillos): String {
@@ -86,12 +93,26 @@ internal fun AjusteDeBrillos(song: Song?, brillos: Brillos?) {
     val nota = when {
         !activo || song == null -> null
         ModoLigero.activo -> "El Modo ligero está prendido: la portada se queda quieta."
-        suya?.quieta == true -> "Esta portada la dejaste quieta. Se cambia en «Cambiar portada», en Movimiento."
+        suya?.quieta == true -> "Esta canción está sin movimiento."
         suya != null && suya.dibujo?.cual != BrillosElegidos.CLAVE -> "Esta portada ya se mueve a su modo, y ese es el que se ve."
         brillos == null -> null
         else -> loQueBrilla(brillos)
     }
-    nota?.let { NotaA(it) }
+    val alcance = rememberCoroutineScope()
+    val sin = song.takeIf { activo && !ModoLigero.activo && suya?.quieta == true }
+    nota?.let { texto ->
+        NotaA(texto) {
+            if (sin != null) {
+                val forma = RoundedCornerShape(20.dp)
+                Spacer(Modifier.width(16.dp))
+                Box(
+                    Modifier.height(40.dp).clip(forma).border(1.dp, Onix.inicio.lineaFuerte, forma)
+                        .tocableHundido({ alcance.launch(Dispatchers.IO) { Metadatos.comoLasDemas(context, sin.id) } }, 0.96f).padding(horizontal = 16.dp),
+                    contentAlignment = Alignment.Center,
+                ) { OnixText("Ponerle Brillos", size = Onix.current.text(14), color = Onix.inicio.texto, weight = FontWeight.SemiBold, numerosFijos = false) }
+            }
+        }
+    }
 }
 
 /** El mismo ajuste con la portada de lo que suena arriba, para ver qué hace. */
