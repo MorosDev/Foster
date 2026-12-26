@@ -29,6 +29,15 @@ class IniciosFosterTest {
         assertEquals("$c repite", SeccionInicio.entries.size, c.orden.size)
     }
 
+    /** Arriba el color es el de la portada; al bajar se va perdiendo sin brincos y ya no regresa. */
+    @Test fun elColorSePierdePocoAPoco() {
+        assertEquals(0f, sePierde(0f), 0f)
+        assertEquals(1f, sePierde(20f), 0f)
+        val pasos = (0..200).map { sePierde(it / 20f) }
+        pasos.zipWithNext().forEach { (a, b) -> assertTrue("brinca de $a a $b", b >= a && b - a < 0.03f) }
+        assertTrue("con el disco apenas fuera todavía manda la portada", sePierde(1f) < 0.25f)
+    }
+
     private fun Rect.area() = width * height
 
     /** Sean cuantas sean las de hoy, el muro queda lleno: ni huecos ni una encima de otra. */

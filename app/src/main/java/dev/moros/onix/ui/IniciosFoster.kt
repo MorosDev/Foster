@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PageSize
 import androidx.compose.foundation.pager.PagerState
@@ -231,11 +232,11 @@ internal fun ConCara(cara: CaraInicio, contenido: @Composable () -> Unit) {
 
 /** Le da a la lista la hoja del Tocadiscos, con el tono de lo que haya enfrente. En las demás caras no hace nada. */
 @Composable
-internal fun ConHoja(cara: CaraInicio, h: DeHoy?, contenido: @Composable () -> Unit) {
+internal fun ConHoja(cara: CaraInicio, h: DeHoy?, lista: LazyListState? = null, contenido: @Composable () -> Unit) {
     if (cara != CaraInicio.TOCADISCOS || h == null) return contenido()
     val oscuro = Onix.inicio.oscuro
-    val hoja = remember(oscuro) { HojaDeInicio(oscuro).also { it.cual = h } }
-    SideEffect { hoja.cual = h }
+    val hoja = remember(oscuro) { HojaDeInicio(oscuro).also { it.cual = h; it.lista = lista } }
+    SideEffect { hoja.cual = h; hoja.lista = lista }
     CompositionLocalProvider(LocalHojaDeInicio provides hoja, content = contenido)
 }
 

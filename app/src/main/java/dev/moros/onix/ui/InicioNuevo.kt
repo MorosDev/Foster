@@ -319,7 +319,7 @@ internal fun InicioOnix(
                 las, player, pantalla, esperando = hoy.isEmpty() && enLinea && !soloLocal && !esperaVencida, tocar, onRecomendacionMenu, onAbrirGrimorio, onSonarGrimorio, versoPuesto,
             )
             val densidad = LocalDensity.current
-            ConHoja(cara, deHoy) {
+            ConHoja(cara, deHoy, lista) {
                 // Se dibuja aparte de la lista: al bajar se queda quieto.
                 if (deHoy != null) FondoDeInicio(cara, deHoy) { if (lista.firstVisibleItemIndex > 0) MUY_ABAJO else with(densidad) { lista.firstVisibleItemScrollOffset.toDp() } }
                 DeslizarParaRefrescar(

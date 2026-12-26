@@ -9,6 +9,9 @@ import kotlin.math.sqrt
 /** El vino de Foster: es lo que pinta cuando la portada no tiene color, o mientras llega. */
 val VINO_DE_FOSTER = Color(0xFFA81C44)
 
+/** Lo que va escrito encima del vino. */
+val SOBRE_VINO = Color(0xFFF5F5F5)
+
 /**
  * El Inicio del Tocadiscos pintado con un solo tono: el de la portada del disco de enfrente. Cada papel trae su propia luz y qué tanto color lleva, así que una
  * portada blanca, una negra y una roja dejan la misma pantalla con otro tono, y nunca queda negra.
@@ -25,31 +28,27 @@ data class TintasDeInicio(
     val boton: Color,
     /** Las barras de una gráfica. */
     val barra: Color,
-    /** Lo que más resalta. Encima va [SOBRE_FUERTE]. */
-    val fuerte: Color,
 )
-
-val SOBRE_FUERTE = Color(0xFFF5F5F5)
 
 /** Luz y color de cada papel, en Oklab: ahí la misma luz se ve igual en un azul que en un amarillo. */
 private class Papel(val luz: Float, val color: Float)
 
-private class Papeles(val cabeza: Papel, val hoja: Papel, val abajo: Papel, val tarjeta: Papel, val boton: Papel, val barra: Papel, val fuerte: Papel)
+private class Papeles(val cabeza: Papel, val hoja: Papel, val abajo: Papel, val tarjeta: Papel, val boton: Papel, val barra: Papel)
 
 private val DE_NOCHE = Papeles(
     cabeza = Papel(0.240f, 0.074f), hoja = Papel(0.194f, 0.040f), abajo = Papel(0.166f, 0.026f), tarjeta = Papel(0.236f, 0.042f),
-    boton = Papel(0.300f, 0.054f), barra = Papel(0.400f, 0.126f), fuerte = Papel(0.490f, 0.176f),
+    boton = Papel(0.300f, 0.054f), barra = Papel(0.400f, 0.126f),
 )
 private val DE_DIA = Papeles(
     cabeza = Papel(0.865f, 0.050f), hoja = Papel(0.945f, 0.014f), abajo = Papel(0.955f, 0.010f), tarjeta = Papel(0.895f, 0.026f),
-    boton = Papel(0.840f, 0.040f), barra = Papel(0.680f, 0.120f), fuerte = Papel(0.480f, 0.170f),
+    boton = Papel(0.840f, 0.040f), barra = Papel(0.680f, 0.120f),
 )
 
 fun tintasDeInicio(portada: Color?, oscuro: Boolean): TintasDeInicio {
     val (a, b) = haciaDonde(portada)
     val p = if (oscuro) DE_NOCHE else DE_DIA
     fun de(q: Papel) = tono(q.luz, q.color * a, q.color * b)
-    return TintasDeInicio(de(p.cabeza), de(p.hoja), de(p.abajo), de(p.tarjeta), de(p.boton), de(p.barra), de(p.fuerte))
+    return TintasDeInicio(de(p.cabeza), de(p.hoja), de(p.abajo), de(p.tarjeta), de(p.boton), de(p.barra))
 }
 
 fun lerp(a: TintasDeInicio, b: TintasDeInicio, k: Float): TintasDeInicio = when {
@@ -57,7 +56,7 @@ fun lerp(a: TintasDeInicio, b: TintasDeInicio, k: Float): TintasDeInicio = when 
     k >= 1f -> b
     else -> TintasDeInicio(
         lerp(a.cabeza, b.cabeza, k), lerp(a.hoja, b.hoja, k), lerp(a.hojaAbajo, b.hojaAbajo, k), lerp(a.tarjeta, b.tarjeta, k),
-        lerp(a.boton, b.boton, k), lerp(a.barra, b.barra, k), lerp(a.fuerte, b.fuerte, k),
+        lerp(a.boton, b.boton, k), lerp(a.barra, b.barra, k),
     )
 }
 

@@ -57,9 +57,10 @@ import dev.moros.onix.data.Song
 import dev.moros.onix.data.rememberArtwork
 import dev.moros.onix.playback.Dj
 import dev.moros.onix.theme.Onix
-import dev.moros.onix.theme.SOBRE_FUERTE
+import dev.moros.onix.theme.SOBRE_VINO
 import dev.moros.onix.theme.TintasDeInicio
 import dev.moros.onix.theme.TintasDeMix
+import dev.moros.onix.theme.VINO_DE_FOSTER
 import dev.moros.onix.theme.inicio
 import dev.moros.onix.theme.tintasDeInicio
 import kotlinx.coroutines.Dispatchers
@@ -289,27 +290,25 @@ private fun BoxScope.DeRescate(m: Mix) {
 
 // ── Rolo ──
 
-/** Rolo sin tarjeta: sus barras junto al nombre, lo que va a poner y un botón con el color fuerte de la hoja. */
+/** Rolo sin tarjeta: sus barras junto al nombre, lo que va a poner y su botón, siempre en el vino de Foster aunque la hoja cambie de color. */
 @Composable
 internal fun RoloSuelto(artistas: List<Pair<String, Song?>>) {
     val o = Onix.current
     val e = Onix.inicio
     val m = LocalMoldeInicio.current
-    val fuerte = tintaDe(e.acento) { it.fuerte }
     val prendido = Dj.activo
     val tocar = rememberTocarARolo()
     Row(Modifier.fillMaxWidth().padding(start = m.margen, end = m.margen, top = m.aireArriba, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        // Las barras solo aceptan un color fijo; el de la hoja va cambiando con el dedo, así que se les pone encima.
-        BarrasVoz(listOf(6.dp, 14.dp, 20.dp, 14.dp, 6.dp), 2.dp, 3.dp, Color.White, activo = prendido || Dj.preparando, Modifier.pintadoDe(fuerte))
+        BarrasVoz(listOf(6.dp, 14.dp, 20.dp, 14.dp, 6.dp), 2.dp, 3.dp, VINO_DE_FOSTER, activo = prendido || Dj.preparando)
         Spacer(Modifier.width(8.dp))
         OnixText("Rolo, tu DJ", size = o.text(20), color = e.texto, weight = FontWeight.Bold, letterSpacing = (-0.4).sp, align = TextAlign.Start, numerosFijos = false, modifier = Modifier.weight(1f))
     }
     Row(Modifier.fillMaxWidth().tocableHundido(tocar, 0.98f).padding(horizontal = m.margen), verticalAlignment = Alignment.CenterVertically) {
         OnixText(fraseDeRolo(artistas.map { it.first }), size = o.text(16), color = e.texto, maxLines = 5, align = TextAlign.Start, numerosFijos = false, alto = 1.4.em, modifier = Modifier.weight(1f))
         Spacer(Modifier.width(24.dp))
-        Box(Modifier.size(56.dp).tocableHundido(tocar, 0.9f).pintada(CircleShape, fuerte), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(56.dp).tocableHundido(tocar, 0.9f).background(VINO_DE_FOSTER, CircleShape), contentAlignment = Alignment.Center) {
             Icon(if (prendido) IconosRepro.microfono else IconosRepro.play, if (prendido) "Pídele algo" else "Prender a Rolo",
-                tint = SOBRE_FUERTE, modifier = Modifier.size(24.dp))
+                tint = SOBRE_VINO, modifier = Modifier.size(24.dp))
         }
     }
 }

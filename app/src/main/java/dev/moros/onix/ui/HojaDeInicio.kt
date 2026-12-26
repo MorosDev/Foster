@@ -4,6 +4,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
@@ -20,16 +21,12 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.moros.onix.data.rememberArtwork
@@ -41,6 +38,7 @@ import dev.moros.onix.theme.lerp
 import dev.moros.onix.theme.tarjeta
 import dev.moros.onix.theme.tintasDeInicio
 import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -56,8 +54,19 @@ internal class HojaDeInicio(private val oscuro: Boolean) {
     /** Lo que mide la cabeza, en puntos: donde empieza la hoja con la lista hasta arriba. */
     var alto by mutableFloatStateOf(0f)
     var cual by mutableStateOf<DeHoy?>(null)
+    var lista by mutableStateOf<LazyListState?>(null)
 
-    fun tintas(): TintasDeInicio {
+    /** Cuántas secciones se han bajado. Va por pasos y con tope: si no, lo pintado se volvería a dibujar con cada punto que se mueve la lista. */
+    private val bajadas by derivedStateOf {
+        val primera = lista?.layoutInfo?.visibleItemsInfo?.firstOrNull() ?: return@derivedStateOf 0f
+        val van = primera.index - primera.offset / primera.size.coerceAtLeast(1).toFloat()
+        (van.coerceIn(0f, SIN_COLOR_DE_PORTADA) * PASOS).roundToInt() / PASOS
+    }
+
+    /** Las de donde va la lista; con [mas], las de esas secciones más abajo. */
+    fun tintas(mas: Float = 0f): TintasDeInicio = lerp(deLosDiscos(), sin, sePierde(bajadas + mas))
+
+    private fun deLosDiscos(): TintasDeInicio {
         val h = cual ?: return sin
         val en = h.estado.currentPage
         val f = h.estado.currentPageOffsetFraction
@@ -67,6 +76,15 @@ internal class HojaDeInicio(private val oscuro: Boolean) {
         return lerp(a, if (vecina in 0 until h.total) de[h.clave(vecina)]?.value ?: a else a, abs(f))
     }
 }
+
+/** Qué tanto se perdió el color de la portada tras bajar [secciones] (0 a 1): arriba manda ella y, poco a poco, queda el vino de Foster. */
+internal fun sePierde(secciones: Float): Float {
+    val x = (secciones / SIN_COLOR_DE_PORTADA).coerceIn(0f, 1f)
+    return x * x * (3f - 2f * x)
+}
+
+private const val SIN_COLOR_DE_PORTADA = 6.5f
+private const val PASOS = 24f
 
 /** null = esta cara del Inicio no lleva hoja: sus piezas usan los colores del tema. */
 internal val LocalHojaDeInicio = staticCompositionLocalOf<HojaDeInicio?> { null }
@@ -79,12 +97,6 @@ internal fun tintaDe(sin: Color, cual: (TintasDeInicio) -> Color): () -> Color {
 }
 
 internal fun Modifier.pintada(forma: Shape, color: () -> Color): Modifier = clip(forma).drawBehind { drawRect(color()) }
-
-/** Le cambia el color a lo dibujado y le deja su forma. */
-internal fun Modifier.pintadoDe(color: () -> Color): Modifier = graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
-    drawContent()
-    drawRect(color(), blendMode = BlendMode.SrcIn)
-}
 
 /** Una tarjeta del Inicio: con el tono de la hoja o, donde no la hay, la del tema. */
 @Composable
@@ -99,13 +111,14 @@ internal fun FondoDelTocadiscos(h: DeHoy, hoja: HojaDeInicio, baja: () -> Dp) {
     Cerca(h, 1) { i -> TintasDeUno(h, hoja, i) }
     Box(Modifier.fillMaxSize().drawBehind {
         val t = hoja.tintas()
+        val abajo = hoja.tintas(mas = 1f).hojaAbajo
         drawRect(t.cabeza)
-        // Al llegar arriba se queda ahí: el color de la hoja no depende de qué tan abajo vas.
+        // Al llegar arriba la hoja se queda ahí: de lo que se baje después solo depende su color.
         val y = hoja.alto - baja().toPx()
         val desde = y.coerceAtLeast(0f)
         val radio = ESQUINA_DE_HOJA.toPx().coerceAtMost(desde)
         drawRoundRect(
-            Brush.verticalGradient(0f to t.hoja, 1f to t.hojaAbajo, startY = desde, endY = desde + size.height), topLeft = Offset(0f, desde),
+            Brush.verticalGradient(0f to t.hoja, 1f to abajo, startY = desde, endY = desde + size.height), topLeft = Offset(0f, desde),
             size = Size(size.width, size.height - desde + radio), cornerRadius = CornerRadius(radio),
         )
     })

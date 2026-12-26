@@ -89,8 +89,8 @@ workflow la usa como descripción del Release.
   cara del tema Disco: no se escoge (`deFoster` son las que sí). Una cara nueva entra en `CaraInicio`,
   `CabezaDeInicio`, `FondoDeInicio`, `moldeDe` y los `when` de `PiezasDeInicios`; en Ajustes sale sola, dibujada con `LoDelInicio` (lo último que enseñó el Inicio).
 - El Tocadiscos (el Inicio de fábrica) toma su color del disco de enfrente: `tintasDeInicio` saca de su portada los de la cabeza, la hoja, las tarjetas y los botones, siempre con la misma luz para
-  que se lea (`TemasSeLeenTest`); una portada sin color y el Grimorio dan `VINO_DE_FOSTER`. `HojaDeInicio` guarda los de cada disco y los mezcla al deslizar; se leen al dibujar (`pintada`, `pintadoDe`), no al
-  componer. Quien vaya sobre la hoja usa `tarjetaDeInicio`: en las demás caras es la tarjeta del tema. Sus piezas están en `PiezasTocadiscos.kt`; `MixEnCuadro` hace la portada de cada mix con las de sus
+  que se lea (`TemasSeLeenTest`); una portada sin color y el Grimorio dan `VINO_DE_FOSTER`. `HojaDeInicio` guarda los de cada disco y los mezcla al deslizar; se leen al dibujar (`pintada`), no al
+  componer. Al bajar, el color de la portada se pierde poco a poco hacia el vino (`sePierde`, por secciones); el botón de Rolo es vino siempre. Quien vaya sobre la hoja usa `tarjetaDeInicio`: en las demás caras es la tarjeta del tema. Sus piezas están en `PiezasTocadiscos.kt`; `MixEnCuadro` hace la portada de cada mix con las de sus
   canciones. `TuSemana.kt` tiene la semana y el mes de todas las caras, y `tramoDe` sus cuentas.
 - Mixes: `AparienciaMix` guarda dos cosas aparte. Por fuera (`EstiloMixFuera`, solo en Foster): `MixesDe` dibuja los de la cara del Inicio o, si la persona escogió otro, `MixesPorFuera`, que
   recibe todo en `MixesAfuera`. Por dentro (`EstiloMix`, con cualquier tema): `MixPorDentro` es el dueño de qué suena y de las acciones; los cinco primeros los dibuja él y los de

@@ -152,12 +152,28 @@ class TemasSeLeenTest {
                 if (donde != "botón") revisa(t.name, "tenue sobre $donde con $p", e.tenue, f, 4.5f)
                 assertTrue("${t.name} · $donde con $p quedó gris: $f", maxOf(f.red, f.green, f.blue) - minOf(f.red, f.green, f.blue) > if (e.oscuro) 0.015f else 0.008f)
             }
-            revisa(t.name, "lo de adentro del botón fuerte con $p", SOBRE_FUERTE, c.fuerte, 4.5f)
             revisa(t.name, "una barra con $p", c.barra, c.tarjeta, 1.4f)
         }
         val otras = listOf(Color.Red, Color.Blue, Color(0xFF1B8A3A), Color(0xFFE8A317)).map { tintasDeInicio(it, e.oscuro).cabeza }
         assertEquals(otras.size, otras.distinct().size)
     }
+
+    /** Al bajar, el color de la portada se va perdiendo hacia el vino: a medio camino también se lee. */
+    @Test fun elTocadiscosSeLeeAMedioPerder() = BuiltInThemes.all.forEach { t ->
+        val e = t.base().sobreLaLuz().inicio()
+        val vino = tintasDeInicio(null, e.oscuro)
+        portadas.forEach { p ->
+            for (k in listOf(0.25f, 0.5f, 0.75f)) {
+                val c = lerp(tintasDeInicio(p, e.oscuro), vino, k)
+                listOf("hoja" to c.hoja, "hoja abajo" to c.hojaAbajo, "tarjeta" to c.tarjeta).forEach { (donde, f) ->
+                    revisa(t.name, "texto sobre $donde con $p a $k", e.texto, f, 7f)
+                    revisa(t.name, "tenue sobre $donde con $p a $k", e.tenue, f, 4.5f)
+                }
+            }
+        }
+    }
+
+    @Test fun loQueVaSobreElVinoSeLee() = revisa("Foster", "botón de Rolo", SOBRE_VINO, VINO_DE_FOSTER, 4.5f)
 
     /** Una portada en blanco y negro no deja la pantalla gris: toma el vino de Foster. */
     @Test fun sinColorSeVaAlVino() = listOf(Color.Black, Color.White, Color.Gray, null).forEach { p ->
