@@ -20,7 +20,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -58,7 +57,8 @@ internal fun CabeceraBaraja(
     val actual = cartas.getOrNull(posicion)
     val fotos = cartas.map { c -> key(c.clave) { rememberPortadaMix(c) } }
     val hoja = LocalHojaDeInicio.current
-    val prendido = tintaDe(e.tarjeta) { it.boton }
+    // Sobre el color de la portada, un velo: un tono fijo se perdería con alguna.
+    val prendido = if (hoja != null) e.texto.copy(alpha = .16f) else e.tarjeta
     var panel by rememberSaveable { mutableStateOf("") }
     val prefs = rememberPreferenciasMix()
     var fijos by remember { mutableStateOf(momentosFijos(prefs)) }
@@ -177,7 +177,7 @@ internal fun CabeceraBaraja(
             accesos.forEach { m ->
                 val activo = m == momento
                 Row(Modifier.weight(1f).heightIn(min = 38.dp).clip(CircleShape)
-                    .drawBehind { drawRect(if (activo) prendido() else e.texto.copy(alpha = .05f)) }
+                    .background(if (activo) prendido else e.texto.copy(alpha = .05f))
                     .border(1.dp, e.texto.copy(alpha = if (activo) .25f else .09f), CircleShape)
                     .clickableSinOnda { onElegir(m.clave) }.padding(horizontal = 4.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally)) {

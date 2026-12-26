@@ -7,62 +7,63 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import dev.moros.onix.data.Recomendacion
 import dev.moros.onix.theme.Diseno
 import dev.moros.onix.theme.DisenoElegido
 import dev.moros.onix.theme.Onix
-import dev.moros.onix.theme.VINO_DE_FOSTER
+import dev.moros.onix.theme.TonoDePortada
 import dev.moros.onix.theme.inicio
-import dev.moros.onix.theme.tintasDeInicio
+import dev.moros.onix.theme.luzDeCartas
+import dev.moros.onix.theme.tonoDePortada
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** Explorar con el color de la portada de enfrente, como el Inicio: arriba manda ella y al bajar queda el vino. En Disco no hace nada: ahí el color ya lo pone el tema. */
+/**
+ * Explorar con la hoja del Inicio, siempre en el vino de Foster: aquí la portada solo pinta detrás de sus cartas. En Disco no hace nada, porque ahí el color ya lo pone
+ * el tema.
+ */
 @Composable
 internal fun ConHojaDeExplorar(contenido: @Composable () -> Unit) {
     if (DisenoElegido.diseno == Diseno.DISCO) return contenido()
     ConVelo {
         val oscuro = Onix.inicio.oscuro
         val hoja = remember(oscuro) { HojaDeInicio(oscuro) }
+        HojaALaVista.Es(hoja)
         CompositionLocalProvider(LocalHojaDeInicio provides hoja, content = contenido)
     }
 }
 
-/** Detrás de toda la pantalla: lo que se ve arriba de la hoja o, sin las cartas ([conCartas]), la hoja, que ya lo tapa todo. */
-internal fun Modifier.colorDeExplorar(hoja: HojaDeInicio, conCartas: Boolean): Modifier = drawBehind {
-    drawRect(hoja.tintas().let { if (conCartas) it.cabeza else it.hoja })
-}
-
-/** Anota de qué color es la carta de enfrente del mix. [sinPortada] = un género (se abre desde abajo, donde ya no queda nada de ella) o sin internet. */
+/** Detrás de la lista: la luz de la [carta] de enfrente y, debajo de las cartas, la hoja. */
 @Composable
-internal fun TintasDeExplorar(hoja: HojaDeInicio, carta: Recomendacion?, lista: LazyListState, sinPortada: Boolean) {
-    val portada: ImageBitmap? = carta?.let { rememberPortadaMix(it) }
-    val de by produceState<Color?>(null, portada) {
+internal fun FondoDeExplorar(hoja: HojaDeInicio, lista: LazyListState, carta: Recomendacion?) {
+    val portada = carta?.let { rememberPortadaMix(it) }
+    val tono by produceState<TonoDePortada?>(null, portada) {
         // Mientras llega la portada de la que sigue se queda el color de antes.
-        if (portada != null) value = withContext(Dispatchers.Default) { colorDominante(portada) }
+        if (portada != null) value = withContext(Dispatchers.Default) { runCatching { tonoDePortada(puntosDe(portada, 16)) }.getOrNull() } ?: value
     }
-    val color = animateColorAsState(de ?: VINO_DE_FOSTER, tween(500), label = "tinta de Explorar")
     val oscuro = Onix.inicio.oscuro
-    val tintas = remember(oscuro) { derivedStateOf { tintasDeInicio(color.value, oscuro) } }
-    SideEffect { hoja.arriba = tintas; hoja.lista = lista; hoja.sinPortada = sinPortada }
-}
-
-/** La hoja, detrás de la lista y debajo de las cartas. */
-@Composable
-internal fun FondoDeExplorar(hoja: HojaDeInicio, lista: LazyListState) {
+    val luz = remember(tono, oscuro) { luzDeCartas(tono, oscuro) }
+    val arriba = animateColorAsState(luz.arriba, tween(500), label = "arriba de las cartas")
+    val centro = animateColorAsState(luz.centro, tween(500), label = "detrás de las cartas")
+    val abajo = animateColorAsState(luz.abajo, tween(500), label = "debajo de las cartas")
     Box(Modifier.fillMaxSize().drawBehind {
+        val van = if (lista.firstVisibleItemIndex > 0) hoja.alto else lista.firstVisibleItemScrollOffset.toFloat()
+        val y = hoja.alto - van
+        // Un poco más abajo que la orilla de la hoja: se ve en sus esquinas.
+        val alto = hoja.alto + ESQUINA_DE_HOJA.toPx()
+        if (y > 0f) drawRect(
+            Brush.verticalGradient(0f to arriba.value, 0.42f to centro.value, 0.85f to abajo.value, startY = -van, endY = alto - van),
+            Offset(0f, -van), Size(size.width, alto),
+        )
         val t = hoja.tintas()
-        val abajo = hoja.tintas(mas = 1f).hojaAbajo
-        val y = if (lista.firstVisibleItemIndex > 0) -1f else hoja.alto - lista.firstVisibleItemScrollOffset
-        dibujaHoja(y, t.hoja, abajo)
+        dibujaHoja(y, t.hoja, t.hojaAbajo)
     })
 }

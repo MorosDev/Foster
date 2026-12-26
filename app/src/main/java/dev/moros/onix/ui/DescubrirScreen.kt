@@ -678,8 +678,7 @@ fun DescubrirScreen(
 
     val listaExplorar = androidx.compose.foundation.lazy.rememberLazyListState()
     val colorido = LocalHojaDeInicio.current.takeIf { enPestanas }
-    colorido?.let { TintasDeExplorar(it, cartas.getOrNull(posicion), listaExplorar, sinPortada = categoria != null || Conexion.soloLocal) }
-    Box(Modifier.fillMaxSize().then(colorido?.let { Modifier.colorDeExplorar(it, modoCielo) } ?: Modifier.background(if (enPestanas) ei.fondo else p.background)).clickableSinOnda {}) {
+    Box(Modifier.fillMaxSize().background(colorido?.tintas()?.hoja ?: if (enPestanas) ei.fondo else p.background).clickableSinOnda {}) {
         Column(Modifier.fillMaxSize().then(if (modoCielo && !Conexion.soloLocal) Modifier else Modifier.margenSistema())) {
             if (enPestanas) {
                 // Se abrió la app sin internet: Explorar no muestra nada, solo el camino a tu música.
@@ -726,7 +725,7 @@ fun DescubrirScreen(
                 consulta = ""
                 listaExplorar.animateScrollToItem(0)
             }
-            if (modoCielo) colorido?.let { FondoDeExplorar(it, listaExplorar) }
+            if (modoCielo) colorido?.let { FondoDeExplorar(it, listaExplorar, cartas.getOrNull(posicion)) }
             androidx.compose.runtime.key(enBusqueda) {
             LazyColumn(Modifier.fillMaxSize(), state = if (enBusqueda) listaBuscar else listaExplorar, contentPadding = PaddingValues(bottom = o.space(2) + LocalEspacioMini.current)) {
                 if (modoCielo && enDisco) {
@@ -765,7 +764,7 @@ fun DescubrirScreen(
                     // Buscador abierto: la barra (y, con resultados, las categorías) se queda arriba al bajar.
                     stickyHeader(key = "cabeza-busqueda") {
                         val conResultados = buscada != null && consulta.trim() == buscada && !soloTuyas && busqueda.resultados.tieneResultados
-                        Column(Modifier.fillMaxWidth().then(colorido?.let { Modifier.colorDeExplorar(it, conCartas = false) } ?: Modifier.background(ei.fondo))) {
+                        Column(Modifier.fillMaxWidth().background(colorido?.tintas()?.hoja ?: ei.fondo)) {
                             BarraBusqueda(
                                 texto = consulta,
                                 onTexto = { consulta = it; escribiendo = it.isNotBlank() },

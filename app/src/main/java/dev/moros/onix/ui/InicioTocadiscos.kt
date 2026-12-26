@@ -37,21 +37,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -83,16 +76,18 @@ import kotlin.math.abs
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** Dónde va el disco y lo escrito, desde debajo del logo. El disco se sale por la derecha y lo escrito se le encima. */
-private class MedidasDelPlato(p: PantallaInicio, /** Lo que miden el nombre y lo de arriba de él. */ val alto: Dp) {
-    val lado = min(p.ancho * 0.69f, 320.dp)
-    val izquierda = p.ancho - lado * 0.79f
+/** Dónde va el disco y lo escrito, desde debajo del logo. El disco se sale por la derecha y lo escrito cabe a su izquierda: encima de él no se leía bien. */
+private class MedidasDelPlato(p: PantallaInicio, /** Lo que miden, a lo más, los renglones que van arriba del play. */ val alto: Dp) {
+    val lado = min(p.ancho * 0.6f, 280.dp)
+    val izquierda = p.ancho - lado * 0.75f
     /** Con la letra del celular en grande lo escrito ocupa más y empuja al disco para abajo. */
-    val centro = max(lado / 2 + 8.dp, alto + 16.dp)
+    val centro = max(lado / 2 + 8.dp, alto - 16.dp)
     val abajo = centro + lado / 2
+    /** Lo escrito acaba un poco abajo de la mitad del disco: con el play debajo, el grupo queda centrado con él. */
+    val play = centro + 40.dp
     /** Lo que camina un disco para que entre el que sigue: justo lo que tarda en salirse entero. */
     val paso = izquierda + lado
-    val ancho = p.ancho * 0.6f
+    val ancho = izquierda - 24.dp
 }
 
 /**
@@ -103,7 +98,7 @@ private class MedidasDelPlato(p: PantallaInicio, /** Lo que miden el nombre y lo
 internal fun CabezaTocadiscos(h: DeHoy, perfil: Perfil) {
     val e = Onix.inicio
     val p = h.pantalla
-    val escrito = renglones(14) * 1.5f + renglones(TITULO.grande) * 2.5f + 4.dp
+    val escrito = renglones(14) * 4f + renglones(TITULO.grande) * 2.2f + 8.dp
     val m = remember(p, escrito) { MedidasDelPlato(p, escrito) }
     val hoja = LocalHojaDeInicio.current
     val foto = rememberImagenRemota(h.grimorio?.foto, grande = true)
@@ -123,46 +118,36 @@ internal fun CabezaTocadiscos(h: DeHoy, perfil: Perfil) {
                 }
             }
             Gestos(h, p.ancho, Modifier.fillMaxSize())
-            LoEscrito(h, m, e.texto)
-            // En claro, la tinta oscura se perdería donde se le encima al disco: ahí, y solo ahí, va clara.
-            if (!e.oscuro) LoEscrito(h, m, e.sobreFoto, Modifier.clearAndSetSemantics {}.drawWithContent {
-                val en = h.estado.currentPage
-                val discos = Path().apply {
-                    for (i in en - 1..en + 1) if (i in 0 until h.total && abs(h.lugar(i)) < 1f) {
-                        val x = (m.izquierda + m.lado / 2 + m.paso * h.lugar(i)).toPx()
-                        addOval(Rect(Offset(x, m.centro.toPx()), m.lado.toPx() / 2))
-                    }
-                }
-                clipPath(discos) { this@drawWithContent.drawContent() }
-            })
-            BotonPlay(h, h.enfrente(), Modifier.offset(16.dp, m.centro + 8.dp), 48.dp)
+            LoEscrito(h, m)
+            BotonPlay(h, h.enfrente(), Modifier.offset(16.dp, m.play), 48.dp)
         }
+        Spacer(Modifier.height(8.dp))
         // Sin internet queda solo el Grimorio: no hay nada que escoger.
         if (h.total > 1 || h.esperando) FilaDeDiscos(h, foto) else Spacer(Modifier.height(8.dp))
         Spacer(Modifier.height(16.dp))
     }
 }
 
-/** Qué es, cómo se llama y, junto al botón, de quién es. Al deslizar se va uno y entra el otro. */
+/** Arriba del play: qué es, cómo se llama y de quién es. Al deslizar se va uno y entra el otro. */
 @Composable
-private fun LoEscrito(h: DeHoy, m: MedidasDelPlato, tinta: Color, modifier: Modifier = Modifier) {
+private fun LoEscrito(h: DeHoy, m: MedidasDelPlato) {
     val o = Onix.current
+    val tinta = Onix.inicio.texto
     val anchoPx = with(LocalDensity.current) { m.ancho.roundToPx() }
-    Box(modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize()) {
         Cerca(h, 1) { i ->
             Box(Modifier.fillMaxSize().graphicsLayer {
                 val d = h.lugar(i)
                 alpha = (1f - 2f * abs(d)).coerceIn(0f, 1f)
                 translationX = d * 56.dp.toPx()
             }) {
-                Column(Modifier.offset(16.dp, m.centro - 8.dp - m.alto).size(m.ancho, m.alto), verticalArrangement = Arrangement.Bottom) {
+                Column(Modifier.offset(16.dp, m.play - 16.dp - m.alto).size(m.ancho, m.alto), verticalArrangement = Arrangement.Bottom) {
                     OnixText(if (h.esGrimorio(i)) "Grimorio de hoy" else "Para ti, hoy", size = o.text(14), color = tinta, weight = FontWeight.Medium, align = TextAlign.Start, numerosFijos = false)
                     Spacer(Modifier.height(4.dp))
                     val titulo = h.titulo(i)
                     OnixText(titulo, size = o.text(rememberTamanoDeTitulo(titulo, TITULO, anchoPx, FontWeight.Bold)), color = tinta, weight = FontWeight.Bold, letterSpacing = (-0.5).sp,
                         maxLines = 2, align = TextAlign.Start, numerosFijos = false, alto = 1.08.em, modifier = Modifier.fillMaxWidth())
-                }
-                Box(Modifier.offset(76.dp, m.centro + 8.dp).size(m.ancho - 60.dp, 48.dp), contentAlignment = Alignment.CenterStart) {
+                    Spacer(Modifier.height(4.dp))
                     OnixText(h.linea(i), size = o.text(14), color = tinta, weight = FontWeight.SemiBold, maxLines = 2, align = TextAlign.Start, numerosFijos = false, alto = 1.2.em)
                 }
             }

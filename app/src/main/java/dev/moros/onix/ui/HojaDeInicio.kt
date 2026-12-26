@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
@@ -56,8 +57,6 @@ internal class HojaDeInicio(private val oscuro: Boolean) {
     var alto by mutableFloatStateOf(0f)
     var cual by mutableStateOf<DeHoy?>(null)
     var lista by mutableStateOf<LazyListState?>(null)
-    /** Las de arriba cuando no salen de los discos: en Explorar, de la carta de enfrente. */
-    var arriba by mutableStateOf<State<TintasDeInicio>?>(null)
 
     /** Cuántas secciones se han bajado. Va por pasos y con tope: si no, lo pintado se volvería a dibujar con cada punto que se mueve la lista. */
     private val bajadas by derivedStateOf {
@@ -66,11 +65,8 @@ internal class HojaDeInicio(private val oscuro: Boolean) {
         (van.coerceIn(0f, SIN_COLOR_DE_PORTADA) * PASOS).roundToInt() / PASOS
     }
 
-    /** Lo que se ve no tiene que ver con ninguna portada: todo en vino. */
-    var sinPortada by mutableStateOf(false)
-
     /** Las de donde va la lista; con [mas], las de esas secciones más abajo. */
-    fun tintas(mas: Float = 0f): TintasDeInicio = if (sinPortada) sin else lerp(arriba?.value ?: deLosDiscos(), sin, sePierde(bajadas + mas))
+    fun tintas(mas: Float = 0f): TintasDeInicio = lerp(deLosDiscos(), sin, sePierde(bajadas + mas))
 
     private fun deLosDiscos(): TintasDeInicio {
         val h = cual ?: return sin
@@ -92,6 +88,19 @@ internal fun sePierde(secciones: Float): Float {
 private const val SIN_COLOR_DE_PORTADA = 6.5f
 private const val PASOS = 24f
 
+/** La hoja que se está viendo en las pestañas (null = ninguna): detrás de la barra de abajo la lista se apaga con su color. */
+internal object HojaALaVista {
+    var hoja by mutableStateOf<HojaDeInicio?>(null)
+        private set
+
+    @Composable
+    fun Es(esta: HojaDeInicio) = DisposableEffect(esta) {
+        hoja = esta
+        // Al cambiar de pestaña la que entra se anota antes de que salga esta.
+        onDispose { if (hoja === esta) hoja = null }
+    }
+}
+
 /** null = esta cara del Inicio no lleva hoja: sus piezas usan los colores del tema. */
 internal val LocalHojaDeInicio = staticCompositionLocalOf<HojaDeInicio?> { null }
 
@@ -109,7 +118,7 @@ internal fun Modifier.pintada(forma: Shape, color: () -> Color): Modifier = clip
 internal fun Modifier.tarjetaDeInicio(forma: Shape): Modifier =
     if (LocalHojaDeInicio.current == null) tarjeta(forma) else pintada(forma, tintaDe(Color.Unspecified) { it.tarjeta })
 
-private val ESQUINA_DE_HOJA = 24.dp
+internal val ESQUINA_DE_HOJA = 24.dp
 
 /** Detrás de la lista: el color del disco y la hoja, que sube con ella. [baja] = cuánto se ha bajado. */
 @Composable

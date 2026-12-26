@@ -3,6 +3,11 @@
 Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>` se publica sola como descripción de su
 Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
 
+## 4.56.1 — 26 dic 2026
+- **Explorar:** detrás de tus momentos el fondo siempre lo pone la portada de enfrente, también si es clara o en blanco y negro. De «En el mix» para abajo todo va en vino.
+- **Inicio:** el disco es un poco más chico y lo escrito ya no se le encima: va todo a su izquierda, arriba del play.
+- Detrás de la barra de abajo, el Inicio y Explorar ya no se apagan a negro.
+
 ## 4.56.0 — 26 dic 2026
 **Explorar con color.** Ya no es una lista sobre negro: arriba toma el color de la portada que tengas enfrente en tu mix, y cambia al pasar de una a otra.
 - **El color se va perdiendo al bajar,** en Explorar y también en el Inicio, hasta quedar en el vino oscuro de Foster.

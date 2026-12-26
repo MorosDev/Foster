@@ -204,3 +204,14 @@ fun luzClara(px: IntArray, nivel: LuzClara, papel: Color = Color(0xFFEEF0F3)): I
         Tinte(entre(nivel.honda, nivel.alta, suave(luz / pesaLuz)) * baja, viveza, tono).color().toArgb()
     }
 }
+
+/** El color de la portada de enfrente detrás de las cartas de Explorar: más luz donde van ellas que en las orillas. */
+@Immutable
+data class LuzDeCartas(val arriba: Color, val centro: Color, val abajo: Color)
+
+/** Siempre la pone la portada: una en blanco y negro da gris, no el vino. [tono] null = todavía no llega. */
+fun luzDeCartas(tono: TonoDePortada?, oscuro: Boolean): LuzDeCartas {
+    if (tono == null) return tintasDeInicio(null, oscuro).let { LuzDeCartas(it.cabeza, it.cabeza, it.cabeza) }
+    return if (oscuro) LuzDeCartas(tono.hondo(0.31f, 0.11f), tono.hondo(0.42f, 0.15f), tono.hondo(0.29f, 0.10f))
+    else LuzDeCartas(tono.con(0.88f, 0.055f), tono.con(0.82f, 0.09f), tono.con(0.88f, 0.055f))
+}

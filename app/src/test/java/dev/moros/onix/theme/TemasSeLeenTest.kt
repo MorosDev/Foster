@@ -173,6 +173,21 @@ class TemasSeLeenTest {
         }
     }
 
+    /** Explorar: detrás de las cartas manda la portada, sea la que sea. */
+    @Test fun loDeLasCartasSeLeeConCualquierPortada() = BuiltInThemes.all.forEach { t ->
+        val e = t.base().sobreLaLuz().inicio()
+        val luces = portadas.map { p -> p to luzDeCartas(tonoDePortada(IntArray(256) { p.toArgb() }), e.oscuro) }
+        (luces + (null to luzDeCartas(null, e.oscuro))).forEach { (p, l) ->
+            listOf("arriba" to l.arriba, "el centro" to l.centro, "abajo" to l.abajo).forEach { (donde, f) ->
+                revisa(t.name, "texto sobre $donde con $p", e.texto, f, 7f)
+                revisa(t.name, "tenue sobre $donde con $p", e.tenue, f, 4.5f)
+                revisa(t.name, "el momento elegido, $donde con $p", e.texto, e.texto.copy(alpha = 0.16f).compositeOver(f), 4.5f)
+            }
+        }
+        // Una sin color da gris: aquí no se cambia por el vino.
+        luzDeCartas(tonoDePortada(IntArray(256) { Color.Gray.toArgb() }), e.oscuro).centro.let { assertTrue(maxOf(it.red, it.green, it.blue) - minOf(it.red, it.green, it.blue) < 0.03f) }
+    }
+
     @Test fun loQueVaSobreElVinoSeLee() = revisa("Foster", "botón de Rolo", SOBRE_VINO, VINO_DE_FOSTER, 4.5f)
 
     /** Una portada en blanco y negro no deja la pantalla gris: toma el vino de Foster. */

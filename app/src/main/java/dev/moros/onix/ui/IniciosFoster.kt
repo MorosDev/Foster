@@ -245,6 +245,8 @@ internal fun ConHoja(cara: CaraInicio, h: DeHoy?, lista: LazyListState? = null, 
     val oscuro = Onix.inicio.oscuro
     val hoja = remember(oscuro) { HojaDeInicio(oscuro).also { it.cual = h; it.lista = lista } }
     SideEffect { hoja.cual = h; hoja.lista = lista }
+    // Las muestras de Ajustes no traen lista.
+    if (lista != null) HojaALaVista.Es(hoja)
     CompositionLocalProvider(LocalHojaDeInicio provides hoja, content = contenido)
 }
 

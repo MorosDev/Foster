@@ -120,10 +120,13 @@ internal fun BarraDeAbajo(
     onAbrir: () -> Unit = {},
     /** Suena una página del Grimorio: los estilos en bloque se visten de vino completos, no solo la mini. */
     grimorio: Boolean = false,
+    /** De qué color es la página donde llega la barra; null = el fondo del tema. Se lee al dibujar, porque cambia al bajar. */
+    piso: (() -> Color)? = null,
     mini: (@Composable () -> Unit)? = null,
 ) {
     val deLaApp = Onix.current
-    val fondo = Onix.inicio.fondo
+    val delTema = Onix.inicio.fondo
+    val fondo = piso ?: { delTema }
     val enBloque = estilo == EstiloBarra.CAPSULA || estilo == EstiloBarra.UNA_PIEZA
     val vino = grimorio && enBloque
     // Un bloque va oscuro también en una app clara: es de la canción, como el reproductor que se abre desde ahí. En las otras las pestañas son
@@ -133,7 +136,7 @@ internal fun BarraDeAbajo(
         // El de una sola pieza llega hasta detrás de los botones del celular.
         if (estilo == EstiloBarra.UNA_PIEZA && !LocalSinMargenAbajo.current) BotonesDelSistemaClaros()
         if (estilo == EstiloBarra.CAPSULA) CapsulaDeAbajo(actual, onSelect, fondo, tonoDelBloque(song, vino), encogida, onAbrir, modifier, mini)
-        else BarraPegada(estilo, actual, onSelect, tonoDelBloque(song, vino), modifier, mini)
+        else BarraPegada(estilo, actual, onSelect, fondo, tonoDelBloque(song, vino), modifier, mini)
     }
 }
 
@@ -152,6 +155,7 @@ private fun BarraPegada(
     estilo: EstiloBarra,
     actual: Pestana,
     onSelect: (Pestana) -> Unit,
+    fondo: () -> Color,
     tono: TonoMini,
     modifier: Modifier,
     mini: (@Composable () -> Unit)?,
@@ -185,9 +189,10 @@ private fun BarraPegada(
                     Modifier.matchParentSize().drawBehind {
                         val arriba = -24.dp.toPx()
                         val lleno = if (conMini) 56.dp.toPx() else 0f
+                        val piso = fondo()
                         drawRect(
                             Brush.verticalGradient(
-                                0f to e.fondo.copy(alpha = 0f), 0.55f to e.fondo.copy(alpha = 0.72f), 1f to e.fondo, startY = arriba, endY = lleno,
+                                0f to piso.copy(alpha = 0f), 0.55f to piso.copy(alpha = 0.72f), 1f to piso, startY = arriba, endY = lleno,
                             ),
                             topLeft = Offset(0f, arriba), size = Size(size.width, size.height - arriba),
                         )
@@ -197,14 +202,14 @@ private fun BarraPegada(
         }
         Column(Modifier.fillMaxWidth()) {
             mini?.invoke()
-            ConLetraElegida { PestanasDeAbajo(estilo, actual, onSelect) }
+            ConLetraElegida { PestanasDeAbajo(estilo, actual, onSelect, fondo) }
         }
     }
 }
 
 /** Las tres pestañas con el dibujo de [estilo]. Toda la franja se queda con los toques: ninguno pasa a la lista de atrás. */
 @Composable
-private fun PestanasDeAbajo(estilo: EstiloBarra, actual: Pestana, onSelect: (Pestana) -> Unit) {
+private fun PestanasDeAbajo(estilo: EstiloBarra, actual: Pestana, onSelect: (Pestana) -> Unit, fondo: () -> Color) {
     val e = Onix.inicio
     val r = Onix.reproductor
     // Dónde quedó cada pestaña (px, dentro de la fila): la raya y la ceja viajan hasta la elegida.
@@ -244,7 +249,7 @@ private fun PestanasDeAbajo(estilo: EstiloBarra, actual: Pestana, onSelect: (Pes
                             // orilla: sin el corte le taparía una esquina a la mini.
                             clipRect {
                                 drawRoundRect(e.linea, Offset(izquierda + margen, -radio), Size(ancho - 2 * margen, alto + 1.dp.toPx()), CornerRadius(radio))
-                                drawRoundRect(e.fondo, Offset(izquierda + margen, -radio), Size(ancho - 2 * margen, alto), CornerRadius(radio))
+                                drawRoundRect(fondo(), Offset(izquierda + margen, -radio), Size(ancho - 2 * margen, alto), CornerRadius(radio))
                             }
                         }
                         else -> Unit
@@ -334,7 +339,7 @@ private fun CapsulaDeAbajo(
     actual: Pestana,
     onSelect: (Pestana) -> Unit,
     /** El de la pantalla de atrás, en el que se apaga la lista. */
-    fondo: Color,
+    fondo: () -> Color,
     tono: TonoMini,
     encogida: () -> Boolean,
     onAbrir: () -> Unit,
@@ -356,9 +361,10 @@ private fun CapsulaDeAbajo(
             // La lista se apaga detrás del bloque, a la altura que tenga: por las orillas no se debe ver pasar.
             val orilla = size.height - (abajo + AIRE_CAPSULA + ALTO_RENGLON * (1f + abierta.value)).toPx()
             val arriba = orilla - 24.dp.toPx()
+            val piso = fondo()
             drawRect(
                 Brush.verticalGradient(
-                    0f to fondo.copy(alpha = 0f), 0.55f to fondo.copy(alpha = 0.72f), 1f to fondo, startY = arriba, endY = orilla + 56.dp.toPx(),
+                    0f to piso.copy(alpha = 0f), 0.55f to piso.copy(alpha = 0.72f), 1f to piso, startY = arriba, endY = orilla + 56.dp.toPx(),
                 ),
                 topLeft = Offset(0f, arriba), size = Size(size.width, size.height - arriba),
             )
