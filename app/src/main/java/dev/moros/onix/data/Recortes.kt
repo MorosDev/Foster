@@ -4,6 +4,12 @@ import android.app.ActivityManager
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
+import android.graphics.Shader
 import android.os.Build
 import android.os.SystemClock
 import androidx.core.graphics.scale
@@ -21,6 +27,9 @@ import kotlin.math.max
 
 /** Quien sale en la portada, sin su fondo. [mapa] llega solo hasta [LugarDeFigura.pie]; su ancho es el lado de la portada. */
 class Recorte(val mapa: Bitmap, val lugar: LugarDeFigura)
+
+/** Lo mismo, completo y del tamaño de su portada: para moverlo encima de ella. */
+class Figura(val entera: Bitmap, val lugar: LugarDeFigura)
 
 /**
  * Recorta a quien sale en una portada, en el celular: nada se manda a ningún lado. Se hace una vez por portada y se guarda, porque tarda un par de
@@ -54,51 +63,72 @@ object Recortes {
     }
 
     /** Al cambiar qué recorte sirve se cambia el número, para volver a ver también las que se habían dado por perdidas. */
-    private fun carpeta(c: Context) = File(c.applicationContext.cacheDir, "recortes-3")
+    private fun carpeta(c: Context) = File(c.applicationContext.cacheDir, "recortes-4")
     @Volatile private var limpio = false
 
     private fun quitarLosDeAntes(c: Context) {
         if (limpio) return
         limpio = true
-        File(c.applicationContext.cacheDir, "recortes").deleteRecursively()
+        listOf("recortes", "recortes-3").forEach { File(c.applicationContext.cacheDir, it).deleteRecursively() }
     }
 
-    /** El recorte de [portada], o null si no hay a quién recortar o no quedaría bien. */
-    suspend fun de(context: Context, portada: Bitmap): Recorte? = withContext(Dispatchers.Default) {
+    /** El recorte de [portada] para ponerlo delante de algo, o null si no hay a quién recortar o no quedaría bien. */
+    suspend fun de(context: Context, portada: Bitmap): Recorte? = withContext(Dispatchers.Default) { buscar(context, portada)?.takeIf { it.lugar.delante }?.let(::soloHastaElPie) }
+
+    /** Quien sale en [portada], aunque la foto no lo traiga completo: para mover por separado lo de atrás. */
+    suspend fun figura(context: Context, portada: Bitmap): Figura? = withContext(Dispatchers.Default) { buscar(context, portada) }
+
+    private suspend fun buscar(context: Context, portada: Bitmap): Figura? =
         runCatching {
             val cuadro = cuadrada(portada, LADO_MAX)
             val clave = huella(cuadro)
             quitarLosDeAntes(context)
-            leer(context, clave)?.let { return@runCatching it.recorte }
+            leer(context, clave)?.let { return@runCatching it.figura }
             turno.withLock {
                 // Mientras esperaba su turno pudo hacerlo otro (la que suena y la que sigue son del mismo disco).
-                leer(context, clave)?.let { return@withLock it.recorte }
+                leer(context, clave)?.let { return@withLock it.figura }
                 if (fallaron[clave]?.let { SystemClock.elapsedRealtime() - it < OTRA_VEZ_MS } == true) return@withLock null
                 val listo = hacer(context, cuadro)
-                if (listo == null) { fallaron[clave] = SystemClock.elapsedRealtime(); null } else { guardar(context, clave, listo.recorte); listo.recorte }
+                if (listo == null) { fallaron[clave] = SystemClock.elapsedRealtime(); null } else { guardar(context, clave, listo.figura); listo.figura }
             }
-        }.onFailure { if (it !is kotlinx.coroutines.CancellationException) falla = "${it.javaClass.simpleName}: ${it.message?.take(160)}" }.getOrNull()
-    }
+        }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; falla = "${it.javaClass.simpleName}: ${it.message?.take(160)}" }.getOrNull()
 
     /** El recorte de [portada] si ya se había hecho; no pone a trabajar a los modelos. */
     suspend fun guardado(context: Context, portada: Bitmap): Recorte? = withContext(Dispatchers.Default) {
-        runCatching { leer(context, huella(cuadrada(portada, LADO_MAX)))?.recorte }.getOrNull()
+        runCatching { leer(context, huella(cuadrada(portada, LADO_MAX)))?.figura?.takeIf { it.lugar.delante }?.let(::soloHastaElPie) }.getOrNull()
     }
 
-    /** [recorte] null = ya se vio que no hay. */
-    private class Hallado(val recorte: Recorte?)
+    /** [figura] null = ya se vio que no hay. */
+    private class Hallado(val figura: Figura?)
+
+    /** Lo que sirve delante de unas letras: hasta donde llega el cuerpo y, si la foto le corta la cabeza, desvaneciéndose arriba. */
+    internal fun soloHastaElPie(f: Figura): Recorte {
+        val lado = f.entera.width
+        val mapa = Bitmap.createBitmap(f.entera, 0, 0, lado, (lado * f.lugar.pie).toInt().coerceIn(1, lado))
+        if (!f.lugar.cortada) return Recorte(mapa, f.lugar)
+        val suave = if (mapa.isMutable && mapa !== f.entera) mapa else mapa.copy(Bitmap.Config.ARGB_8888, true)
+        val pasos = 8
+        val velo = Paint().apply {
+            shader = LinearGradient(
+                0f, 0f, 0f, lado * DESVANECE, IntArray(pasos + 1) { (MascaraDeRecorte.decide(it.toFloat() / pasos, 0f, 1f) * 255f).toInt() shl 24 }, null, Shader.TileMode.CLAMP,
+            )
+            xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN)
+        }
+        Canvas(suave).drawPaint(velo)
+        return Recorte(suave, f.lugar)
+    }
 
     private fun hacer(context: Context, cuadro: Bitmap): Hallado? {
         val desde = SystemClock.elapsedRealtime()
         val (figura, persona) = mirar(context, cuadro) ?: return null
         val listo = Hallado(armar(cuadro, figura, persona))
         tardo = SystemClock.elapsedRealtime() - desde
-        van.incrementAndGet(if (listo.recorte != null) 0 else 1)
+        van.incrementAndGet(if (listo.figura != null) 0 else 1)
         return listo
     }
 
     /** De lo que vieron los modelos ([figura] y [persona], cuadros de cualquier lado) al recorte. */
-    internal fun armar(cuadro: Bitmap, figura: FloatArray, persona: FloatArray): Recorte? {
+    internal fun armar(cuadro: Bitmap, figura: FloatArray, persona: FloatArray): Figura? {
         val n = MascaraDeRecorte.LADO
         fun aN(m: FloatArray) = MascaraDeRecorte.estirar(m, kotlin.math.sqrt(m.size.toFloat()).toInt(), n)
         val f = aN(figura)
@@ -107,36 +137,36 @@ object Recortes {
         cuadro.scale(n, n).getPixels(px, 0, n, 0, 0, n, n)
         fun canal(corre: Int) = FloatArray(n * n) { ((px[it] shr corre) and 0xFF) / 255f }
         val (r, g, b) = Triple(canal(16), canal(8), canal(0))
-        fun con(figura: FloatArray, todas: Boolean): Recorte? {
+        fun con(figura: FloatArray, todas: Boolean): Figura? {
             val a = MascaraDeRecorte.seguirBordes(r, g, b, MascaraDeRecorte.juntar(figura, p))
             val chica = FloatArray(n * n) { MascaraDeRecorte.limpia(a, it, r[it], g[it], b[it]) }
             val si = MascaraDeRecorte.pedazos(chica)
             for (i in chica.indices) if (!si[i]) chica[i] = 0f
             val acuerdo = MascaraDeRecorte.acuerdo(figura, p)
             val lugar = MascaraDeRecorte.lugar(chica, acuerdo = acuerdo, gente = p.average() > 0.05 && acuerdo > 0.1f, todas = todas) ?: return null
-            return Recorte(pintar(cuadro, a, si, n, lugar), lugar)
+            return Figura(pintar(cuadro, a, si, n), lugar)
         }
-        con(f, todas = false)?.let { return it }
+        val completa = con(f, todas = false)
+        if (completa?.lugar?.delante == true) return completa
         // Así no sirve. Muchas veces es porque el título está pegado a la cabeza: se quita lo que no es gente y se revisa a cada quien.
         val solo = MascaraDeRecorte.soloPersonas(f, p)
-        return if (MascaraDeRecorte.acuerdo(solo, p) < 0.85f) null else con(solo, todas = true)
+        val gente = if (MascaraDeRecorte.acuerdo(solo, p) < 0.85f) null else con(solo, todas = true)
+        return gente ?: completa
     }
 
     /** La foto a su tamaño con la máscara puesta. Las cuentas del borde se estiran, no la máscara: así el pelo sale con los puntos de la foto. */
-    private fun pintar(cuadro: Bitmap, a: Array<FloatArray>, si: BooleanArray, n: Int, lugar: LugarDeFigura): Bitmap {
+    private fun pintar(cuadro: Bitmap, a: Array<FloatArray>, si: BooleanArray, n: Int): Bitmap {
         val lado = cuadro.width
-        val alto = (lado * lugar.pie).toInt().coerceIn(1, lado)
         val fila = IntArray(lado)
-        val sale = Bitmap.createBitmap(lado, alto, Bitmap.Config.ARGB_8888)
+        val sale = Bitmap.createBitmap(lado, lado, Bitmap.Config.ARGB_8888)
         val paso = n.toFloat() / lado
         val cuenta = FloatArray(4)
-        for (y in 0 until alto) {
+        for (y in 0 until lado) {
             cuadro.getPixels(fila, 0, lado, 0, y, lado, 1)
             val fy = ((y + 0.5f) * paso - 0.5f).coerceIn(0f, n - 1f)
             val y0 = fy.toInt()
             val y1 = minOf(y0 + 1, n - 1)
             val ky = fy - y0
-            val nace = if (lugar.cortada) MascaraDeRecorte.decide(y.toFloat() / lado, 0f, DESVANECE) else 1f
             for (x in 0 until lado) {
                 val fx = ((x + 0.5f) * paso - 0.5f).coerceIn(0f, n - 1f)
                 val x0 = fx.toInt()
@@ -149,7 +179,7 @@ object Recortes {
                 }
                 val p = fila[x]
                 val v = cuenta[0] * ((p shr 16) and 0xFF) / 255f + cuenta[1] * ((p shr 8) and 0xFF) / 255f + cuenta[2] * (p and 0xFF) / 255f + cuenta[3]
-                fila[x] = ((MascaraDeRecorte.decide(v, 0.08f, 0.92f) * nace * 255f + 0.5f).toInt() shl 24) or (p and 0xFFFFFF)
+                fila[x] = ((MascaraDeRecorte.decide(v, 0.08f, 0.92f) * 255f + 0.5f).toInt() shl 24) or (p and 0xFFFFFF)
             }
             sale.setPixels(fila, 0, lado, 0, y, lado, 1)
         }
@@ -240,18 +270,18 @@ object Recortes {
         val partes = f.nameWithoutExtension.split('-').drop(1).mapNotNull { it.toIntOrNull()?.div(1000f) }
         if (partes.size < 3) return Hallado(null)
         val mapa = BitmapFactory.decodeFile(f.path) ?: return null
-        return Hallado(Recorte(mapa, LugarDeFigura(partes[0], partes[1], partes[2], partes.getOrElse(3) { 0f }, partes.getOrElse(4) { 0f } > 0f)))
+        return Hallado(Figura(mapa, LugarDeFigura(partes[0], partes[1], partes[2], partes.getOrElse(3) { 0f }, partes.getOrElse(4) { 0f } > 0f, partes.getOrElse(5) { 0f } > 0f)))
     }
 
-    private fun guardar(context: Context, clave: String, r: Recorte?) {
+    private fun guardar(context: Context, clave: String, r: Figura?) {
         runCatching {
             val d = carpeta(context).apply { mkdirs() }
             if (r == null) File(d, "$clave-no").createNewFile() else {
-                val nombre = listOf(r.lugar.alto, r.lugar.centro, r.lugar.pie, r.lugar.ancho, if (r.lugar.cortada) 1f else 0f).joinToString("-") { (it * 1000).toInt().toString() }
+                val nombre = listOf(r.lugar.alto, r.lugar.centro, r.lugar.pie, r.lugar.ancho, if (r.lugar.cortada) 1f else 0f, if (r.lugar.delante) 1f else 0f).joinToString("-") { (it * 1000).toInt().toString() }
                 val a = File(d, "$clave.tmp")
                 @Suppress("DEPRECATION")
                 val formato = if (Build.VERSION.SDK_INT >= 30) Bitmap.CompressFormat.WEBP_LOSSY else Bitmap.CompressFormat.WEBP
-                a.outputStream().use { r.mapa.compress(formato, 90, it) }
+                a.outputStream().use { r.entera.compress(formato, 90, it) }
                 a.renameTo(File(d, "$clave-$nombre.webp"))
             }
             d.listFiles()?.sortedByDescending { it.lastModified() }?.drop(GUARDADOS)?.forEach { it.delete() }

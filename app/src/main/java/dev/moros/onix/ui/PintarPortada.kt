@@ -21,15 +21,21 @@ import android.os.SystemClock
 import android.util.Log
 import androidx.annotation.ChecksSdkIntAtLeast
 import androidx.annotation.RequiresApi
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.CompositingStrategy
@@ -37,10 +43,12 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Constraints
+import dev.moros.onix.data.Capas
 import dev.moros.onix.data.Dibujo
 import dev.moros.onix.data.PortadasDePlaylist
 import dev.moros.onix.data.PortadasVivas
@@ -56,6 +64,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.nio.ByteBuffer
 import kotlin.math.cos
+import kotlin.math.ln
 import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlin.math.sin
@@ -69,9 +78,35 @@ internal const val PUNTOS_ESCENA = 480
 internal const val PUNTOS_FOTO = 720
 internal const val PUNTOS_MUESTRA = 160
 
+/** El movimiento que le toca a un dibujo según lo que haya: no todos se pueden en cualquier portada ni en cualquier lugar. */
+internal class Papel(val movimiento: Movimiento, /** Va en capas: necesita el recorte. */ val conCapas: Boolean) {
+    /** Solo se mueve lo de atrás. */
+    val atras: Boolean get() = conCapas && movimiento.tipo == TipoMovimiento.TAMBIEN_ATRAS
+
+    companion object {
+        /** [conMarco] = la portada es un cuadro con orillas, del que se puede salir; si llena la pantalla no hay de dónde. */
+        fun de(d: Dibujo, capas: Capas?, conMarco: Boolean): Papel? = de(d, hayCapas = capas != null, puedeSalir = conMarco && capas?.puedeSalir == true)
+
+        fun de(d: Dibujo, hayCapas: Boolean, puedeSalir: Boolean): Papel? {
+            val m = Movimiento.de(d.cual) ?: return null
+            return when {
+                // Sin a quién separar, algo que siga moviendo la portada: peor sería que se quedara quieta sin decir por qué.
+                m.tipo == TipoMovimiento.CON_FIGURA && !hayCapas -> Papel(Movimiento.RESPIRA, false)
+                m == Movimiento.SE_SALE && !puedeSalir -> Papel(Movimiento.PROFUNDIDAD, true)
+                m.tipo == TipoMovimiento.CON_FIGURA -> Papel(m, true)
+                else -> Papel(m, d.atras && hayCapas && m.tipo == TipoMovimiento.TAMBIEN_ATRAS)
+            }
+        }
+    }
+}
+
+/** true si a este dibujo hay que buscarle primero el recorte de la portada. */
+internal val Dibujo.pideCapas: Boolean
+    get() = Movimiento.de(cual)?.let { it.tipo == TipoMovimiento.CON_FIGURA || atras && it.tipo == TipoMovimiento.TAMBIEN_ATRAS } ?: false
+
 /** El programa de un [Dibujo] ya armado, con sus colores y su foto puestos. */
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-internal class Pincel private constructor(private val efecto: RuntimeShader, colores: List<Int>, private val foto: Bitmap?) {
+internal class Pincel private constructor(private val efecto: RuntimeShader, colores: List<Int>, private val foto: Bitmap?, private val capas: Capas?) {
     private val pintura = Paint()
     private var ancho = 0f
     private var alto = 0f
@@ -80,6 +115,13 @@ internal class Pincel private constructor(private val efecto: RuntimeShader, col
         listOf("C0", "C1", "C2").forEachIndexed { i, n ->
             val c = colores[i]
             poner(n, ((c shr 16) and 0xFF) / 255f, ((c shr 8) and 0xFF) / 255f, (c and 0xFF) / 255f)
+        }
+        capas?.let {
+            poner("L", it.cabezaX, it.cabezaY)
+            poner("F", if (it.libreIzq) 1f else 0f, if (it.libreDer) 1f else 0f)
+            poner("Z", it.crece)
+            // Trae números, no colores: ni se corrigen ni se mezclan con los de junto.
+            efecto.setInputBuffer("D", BitmapShader(it.lejos, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply { filterMode = BitmapShader.FILTER_MODE_NEAREST })
         }
         pintura.shader = efecto
     }
@@ -91,17 +133,28 @@ internal class Pincel private constructor(private val efecto: RuntimeShader, col
         ancho = w
         alto = h
         poner("R", w, h)
-        val f = foto ?: return
-        // La foto llena el lugar, recortada al centro, como la portada quieta que tiene debajo.
-        val k = max(w / f.width, h / f.height)
-        val lector = BitmapShader(f, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
-        lector.filterMode = BitmapShader.FILTER_MODE_LINEAR
-        lector.setLocalMatrix(Matrix().apply { setScale(k, k); postTranslate((w - f.width * k) / 2, (h - f.height * k) / 2) })
-        efecto.setInputShader("I", lector)
+        lectura("I", capas?.fondo ?: foto ?: return)
+        capas?.let { lectura("P", it.persona) }
     }
 
-    fun pintar(c: Canvas, w: Float, h: Float, segundos: Float, golpe: Float, fuerza: Float, miraX: Float = 0f, miraY: Float = 0f) {
+    /** La foto llena el lugar, recortada al centro, como la portada quieta que tiene debajo. */
+    private fun lectura(nombre: String, f: Bitmap) {
+        val k = max(ancho / f.width, alto / f.height)
+        val lector = BitmapShader(f, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+        lector.filterMode = BitmapShader.FILTER_MODE_LINEAR
+        lector.setLocalMatrix(Matrix().apply { setScale(k, k); postTranslate((ancho - f.width * k) / 2, (alto - f.height * k) / 2) })
+        efecto.setInputShader(nombre, lector)
+    }
+
+    /** [golpes] = los que van y [entro] = qué tanto terminó de entrar: solo los usan los que van en capas. */
+    fun pintar(
+        c: Canvas, w: Float, h: Float, segundos: Float, golpe: Float, fuerza: Float, miraX: Float = 0f, miraY: Float = 0f, golpes: Float = 0f, entro: Float = 1f,
+    ) {
         medir(w, h)
+        if (capas != null) {
+            poner("X", golpes)
+            poner("E", entro)
+        }
         poner("T", segundos)
         poner("B", golpe)
         poner("K", fuerza)
@@ -114,15 +167,22 @@ internal class Pincel private constructor(private val efecto: RuntimeShader, col
         internal var traducir: (String) -> String = { it }
 
         /** null si es algo que esta versión no conoce, si le falta la foto o si el celular no acepta el programa. */
-        fun de(d: Dibujo, foto: Bitmap?): Pincel? {
+        fun de(d: Dibujo, foto: Bitmap?, capas: Capas? = null, conMarco: Boolean = false): Pincel? {
             val escena = Escena.de(d.cual)
-            val movimiento = Movimiento.de(d.cual)
-            if (escena == null && (movimiento == null || foto == null)) return null
-            val codigo = escena?.codigo ?: movimiento?.codigo ?: return null
+            val papel = if (escena == null && foto != null) Papel.de(d, capas, conMarco) else null
+            if (escena == null && papel == null) return null
             val colores = d.colores?.takeIf { it.size == 3 } ?: escena?.colores ?: SIN_COLOR
             return runCatching {
-                Pincel(RuntimeShader(traducir(CABEZA_DE_DIBUJO + codigo + PIE_DE_DIBUJO)), colores, foto.takeIf { escena == null })
+                Pincel(RuntimeShader(traducir(programa(escena, papel))), colores, foto.takeIf { escena == null }, capas.takeIf { papel?.conCapas == true })
             }.onFailure { Log.w("Foster", "No se pudo armar el dibujo ${d.cual}", it) }.getOrNull()
+        }
+
+        internal fun programa(escena: Escena?, papel: Papel?): String = when {
+            escena != null -> CABEZA_DE_DIBUJO + escena.codigo + PIE_DE_DIBUJO
+            papel == null -> error("sin dibujo")
+            !papel.conCapas -> CABEZA_DE_DIBUJO + papel.movimiento.codigo + PIE_DE_DIBUJO
+            papel.atras -> CABEZA_DE_DIBUJO + CABEZA_DE_FIGURA + papel.movimiento.codigo + PIE_DE_ATRAS
+            else -> CABEZA_DE_DIBUJO + CABEZA_DE_FIGURA + papel.movimiento.codigo + PIE_DE_FIGURA
         }
 
         private val SIN_COLOR = listOf(0x141414, 0x6A6E78, 0xF1EBDD)
@@ -136,19 +196,37 @@ internal class Pincel private constructor(private val efecto: RuntimeShader, col
 @Composable
 internal fun DibujoVivo(
     dibujo: Dibujo, foto: ImageBitmap?, anda: Boolean, puntos: Int, modifier: Modifier = Modifier, cuadros: Int = 30,
+    /** Para los que separan a la persona. Quien las tenga las pasa; si no, se ven en su versión de foto completa. */
+    capas: Capas? = null,
+    /** El cuadro del que se puede salir la persona; null si la portada no tiene orillas. */
+    marco: MarcoSuelto? = null,
     alEstar: () -> Unit = {}, golpe: () -> Float = SIN_GOLPE,
 ) {
     if (!puedeDibujarse) return
-    val pincel = remember(dibujo.cual, dibujo.colores, foto) { Pincel.de(dibujo, foto?.asAndroidBitmap()) } ?: return
+    val pincel = remember(dibujo.cual, dibujo.atras, dibujo.colores, foto, capas, marco != null) { Pincel.de(dibujo, foto?.asAndroidBitmap(), capas, marco != null) } ?: return
+    val papel = remember(dibujo.cual, dibujo.atras, capas, marco != null) { Papel.de(dibujo, capas, marco != null) }
+    val seSale = papel?.movimiento == Movimiento.SE_SALE
     // No empieza de cero: al volver a abrir el reproductor el mar no arranca siempre en la misma ola.
     val segundos = remember { mutableFloatStateOf(3f + SystemClock.uptimeMillis() % 600_000 / 1000f) }
     val mueve = anda && !quieto()
-    val mira = if (dibujo.cual == Movimiento.RELIEVE.clave) rememberInclinacion(mueve) else null
+    val mira = if (papel?.movimiento in INCLINAN) rememberInclinacion(mueve) else null
     val golpeAhora by rememberUpdatedState(golpe)
     val ultimo = remember { FloatArray(1) }
+    val cuenta = remember { CuentaDeGolpes() }
+    // Se sale una sola vez, ya que lo de abajo quedó tapado.
+    val sinAnimar = quieto()
+    val entro = remember(seSale) { mutableFloatStateOf(if (seSale) 0f else 1f) }
+    if (seSale && marco != null) {
+        LaunchedEffect(entro) {
+            delay(ESPERA_ENTRAR)
+            animate(0f, 1f, animationSpec = if (sinAnimar) snap() else tween(900, easing = SALIR_DEL_MARCO)) { v, _ -> entro.floatValue = v; marco.fuera = v }
+        }
+        DisposableEffect(marco) { onDispose { marco.fuera = 0f } }
+    }
     LaunchedEffect(mueve, cuadros) {
         if (mueve) aPasos(cuadros) { ns ->
             ultimo[0] = golpeAhora()
+            cuenta.paso(ultimo[0], ns / 1e9f)
             mira?.paso(ns / 1e9f)
             segundos.floatValue = (segundos.floatValue + ns / 1e9f).let { if (it > UNA_VUELTA) 0f else it }
         }
@@ -173,9 +251,53 @@ internal fun DibujoVivo(
             }
         }.drawBehind {
             val t = segundos.floatValue
-            drawIntoCanvas { pincel.pintar(it.nativeCanvas, size.width, size.height, t, ultimo[0], dibujo.fuerza, mira?.x ?: 0f, mira?.y ?: 0f) }
+            val e = entro.floatValue
+            drawIntoCanvas { pincel.pintar(it.nativeCanvas, size.width, size.height, t, ultimo[0], dibujo.fuerza, mira?.x ?: 0f, mira?.y ?: 0f, cuenta.van, e) }
         },
     )
+}
+
+/** Los que se mueven al inclinar el celular. */
+private val INCLINAN = setOf(Movimiento.RELIEVE, Movimiento.PROFUNDIDAD, Movimiento.SE_SALE)
+
+/** Lo que tarda en aparecer encima de la foto quieta, más un respiro: si empezara antes se verían las dos. */
+private const val ESPERA_ENTRAR = 420L
+private val SALIR_DEL_MARCO = CubicBezierEasing(0.16f, 1f, 0.3f, 1f)
+
+/**
+ * El cuadro de una portada mientras la persona se sale de él. [fuera] va de 0 (el cuadro de siempre) a 1: con más de cero, quien dibuja la portada
+ * quita la foto quieta y su orilla, porque el cuadro ya es más chico y se verían por detrás.
+ */
+@Stable
+internal class MarcoSuelto { var fuera by mutableFloatStateOf(0f) }
+
+/** La foto quieta debajo de lo que se mueve: se quita mientras la persona está fuera del marco. */
+internal fun Modifier.bajoElMarco(marco: MarcoSuelto?): Modifier = if (marco == null) this else graphicsLayer { alpha = if (marco.fuera > 0f) 0f else 1f }
+
+/** Cuántos golpes van, a partir de qué tanto se siente el de ahorita. Si no se sabe el ritmo, van a un paso tranquilo. */
+internal class CuentaDeGolpes {
+    private var enteros = 0
+    private var fase = 0f
+    val van: Float get() = enteros + fase
+
+    fun paso(golpe: Float, segundos: Float) {
+        if (golpe <= 0.005f) {
+            fase += segundos * A_SU_PASO
+            if (fase >= 1f) { fase %= 1f; otro() }
+            return
+        }
+        // El golpe se apaga siempre igual: de su fuerza sale por dónde va entre uno y otro.
+        val ahora = (-ln(golpe) / 5f).coerceIn(0f, 0.999f)
+        // Un pasito para atrás es la hora de la canción que se corrige, no casi un golpe completo.
+        if ((ahora - fase + 1f) % 1f > 0.7f) return
+        if (ahora < fase) otro()
+        fase = ahora
+    }
+
+    /** Todo lo que se dibuja con la cuenta se repite cada cuatro: así nunca crece tanto que se le pierdan los decimales. */
+    private fun otro() { enteros = if (enteros >= 4_000) enteros % 4 + 1 else enteros + 1 }
+
+    private companion object { const val A_SU_PASO = 1.1f }
 }
 
 /** Después de dos horas vuelve a empezar: con números más grandes los pasos entre cuadros se empiezan a notar. */

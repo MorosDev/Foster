@@ -45,10 +45,10 @@ data class Encuadre(val x: Float = 0.5f, val y: Float = 0.5f, val zoom: Float = 
 
 /**
  * Lo que pinta el celular en una portada: una escena de Foster o la forma en que se mueve la foto ([cual] es su clave).
- * [colores] = oscuro, color y luz; null en una escena que se quedó con los suyos.
+ * [colores] = oscuro, color y luz; null en una escena que se quedó con los suyos. [atras] = solo se mueve lo que está detrás de quien sale.
  */
 @Serializable
-data class Dibujo(val cual: String, val colores: List<Int>? = null, val fuerza: Float = 1f, val ritmo: Boolean = true)
+data class Dibujo(val cual: String, val colores: List<Int>? = null, val fuerza: Float = 1f, val ritmo: Boolean = true, val atras: Boolean = false)
 
 /** Lo que se mueve encima de una portada: un GIF o WebP como llegó (con su [encuadre]), un video ya cortado a cuadro o un [dibujo]. */
 @Serializable

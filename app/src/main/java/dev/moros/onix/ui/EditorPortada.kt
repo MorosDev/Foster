@@ -47,6 +47,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -57,7 +58,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.asAndroidBitmap
@@ -79,6 +80,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.SeekParameters
 import dev.moros.onix.data.Artwork
+import dev.moros.onix.data.Capas
 import dev.moros.onix.data.Dibujo
 import dev.moros.onix.data.Encuadre
 import dev.moros.onix.data.FondoPropio
@@ -126,9 +128,11 @@ internal class Pintado(antes: Dibujo?) {
     var suyos by mutableStateOf(escena != null && antes?.colores == null)
     var fuerza by mutableFloatStateOf(antes?.fuerza ?: 1f)
     var ritmo by mutableStateOf(antes?.ritmo ?: true)
+    /** Solo se mueve lo que está detrás de quien sale. */
+    var atras by mutableStateOf(antes?.atras ?: false)
 
     fun escena(colores: List<Int>?) = escena?.let { Dibujo(it.clave, colores.takeUnless { suyos }, fuerza, ritmo) }
-    fun movimiento(colores: List<Int>?) = movimiento?.let { Dibujo(it.clave, colores, fuerza, ritmo) }
+    fun movimiento(colores: List<Int>?) = movimiento?.let { Dibujo(it.clave, colores, fuerza, ritmo, atras && it.tipo == TipoMovimiento.TAMBIEN_ATRAS) }
 }
 
 /** Los tres colores de una portada, para las escenas y las luces ([PaletaDePortada]). */
@@ -230,6 +234,8 @@ internal fun PaginaPortada(
         CualPortada.ORIGINAL, CualPortada.FOTO -> pintado.movimiento(coloresDeLaFoto)
         CualPortada.SE_MUEVE -> null
     }
+    val capas = rememberCapas(quieta, hace = puedeDibujarse && (dibujo?.pideCapas == true || parte == ParteDePortada.MOVIMIENTO && cual != CualPortada.SE_MUEVE && cual != CualPortada.ESCENA))
+    val marco = remember { MarcoSuelto() }
     // El botón se queda con la función de la primera vez: lo que no es estado, `guardar` lo lee de aquí.
     val dibujoAhora by rememberUpdatedState(dibujo)
 
@@ -308,7 +314,7 @@ internal fun PaginaPortada(
     val cortaVideo = listOfNotNull(acomodo, fondo.nuevo).any { it.material.tipo == Material.Tipo.VIDEO }
     MarcoPortada(
         titulo = "Portada y fondo", barras = barras, luz = if (cual == CualPortada.ESCENA) luzDeEscena else acomodo?.material?.foto?.asImageBitmap() ?: quieta,
-        avance = if (ocupado) (if (cortaVideo) avance else -1f) else null, forma = if (enFondo) FondoPropio.FORMA else 1f,
+        avance = if (ocupado) (if (cortaVideo) avance else -1f) else null, forma = if (enFondo) FondoPropio.FORMA else 1f, marco = marco,
         onListo = { guardar() }, onCerrar = { salir() },
         vista = { lado ->
             when {
@@ -316,10 +322,10 @@ internal fun PaginaPortada(
                 cual == CualPortada.ESCENA && dibujo != null -> DibujoVivo(dibujo, null, anda = true, puntos = PUNTOS_ESCENA, golpe = golpe)
                 acomodo != null && (parte == ParteDePortada.PORTADA || cual == CualPortada.SE_MUEVE) -> VistaDeMaterial(acomodo, lado, !ocupado)
                 else -> {
-                    if (quieta != null) Image(quieta, "Portada", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                    if (quieta != null) Image(quieta, "Portada", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().bajoElMarco(marco))
                     else if (acomodo == null) Icon(IconosRepro.cancion, "Sin portada", tint = e.tenue, modifier = Modifier.align(Alignment.Center).size(48.dp))
                     if (cual == CualPortada.SE_MUEVE) MovimientoDePortada(vivaDeAntes, null, anda = true, enElEditor = true)
-                    else if (dibujo != null) DibujoVivo(dibujo, quieta, anda = true, puntos = PUNTOS_FOTO, golpe = golpe)
+                    else if (dibujo != null) MovimientoDePrueba(dibujo, quieta, capas, marco, golpe)
                 }
             }
         },
@@ -338,9 +344,9 @@ internal fun PaginaPortada(
             when (cual) {
                 CualPortada.SE_MUEVE -> Nota("Tu GIF o video ya se mueve solo. Los movimientos son para la original o para una foto.")
                 CualPortada.ESCENA -> Nota("Las escenas ya se mueven solas.")
-                else -> if (sinFoto) Nota("No hay una portada que mover. Ponle una foto tuya o una escena de Foster.") else Movimientos(pintado, quieta, coloresDeLaFoto)
+                else -> if (sinFoto) Nota("No hay una portada que mover. Ponle una foto tuya o una escena de Foster.") else Movimientos(pintado, quieta, coloresDeLaFoto, capas)
             }
-            if (dibujo != null && !sinFoto) ComoSeSiente(pintado, song, conRitmo = true)
+            if (dibujo != null && !sinFoto) ComoSeSiente(pintado, song, conRitmo = true, separa = capas.capas != null)
             return@MarcoPortada
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -425,9 +431,11 @@ internal fun PaginaAcomodar(material: Material, playlistId: String, barras: Wind
     val colores = rememberPaleta(remember(material) { material.foto.asImageBitmap() })
     // Una playlist no tiene golpe: es de muchas canciones.
     val dibujo = if (esFoto) pintado.movimiento(colores)?.copy(ritmo = false) else null
+    val capas = rememberCapas(recortada, hace = esFoto && puedeDibujarse && parte == ParteDePortada.MOVIMIENTO)
+    val marco = remember { MarcoSuelto() }
     MarcoPortada(
         titulo = "Portada", barras = barras, luz = remember(material) { material.foto.asImageBitmap() },
-        avance = if (ocupado) (if (material.tipo == Material.Tipo.VIDEO) avance else -1f) else null,
+        avance = if (ocupado) (if (material.tipo == Material.Tipo.VIDEO) avance else -1f) else null, marco = marco,
         onListo = {
             if (!ocupado) {
                 recado = null
@@ -457,16 +465,16 @@ internal fun PaginaAcomodar(material: Material, playlistId: String, barras: Wind
             val r = recortada
             if (parte == ParteDePortada.PORTADA || r == null) VistaDeMaterial(acomodo, lado, !ocupado)
             else {
-                Image(r, "Portada", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                if (dibujo != null) DibujoVivo(dibujo, r, anda = true, puntos = PUNTOS_FOTO)
+                Image(r, "Portada", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().bajoElMarco(marco))
+                if (dibujo != null) MovimientoDePrueba(dibujo, r, capas, marco)
             }
         },
         partes = if (esFoto && puedeDibujarse) { { Partes(listOf(ParteDePortada.PORTADA, ParteDePortada.MOVIMIENTO), parte) { parte = it } } } else null,
     ) {
         recado?.let { Nota(it, fuerte = true) }
         if (parte == ParteDePortada.MOVIMIENTO) {
-            Movimientos(pintado, recortada, colores)
-            if (dibujo != null) ComoSeSiente(pintado, null, conRitmo = false)
+            Movimientos(pintado, recortada, colores, capas)
+            if (dibujo != null) ComoSeSiente(pintado, null, conRitmo = false, separa = capas.capas != null)
         } else AjustesDeMaterial(acomodo, !ocupado)
         Spacer(Modifier.height(16.dp))
         if (!esFoto || dibujo != null) Nota(notaDeMovimiento("Se mueve al abrir la playlist. En la Biblioteca y el Inicio se queda quieta."))
@@ -505,30 +513,53 @@ internal fun Escenas(elegida: Escena?, colores: List<Int>?, onElegir: (Escena) -
     OpcionPortada(escena.nombre, null, null, elegida == escena, m, muestra = { Muestra(i, Dibujo(escena.clave, colores), null) }) { onElegir(escena) }
 }
 
+/** El movimiento escogido, en grande y encima de la foto quieta. */
 @Composable
-private fun Movimientos(p: Pintado, foto: ImageBitmap?, colores: List<Int>?) {
-    Rejilla(Movimiento.entries.size + 1, 3) { i, m ->
-        val mov = Movimiento.entries.getOrNull(i - 1)
-        OpcionPortada(
-            mov?.nombre ?: "Quieta", foto, null, p.movimiento == mov, m,
-            muestra = if (mov != null && foto != null) { { Muestra(i, Dibujo(mov.clave, colores), foto) } } else null,
-        ) { p.movimiento = mov }
+private fun MovimientoDePrueba(dibujo: Dibujo, foto: ImageBitmap?, capas: BusquedaDeCapas, marco: MarcoSuelto, golpe: () -> Float = SIN_GOLPE) {
+    if (dibujo.pideCapas && !capas.lista) return
+    // Cada uno entra de cero: el que se sale de su marco, desde la foto completa.
+    key(dibujo.cual) {
+        DibujoVivo(dibujo, foto, anda = true, puntos = Movimiento.de(dibujo.cual)?.puntos ?: PUNTOS_FOTO, capas = capas.capas, marco = marco, golpe = golpe)
     }
-    Nota(p.movimiento?.detalle ?: "Se queda como está.")
+}
+
+/** Los que separan a la persona solo salen si en esa portada se distingue bien. */
+@Composable
+private fun Movimientos(p: Pintado, foto: ImageBitmap?, colores: List<Int>?, capas: BusquedaDeCapas) {
+    val hay = Movimiento.entries.filter { it.tipo != TipoMovimiento.CON_FIGURA || !capas.lista || capas.capas != null && (it != Movimiento.SE_SALE || capas.capas.puedeSalir) }
+    Rejilla(hay.size + 1, 3) { i, m ->
+        val mov = hay.getOrNull(i - 1)
+        // Por movimiento y no por lugar: al saberse que no hay a quién separar, los demás se recorren sin volver a empezar.
+        key(mov) {
+            val marco = remember { MarcoSuelto() }
+            val falta = mov?.tipo == TipoMovimiento.CON_FIGURA && !capas.lista
+            OpcionPortada(
+                mov?.nombre ?: "Quieta", foto, null, p.movimiento == mov, m, marco = marco,
+                muestra = if (mov != null && foto != null && !falta) { { Muestra(i, Dibujo(mov.clave, colores), foto, capas.capas, marco) } } else null,
+            ) { p.movimiento = mov }
+        }
+    }
+    Nota(p.movimiento?.takeIf { it in hay }?.detalle ?: "Se queda como está.")
+    if (!capas.lista) Nota("Buscando a quién separar del fondo…")
+    else if (capas.capas == null) Nota("En esta portada no se distingue bien a nadie. Cuando sí, salen otros seis que separan a la persona del fondo.")
 }
 
 /** Una muestra chica que se mueve. Van apareciendo de una en una: el celular arma cada programa la primera vez, y todos juntos se sentirían. */
 @Composable
-private fun Muestra(turno: Int, dibujo: Dibujo, foto: ImageBitmap?) {
+private fun Muestra(turno: Int, dibujo: Dibujo, foto: ImageBitmap?, capas: Capas? = null, marco: MarcoSuelto? = null) {
     var toca by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { delay(120L + turno * 90L); toca = true }
-    if (toca) DibujoVivo(dibujo, foto, anda = true, puntos = PUNTOS_MUESTRA, cuadros = 15)
+    if (toca) DibujoVivo(dibujo, foto, anda = true, puntos = PUNTOS_MUESTRA, cuadros = 15, capas = capas, marco = marco)
 }
 
 @Composable
-internal fun ComoSeSiente(p: Pintado, song: Song?, conRitmo: Boolean) {
+internal fun ComoSeSiente(p: Pintado, song: Song?, conRitmo: Boolean, /** Se distingue a la persona: se puede mover solo lo de atrás. */ separa: Boolean = false) {
     val e = Onix.inicio
     Spacer(Modifier.height(24.dp))
+    if (separa && p.movimiento?.tipo == TipoMovimiento.TAMBIEN_ATRAS) {
+        Interruptor("Solo lo de atrás", "Quien sale en la portada se queda quieto.", p.atras) { p.atras = it }
+        Spacer(Modifier.height(16.dp))
+    }
     if (conRitmo) {
         val version by FichasDj.version.collectAsState()
         val sabe = remember(version, song?.id) { song != null && RitmoDeCancion.de(FichasDj.de(song.uri.toString())) != null }
@@ -557,7 +588,7 @@ private fun MarcoPortada(
     titulo: String, barras: WindowInsets, luz: ImageBitmap?, avance: Float?, onListo: () -> Unit, onCerrar: () -> Unit,
     vista: @Composable BoxScope.(Dp) -> Unit, partes: (@Composable () -> Unit)? = null,
     /** Ancho entre alto de lo que se ve arriba. */
-    forma: Float = 1f, opciones: @Composable ColumnScope.() -> Unit,
+    forma: Float = 1f, marco: MarcoSuelto = remember { MarcoSuelto() }, opciones: @Composable ColumnScope.() -> Unit,
 ) {
     val e = Onix.inicio
     val o = Onix.current
@@ -589,7 +620,11 @@ private fun MarcoPortada(
             }
             Spacer(Modifier.height(8.dp))
             val esquina = RoundedCornerShape(16.dp)
-            Box(Modifier.size(anchoVista, altoVista).shadow(16.dp, esquina).clip(esquina).background(e.linea)) { vista(anchoVista) }
+            // Sin su fondo ni su sombra mientras la persona está fuera del cuadro: se vería el de antes por detrás.
+            Box(
+                Modifier.size(anchoVista, altoVista).graphicsLayer { shadowElevation = 16.dp.toPx() * (1f - marco.fuera); shape = esquina; clip = true }
+                    .drawBehind { drawRect(e.linea, alpha = 1f - marco.fuera) },
+            ) { vista(anchoVista) }
             Spacer(Modifier.height(24.dp))
             if (partes != null) {
                 Box(Modifier.padding(horizontal = 16.dp)) { partes() }
@@ -736,7 +771,7 @@ internal fun Pastilla(texto: String, elegida: Boolean, onClick: () -> Unit) {
 /** Un cuadro para escoger, con su imagen o (si todavía no hay) el ícono de lo que va ahí. */
 @Composable
 internal fun OpcionPortada(
-    nombre: String, imagen: ImageBitmap?, icono: ImageVector?, elegida: Boolean, modifier: Modifier, muestra: (@Composable () -> Unit)? = null, onClick: () -> Unit,
+    nombre: String, imagen: ImageBitmap?, icono: ImageVector?, elegida: Boolean, modifier: Modifier, muestra: (@Composable () -> Unit)? = null, marco: MarcoSuelto? = null, onClick: () -> Unit,
 ) {
     val e = Onix.inicio
     Column(modifier.tocableHundido(onClick, 0.96f).semantics { selected = elegida }, horizontalAlignment = Alignment.CenterHorizontally) {
@@ -746,7 +781,7 @@ internal fun OpcionPortada(
                 .padding(if (elegida) 4.dp else 0.dp).clip(RoundedCornerShape(if (elegida) 12.dp else 16.dp)).background(e.tarjeta),
             contentAlignment = Alignment.Center,
         ) {
-            if (imagen != null) Image(imagen, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            if (imagen != null) Image(imagen, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().bajoElMarco(marco))
             else if (muestra == null) Icon(icono ?: IconosRepro.cancion, null, tint = e.tenue, modifier = Modifier.size(24.dp))
             muestra?.invoke()
         }

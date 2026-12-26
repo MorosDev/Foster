@@ -109,9 +109,13 @@ workflow la usa como descripción del Release.
   Entran saliendo de la portada y salen al revés (`EntradaDeLetra.kt`): cada diseño anota dónde está la suya con `marcoDePortada`, un solo número (`k`, 0 a 1) lleva la
   entrada y cada escena reparte ese tiempo a su modo en `dibuja`. De camino no se toca. Arrastrar solo lee (`mira`, `lee`); la canción se mueve si se toca un verso (`toca` regresa a
   qué milisegundo) y `sigue` regresa a ir con ella. Una escena donde el dedo sirve para otra cosa pide las rayitas (`conRayitas`).
+- Portada en capas: `CapasDePortada` separa a la persona (con la orilla sin el color del fondo), lo de atrás con su hueco rellenado y a qué distancia queda la silueta; `CuentasDeCapas` lo
+  hace sin Android. Los `Movimiento` que son `CON_FIGURA` definen `vec4 ver(vec2 u)` y leen `tras`, `quien` y `lejos` (`CABEZA_DE_FIGURA`); los `TAMBIEN_ATRAS` se pueden poner nada más en lo de
+  atrás (`Dibujo.atras`). `Papel` decide qué se dibuja de verdad según lo que haya: sin recorte, Respira; sin marco del que salir, Profundidad. Un lugar donde la portada es un cuadro con
+  orillas pasa su `MarcoSuelto`, y mientras `fuera` pase de 0 no dibuja ni la foto quieta (`bajoElMarco`) ni su orilla: el cuadro ya es más chico y se verían por detrás.
 - Recorte de personas: `Recortes` saca a quien sale en una portada con dos modelos chicos (`assets/recorte/`, con LiteRT) y `MascaraDeRecorte` hace las cuentas sin Android. Se hace una
   vez por portada, por adelantado con la que sigue, y se guarda (también que no había a quién). Regresa null si no quedaría bien (`lugar`): quien lo use necesita su versión sin
-  recorte. Lo que decide es qué tan limpia sale la orilla: mientras menos coinciden los dos modelos (`acuerdo`), más limpia tiene que estar. No usar `acuerdo` solo como freno: tira la mitad de las buenas (sombreros, pelo, dibujos).
+  recorte. `de` es para ponerla sola delante de unas letras y `figura` para encima de su propia portada, que acepta más (`LugarDeFigura.delante`). Lo que decide es qué tan limpia sale la orilla: mientras menos coinciden los dos modelos (`acuerdo`), más limpia tiene que estar. No usar `acuerdo` solo como freno: tira la mitad de las buenas (sombreros, pelo, dibujos).
   Si la foto corta la cabeza, arriba se desvanece (`cortada`). Si como sale no sirve, se quita lo que no es gente (`soloPersonas`) y se revisa a cada quien. Al cambiar la regla, cambiar el número de `carpeta`: si no,
   las dadas por perdidas nunca se vuelven a ver. Medir los cambios con cientos de portadas, no con diez. El motor solo corre en un celular: en las pruebas se mide lo demás, y lo que pasó de verdad se lee en el diagnóstico de Lab.
 - Fondo propio del reproductor: `FondosPropios` guarda uno para todas y los de cada canción (`RegistroFondos`: el suyo le gana; uno vacío = «el de siempre» dicho a

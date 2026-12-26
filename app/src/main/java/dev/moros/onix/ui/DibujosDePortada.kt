@@ -234,8 +234,114 @@ internal enum class Escena(val clave: String, val nombre: String, val colores: L
     companion object { fun de(clave: String?): Escena? = entries.firstOrNull { it.clave == clave } }
 }
 
-/** Cómo se mueve una portada quieta (la original o una foto). */
-internal enum class Movimiento(val clave: String, val nombre: String, val detalle: String, val codigo: String) {
+/** Qué necesita un movimiento de la portada. */
+internal enum class TipoMovimiento {
+    /** Mueve la foto completa. */
+    COMPLETA,
+    /** También puede mover nada más lo de atrás y dejar quieta a la persona. */
+    TAMBIEN_ATRAS,
+    /** Separa a quien sale de lo que tiene atrás: sin un recorte no hay qué separar. */
+    CON_FIGURA,
+}
+
+/**
+ * Cómo se mueve una portada quieta (la original o una foto). Los que son [TipoMovimiento.CON_FIGURA] definen `ver(u)`, con `u` de 0 a 1 en la portada, y
+ * regresan también cuánto tapa cada punto; además de lo de siempre reciben lo que dice [CABEZA_DE_FIGURA].
+ */
+internal enum class Movimiento(
+    val clave: String, val nombre: String, val detalle: String, val codigo: String, val tipo: TipoMovimiento = TipoMovimiento.COMPLETA,
+    /** Lado con que se pinta: los que leen la foto muchas veces por punto van con menos. */
+    val puntos: Int = PUNTOS_FOTO,
+) {
+    PROFUNDIDAD(
+        "profundidad", "Profundidad", "Lo de atrás queda lejos, y se nota más al inclinar el celular.",
+        """
+        vec4 ver(vec2 u) {
+            vec2 m = M*1.3+vec2(sin(T*.6), .7*cos(T*.43))*.8; vec3 c = tras((u-.5)/(1.09+.04*B*K)+.5+m*.02*K); float z = 1.05+.022*B*K;
+            vec2 f = vec2((u.x-.5)/z+.5-m.x*.013*K, u.y/z+.014*K-m.y*.007*K); c *= 1.-.4*smoothstep(.03, -.03, lejos(f+m*vec2(.012, .008)+vec2(0., .01)));
+            return vec4(pon(c, quien(f)), 1.);
+        }
+        """,
+        TipoMovimiento.CON_FIGURA,
+    ),
+    SE_SALE(
+        "se-sale", "Se sale", "El marco se hace más chico y la persona se sale de él.",
+        """
+        vec4 ver(vec2 u) {
+            float s = mix(1., .84, E), z = mix(1., Z*(1.+.022*B*K), E); vec2 m = (M+vec2(sin(T*.5), cos(T*.37))*.7)*E;
+            float ma = caja(u-vec2(.5, s*.5), vec2(s*.5), .045*E), d = mix(1., smoothstep(px(), -px(), ma), smoothstep(0., .05, E));
+            vec3 c = tras((vec2((u.x-.5)/s+.5, u.y/s)-.5)/(1.+.1*E)+.5+m*.026*K); vec2 f = vec2((u.x-.5)/z+.5-m.x*.005*K, u.y/z);
+            c *= 1.-.55*E*smoothstep(.07, -.03, lejos(f+vec2(-.012, .026))); float o = (1.-s)*.5, la = u.x<.5 ? F.x : F.y;
+            float pa = max(max(d, la), step(s-.05, u.y)*step(o, u.x)*step(u.x, 1.-o));
+            vec4 p = quien(f)*pa*step(0., f.x)*step(f.x, 1.)*step(f.y, 1.); float so = .4*E*smoothstep(.05, -.02, ma+.012)*(1.-d);
+            float a = d+so*(1.-d); return vec4(c*d*(1.-p.a)+p.rgb, a*(1.-p.a)+p.a);
+        }
+        """,
+        TipoMovimiento.CON_FIGURA,
+    ),
+    CONTRALUZ(
+        "contraluz", "Contraluz", "Se prende una luz detrás y sus rayos rodean la silueta.",
+        """
+        vec4 ver(vec2 u) {
+            float z = 1.02+.012*B*K; vec2 f = vec2((u.x-.5)/z+.5, u.y/z), l = L+vec2(.02*sin(T*.5), 0.); vec4 p = quien(f);
+            float a = 0., j = h2(u*911.+fract(T)), k = .4+.6*K;
+            for (int i = 0; i<12; i++) a += 1.-quien(mix(f, l, (float(i)+j)/12.)).a;
+            a /= 12.; vec2 v = f-l; float r = length(v), an = atan(v.y, v.x);
+            float ra = .35+.75*ns(vec2(an*5.+T*.12, T*.25))+.45*ns(vec2(an*17.-T*.2, 3.)); float di = lejos(f);
+            float q = pw(a, 1.3)*ra*ex(-r*2.1)*(1.05+1.3*B)*k+.5*ex(-max(di, 0.)*16.)*ex(-r*2.6)*(.75+1.1*B)*k;
+            vec3 fo = tras(u), c = fo*(.16+.12*B)+mix(vec3(0), C1, smoothstep(.0, .62, q))*.8; c = mix(c, C2, smoothstep(.3, 1., q));
+            c = mix(c, vec3(1., .99, .96), .75*smoothstep(.85, 1.8, q)); c *= .8+.5*luz(fo);
+            float h = .012; vec2 g = vec2(lejos(f+vec2(h, 0.))-di, lejos(f+vec2(0., h))-di)/h;
+            float bo = smoothstep(-.026, .0, di)*ex(-r*1.7)*clamp(.4+dot(g, vec2(0., .8)), 0., 1.);
+            p.rgb *= mix(1., .55+.2*B, min(K, 1.)); p.rgb += mix(C2, vec3(1), .35)*bo*p.a*(.6+.9*B)*k; return vec4(pon(c, p), 1.);
+        }
+        """,
+        TipoMovimiento.CON_FIGURA, puntos = 600,
+    ),
+    ECO(
+        "eco", "Eco", "De la silueta salen ondas con los colores de la portada.",
+        """
+        vec3 tinta(float i) {
+            i = mod(i, 4.); return i<.5 ? C1 : (i<1.5 ? C0 : (i<2.5 ? C2 : mix(C0, C1, .45)));
+        }
+        vec4 ver(vec2 u) {
+            float z = 1.+.018*B*K; vec2 f = vec2((u.x-.5)/z+.5, u.y/z); float d = lejos(f), g = fract(X), x = floor(X)+1.-cua(1.-g)*(1.-g), n = 8.-2.5*K;
+            float w = d*n-x+400., i = floor(w), q = w-i, aa = n*px()*1.4; vec3 c = mix(tinta(i), tinta(i+1.), smoothstep(1.-aa, 1., q));
+            c *= .82+.5*(luz(tras(u))-.25); c *= 1.-.35*smoothstep(.0, .55, d); c *= 1.-.45*smoothstep(.045, -.02, lejos(f+vec2(-.006, .012)));
+            return vec4(pon(c, quien(f)), 1.);
+        }
+        """,
+        TipoMovimiento.CON_FIGURA,
+    ),
+    DE_PASO(
+        "de-paso", "De paso", "Lo de atrás pasa corriendo, como por la ventana de un coche.",
+        """
+        vec4 ver(vec2 u) {
+            float v = T*.3+X*.05; vec3 c = vec3(0); float j = h2(u*911.+fract(T));
+            for (int i = 0; i<10; i++) c += tras(vec2(u.x*.8+v+((float(i)+j)/10.-.5)*(.12+.3*K), (u.y-.5)*.96+.5+.004*sin(X*3.14)));
+            c /= 10.; float l = ns(vec2(u.x*1.1+T*(2.2+K), u.y*46.))*ns(vec2(u.x*.6+T*1.7, u.y*13.+7.));
+            c += c*smoothstep(.42, .8, l)*1.2*K+C2*smoothstep(.5, .9, l)*.18*K; float s = abs(sin(X*3.1416));
+            vec2 f = rot(.006*sin(X*1.5708)*K)*(u-vec2(.5, 0.))/1.04+vec2(.5, .012-.009*s*K); f.x += .004*sin(T*.9)*K;
+            c *= 1.-.45*smoothstep(.05, -.03, lejos(f+vec2(-.014, .008))); return vec4(pon(c, quien(f)), 1.);
+        }
+        """,
+        TipoMovimiento.CON_FIGURA, puntos = 600,
+    ),
+    PAPEL(
+        "papel", "Papel", "Recortada y pegada sobre puntitos de imprenta.",
+        """
+        vec4 ver(vec2 u) {
+            float s = floor(X*2.), t = floor(X); vec3 pa = mix(C2, vec3(.95, .93, .89), .5);
+            vec2 b = rot(.35)*(u+.02*K*vec2(h1(t)-.5, h1(t+9.)-.5))*52., ce = floor(b)+.5; vec2 ub = (rot(-.35)*ce)/52.; vec3 k = tras(ub);
+            float o = 1.-luz(k), r = length(b-ce), w = 52.*px(); vec3 c = mix(pa, mix(C1, k, .35), smoothstep(w, -w, r-.74*sqrt(o)));
+            c = mix(c, C0, smoothstep(w, -w, r-.7*sqrt(max(0., o*1.7-.95))));
+            vec2 f = rot((h1(s)-.5)*.05*K)*(u-vec2(.5, .02))/(1.+.02*B*K)+vec2(.5, .02)+vec2(h1(s+4.)-.5, h1(s+7.)-.5)*.014*K;
+            float d = lejos(f), g = .02+.016*(ns(f*8.+s*5.)-.35); c *= 1.-.45*smoothstep(.03, -.01, lejos(f+vec2(-.012, .018))-g);
+            c = mix(c, vec3(.97, .965, .95)-.05*ns(f*150.), smoothstep(px(), -px(), d-g)); c = pon(c, quien(f)); return vec4(c*(.97+.05*ns(u*230.)), 1.);
+        }
+        """,
+        TipoMovimiento.CON_FIGURA,
+    ),
     RESPIRA(
         "respira", "Respira", "Se acerca y se aleja, con un empujón en cada golpe.",
         """
@@ -244,6 +350,7 @@ internal enum class Movimiento(val clave: String, val nombre: String, val detall
             float b = uv.x+uv.y*.5-mod(T*.42, 3.2)+.5; c += c*.5*K*ex(-b*b*26.); return c*(1.+.08*B*K);
         }
         """,
+        TipoMovimiento.TAMBIEN_ATRAS,
     ),
     AGUA(
         "agua", "Agua", "Le caen gotas y la imagen se mueve como en un charco.",
@@ -260,6 +367,7 @@ internal enum class Movimiento(val clave: String, val nombre: String, val detall
             vec3 c = foto(uv+g*.00024*(.4+K)*(1.+.9*B)); float l = dot(g, normalize(vec2(-.6, .8))); return c*(1.+l*.0042*K)+max(l, 0.)*.0011*K;
         }
         """,
+        TipoMovimiento.TAMBIEN_ATRAS,
     ),
     LUCES(
         "luces", "Luces", "Luces de fiesta con los colores de la portada.",
@@ -273,6 +381,7 @@ internal enum class Movimiento(val clave: String, val nombre: String, val detall
             return c;
         }
         """,
+        TipoMovimiento.TAMBIEN_ATRAS,
     ),
     CINTA(
         "cinta", "Cinta", "Como un video grabado de la tele.",
@@ -287,6 +396,7 @@ internal enum class Movimiento(val clave: String, val nombre: String, val detall
             c += (h2(vec2(floor(uv.x*170.), li)+floor(T*20.))-.5)*(.1+.5*tr)*K; return c+.03*K;
         }
         """,
+        TipoMovimiento.TAMBIEN_ATRAS,
     ),
     REBANADAS(
         "rebanadas", "Rebanadas", "Se corta en tiras que suben y bajan.",
@@ -296,6 +406,7 @@ internal enum class Movimiento(val clave: String, val nombre: String, val detall
             vec3 c = foto(uv*.92+.04+vec2(0., o)); c *= 1.-.3*K*smoothstep(.1, .0, f)+.12*K*smoothstep(.9, 1., f); return c;
         }
         """,
+        TipoMovimiento.TAMBIEN_ATRAS,
     ),
     ESPEJO(
         "espejo", "Espejos", "Un caleidoscopio: la portada se vuelve un dibujo que gira despacio.",
@@ -322,6 +433,7 @@ internal enum class Movimiento(val clave: String, val nombre: String, val detall
             return c*(1.-.42*K*dot(uv-.5, uv-.5)*2.);
         }
         """,
+        TipoMovimiento.TAMBIEN_ATRAS,
     ),
     RELIEVE(
         "relieve", "Relieve", "Se inclina cuando mueves el celular.",
@@ -383,6 +495,59 @@ half4 main(float2 f) {
     vec2 uv = x / R;
     vec2 p = (x * 2. - R) / min(R.x, R.y);
     vec3 c = ver(p, uv) + (h2(x + fract(T) * 91.) - .5) * .02;
+    return half4(half3(clamp(c, 0., 1.)), 1.);
+}
+"""
+
+/**
+ * Lo de más cuando la portada va en capas ([dev.moros.onix.data.Capas]): `tras(u)` es lo de atrás, `quien(u)` la persona y `lejos(u)` a qué distancia
+ * queda su silueta (menos por dentro). L es su cabeza; F, los lados donde la foto no la corta; X, los golpes que van; E, qué tanto entró (0..1) y Z,
+ * cuánto puede crecer. El lugar va en partes de la portada aunque lo que se pinte no sea cuadrado.
+ */
+internal const val CABEZA_DE_FIGURA = """
+uniform shader P;
+uniform shader D;
+uniform float2 L;
+uniform float2 F;
+uniform float X;
+uniform float E;
+uniform float Z;
+float lado() { return max(R.x, R.y); }
+float px() { return 1. / lado(); }
+float luz(vec3 c) { return dot(c, vec3(.3, .59, .11)); }
+vec2 enFoto(vec2 x) { return (x - .5*(R - vec2(lado())))/lado(); }
+vec2 aPuntos(vec2 u) { return vec2(u.x, 1. - u.y)*lado() + .5*(R - vec2(lado())); }
+vec3 tras(vec2 u) { return I.eval(aPuntos(abs(mod(u + 1., 2.) - 1.))).rgb; }
+vec4 quien(vec2 u) { return P.eval(aPuntos(u)); }
+float unaDistancia(vec2 i) {
+    vec2 g = floor(vec2(D.eval(clamp(i, 0., 255.) + .5).rg)*255. + .5); return (g.x*256. + g.y)/65535. - .5;
+}
+float lejos(vec2 u) {
+    vec2 w = clamp(u, 0., 1.), q = vec2(w.x, 1. - w.y)*256. - .5, i = floor(q), f = q - i;
+    return mix(mix(unaDistancia(i), unaDistancia(i+vec2(1, 0)), f.x), mix(unaDistancia(i+vec2(0, 1)), unaDistancia(i+vec2(1, 1)), f.x), f.y) + length(u - w);
+}
+float caja(vec2 p, vec2 b, float r) { vec2 q = abs(p) - b + r; return length(max(q, 0.)) + min(max(q.x, q.y), 0.) - r; }
+vec3 pon(vec3 c, vec4 p) { return c*(1. - p.a) + p.rgb; }
+"""
+
+/** Para los que definen `ver(u)`. */
+internal const val PIE_DE_FIGURA = """
+half4 main(float2 f) {
+    vec2 x = vec2(f.x, R.y - f.y); vec4 c = ver(enFoto(x)); c.rgb += (h2(x + fract(T) * 91.) - .5) * .015 * c.a;
+    return half4(half3(clamp(c.rgb, 0., c.a)), half(c.a));
+}
+"""
+
+/** Un movimiento de foto completa puesto nada más en lo de atrás, con la persona quieta encima. */
+internal const val PIE_DE_ATRAS = """
+half4 main(float2 f) {
+    vec2 x = vec2(f.x, R.y - f.y);
+    vec2 uv = x / R;
+    vec2 p = (x * 2. - R) / min(R.x, R.y);
+    vec2 u = enFoto(x);
+    vec3 c = ver(p, uv);
+    c *= 1. - .4 * smoothstep(.05, -.02, lejos(u + vec2(-.008, .012)));
+    c = pon(c, quien(u)) + (h2(x + fract(T) * 91.) - .5) * .02;
     return half4(half3(clamp(c, 0., 1.)), 1.);
 }
 """

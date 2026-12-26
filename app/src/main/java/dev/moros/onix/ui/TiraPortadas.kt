@@ -197,9 +197,9 @@ internal fun Tira(
     }
 }
 
-/** La imagen de una carta, con lo que se mueve en la de en medio y el brillo de una mezcla. */
+/** La imagen de una carta, con lo que se mueve en la de en medio y el brillo de una mezcla. [marco] = su cuadro, si tiene orillas. */
 @Composable
-internal fun FotoDeCarta(c: Carta, arte: ImageBitmap?, tira: TiraPortadas, anda: Boolean, modifier: Modifier = Modifier) {
+internal fun FotoDeCarta(c: Carta, arte: ImageBitmap?, tira: TiraPortadas, anda: Boolean, modifier: Modifier = Modifier, marco: MarcoSuelto? = null) {
     val momento = tira.momento
     val conBrillo = if (momento == null || c.lugar !in 0..1) Modifier
     else Modifier.brillo { momento.escena(carrusel = false).let { if (c.lugar == 0) it.brilloSale else it.brilloEntra } }
@@ -212,8 +212,8 @@ internal fun FotoDeCarta(c: Carta, arte: ImageBitmap?, tira: TiraPortadas, anda:
     }
     Box(Modifier.fillMaxSize().then(conBrillo)) {
         Box(modifier.fillMaxSize().then(conZoom)) {
-            if (arte != null) Image(arte, if (c.lugar == 0) "Portada" else null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) else PortadaVacia()
-            if (c.lugar == 0 && c.song != null) MovimientoDeLaCancion(c.song, arte, anda = anda && momento == null)
+            if (arte != null) Image(arte, if (c.lugar == 0) "Portada" else null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().bajoElMarco(marco)) else PortadaVacia()
+            if (c.lugar == 0 && c.song != null) MovimientoDeLaCancion(c.song, arte, anda = anda && momento == null, marco = marco)
         }
     }
 }

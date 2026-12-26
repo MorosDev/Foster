@@ -3,6 +3,17 @@
 Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>` se publica sola como descripción de su
 Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
 
+## 4.51.0 — 26 dic 2026
+**Portadas que se mueven con la persona recortada.** Foster separa a quien sale en la portada de lo que tiene atrás. Están en los tres puntos de la canción → «Cambiar portada» → «Movimiento» (Android 13 o más nuevo):
+- **Profundidad:** lo de atrás queda lejos, y se nota más al inclinar el celular.
+- **Se sale:** el marco se hace más chico y la persona se sale de él.
+- **Contraluz:** se prende una luz detrás y sus rayos rodean la silueta.
+- **Eco:** de la silueta salen ondas con los colores de la portada.
+- **De paso:** lo de atrás pasa corriendo, como por la ventana de un coche.
+- **Papel:** recortada y pegada sobre puntitos de imprenta.
+- Solo salen cuando en la portada se distingue bien a alguien (o a algo). Si no, la página te lo dice y quedan los de siempre.
+- **«Solo lo de atrás»:** Respira, Agua, Luces, Cinta, Rebanadas y Película ahora pueden mover nada más el fondo y dejar quieta a la persona.
+
 ## 4.50.1 — 26 dic 2026
 **La letra Detrás vuelve a recortar las fotos,** y ahora puede con muchas más: también si la foto le corta un poco el pelo a la persona, si no sale de cuerpo entero o si trae sombrero.
 - Las que ya se habían dado por perdidas se vuelven a intentar.

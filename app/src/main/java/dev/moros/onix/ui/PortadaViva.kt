@@ -20,12 +20,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
@@ -39,6 +41,8 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
+import dev.moros.onix.data.Capas
+import dev.moros.onix.data.CapasDePortada
 import dev.moros.onix.data.Encuadre
 import dev.moros.onix.data.Metadatos
 import dev.moros.onix.data.ModoLigero
@@ -81,20 +85,21 @@ internal fun rememberVivaDeFoto(foto: String?): Viva? {
 
 /** Lo que se mueve en la portada de la canción en el reproductor: ahí sí puede seguir su golpe. */
 @Composable
-internal fun MovimientoDeLaCancion(song: Song?, foto: ImageBitmap?, anda: Boolean) {
+internal fun MovimientoDeLaCancion(song: Song?, foto: ImageBitmap?, anda: Boolean, marco: MarcoSuelto? = null) {
     if (LocalEnMuestra.current) return
     val viva = rememberViva(song) ?: return
     val golpe = if (viva.dibujo?.ritmo == true && puedeDibujarse && !ModoLigero.activo) rememberGolpe(song) else SIN_GOLPE
-    MovimientoDePortada(viva, foto, anda, golpe = golpe)
+    MovimientoDePortada(viva, foto, anda, marco = marco, golpe = golpe)
 }
 
 /**
  * Lo que se mueve, encima de la foto fija [foto] (que ya debe estar dibujada debajo): aparece con un fundido cuando su primera
- * imagen está lista. [anda] = que avance; si no, se queda en donde iba. Con el modo ligero no se carga nada y queda la foto.
+ * imagen está lista. [anda] = que avance; si no, se queda en donde iba. Con el modo ligero no se carga nada y queda la foto. [marco] = el
+ * cuadro de esa portada, si tiene orillas de las que alguien se pueda salir.
  */
 @Composable
 internal fun MovimientoDePortada(
-    viva: Viva?, foto: ImageBitmap?, anda: Boolean, modifier: Modifier = Modifier, enElEditor: Boolean = false, golpe: () -> Float = SIN_GOLPE,
+    viva: Viva?, foto: ImageBitmap?, anda: Boolean, modifier: Modifier = Modifier, enElEditor: Boolean = false, marco: MarcoSuelto? = null, golpe: () -> Float = SIN_GOLPE,
 ) {
     if (viva == null || ModoLigero.activo || (EditandoPortada.abierto && !enElEditor)) return
     if (viva.dibujo != null && !puedeDibujarse) return
@@ -103,13 +108,32 @@ internal fun MovimientoDePortada(
     LoQueSeMueve(viva, modifier) { alEstar ->
         val archivo = remember { PortadasVivas.archivo(context, viva) }
         when {
-            viva.dibujo != null -> DibujoVivo(
-                viva.dibujo, foto, avanza, if (Escena.de(viva.dibujo.cual) != null) PUNTOS_ESCENA else PUNTOS_FOTO, alEstar = alEstar, golpe = golpe,
-            )
+            viva.dibujo != null -> {
+                val capas = rememberCapas(foto, viva.dibujo.pideCapas)
+                // Mientras se busca a la persona se queda la foto quieta: dos segundos, y solo la primera vez que se ve esa portada.
+                if (capas.lista) DibujoVivo(
+                    viva.dibujo, foto, avanza, if (Escena.de(viva.dibujo.cual) != null) PUNTOS_ESCENA else Movimiento.de(viva.dibujo.cual)?.puntos ?: PUNTOS_FOTO,
+                    capas = capas.capas, marco = marco, alEstar = alEstar, golpe = golpe,
+                )
+            }
             viva.esVideo -> VideoEnVuelta(archivo, avanza, alEstar)
             else -> Animacion(archivo, viva.encuadre, LADO_ANIMACION, 1f, avanza, alEstar)
         }
     }
+}
+
+/** Las capas de una portada. [lista] = ya se sabe; [capas] null = no se distingue bien a nadie. */
+internal class BusquedaDeCapas(val lista: Boolean, val capas: Capas? = null)
+
+/** Separa a quien sale en [foto] de lo que tiene atrás, si [hace] falta. */
+@Composable
+internal fun rememberCapas(foto: ImageBitmap?, hace: Boolean): BusquedaDeCapas {
+    val context = LocalContext.current
+    val hallado by produceState(BusquedaDeCapas(!hace), foto, hace) {
+        value = BusquedaDeCapas(!hace)
+        if (hace && foto != null) value = BusquedaDeCapas(true, CapasDePortada.de(context, foto.asAndroidBitmap()))
+    }
+    return hallado
 }
 
 /** Carga lo que se mueve un momento después, encima de su foto, y lo aparece cuando avisa que su primera imagen ya está. */

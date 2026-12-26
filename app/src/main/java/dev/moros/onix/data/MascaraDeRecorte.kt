@@ -15,6 +15,11 @@ data class LugarDeFigura(
     val ancho: Float = 0f,
     /** La foto le corta la cabeza: arriba se desvanece, para que no quede un tajo derecho. */
     val cortada: Boolean = false,
+    /**
+     * Sirve para ponerla sola delante de unas letras. Si no (no llega hasta abajo, la foto le corta media cabeza, a alguien le falta su cuerpo), solo
+     * sirve encima de su propia portada, donde a los lados sigue estando lo demás de la foto.
+     */
+    val delante: Boolean = true,
 )
 
 /**
@@ -194,32 +199,33 @@ internal object MascaraDeRecorte {
     }
 
     /**
-     * Dónde está la figura, o null si así no se puede poner delante de algo: está hueca, es muy chica, es casi toda la portada, la foto le corta
-     * media cabeza o su orilla sale borrosa (es como se ve cuando los modelos no supieron por dónde cortar). Del pie para abajo no importa: ahí
-     * termina la pantalla. [acuerdo] es qué tanto vieron lo mismo los dos modelos y [gente] si el de personas vio a alguien: mientras menos seguros
+     * Dónde está la figura, o null si no sirve: está hueca, es muy chica, es casi toda la portada o su orilla sale borrosa (es como se ve cuando los
+     * modelos no supieron por dónde cortar). Del pie para abajo no importa: ahí termina la pantalla. [acuerdo] es qué tanto vieron lo mismo los dos modelos y [gente] si el de personas vio a alguien: mientras menos seguros
      * estén, más limpia tiene que salir. [todas] = si hay varias personas, cada una tiene que tener su cuerpo.
      */
     fun lugar(m: FloatArray, n: Int = LADO, acuerdo: Float = 1f, gente: Boolean = true, todas: Boolean = false): LugarDeFigura? {
         val area = m.sum() / m.size
-        if (area < 0.1f || area > (if (gente) 0.86f else 0.6f)) return null
+        if (area < 0.05f || area > (if (gente) 0.86f else 0.6f)) return null
+        var delante = area >= 0.1f
         val anchos = IntArray(n) { y -> (0 until n).count { m[y * n + it] > 0.5f } }
         val alto = anchos.indexOfFirst { it >= n * 0.02f }
         if (alto < 0) return null
         val masAncho = anchos.max()
         val pie = anchos.indexOfLast { it >= max(n * 0.12f, masAncho * 0.45f) }
-        if (pie < n * 0.6f) return null
+        if (pie < n * 0.6f) delante = false
         val corte = if (alto < n * 0.02f) (0..(n * 0.02f).toInt()).maxOf { anchos[it] } else 0
-        if (corte > n * (if (gente) 0.56f else 0f)) return null
-        if (relleno(m, n, alto, pie) < (if (gente) 0.8f else 0.9f)) return null
+        if (corte > n * (if (gente) 0.56f else 0f)) delante = false
+        // Si no llega hasta abajo se mide completa: de un marco, el puro renglón de arriba parece macizo.
+        if (relleno(m, n, alto, if (pie < n * 0.6f) anchos.indexOfLast { it > 0 } else pie) < (if (gente) 0.8f else 0.9f)) return null
         val limpia = if (!gente) 2.6f else if (acuerdo >= 0.7f) 6.6f else if (acuerdo >= 0.5f) 5.2f else 3f
         if (difusa(m, n) > limpia) return null
 
         val picos = cabezas(m, n)
-        if (todas && picos.any { (donde, arriba) -> !conCuerpo(m, n, donde, arriba, pie) }) return null
+        if (todas && picos.any { (donde, arriba) -> !conCuerpo(m, n, donde, arriba, pie) }) delante = false
         val centros = picos.takeIf { it.size > 1 }?.map { (donde, arriba) -> centro(m, n, donde, arriba) } ?: listOf(centro(m, n, 0 until n, alto))
         // Una cabeza mide de ancho como un quinto de su portada; de más, para que no quede pegada a la orilla.
         val ancho = max(if (centros.size < 2) 0f else (centros.max() - centros.min()) / n + 0.24f, 0.75f * masAncho / n)
-        return LugarDeFigura(alto.toFloat() / n, (centros.min() + centros.max()) / 2 / n, (pie + 1f) / n, ancho.coerceAtMost(1f), corte > 0)
+        return LugarDeFigura(alto.toFloat() / n, (centros.min() + centros.max()) / 2 / n, (pie + 1f) / n, ancho.coerceAtMost(1f), corte > 0, delante)
     }
 
     /** Qué tan maciza es: de orilla a orilla de cada renglón, cuánto está lleno. Un cuerpo pasa de 0.9; unas letras sueltas o un marco, no. */

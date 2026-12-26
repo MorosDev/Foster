@@ -42,7 +42,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -538,10 +537,14 @@ private fun BoxScope.Pasillo(d: DatosRepro) {
                 alpha *= (3f - abs(lugar)).coerceIn(0f, 1f)
             },
             foto = { c, arte ->
+                val marco = remember { MarcoSuelto() }
                 Column {
-                    Box(Modifier.size(lado).then(if (c.lugar == 0) Modifier.marcoDePortada(10.dp) else Modifier).clip(RoundedCornerShape(10.dp)).orillaDePortada(10.dp) { if (c.lugar == 0) orilla.value else 0f }) { FotoDeCarta(c, arte, d.tira, d.state.isPlaying) }
+                    Box(Modifier.size(lado).then(if (c.lugar == 0) Modifier.marcoDePortada(10.dp) else Modifier).clip(RoundedCornerShape(10.dp)).orillaDePortada(10.dp) { if (c.lugar == 0) orilla.value * (1f - marco.fuera) else 0f }) {
+                        FotoDeCarta(c, arte, d.tira, d.state.isPlaying, marco = marco)
+                    }
                     Spacer(Modifier.height(8.dp))
-                    Reflejo(lado) { if (arte != null) Image(arte, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
+                    // El reflejo es el de su cuadro: si se hizo más angosto, él también.
+                    Box(Modifier.graphicsLayer { scaleX = 1f - 0.16f * marco.fuera }) { Reflejo(lado) { if (arte != null) Image(arte, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) } }
                 }
             },
         )
@@ -603,9 +606,17 @@ private fun EscenaGaleria(d: DatosRepro) {
                         },
                         foto = { c, arte ->
                             val forma = RoundedCornerShape(4.dp)
-                            Box(Modifier.fillMaxSize().then(if (c.lugar == 0) Modifier.marcoDePortada(4.dp) else Modifier).shadow(24.dp, forma, ambientColor = Color.Black.copy(alpha = 0.5f), spotColor = Color.Black.copy(alpha = 0.7f)).clip(forma)) {
-                                FotoDeCarta(c, arte, d.tira, d.state.isPlaying)
-                            }
+                            val marco = remember { MarcoSuelto() }
+                            Box(
+                                Modifier.fillMaxSize().then(if (c.lugar == 0) Modifier.marcoDePortada(4.dp) else Modifier).graphicsLayer {
+                                    // La sombra es del cuadro completo: si alguien se salió de él, la dibuja quien lo mueve.
+                                    shadowElevation = 24.dp.toPx() * (1f - marco.fuera)
+                                    ambientShadowColor = Color.Black.copy(alpha = 0.5f)
+                                    spotShadowColor = Color.Black.copy(alpha = 0.7f)
+                                    shape = forma
+                                    clip = true
+                                },
+                            ) { FotoDeCarta(c, arte, d.tira, d.state.isPlaying, marco = marco) }
                         },
                     )
                 }
@@ -629,10 +640,12 @@ private fun EscenaCola(d: DatosRepro, cola: @Composable () -> Unit) {
         Row(Modifier.fillMaxWidth().padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             val halo = rememberHalo()
             val orilla = rememberOrilla()
-            Box(Modifier.size(96.dp).haloDePortada { halo.value }.creceAlAbrir().marcoDePortada(8.dp).clip(RoundedCornerShape(8.dp)).orillaDePortada(8.dp) { orilla.value }.then(d.gestos.modifier)) {
+            val marco = remember { MarcoSuelto() }
+            Box(Modifier.size(96.dp).haloDePortada { halo.value }.creceAlAbrir().marcoDePortada(8.dp).clip(RoundedCornerShape(8.dp)).orillaDePortada(8.dp) { orilla.value * (1f - marco.fuera) }.then(d.gestos.modifier)) {
                 Tira(
                     d.tira, 96.dp, anda = d.state.isPlaying, modifier = Modifier.fillMaxSize(),
                     capa = { alpha *= fundido(it) },
+                    foto = { c, arte -> FotoDeCarta(c, arte, d.tira, d.state.isPlaying, marco = marco.takeIf { c.lugar == 0 }) },
                 )
             }
             Box(Modifier.weight(1f)) { Titulo(d, MedidasTitulo(21, 17, 2, artista = 15), 96.dp, Alignment.CenterStart) }

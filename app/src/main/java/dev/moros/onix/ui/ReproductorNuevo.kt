@@ -1699,6 +1699,7 @@ private fun PortadaConGestos(
     }
     val halo = rememberHalo()
     val orilla = rememberOrilla()
+    val marco = remember { MarcoSuelto() }
     Box(
         Modifier.fillMaxSize()
             // La luz es de la que suena: se apaga mientras el dedo se la lleva.
@@ -1735,7 +1736,7 @@ private fun PortadaConGestos(
                     shadowElevation = 12.dp.toPx() * x.sombra
                     shape = forma
                 }
-            }.clip(forma).orillaDePortada(e.radioPortada.dp) { orilla.value }.then(if (momento != null) Modifier.brillo { momento.escena(enCarrusel).brilloSale } else Modifier),
+            }.clip(forma).orillaDePortada(e.radioPortada.dp) { orilla.value * (1f - marco.fuera) }.then(if (momento != null) Modifier.brillo { momento.escena(enCarrusel).brilloSale } else Modifier),
         ) {
             AnimatedContent(
                 targetState = song,
@@ -1747,10 +1748,11 @@ private fun PortadaConGestos(
                 label = "portada",
             ) { s ->
                 val portada = rememberArtwork(s?.uri, ladoArte)
+                val suyo = marco.takeIf { s?.id == song?.id }
                 Box(Modifier.fillMaxSize()) {
-                    if (portada != null) Image(portada, "Portada", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) else vacia()
+                    if (portada != null) Image(portada, "Portada", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().bajoElMarco(suyo)) else vacia()
                     // En una mezcla se queda en el cuadro que iba: ahí la portada ya se mueve con la música.
-                    if (!enVideo) MovimientoDeLaCancion(s, portada, anda = state.isPlaying && momento == null && s?.id == song?.id)
+                    if (!enVideo) MovimientoDeLaCancion(s, portada, anda = state.isPlaying && momento == null && s?.id == song?.id, marco = suyo)
                 }
             }
             if (!enVideo && momento == null) ArteEntranteAutomix(vistaCrucePara(song)?.takeIf { it.plan == null || it.mezcla == 1f }, ladoArte)

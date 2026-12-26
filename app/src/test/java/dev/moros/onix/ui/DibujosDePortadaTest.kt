@@ -1,7 +1,11 @@
 package dev.moros.onix.ui
 
+import dev.moros.onix.data.Dibujo
+import dev.moros.onix.playback.RitmoDeCancion
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -9,6 +13,8 @@ import org.junit.Test
 class DibujosDePortadaTest {
     private val escenas = Escena.entries.map { it.clave to it.codigo }
     private val movimientos = Movimiento.entries.map { it.clave to it.codigo }
+    private val enCapas = Movimiento.entries.filter { it.tipo == TipoMovimiento.CON_FIGURA }
+    private val completos = Movimiento.entries - enCapas.toSet()
 
     @Test fun `cada uno se encuentra por su clave y ninguna se repite`() {
         val claves = (escenas + movimientos).map { it.first }
@@ -19,18 +25,83 @@ class DibujosDePortadaTest {
 
     @Test fun `todos traen su dibujo completo`() {
         for ((clave, codigo) in escenas + movimientos) {
-            assertTrue(clave, "vec3 ver(vec2 p, vec2 uv)" in codigo)
+            assertTrue(clave, (if (enCapas.any { it.clave == clave }) "vec4 ver(vec2 u)" else "vec3 ver(vec2 p, vec2 uv)") in codigo)
             for ((abre, cierra) in listOf('(' to ')', '{' to '}')) assertEquals(clave, codigo.count { it == abre }, codigo.count { it == cierra })
         }
     }
 
     @Test fun `solo los movimientos leen la foto`() {
         assertTrue(escenas.none { "foto(" in it.second })
-        assertTrue(movimientos.all { "foto(" in it.second })
+        assertTrue(completos.all { "foto(" in it.codigo })
+    }
+
+    @Test fun `los que separan a la persona usan las tres capas`() {
+        for (m in enCapas) for (capa in listOf("tras(", "quien(", "lejos(")) assertTrue("${m.clave} $capa", capa in m.codigo)
+        for ((clave, codigo) in escenas + completos.map { it.clave to it.codigo }) assertTrue(clave, "quien(" !in codigo)
+    }
+
+    @Test fun `cada programa trae nada mas lo que ocupa`() {
+        for (m in Movimiento.entries) for (capas in listOf(false, true)) for (atras in listOf(false, true)) {
+            val papel = Papel.de(Dibujo(m.clave, atras = atras), hayCapas = capas, puedeSalir = capas)!!
+            val codigo = Pincel.programa(null, papel)
+            assertEquals("${m.clave} $capas $atras", papel.conCapas, "uniform shader P;" in codigo)
+            assertEquals("${m.clave} $capas $atras", 1, Regex("""half4 main\(""").findAll(codigo).count())
+        }
+    }
+
+    @Test fun `lo que no se puede en una portada se cambia por algo que si`() {
+        fun toca(m: Movimiento, capas: Boolean, sale: Boolean, atras: Boolean = false) = Papel.de(Dibujo(m.clave, atras = atras), capas, sale)!!
+        assertEquals("sin nadie que separar", Movimiento.RESPIRA, toca(Movimiento.CONTRALUZ, capas = false, sale = false).movimiento)
+        assertEquals("no hay marco del que salir", Movimiento.PROFUNDIDAD, toca(Movimiento.SE_SALE, capas = true, sale = false).movimiento)
+        assertEquals(Movimiento.SE_SALE, toca(Movimiento.SE_SALE, capas = true, sale = true).movimiento)
+        assertTrue(toca(Movimiento.AGUA, capas = true, sale = false, atras = true).atras)
+        assertFalse("sin recorte se mueve toda", toca(Movimiento.AGUA, capas = false, sale = false, atras = true).atras)
+        assertFalse("estos no saben mover nada más lo de atrás", toca(Movimiento.RELIEVE, capas = true, sale = false, atras = true).atras)
+        assertNull(Papel.de(Dibujo("de una versión que todavía no existe"), hayCapas = true, puedeSalir = true))
+    }
+
+    @Test fun `solo se busca el recorte cuando hace falta`() {
+        assertTrue(enCapas.all { Dibujo(it.clave).pideCapas })
+        assertTrue(completos.none { Dibujo(it.clave).pideCapas })
+        assertEquals(completos.filter { it.tipo == TipoMovimiento.TAMBIEN_ATRAS }, completos.filter { Dibujo(it.clave, atras = true).pideCapas })
+        assertTrue(Escena.entries.none { Dibujo(it.clave, atras = true).pideCapas })
+    }
+
+    /** A un golpe cada medio segundo, 30 cuadros por segundo. */
+    private fun CuentaDeGolpes.suena(desde: Float, hasta: Float, corre: Float = 0f) {
+        var t = desde
+        while (t < hasta) { val van = t * 2 + corre; paso(RitmoDeCancion.empuje(van.toDouble()), 1 / 30f); t += 1 / 30f }
+    }
+
+    @Test fun `los golpes se cuentan sin brincos`() {
+        val c = CuentaDeGolpes()
+        var antes = c.van
+        for (k in 0 until 300) {
+            c.suena(k / 30f, (k + 0.5f) / 30f)
+            assertTrue("$antes -> ${c.van}", c.van >= antes && c.van - antes < 0.4f)
+            antes = c.van
+        }
+        assertEquals(20f, c.van, 0.6f)
+    }
+
+    @Test fun `corregir tantito la hora no cuenta un golpe de mas`() {
+        val c = CuentaDeGolpes()
+        c.suena(0f, 1.2f)
+        val antes = c.van
+        c.suena(1.2f, 1.22f, corre = -0.12f)
+        assertEquals(antes, c.van, 0.1f)
+    }
+
+    @Test fun `sin ritmo la cuenta sigue tranquila y nunca se hace enorme`() {
+        val c = CuentaDeGolpes()
+        repeat(30) { c.paso(0f, 1 / 30f) }
+        assertEquals(1.1f, c.van, 0.05f)
+        repeat(300_000) { c.paso(0f, 1 / 30f) }
+        assertTrue("${c.van}", c.van < 4_002f)
     }
 
     @Test fun `todos siguen el golpe`() {
-        for ((clave, codigo) in escenas + movimientos) assertTrue(clave, Regex("""\bB\b""").containsMatchIn(codigo))
+        for ((clave, codigo) in escenas + movimientos) assertTrue(clave, Regex("""\b[BX]\b""").containsMatchIn(codigo))
     }
 
     /** `pow` de un número negativo y `exp` de uno muy chico dan basura en algunas tarjetas gráficas (salen manchas negras). */
@@ -38,6 +109,7 @@ class DibujosDePortadaTest {
         val sinTope = Regex("""\b(pow|exp)\(""")
         for ((clave, codigo) in escenas + movimientos) assertTrue(clave, sinTope.find(codigo) == null)
         assertNotNull(sinTope.find(CABEZA_DE_DIBUJO))
+        assertNull(sinTope.find(CABEZA_DE_FIGURA + PIE_DE_FIGURA + PIE_DE_ATRAS))
     }
 
     @Test fun `sin sensor se mece y con el se endereza solo`() {
