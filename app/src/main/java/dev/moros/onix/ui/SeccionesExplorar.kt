@@ -291,11 +291,11 @@ internal fun CartaRadar(c: Recomendacion, filas: List<FilaDescubrir>, modifier: 
     }
 }
 
-/** En qué se deshace una foto que lleva texto claro al lado: su propio color, oscuro en cualquier tema. */
+/** En qué se deshace una foto que lleva texto al lado: su propio color. El texto claro lo pide [oscuro] en cualquier tema. */
 @Composable
-private fun fondoDeFoto(foto: ImageBitmap?): Color {
+internal fun fondoDeFoto(foto: ImageBitmap?, oscuro: Boolean = true): Color {
     val de by produceState<Color?>(null, foto) { if (foto != null) value = withContext(Dispatchers.Default) { colorDominante(foto) } }
-    return animateColorAsState(remember(de) { tintasDeInicio(de, oscuro = true).cabeza }, tween(300), label = "fondo de la foto").value
+    return animateColorAsState(remember(de, oscuro) { tintasDeInicio(de, oscuro).cabeza }, tween(300), label = "fondo de la foto").value
 }
 
 @Composable

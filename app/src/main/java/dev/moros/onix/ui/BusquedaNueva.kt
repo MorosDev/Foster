@@ -615,7 +615,7 @@ private fun TituloResultados(texto: String, verTodas: (() -> Unit)? = null) {
 
 /** La tarjeta del mejor resultado: un artista (con su foto redonda) o una canción, con sus botones. */
 @Composable
-private fun TarjetaMejor(m: MejorResultado, r: ResultadosBusqueda, a: AccionesBusqueda) {
+internal fun TarjetaMejor(m: MejorResultado, r: ResultadosBusqueda, a: AccionesBusqueda) {
     val o = Onix.current
     val e = Onix.inicio
     val context = LocalContext.current
@@ -623,7 +623,9 @@ private fun TarjetaMejor(m: MejorResultado, r: ResultadosBusqueda, a: AccionesBu
     val cancion = (m as? MejorResultado.Cancion)?.cancion
     val foto = rememberImagenRemota(artista?.foto ?: cancion?.portada)
     val forma = RoundedCornerShape(16.dp)
-    Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 8.dp).tarjeta(forma)
+    // En Explorar las tarjetas son un velo claro: detrás de la foto hace falta un color de verdad, o con una portada clara no se lee nada.
+    val base = if (e.tarjeta.alpha < 1f) fondoDeFoto(foto, e.oscuro) else e.tarjeta
+    Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 8.dp).tarjeta(forma, base)
         .tocableHundido({
             if (artista != null) { a.anotar(abiertoDe(artista)); a.abrirArtista(artista) } else if (cancion != null) a.escuchar(cancion)
         }, 0.98f)) {
@@ -632,7 +634,7 @@ private fun TarjetaMejor(m: MejorResultado, r: ResultadosBusqueda, a: AccionesBu
             val m2 = if (Build.VERSION.SDK_INT >= 31) Modifier.blur(48.dp) else Modifier
             androidx.compose.foundation.Image(foto, null, contentScale = ContentScale.Crop,
                 modifier = Modifier.matchParentSize().then(m2).graphicsLayer { alpha = if (Build.VERSION.SDK_INT >= 31) 0.45f else 0.18f })
-            Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(e.tarjeta.copy(alpha = 0.2f), e.tarjeta.copy(alpha = 0.75f)))))
+            Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(base.copy(alpha = 0.35f), base.copy(alpha = 0.8f)))))
         }
         Column(Modifier.fillMaxWidth().padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
