@@ -31,7 +31,7 @@ data class RecetaDePortada(
             piezas.size in 1..MAX_PIEZAS && piezas.all { p -> TipoPieza.de(p.tipo) != null && (p.zona.isEmpty() || p.zona in zonas) && p.sana }
 
     companion object {
-        const val MOTOR = 2
+        const val MOTOR = 3
         const val MAX_ZONAS = 12
         const val MAX_PIEZAS = 24
     }
@@ -116,8 +116,13 @@ enum class TipoPieza(val clave: String, /** Cambia de lugar lo que ya está; las
     ESTIRA("estira", true),
     /** Lo que hay fluye sin fin hacia (dx, dy): nubes, humo, arena. */
     CORRE("corre"),
-    /** Se despega del fondo y flota: se mueve (dx, dy), se ladea `giro` alrededor de (x, y) y crece `golpe`. `kx` = cuánto se dobla la punta. */
+    /** Se despega del fondo y flota: se mueve (dx, dy), se ladea `giro` alrededor de (x, y) y crece `golpe`. `kx` = cuánto se dobla la punta; `alto` = hasta qué
+     * distancia de (x, y) (0 = toda su zona): así varias cosas de una misma zona flotan cada quien por su lado. */
     SUELTA("suelta"),
+    /** Un fuelle que se abre hacia arriba: va de `y` hasta `alto` más arriba, y lo que tiene encima sube con él hasta `dy`. */
+    FUELLE("fuelle"),
+    /** Da vueltas sin parar alrededor de (x, y): discos, ruedas, hélices. `radio` × `alto` ladeado `giro` si se ve de lado; `ritmo` = qué tan rápido. */
+    GIRA("gira"),
     /** Se queda quieta, encima de lo que corre detrás. */
     ENCIMA("encima"),
     /** Una luz redonda en (x, y). */

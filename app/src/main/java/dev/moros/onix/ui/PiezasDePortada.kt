@@ -6,6 +6,7 @@ import dev.moros.onix.data.RecetaDePortada
 import dev.moros.onix.data.TipoPieza
 import dev.moros.onix.data.ZonasDePortada
 import java.util.Locale
+import kotlin.math.abs
 
 /**
  * El programa de una portada hecha a mano ([RecetaDePortada]). La receta nada más pone números en los huecos de unas funciones que ya vienen aquí, así que por
@@ -16,6 +17,8 @@ internal fun programaDePiezas(r: RecetaDePortada): String {
     val sueltas = r.sueltas.isNotEmpty()
     fun de(p: Pieza): Pair<Int, String>? = orden.indexOf(p.zona).takeIf { it >= 0 }?.let { it / 3 to "rgb"[it % 3].toString() }
     fun zona(p: Pieza): String = de(p)?.let { (t, c) -> "m$t.$c" } ?: "1."
+    /** Las que se leen a sí mismas en el lugar de donde vienen, no en el punto que se pinta. */
+    fun seLlevaSuZona(p: Pieza) = p.tipo == TipoPieza.SUELTA.clave || p.tipo == TipoPieza.FUELLE.clave
     fun leer(piezas: List<Pieza>, en: String, ya: MutableSet<Int>) = piezas.mapNotNull { de(it)?.first }.distinct().joinToString("") { t -> "${if (ya.add(t)) "vec3 " else ""}m$t = zona($en, $t.); " }
     val (acomodan, pintan) = r.piezas.partition { TipoPieza.de(it.tipo)?.acomoda == true }
     val ya = mutableSetOf<Int>()
@@ -27,8 +30,8 @@ internal fun programaDePiezas(r: RecetaDePortada): String {
         append(leer(acomodan, "v", ya)).append('\n')
         acomodan.forEach { append(soloAhi(zona(it), acomoda(it, zona(it)))).append('\n') }
         // Ya acomodado: la luz de algo que se movió va con él.
-        append(leer(pintan.filter { it.tipo != TipoPieza.SUELTA.clave }, "s", ya)).append("\nvec3 c = atr(s);\n")
-        pintan.forEach { append(if (it.tipo == TipoPieza.SUELTA.clave) pinta(it, zona(it), de(it)) else soloAhi(zona(it), pinta(it, zona(it), de(it)))).append('\n') }
+        append(leer(pintan.filterNot(::seLlevaSuZona), "s", ya)).append("\nvec3 c = atr(s);\n")
+        pintan.forEach { append(if (seLlevaSuZona(it)) pinta(it, zona(it), de(it)) else soloAhi(zona(it), pinta(it, zona(it), de(it)))).append('\n') }
         append("return vec4(c, 1.);\n}\n").append(PIE_DE_FIGURA)
     }
 }
@@ -62,8 +65,16 @@ private fun nivel(p: Pieza): String {
 private fun pinta(p: Pieza, m: String, donde: Pair<Int, String>?): String = when (TipoPieza.de(p.tipo)) {
     TipoPieza.CORRE -> "c = corre(c, s, $m, ${par(p.dx, p.dy)}, ${n(p.ritmo)}, ${n(p.fase)});"
     TipoPieza.SUELTA -> donde?.let { (t, canal) ->
-        "{ vec2 q = flota(v, ${par(p.x, p.y)}, ${par(p.dx, p.dy)}, ${n(p.giro)}, ${n(p.golpe)}*P, ${n(p.ritmo)}, ${n(p.fase)}, ${n(p.kx)}); c = mix(c, foo(q), zona(q, $t.).$canal*cabe(q)); }"
+        val flota = "vec2 q = flota(v, ${par(p.x, p.y)}, ${par(p.dx, p.dy)}, ${n(p.giro)}, ${n(p.golpe)}*P, ${n(p.ritmo)}, ${n(p.fase)}, ${n(p.kx)});"
+        if (p.alto <= 0f) "{ $flota c = mix(c, foo(q), zona(q, $t.).$canal*cabe(q)); }"
+        // Lejos de ella ni se calcula: pueden ser diez en una portada.
+        else "if (length(v - ${par(p.x, p.y)}) < ${n(p.alto + abs(p.dx) + abs(p.dy) + p.alto * abs(p.golpe) * 1.5f)}) { $flota " +
+            "c = mix(c, foo(q), zona(q, $t.).$canal*cabe(q)*smoothstep(${n(p.alto)}, ${n(p.alto * 0.96f)}, length(q - ${par(p.x, p.y)}))); }"
     }.orEmpty()
+    TipoPieza.FUELLE -> donde?.let { (t, canal) ->
+        "{ vec2 q = fuelle(v, ${n(p.y)}, ${n(p.alto)}, ${n(p.dy)}*(.5 - .5*cos(T*${n(p.ritmo)} + ${n(p.fase)})) + ${n(p.golpe)}*P); c = mix(c, foo(q), zona(q, $t.).$canal*cabe(q)); }"
+    }.orEmpty()
+    TipoPieza.GIRA -> "c = gira(c, s, $m, ${par(p.x, p.y)}, ${par(p.radio, if (p.alto > 0f) p.alto else p.radio)}, ${n(p.giro)}, T*${n(p.ritmo)} + ${n(p.fase)});"
     TipoPieza.ENCIMA -> "c = mix(c, foo(s), $m);"
     TipoPieza.LUZ -> "c = alumbra(c, ${tinta(p.color)}*$m*${nivel(p)}*bola(v - ${par(p.x, p.y)}, ${par(p.radio, if (p.alto > 0f) p.alto else p.radio)}));"
     TipoPieza.PRENDE -> "c = prende(c, ${tinta(p.color)}, $m*(${nivel(p)} - ${n(p.cuanto * 0.35f)}));"
@@ -107,6 +118,10 @@ vec2 ondula(vec2 s, vec2 v, float m, vec2 d, vec2 k, float w, float f) {
 vec2 flota(vec2 v, vec2 c, vec2 d, float g, float e, float w, float f, float k) {
     vec2 q = v - K*d*vec2(sin(T*w + f), sin(T*w*.83 + f + 1.3)) - c; q = rot(g*K*sin(T*w + f + .7))*q/(1. + e*K); float r = length(q);
     return c + q + k*K*r*sin(T*w*1.9 + f - r*9.)*vec2(-q.y, q.x);
+}
+vec2 fuelle(vec2 v, float b, float h, float a) { a *= K; return vec2(v.x, v.y < b - h - a ? v.y + a : v.y < b ? b - (b - v.y)*h/(h + a) : v.y); }
+vec3 gira(vec3 c, vec2 s, float m, vec2 o, vec2 r, float g, float a) {
+    vec2 e = rot(g)*(s - o)/r; float l = length(e); return l > 1. ? c : mix(c, foo(o + rot(-g)*(rot(a)*e*r)), m*smoothstep(1., .95, l));
 }
 float bola(vec2 d, vec2 r) { d /= r; float g = dot(d, d); return .78*ex(-g*3.) + .22/cua(1. + g*2.); }
 vec3 prende(vec3 c, vec3 k, float x) { return x > 0. ? alumbra(c, c*k*x*1.5) : c*(1. + x); }

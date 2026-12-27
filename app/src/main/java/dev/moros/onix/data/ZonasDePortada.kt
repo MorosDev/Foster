@@ -168,10 +168,12 @@ internal object ZonasDePortada {
             val colores = Array(3) { c -> FloatArray(chico * chico) { i -> val p = foto[((i / chico + 0.5f) / chico * lado).toInt() * lado + ((i % chico + 0.5f) / chico * lado).toInt()]; ((p shr (16 - 8 * c)) and 0xFF) / 255f } }
             val r = CuentasDeCapas.rellenar(colores, alfa, chico)
             val tintas = sinParche.firstNotNullOfOrNull { it.first.tintas.takeIf { t -> t.size == 6 } }?.map { it / 255f }
+            val grano = if (tintas == null) Grano(foto, lado, junta) else null
             enCada(o, lado) { u, v, p ->
                 val k = lee(junta, N, u, v)
                 if (k <= 0f) p else {
                     val color = floatArrayOf(lee(r[0], chico, u, v), lee(r[1], chico, u, v), lee(r[2], chico, u, v))
+                    grano?.ponle(color, u, v)
                     if (tintas == null) mezcla(p, color, k) else mezcla(p, puntea(color, tintas, (u * lado).toInt(), (v * lado).toInt()), min(1f, k * 1.6f))
                 }
             }
@@ -187,6 +189,78 @@ internal object ZonasDePortada {
             }
         }
         return o
+    }
+
+    /**
+     * Lo fino de una portada (el grano, las estrellas, la veta de la madera), tomado de junto al hueco. Con puro color el relleno queda liso y se ve como un aro borroso
+     * alrededor de lo que se despegó.
+     */
+    private class Grano(private val foto: IntArray, private val lado: Int, junta: FloatArray) {
+        private val paso = max(2, lado / 200)
+        private val n = lado / paso
+        private val liso = Array(3) { c ->
+            FloatArray(n * n) { i ->
+                var s = 0
+                for (y in 0 until paso) for (x in 0 until paso) s += (foto[(i / n * paso + y) * lado + i % n * paso + x] shr (16 - 8 * c)) and 0xFF
+                s / (paso * paso * 255f)
+            }
+        }
+        /** Para cada cuadrito, de qué lugar se copia: de los cercanos que no son parte de ningún hueco, el más parejo (una palmera de junto dejaba rayitas). */
+        private val deX = FloatArray(CUADROS * CUADROS)
+        private val deY = FloatArray(CUADROS * CUADROS)
+
+        init {
+            // Qué tan revuelto está cada cuadrito.
+            val revuelto = FloatArray(CUADROS * CUADROS)
+            val cuantos = IntArray(CUADROS * CUADROS)
+            for (y in 0 until n * paso) for (x in 0 until n * paso) {
+                val i = y * CUADROS / lado * CUADROS + x * CUADROS / lado
+                revuelto[i] += abs(((foto[y * lado + x] shr 8) and 0xFF) / 255f - liso[1][y / paso * n + x / paso])
+                cuantos[i]++
+            }
+            fun revueltoEn(u: Float, v: Float): Float {
+                val x = fila(u, CUADROS)
+                val y = fila(v, CUADROS)
+                var s = 0f
+                for (b in -1..1) for (a in -1..1) ((y + b).coerceIn(0, CUADROS - 1) * CUADROS + (x + a).coerceIn(0, CUADROS - 1)).let { s += revuelto[it] / max(1, cuantos[it]) }
+                return s
+            }
+            for (i in deX.indices) {
+                val u = (i % CUADROS + 0.5f) / CUADROS
+                val v = (i / CUADROS + 0.5f) / CUADROS
+                if (fuera(junta, u, v, 1f / CUADROS)) continue
+                var mejor = Float.MAX_VALUE
+                for (r in 1..8) for (d in 0 until 8) {
+                    val x = cos(d * PI_4) * r * 0.03f
+                    val y = sin(d * PI_4) * r * 0.03f
+                    val cabe = u + x in 0.01f..0.99f && v + y in 0.01f..0.99f && fuera(junta, u + x, v + y, 0.5f / CUADROS)
+                    val pierde = if (cabe) revueltoEn(u + x, v + y) * (1f + r * 0.06f) else Float.MAX_VALUE
+                    if (pierde < mejor) { mejor = pierde; deX[i] = x; deY[i] = y }
+                }
+            }
+        }
+
+        fun ponle(color: FloatArray, u: Float, v: Float) {
+            val i = fila(v, CUADROS) * CUADROS + fila(u, CUADROS)
+            if (deX[i] == 0f && deY[i] == 0f) return
+            val x = u + deX[i]
+            val y = v + deY[i]
+            val p = foto[fila(y, lado) * lado + fila(x, lado)]
+            for (c in 0..2) color[c] = (color[c] + (((p shr (16 - 8 * c)) and 0xFF) / 255f - lee(liso[c], n, x, y)).coerceIn(-0.2f, 0.2f)).coerceIn(0f, 1f)
+        }
+
+        /** Si un cuadrito de [r] a cada lado de (u, v) no toca ningún hueco. */
+        private fun fuera(junta: FloatArray, u: Float, v: Float, r: Float): Boolean {
+            for (b in -1..1) for (a in -1..1) if (lee(junta, N, u + a * r, v + b * r) > 0f) return false
+            return true
+        }
+
+        private fun fila(v: Float, n: Int) = (v * n).toInt().coerceIn(0, n - 1)
+
+        private companion object {
+            const val CUADROS = 50
+            const val PI_4 = 0.7853982f
+        }
     }
 
     /** Una de las dos tintas, más seguido la que más se parezca a [color]. */

@@ -114,4 +114,30 @@ class HechasAManoTest {
         assertTrue("punteado con sus dos tintas", enMedio(zona.copy(tintas = listOf(255f, 0f, 0f, 0f, 255f, 0f))) in listOf(0xFFFF0000.toInt(), 0xFF00FF00.toInt()))
         assertEquals("lo demás ni se toca", azul, ZonasDePortada.sinLoSuelto(foto, lado, listOf(zona to una(zona)))[5])
     }
+
+    @Test fun `el hueco se llena con el grano de junto, no liso`() {
+        val lado = 200
+        val azar = kotlin.random.Random(7)
+        val foto = IntArray(lado * lado) { i ->
+            if (i % lado in 80..120 && i / lado in 80..120) 0xFFFFFFFF.toInt() else (90 + azar.nextInt(40)).let { (0xFF shl 24) or (it shl 16) or (it shl 8) or it }
+        }
+        val zona = Zona(figuras = listOf(listOf(.4f, .4f, .61f, .4f, .61f, .61f, .4f, .61f)))
+        val sin = ZonasDePortada.sinLoSuelto(foto, lado, listOf(zona to una(zona)))
+        fun revuelto(px: IntArray, x0: Int, y0: Int): Float {
+            val v = (0 until 400).map { (px[(y0 + it / 20) * lado + x0 + it % 20] and 0xFF).toFloat() }
+            return kotlin.math.sqrt(v.map { (it - v.average().toFloat()).let { d -> d * d } }.average().toFloat())
+        }
+        assertTrue("${revuelto(sin, 90, 90)} contra ${revuelto(foto, 20, 20)}", revuelto(sin, 90, 90) > revuelto(foto, 20, 20) * .6f)
+        assertTrue("sin nada de lo blanco", (0 until 400).all { (sin[(90 + it / 20) * lado + 90 + it % 20] and 0xFF) < 160 })
+    }
+
+    @Test fun `las piezas que se llevan su zona la leen de donde vienen`() {
+        val zona = Zona(figuras = listOf(listOf(.4f, .4f, .6f, .4f, .6f, .6f, .4f, .6f)))
+        fun programa(p: Pieza) = programaDePiezas(RecetaDePortada(clave = "prueba", titulo = "", artista = "", firma = "", zonas = mapOf("cosa" to zona), piezas = listOf(p)))
+        val una = programa(Pieza(tipo = "suelta", zona = "cosa", x = .5f, y = .5f, alto = .1f, dy = .02f))
+        assertTrue("sola en su círculo", "if (length(v - " in una && "zona(q, " in una)
+        val fuelle = programa(Pieza(tipo = "fuelle", zona = "cosa", y = .6f, alto = .1f, dy = .03f))
+        assertTrue("fuelle(v, " in fuelle && "zona(q, " in fuelle)
+        assertTrue("c = gira(c, s, " in programa(Pieza(tipo = "gira", x = .5f, y = .5f, radio = .1f)))
+    }
 }
