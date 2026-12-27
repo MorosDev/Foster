@@ -42,6 +42,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import dev.moros.onix.data.claveDePlaylist
 import dev.moros.onix.data.Perfil
 import dev.moros.onix.data.Playlist
 import dev.moros.onix.data.Song
@@ -69,6 +70,9 @@ internal data class Continuar(
 
 internal fun vaAMedias(desde: Int, cuantas: Int) = desde in 1 until cuantas - 1
 
+/** Un mismo rato oyendo música. */
+internal const val RATO_MS = 3 * 60 * 60 * 1000L
+
 /**
  * Las playlists fijadas primero y luego las playlists y álbumes que oíste más recientemente, con la canción
  * en la que ibas. Se arma con el registro de escuchas: no guarda nada aparte.
@@ -78,15 +82,13 @@ internal fun sigueDondeTeQuedaste(
     cancionesDe: (Playlist) -> List<Song>,
     albumes: List<Grupo>,
     fijadas: Set<String>,
-    escuchas: List<dev.moros.onix.data.Escucha>?,
+    ultimas: dev.moros.onix.data.UltimasEscuchas,
     maximo: Int = 8,
 ): List<Continuar> {
-    val ultima = HashMap<Long, Long>()
-    escuchas.orEmpty().forEach { e -> if (e.inicio > (ultima[e.id] ?: 0L)) ultima[e.id] = e.inicio }
-    fun cuando(l: List<Song>): Pair<Long, Int> {
+    fun cuando(l: List<Song>, ultima: (Long) -> Long): Pair<Long, Int> {
         var mejor = 0L
         var indice = 0
-        l.forEachIndexed { i, s -> val t = ultima[s.id] ?: 0L; if (t > mejor) { mejor = t; indice = i } }
+        l.forEachIndexed { i, s -> val t = ultima(s.id); if (t > mejor) { mejor = t; indice = i } }
         return mejor to indice
     }
     val candidatas = ArrayList<Pair<Continuar, Long>>()
@@ -94,13 +96,15 @@ internal fun sigueDondeTeQuedaste(
         val l = cancionesDe(pl)
         if (l.isEmpty()) return@forEach
         val fijada = pl.id in fijadas
-        val (t, i) = cuando(l)
+        // Solo lo que sonó desde ella: una canción suya puesta suelta no es ir a la mitad de la playlist.
+        val (t, i) = cuando(l) { ultimas.en(claveDePlaylist(pl.id), it) }
         if (t == 0L && !fijada) return@forEach
         candidatas += Continuar("pl-" + pl.id, pl.nombre, pl, l, i, fijada, "") to t
     }
     albumes.forEach { g ->
-        val (t, i) = cuando(g.canciones)
-        if (t == 0L) return@forEach
+        val (t, i) = cuando(g.canciones, ultimas::de)
+        // Un álbum no se anota como lista: cuenta si oíste al menos dos suyas en el mismo rato.
+        if (t == 0L || g.canciones.count { s -> kotlin.math.abs(ultimas.de(s.id) - t) < RATO_MS } < 2) return@forEach
         val artista = g.canciones.groupingBy { dev.moros.onix.data.artistaPrincipal(it.artist) }.eachCount().maxByOrNull { it.value }?.key.orEmpty()
         candidatas += Continuar("al-" + g.nombre, g.nombre, null, g.canciones, i, false, artista) to t
     }

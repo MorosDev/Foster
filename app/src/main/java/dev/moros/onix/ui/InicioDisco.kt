@@ -70,6 +70,8 @@ import dev.moros.onix.data.Descubrimiento
 import dev.moros.onix.data.Escucha
 import dev.moros.onix.data.Mix
 import dev.moros.onix.data.OrigenCola
+import dev.moros.onix.data.UltimasEscuchas
+import dev.moros.onix.data.claveDePlaylist
 import dev.moros.onix.data.Perfil
 import dev.moros.onix.data.Recomendacion
 import dev.moros.onix.data.Remotas
@@ -374,26 +376,28 @@ internal fun partirNombre(nombre: String, mide: (String) -> Float): Pair<String,
  * Las listas que dejaste a la mitad, la más reciente primero. Una canción puede estar en varias listas y oírla suelta no
  * es ir a la mitad de todas: cuenta la lista de la que oíste al menos dos en el mismo rato, y cada rato vale para una sola.
  */
-internal fun aMediasDe(candidatas: List<Continuar>, escuchas: List<Escucha>, maximo: Int = 3): List<Continuar> =
-    dejadasAMedias(candidatas, escuchas, maximo, { c -> c.canciones.map { it.id } }, { it.desde })
+internal fun aMediasDe(candidatas: List<Continuar>, ultimas: UltimasEscuchas, maximo: Int = 3): List<Continuar> =
+    dejadasAMedias(candidatas, ultimas, maximo, { c -> c.canciones.map { it.id } }, { it.desde }, { c -> c.playlist?.let { claveDePlaylist(it.id) } })
 
-internal fun <T> dejadasAMedias(candidatas: List<T>, escuchas: List<Escucha>, maximo: Int, ids: (T) -> List<Long>, desde: (T) -> Int): List<T> {
-    val ultima = HashMap<Long, Long>()
-    escuchas.forEach { e -> if (e.inicio > (ultima[e.id] ?: 0L)) ultima[e.id] = e.inicio }
+internal fun <T> dejadasAMedias(
+    candidatas: List<T>, ultimas: UltimasEscuchas, maximo: Int, ids: (T) -> List<Long>, desde: (T) -> Int,
+    /** Cómo se llama en el registro ([Escucha.lista]); null = no se anota (un álbum) y cuenta sonara desde donde sonara. */
+    clave: (T) -> String? = { null },
+): List<T> {
     class Dejada(val lista: T, val en: Long, val delRato: Int)
     return candidatas.mapNotNull { c ->
         val suyas = ids(c)
         if (!vaAMedias(desde(c), suyas.size)) return@mapNotNull null
         val en = suyas[desde(c)]
-        val t = ultima[en] ?: return@mapNotNull null
-        Dejada(c, en, suyas.count { id -> ultima[id]?.let { abs(t - it) < RATO_MS } == true })
+        val suya = clave(c)
+        fun cuando(id: Long) = if (suya != null) ultimas.en(suya, id) else ultimas.de(id)
+        val t = cuando(en).takeIf { it > 0L } ?: return@mapNotNull null
+        Dejada(c, en, suyas.count { id -> abs(t - cuando(id)) < RATO_MS })
     }
         .filter { it.delRato >= 2 }
         .groupBy { it.en }.values.map { g -> g.maxBy { it.delRato }.lista }
         .take(maximo)
 }
-
-private const val RATO_MS = 3 * 60 * 60 * 1000L
 
 /** Una lista a medias: su disco con el anillo de cuánto llevas y en cuál vas. Tocarla sigue desde ahí. */
 @Composable

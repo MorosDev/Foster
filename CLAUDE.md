@@ -71,7 +71,9 @@ workflow la usa como descripción del Release.
 - `data/`: biblioteca (`MusicLibrary`, MediaStore), `LibraryPrefs`, `PlaylistStore`, `PlayLog` (escuchas),
   `Gusto`/`Nucleos`/`Aciertos` (recomendaciones), `Letras` (LRCLIB → InnerTube), `Compartir`, `Descargas`, `Avisos`,
   `Reportes`, `Servicios` (a qué se conecta la app). Lo que la app promete "cada día" se fija con `DelDia` (el día empieza a
-  las 5); `OrigenCola` recuerda de qué lista viene la cola aunque se cierre la pantalla.
+  las 5); `OrigenCola` recuerda de qué lista viene la cola aunque se cierre la pantalla, y `suelta` es la canción que se puso sin tocar la cola (aunque también sea de esa lista, no suena desde
+  ahí): preguntarle con `de(cancion)`. Cada `Escucha` guarda en `lista` de cuál salió; «dónde ibas» en una playlist se saca con `UltimasEscuchas.en`, nunca con la última vez que sonó de donde
+  fuera. La que suena se aparta cada 10 s (`PlayLog.apartar`) porque Android puede cerrar la app sin avisar; al arrancar se recupera. El historial es `ui/Historial.kt`, un `Filtro` de la Biblioteca.
 - Portadas propias: siempre hay una foto fija (`filesDir/portadas/`; la de una canción la apunta `Metadatos`, también con el ID de las de internet) y, si se mueve,
   `PortadasVivas` anota por el nombre de esa foto qué GIF o video va encima. `PrepararPortada` lee lo escogido y lo corta (el video con Transformer);
   `EditorPortada` es la página y `MovimientoDePortada` lo que se mueve. Solo se mueve en el reproductor y donde `LocalAlFrente` es true (la carta de

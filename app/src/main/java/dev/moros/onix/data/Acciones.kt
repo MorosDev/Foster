@@ -111,7 +111,20 @@ object ContextoEscucha {
     }
 
     /** El origen si la canción es de la cola que se puso; si no, entró por "a continuación" o por Foster al acabar. */
-    fun origenDe(id: Long): String = if (id in ids) origen ?: "otro" else "cola"
+    fun origenDe(id: Long): String = when {
+        id == OrigenCola.suelta -> "busqueda"
+        id in ids -> origen ?: "otro"
+        // La app se cerró con la cola puesta: esto se olvidó, pero de qué lista venía sigue guardado.
+        origen == null -> OrigenCola.de(id)?.let { tipoDe(it.clave, it.nombre) } ?: "cola"
+        else -> "cola"
+    }
+
+    /** Pusiste [id] suelta, sin tocar la cola: lo demás sigue siendo de donde era. */
+    fun probar(id: Long) {
+        OrigenCola.alProbar(id)
+        elegida = id
+        cuando = System.currentTimeMillis()
+    }
 
     /** ¿La elegiste tú? (solo una vez y en los 20 s después de tocarla). */
     fun tomarManual(id: Long): Boolean {

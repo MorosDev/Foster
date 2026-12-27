@@ -94,7 +94,7 @@ internal fun CabezaInterior(titulo: String, sub: String?, derecha: String? = nul
     val o = Onix.current
     val p = o.palette
     val e = o.biblioteca
-    Column(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 8.dp)) {
+    Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
             OnixText(
                 titulo, size = o.text(e.tituloPantalla), color = p.textPrimary, weight = FontWeight.Bold, align = TextAlign.Start,

@@ -759,6 +759,8 @@ class PlaybackService : MediaSessionService() {
         // Guarda la cola y la posición en cada cambio importante, y cada 10 s mientras suena.
         cola = QueueStore(applicationContext)
         registro = PlayLog(applicationContext)
+        dev.moros.onix.data.OrigenCola.cargar(applicationContext)
+        scope.launch { registro.recuperar() }
         observar(object : Player.Listener {
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 val ahora = System.currentTimeMillis()
@@ -770,6 +772,7 @@ class PlaybackService : MediaSessionService() {
                     sonandoDesde = null
                 }
                 player.duration.takeIf { it > 0 }?.let { duracionMs = it }
+                if (!isPlaying) apartarEscucha()
             }
 
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
@@ -821,7 +824,10 @@ class PlaybackService : MediaSessionService() {
             reproduciendo.collectLatest { suena ->
                 while (suena) {
                     delay(10_000)
-                    if (player.isPlaying) guardar()
+                    if (player.isPlaying) {
+                        guardar()
+                        apartarEscucha()
+                    }
                 }
             }
         }
@@ -998,6 +1004,7 @@ class PlaybackService : MediaSessionService() {
     /** Origen de la escucha que suena, si la elegiste tú y si hubo un error (para no contarlo como brincada). */
     private var escuchaOrigen: String? = null
     private var escuchaManual: Boolean? = null
+    private var escuchaLista: String? = null
     private var escuchaConError = false
 
     private fun idDeItem(item: MediaItem): Long? {
@@ -1009,6 +1016,8 @@ class PlaybackService : MediaSessionService() {
         grimorioContado = null
         escuchaConError = false
         val id = item?.let { idDeItem(it) }
+        dev.moros.onix.data.OrigenCola.alEmpezar(id)
+        escuchaLista = id?.let { dev.moros.onix.data.OrigenCola.de(it)?.clave }
         escuchaOrigen = id?.let { dev.moros.onix.data.ContextoEscucha.origenDe(it) }
         escuchaManual = id?.let { dev.moros.onix.data.ContextoEscucha.tomarManual(it) }
         escuchaItem = item
@@ -1036,8 +1045,18 @@ class PlaybackService : MediaSessionService() {
             dev.moros.onix.data.Aciertos.brincoRapido(applicationContext, item.mediaMetadata.title?.toString().orEmpty(),
                 item.mediaMetadata.artist?.toString().orEmpty(), escuchaInicio)
         }
-        if (total < 5_000) return
-        val escucha = Escucha(
+        val escucha = escuchaDe(item, total, llegoAlFinal, fin)
+        scope.launch {
+            if (escucha != null) registro.add(escucha)
+            registro.apartar(null)
+        }
+    }
+
+    /** Lo que se anota de [item] con [total] ms sonados, o null si no llegó a contar. */
+    private fun escuchaDe(item: MediaItem, total: Long, llegoAlFinal: Boolean, fin: String): Escucha? {
+        if (total < 5_000) return null
+        val id = idDeItem(item) ?: return null
+        return Escucha(
             id = id,
             titulo = item.mediaMetadata.title?.toString().orEmpty(),
             artista = item.mediaMetadata.artist?.toString().orEmpty(),
@@ -1045,30 +1064,32 @@ class PlaybackService : MediaSessionService() {
             escuchadoMs = total,
             duracionMs = duracionMs,
             completa = llegoAlFinal || (duracionMs > 0 && total >= duracionMs * 0.8),
-            ytId = ytId,
+            ytId = item.mediaId.takeIf { it.startsWith(Remotas.PREFIJO) }?.removePrefix(Remotas.PREFIJO),
             portada = item.mediaMetadata.artworkUri?.toString(),
             origen = escuchaOrigen,
             manual = escuchaManual,
             fin = if (escuchaConError && !llegoAlFinal) "error" else fin,
+            lista = escuchaLista,
         )
-        scope.launch { registro.add(escucha) }
+    }
+
+    /** Lo que va de la que suena, por si Android cierra la app sin avisar ([PlayLog.apartar]). */
+    private fun apartarEscucha() {
+        val item = escuchaItem ?: return
+        val va = escuchaDe(item, acumuladoMs + (sonandoDesde?.let { System.currentTimeMillis() - it } ?: 0L), llegoAlFinal = false, fin = "salida") ?: return
+        scope.launch {
+            // Mientras esperaba turno pudo cerrarse: esa ya está en el registro.
+            if (escuchaItem != null && escuchaInicio == va.inicio) registro.apartar(va)
+        }
     }
 
     private fun cerrarEscuchaAlSalir() {
         val item = escuchaItem ?: return
         val total = acumuladoMs + (sonandoDesde?.let { System.currentTimeMillis() - it } ?: 0L)
-        val ytId = item.mediaId.takeIf { it.startsWith(Remotas.PREFIJO) }?.removePrefix(Remotas.PREFIJO)
-        val id = item.mediaId.toLongOrNull() ?: ytId?.let { Remotas.idDe(it) } ?: return
-        if (total < 5_000) return
+        val escucha = escuchaDe(item, total, llegoAlFinal = false, fin = "salida") ?: return
         runBlocking {
-            registro.add(
-                Escucha(
-                    id, item.mediaMetadata.title?.toString().orEmpty(), item.mediaMetadata.artist?.toString().orEmpty(),
-                    escuchaInicio, total, duracionMs, duracionMs > 0 && total >= duracionMs * 0.8,
-                    ytId = ytId, portada = item.mediaMetadata.artworkUri?.toString(),
-                    origen = escuchaOrigen, manual = escuchaManual, fin = if (escuchaConError) "error" else "salida",
-                ),
-            )
+            registro.add(escucha)
+            registro.apartar(null)
         }
         escuchaItem = null
     }

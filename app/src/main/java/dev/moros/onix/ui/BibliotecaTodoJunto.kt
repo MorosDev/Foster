@@ -91,13 +91,15 @@ internal fun armarTodoJunto(
     fijadas: Collection<String>,
     albumes: List<Grupo>,
     artistas: List<Grupo>,
-    ultimaPorId: Map<Long, Long>,
+    ultimas: dev.moros.onix.data.UltimasEscuchas,
     seguidos: Set<String>,
 ): List<ElementoBib> {
-    fun ultimaDe(l: List<Song>) = l.maxOfOrNull { ultimaPorId[it.id] ?: 0L } ?: 0L
+    fun ultimaDe(l: List<Song>) = l.maxOfOrNull { ultimas.de(it.id) } ?: 0L
     val pls = playlists.map { pl ->
         val c = cancionesDe(pl)
-        ElementoBib.DePlaylist(pl, c, pl.id in fijadas, maxOf(ultimaDe(c), 0L))
+        // La última vez que la pusiste a ella, no la última que sonó por otro lado una canción que también tiene.
+        val clave = dev.moros.onix.data.claveDePlaylist(pl.id)
+        ElementoBib.DePlaylist(pl, c, pl.id in fijadas, c.maxOfOrNull { ultimas.en(clave, it.id) } ?: 0L)
     }
     val albs = albumes.map { ElementoBib.DeAlbum(it, ultimaDe(it.canciones)) }
     val arts = artistas.map { ElementoBib.DeArtista(it, ultimaDe(it.canciones)) }
@@ -171,6 +173,7 @@ internal fun FiltrosTodoJunto(
     onOrdenCanciones: () -> Unit,
     onAleatorio: (() -> Unit)?,
     onPlay: (() -> Unit)?,
+    onHistorial: () -> Unit,
 ) {
     val o = Onix.current
     val p = o.palette
@@ -182,6 +185,11 @@ internal fun FiltrosTodoJunto(
                     Modifier.size(32.dp).clip(CircleShape).border(1.dp, e.linea, CircleShape).clickableSinOnda { onFiltro(null) },
                     contentAlignment = Alignment.Center,
                 ) { Icon(Icons.Outlined.Close, "Quitar el filtro", tint = p.textPrimary, modifier = Modifier.size(16.dp)) }
+            } else item(key = "historial") {
+                Box(
+                    Modifier.size(32.dp).clip(CircleShape).border(1.dp, e.linea, CircleShape).clickableSinOnda(onHistorial),
+                    contentAlignment = Alignment.Center,
+                ) { Icon(IconosBib.historial, "Historial", tint = p.textPrimary, modifier = Modifier.size(18.dp)) }
             }
             items(FiltroTodo.entries.filter { filtro == null || it == filtro }, key = { it.name }) { f ->
                 val elegido = f == filtro

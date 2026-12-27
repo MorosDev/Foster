@@ -753,12 +753,13 @@ fun OnixApp(
         // Para el algoritmo: de dónde sale esta cola y cuál elegiste tú (con aleatorio no elegiste una).
         dev.moros.onix.data.ContextoEscucha.poner(dev.moros.onix.data.ContextoEscucha.tipoDe(origen, nombreDesde), cola.map { it.id },
             if (aleatorio == true && ordenRuleta == null) null else cola.getOrNull(desde)?.id)
-        player.playAll(cola, desde, aleatorio, ordenRuleta)
         // De dónde salió la cola. Una playlist cuenta UNA reproducción cuando empiezas a escucharla (tras 30 s sonando);
         // volver a darle play mientras sigue siendo la que suena no suma.
         val otra = origen != dev.moros.onix.data.OrigenCola.actual?.clave
         // "Sonando desde": vale mientras suene algo de esta cola (lo que entre después, p. ej. de una búsqueda, no).
+        // Va antes de darle play: el servicio anota de qué lista es la escucha en cuanto empieza.
         dev.moros.onix.data.OrigenCola.poner(context, origen, nombreDesde, cola.map { it.id })
+        player.playAll(cola, desde, aleatorio, ordenRuleta)
         if (otra) {
             reproduccionPendiente = origen?.takeIf { it.startsWith("pl:") }
         }
@@ -1638,12 +1639,13 @@ fun OnixApp(
                                         }
                                     }
                                 },
-                                onProbar = { s -> dev.moros.onix.data.ContextoEscucha.poner("busqueda", listOf(s.id), s.id); player.probar(s) },
+                                onProbar = { s -> dev.moros.onix.data.ContextoEscucha.probar(s.id); player.probar(s) },
                                 onResultadoBusqueda = { s ->
-                                    dev.moros.onix.data.ContextoEscucha.poner("busqueda", listOf(s.id), s.id)
                                     if (dev.moros.onix.playback.Dj.activo || dev.moros.onix.playback.Dj.preparando) {
+                                        dev.moros.onix.data.ContextoEscucha.probar(s.id)
                                         player.probar(s)
                                     } else {
+                                        dev.moros.onix.data.ContextoEscucha.poner("busqueda", listOf(s.id), s.id)
                                         dev.moros.onix.playback.ModoGrimorio.terminar()
                                         dev.moros.onix.data.OrigenCola.olvidar(context)
                                         reproduccionPendiente = null
@@ -1722,6 +1724,11 @@ fun OnixApp(
                                         val lista = cancionesDe(pl).filter { enLinea || !it.esRemota }
                                         if (lista.isNotEmpty()) reproducir(lista, 0, null, origen = "pl:${pl.id}", nombreDesde = pl.nombre)
                                     }
+                                },
+                                onSeguirLista = { c ->
+                                    val clave = c.playlist?.let { dev.moros.onix.data.claveDePlaylist(it.id) }
+                                    if (clave != null && suenaDe(clave)) player.togglePlay()
+                                    else reproducir(c.canciones, if (c.aMedias) c.desde else 0, origen = clave, nombreDesde = c.nombre)
                                 },
                                 onNewPlaylist = { editor = EditorPlaylist(null, UUID.randomUUID().toString(), emptyList()) },
                                 orden = orden,
@@ -2266,7 +2273,7 @@ fun OnixApp(
                     dobleVelocidad = player.dobleVelocidad,
                     // Sin origen conocido (lo que entró después: parecidas, una búsqueda…): de dónde es la canción.
                     sonandoDesde = (if (dev.moros.onix.playback.Dj.suena(state.mediaId)) "DJ ${dev.moros.onix.playback.Dj.NOMBRE}" else null)
-                        ?: dev.moros.onix.data.OrigenCola.actual?.takeIf { state.song?.id in it.ids }?.nombre ?: state.song?.let {
+                        ?: state.song?.let { dev.moros.onix.data.OrigenCola.de(it.id) }?.nombre ?: state.song?.let {
                         when {
                             dev.moros.onix.data.Radios.esRadio(it) -> "Radio"
                             it.esRemota -> "Internet"

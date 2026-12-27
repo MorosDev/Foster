@@ -71,7 +71,9 @@ import dev.moros.onix.data.artistaPrincipal
 import dev.moros.onix.data.conInternet
 import dev.moros.onix.data.esRemota
 import dev.moros.onix.data.haceUnAnio
+import dev.moros.onix.data.Estadisticas
 import dev.moros.onix.data.masEscuchadas
+import dev.moros.onix.data.recientes
 import dev.moros.onix.data.olvidadas
 import dev.moros.onix.data.rememberImagenRemota
 import dev.moros.onix.data.topArtistas
@@ -92,6 +94,8 @@ import kotlinx.coroutines.withContext
 /** Lo tuyo del Inicio nuevo, armado en segundo plano con lo escuchado al entrar. */
 private class TuyoNuevo(
     val top: List<Song> = emptyList(),
+    /** Lo último que oíste y, detrás, lo que más pones. */
+    val volver: List<Song> = emptyList(),
     val semana: Tramo? = null,
     val haceUnAnio: List<Song> = emptyList(),
     val olvidadas: List<Pair<Song, Long>> = emptyList(),
@@ -110,6 +114,9 @@ private class TuyoNuevo(
 
 /** Lo de arriba ya no se ve: en una pantalla acostada mide más que ella, así que su alto no alcanza para decirlo. */
 private val MUY_ABAJO = 4000.dp
+
+/** Tres columnas de tres: lo último que oíste es lo primero que se ve en «Volver a escuchar». */
+private const val ULTIMAS_EN_VOLVER = 9
 
 private const val DIA_MS = 24 * 60 * 60 * 1000L
 
@@ -190,6 +197,7 @@ internal fun InicioOnix(
             .take(8).map { (n, l) -> n to l.sortedByDescending { veces[it.id] ?: 0 } }
         TuyoNuevo(
             top = masEscuchadas(r, todas),
+            volver = (recientes(r.filter(Estadisticas::cuenta), todas, ULTIMAS_EN_VOLVER) + masEscuchadas(r, todas)).distinctBy { it.id },
             semana = tramoDe(r, todas, mes = false).takeIf { it.ms > 0 || it.hayAntes },
             haceUnAnio = haceUnAnio(r, porId),
             olvidadas = olvidadas(r, biblioteca).map { s -> s to (ultima[s.id] ?: (s.dateAdded * 1000)) },
@@ -204,6 +212,7 @@ internal fun InicioOnix(
         )
     }
     val top = if (soloLocal) tuyo.top.filterNot { it.esRemota } else tuyo.top
+    val volver = if (soloLocal) tuyo.volver.filterNot { it.esRemota } else tuyo.volver
 
     // La edición del día (mixes), como el Inicio de antes.
     val baseEntrada = remember { Ediciones.baseAhora() }
@@ -268,7 +277,10 @@ internal fun InicioOnix(
     val aMedias = rememberEnFondo("inicio-a-medias", listOf(enDisco, registro, playlists, porId, biblioteca), emptyList<Continuar>()) {
         val r = registro
         if (!enDisco || r == null) emptyList()
-        else aMediasDe(sigueDondeTeQuedaste(playlists, cancionesDe, agrupar(biblioteca, false).filter { it.canciones.size >= 2 }, emptySet(), r, maximo = 40), r)
+        else {
+            val ultimas = dev.moros.onix.data.UltimasEscuchas(r)
+            aMediasDe(sigueDondeTeQuedaste(playlists, cancionesDe, agrupar(biblioteca, false).filter { it.canciones.size >= 2 }, emptySet(), ultimas, maximo = 40), ultimas)
+        }
     }
     val abrirAcceso: (Acceso) -> Unit = { a ->
         when (a) {
@@ -394,11 +406,9 @@ internal fun InicioOnix(
                             }
                             // Volver a escuchar: rejilla de 3 filas que se desliza.
                             SeccionInicio.VOLVER -> {
-                                if (top.size >= 3) itemSuave(key = "volver") { EntraAlVer("volver", vistas) {
-                                    TituloInicio("Volver a escuchar", accion = "Ver todo") {
-                                        onOpenMix(Mix("volver", "Volver a escuchar", "Lo que más pones en Foster", top))
-                                    }
-                                    FilasEnColumnas(top.take(18), 3, player, tocar, onSongMenu)
+                                if (volver.size >= 3) itemSuave(key = "volver") { EntraAlVer("volver", vistas) {
+                                    TituloInicio("Volver a escuchar", accion = "Historial") { onAbrirBiblioteca(Filtro.HISTORIAL) }
+                                    FilasEnColumnas(volver.take(18), 3, player, tocar, onSongMenu)
                                 } }
                             }
                             // Porque escuchas X.

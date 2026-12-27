@@ -555,6 +555,9 @@ internal fun FilaCancionBib(
     conMenu: Boolean = false,
     /** En Disco, en qué lado del disco va ("A1"): sale a la izquierda, y la duración pasa a la derecha en lugar del ⋮. */
     lado: String? = null,
+    /** Lo que dice abajo del título, si no es "artista · duración". */
+    sub: String? = null,
+    modifier: Modifier = Modifier,
 ) {
     val o = Onix.current
     val p = o.palette
@@ -575,8 +578,8 @@ internal fun FilaCancionBib(
         Column(Modifier.weight(1f)) {
             OnixText(song.title, size = o.text(16), color = p.textPrimary, weight = FontWeight.SemiBold, align = TextAlign.Start, modifier = Modifier.fillMaxWidth())
             Spacer(Modifier.height(2.dp))
-            val sub = listOf(song.artist, if (lado != null) "" else tiempo(song.durationMs)).filter { it.isNotBlank() }.joinToString(" · ")
-            OnixText(sub, size = o.text(13), color = p.textSecondary, align = TextAlign.Start, numerosFijos = false, modifier = Modifier.fillMaxWidth())
+            val abajo = sub ?: listOf(song.artist, if (lado != null) "" else tiempo(song.durationMs)).filter { it.isNotBlank() }.joinToString(" · ")
+            OnixText(abajo, size = o.text(13), color = p.textSecondary, align = TextAlign.Start, numerosFijos = false, modifier = Modifier.fillMaxWidth())
         }
         when {
             seleccionando -> { Spacer(Modifier.width(16.dp)); Marca(elegida) }
@@ -592,7 +595,7 @@ internal fun FilaCancionBib(
     }
     if (tarjeta) {
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp).height(72.dp)
+            modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp).height(72.dp)
                 .toqueHundido(onClick, onLongClick, 0.98f)
                 .clip(forma)
                 .background(e.tarjeta)
@@ -606,7 +609,7 @@ internal fun FilaCancionBib(
         // hacia la derecha. El velo ocupa de 8 a 8 dp y el contenido entra 8 más: la portada queda a 16 del borde.
         val marcada = isCurrent || elegida
         Row(
-            Modifier.fillMaxWidth().height(64.dp)
+            modifier.fillMaxWidth().height(64.dp)
                 .toqueHundido(onClick, onLongClick, 0.98f)
                 .clip(forma)
                 .then(if (marcada) Modifier.background(Brush.horizontalGradient(listOf(e.filaSonando, e.filaSonando.copy(alpha = 0f)))) else Modifier)

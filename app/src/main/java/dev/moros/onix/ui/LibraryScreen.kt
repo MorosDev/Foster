@@ -110,12 +110,12 @@ internal object PedidoBiblioteca {
 }
 
 internal enum class Filtro(val nombre: String) {
-    TODO("Todo"), FAVORITAS("Favoritos"), PLAYLISTS("Playlists"), ALBUMES("Álbumes"), ARTISTAS("Artistas"), DESCARGADAS("Descargadas")
+    TODO("Todo"), FAVORITAS("Favoritos"), PLAYLISTS("Playlists"), ALBUMES("Álbumes"), ARTISTAS("Artistas"), DESCARGADAS("Descargadas"), HISTORIAL("Historial")
 }
 
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-fun LibraryScreen(
+internal fun LibraryScreen(
     songs: List<Song>?,
     favorites: Set<Long>,
     /** Favoritas de internet sin descargar (salen después de las tuyas). */
@@ -167,6 +167,8 @@ fun LibraryScreen(
     /** Id de la playlist que suena (para que su fila se llene) y cómo darle play/pausa desde la fila. */
     sonandoPlaylistId: String? = null,
     onTogglePlaylist: (Playlist) -> Unit = {},
+    /** Sigue una lista a medias desde donde ibas. */
+    onSeguirLista: (Continuar) -> Unit = {},
     /** Atrás desde lo que se abrió con [PedidoBiblioteca] (viniendo del Inicio). */
     onVolverAlInicio: () -> Unit = {},
 ) {
@@ -204,6 +206,9 @@ fun LibraryScreen(
     var rejillaTodo by remember { mutableStateOf(vistasPrefs.getBoolean("todo_rejilla", false)) }
     var vistasCambio by remember { mutableStateOf(0) }
 
+    val enHistorial = filtro == Filtro.HISTORIAL && !seleccionando
+    val dias = if (enHistorial) rememberHistorial() else emptyList()
+    val porIdPropio = remember(songs) { songs.orEmpty().associateBy { it.id } }
     val enPlaylists = (filtro == Filtro.PLAYLISTS || (filtro == Filtro.TODO && vistaTodo == VistaTodo.PLAYLISTS)) && !seleccionando
     val termino = remember(consulta) { normalizar(consulta.trim()) }
     // Todo recordado: antes se filtraba y normalizaba la biblioteca entera en cada redibujado.
@@ -262,13 +267,12 @@ fun LibraryScreen(
         if (!esGrupo) emptyList()
         else if (filtro == Filtro.ALBUMES) {
             // Última escucha: el que oíste más recientemente primero (si nunca sonó, por cuándo llegó al celular).
-            val ultima = HashMap<Long, Long>()
-            dev.moros.onix.data.PlayLog.enMemoria.orEmpty().forEach { e -> if (e.inicio > (ultima[e.id] ?: 0L)) ultima[e.id] = e.inicio }
+            val ultimas = dev.moros.onix.data.UltimasEscuchas(dev.moros.onix.data.PlayLog.enMemoria.orEmpty())
             // Solo discos con 2 o más canciones tuyas: cada sencillo bajado trae su propio "álbum" de 1 canción.
             val albs = agrupar(songs.orEmpty(), false).filter { it.canciones.size >= 2 }
             when (ordenAlb) {
                 OrdenAlbumes.RECIENTES -> albs.sortedWith(
-                    compareByDescending<Grupo> { g -> g.canciones.maxOf { ultima[it.id] ?: 0L } }
+                    compareByDescending<Grupo> { g -> g.canciones.maxOf { ultimas.de(it.id) } }
                         .thenByDescending { g -> g.canciones.maxOf { it.dateAdded } },
                 )
                 OrdenAlbumes.MAS -> albs.sortedByDescending { g -> g.canciones.sumOf { oidoPorCancion[it.id] ?: 0L } }
@@ -291,6 +295,7 @@ fun LibraryScreen(
     val ultimaFavorita = dev.moros.onix.data.RecientesBib.ultimaFavorita
     val ultimaEnPlaylist = dev.moros.onix.data.RecientesBib.ultimaEnPlaylist
     val escuchas = dev.moros.onix.data.PlayLog.enMemoria
+    val ultimas = remember(escuchas) { dev.moros.onix.data.UltimasEscuchas(escuchas.orEmpty()) }
     // Foto de cada tarjeta: la última favorita, la última canción agregada a cualquier playlist, el
     // álbum que llegó más reciente, tu artista MÁS escuchado (de tus escuchas) y la última descargada.
     val portadas = remember(songs, favorites, playlists, descargadasIds, ultimaFavorita, ultimaEnPlaylist, escuchas) {
@@ -347,10 +352,8 @@ fun LibraryScreen(
 
     // Accesos de la pantalla principal: portadas en chiquito de lo que hay adentro.
     val albumesTodos = remember(songs, escuchas) {
-        val ultima = HashMap<Long, Long>()
-        escuchas.orEmpty().forEach { e -> if (e.inicio > (ultima[e.id] ?: 0L)) ultima[e.id] = e.inicio }
         agrupar(songs.orEmpty(), false).filter { it.canciones.size >= 2 }.sortedWith(
-            compareByDescending<Grupo> { g -> g.canciones.maxOf { ultima[it.id] ?: 0L } }
+            compareByDescending<Grupo> { g -> g.canciones.maxOf { ultimas.de(it.id) } }
                 .thenByDescending { g -> g.canciones.maxOf { it.dateAdded } },
         )
     }
@@ -361,15 +364,13 @@ fun LibraryScreen(
     val totalFavoritas = remember(songs, favorites, favoritasRemotas) { songs.orEmpty().count { it.id in favorites } + favoritasRemotas.size }
     val seguidosNombres = dev.moros.onix.data.ArtistasSeguidos.lista
     val elementos = remember(filtroTodo, ordenTodo, totalFavoritas, descargadasTodas, playlists, fijadas, albumesTodos, artistasTodos, escuchas, seguidosNombres) {
-        val ultimaPorId = HashMap<Long, Long>()
-        escuchas.orEmpty().forEach { e -> if (e.inicio > (ultimaPorId[e.id] ?: 0L)) ultimaPorId[e.id] = e.inicio }
         armarTodoJunto(
             filtroTodo, ordenTodo, totalFavoritas, descargadasTodas.size, playlists, cancionesDe, fijadas,
-            albumesTodos, artistasTodos, ultimaPorId, seguidosNombres.map { normalizar(it.nombre) }.toSet(),
+            albumesTodos, artistasTodos, ultimas, seguidosNombres.map { normalizar(it.nombre) }.toSet(),
         )
     }
     val continuar = remember(playlists, albumesTodos, fijadas, escuchas) {
-        sigueDondeTeQuedaste(playlists, cancionesDe, albumesTodos, fijadas, escuchas)
+        sigueDondeTeQuedaste(playlists, cancionesDe, albumesTodos, fijadas, ultimas)
     }
     var ordenPlTodo by remember { mutableStateOf(OrdenPlTodo.RECIENTES) }
     var ordenAlTodo by remember { mutableStateOf(OrdenAlbumes.RECIENTES) }
@@ -404,9 +405,7 @@ fun LibraryScreen(
     // La caja no se reacomoda con lo que vas oyendo mientras la hojeas: solo si cambia tu música.
     val caja = remember(enDisco, songs, escuchas != null) {
         if (!enDisco) return@remember emptyList<DiscoDeCaja>()
-        val ultima = HashMap<Long, Long>()
-        escuchas.orEmpty().forEach { e -> if (e.inicio > (ultima[e.id] ?: 0L)) ultima[e.id] = e.inicio }
-        armarCaja(albumesTodos, songs.orEmpty(), ultima)
+        armarCaja(albumesTodos, songs.orEmpty(), ultimas::de)
     }
     val estadoCaja = remember { EstadoCaja() }
     val enCaja = enDisco && filtro == Filtro.TODO && filtroTodo == Separador.DISCOS.filtro
@@ -426,13 +425,13 @@ fun LibraryScreen(
     val encabezado: @Composable () -> Unit = {
         Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
             if (filtro == Filtro.TODO) {
-                if (enDisco) CabezaCaja { buscando = true }
+                if (enDisco) CabezaCaja(onHistorial = { filtro = Filtro.HISTORIAL }) { buscando = true }
                 else CabezaTodoJunto(perfil, onOpenPerfil, onAjustes = onOpenMenu, onBuscar = { buscando = true }, conRolo = !songs.isNullOrEmpty())
                 if (filtroTodo == null && continuar.isNotEmpty()) {
                     TarjetasSigue(
                         continuar,
                         onAbrir = { c -> if (c.playlist != null) onOpenPlaylist(c.playlist) else onPlay(c.canciones, if (c.aMedias) c.desde else 0) },
-                        onPlay = { c -> onPlay(c.canciones, if (c.aMedias) c.desde else 0) },
+                        onPlay = onSeguirLista,
                     )
                 }
                 if (!enDisco) Spacer(Modifier.height(8.dp))
@@ -456,6 +455,7 @@ fun LibraryScreen(
                     }
                     Filtro.ARTISTAS -> CabezaInterior("Artistas", "${grupos.size} en tu biblioteca" + if (sigues > 0) " · sigues a $sigues" else "")
                     Filtro.DESCARGADAS -> CabezaInterior("Descargas", "${cuantas(descargadasTodas.size)} · suenan sin conexión")
+                    Filtro.HISTORIAL -> CabezaInterior("Historial", "Todo lo que ha sonado, día por día")
                     Filtro.TODO -> {}
                 }
                 Spacer(Modifier.height(8.dp))
@@ -587,6 +587,7 @@ fun LibraryScreen(
                     if (!buscando && !seleccionando && filtro == Filtro.TODO) stickyHeader(key = "filtros-todo") {
                         if (enDisco) SeparadoresCaja(filtroTodo) { elegirFiltro(it.filtro) }
                         else FiltrosTodoJunto(
+                            onHistorial = { filtro = Filtro.HISTORIAL },
                             filtro = filtroTodo,
                             onFiltro = elegirFiltro,
                             orden = ordenTodo,
@@ -792,6 +793,9 @@ fun LibraryScreen(
                                 }
                             }
                         }
+                    } else if (enHistorial) {
+                        historial(dias, porIdPropio, player, java.time.LocalDate.now(), onPlay, onTogglePlay, onLongPress, onDeslizarAPlaylist, onBuscarEnInternet)
+                        if (dias.isEmpty() && player.song == null) item(key = "h-vacio") { SinHistorial() }
                     } else if (visibles != null && lista.isEmpty() && (filtro != Filtro.TODO || cancionesEnTodo || buscando)) {
                         item(key = "vacio") { Vacio(filtro, buscando && termino.isNotEmpty(), onIrAExplorar, sinBajadas = !songs.isNullOrEmpty() && (filtro == Filtro.DESCARGADAS || (filtro == Filtro.TODO && filtroTodo == FiltroTodo.DESCARGAS))) }
                     }
@@ -842,7 +846,7 @@ fun LibraryScreen(
                         )
                         }
                     }
-                    if (!enPlaylists && !esGrupo && (filtro != Filtro.TODO || cancionesEnTodo || buscando)) {
+                    if (!enPlaylists && !esGrupo && !enHistorial && (filtro != Filtro.TODO || cancionesEnTodo || buscando)) {
                         if (filtro == Filtro.FAVORITAS && lista.isNotEmpty()) {
                             if (!seleccionando) stickyHeader(key = "acciones-fav") {
                                 AccionesPegadas(onPlay = { onPlay(lista, 0) }, onRuleta = { onPlay(lista.shuffled(), 0) })

@@ -42,6 +42,8 @@ internal object IconosBib {
     val carpeta = linea("M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z", 1.6f)
     val pin = relleno("M14 3l7 7-2 1-3 3 1 5-1 1-4-4-5 5-1-1 5-5-4-4 1-1 5 1 3-3z")
     val orden = linea("M4 7h16M4 12h10M4 17h5")
+    /** Un reloj que va hacia atrás: el historial. */
+    val historial = linea("M3.5 5v4.2h4.2M3.9 9.2A8.5 8.5 0 1 1 3.6 13.6M12 7.8v4.6l3.2 1.9")
 }
 
 /**

@@ -92,13 +92,13 @@ private const val DISCOS_MINIMO = 12
 private const val DISCOS_MAXIMO = 60
 
 /** Los álbumes ([albumes] ya viene por última escucha) y, hasta juntar una caja que valga la pena hojear, sencillos. */
-internal fun armarCaja(albumes: List<Grupo>, canciones: List<Song>, ultima: Map<Long, Long>): List<DiscoDeCaja> {
+internal fun armarCaja(albumes: List<Grupo>, canciones: List<Song>, ultima: (Long) -> Long): List<DiscoDeCaja> {
     val discos = albumes.take(DISCOS_MAXIMO).map { g -> DiscoDeCaja("al-" + g.nombre + "\u0000" + g.sub, g.nombre, g.sub, g.canciones) }
     val faltan = DISCOS_MINIMO - discos.size
     if (faltan <= 0) return discos
     val enAlbum = albumes.flatMap { it.canciones }.mapTo(HashSet()) { it.id }
     return discos + canciones.filter { it.id !in enAlbum }
-        .sortedWith(compareByDescending<Song> { ultima[it.id] ?: 0L }.thenByDescending { it.dateAdded })
+        .sortedWith(compareByDescending<Song> { ultima(it.id) }.thenByDescending { it.dateAdded })
         .take(faltan).map { DiscoDeCaja("c-" + it.id, it.title, it.artist, listOf(it)) }
 }
 
@@ -122,13 +122,14 @@ internal fun LadoDelDisco(lado: String, suena: Boolean) {
         weight = FontWeight.ExtraBold, align = TextAlign.Start, numerosFijos = false, modifier = Modifier.width(36.dp))
 }
 
-/** "Tu caja" y la lupa. */
+/** "Tu caja", el historial y la lupa. */
 @Composable
-internal fun CabezaCaja(onBuscar: () -> Unit) {
+internal fun CabezaCaja(onHistorial: () -> Unit, onBuscar: () -> Unit) {
     val p = Onix.current.palette
     Row(Modifier.fillMaxWidth().height(56.dp).padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         OnixText("Tu caja", size = 26.sp, color = p.textPrimary, title = true, weight = FontWeight.ExtraBold, letterSpacing = (-0.6).sp,
             align = TextAlign.Start, numerosFijos = false, modifier = Modifier.weight(1f))
+        ControlSlot(onClick = onHistorial) { Icon(IconosBib.historial, "Historial", tint = p.textPrimary) }
         ControlSlot(onClick = onBuscar) { Icon(IconosAjustes.lupa, "Buscar en tu música", tint = p.textPrimary) }
     }
 }

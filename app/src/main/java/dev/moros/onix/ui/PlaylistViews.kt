@@ -743,11 +743,11 @@ fun PlaylistScreen(
     // "Ibas en la N": la última canción de esta playlist que sonó, si quedó a medias (no si ya suena aquí).
     val ibasEn = remember(orden, sonandoAqui, redisenada) {
         if (!redisenada || sonandoAqui || orden.size < 3) null else {
-            val ultima = HashMap<Long, Long>()
-            dev.moros.onix.data.PlayLog.enMemoria.orEmpty().forEach { e -> if (e.inicio > (ultima[e.id] ?: 0L)) ultima[e.id] = e.inicio }
+            val ultimas = dev.moros.onix.data.UltimasEscuchas(dev.moros.onix.data.PlayLog.enMemoria.orEmpty())
+            val esta = dev.moros.onix.data.claveDePlaylist(playlist.id)
             var mejor = 0L
             var indice = -1
-            orden.forEachIndexed { i, s -> val t = ultima[s.id] ?: 0L; if (t > mejor) { mejor = t; indice = i } }
+            orden.forEachIndexed { i, s -> val t = ultimas.en(esta, s.id); if (t > mejor) { mejor = t; indice = i } }
             if (indice in 1 until orden.lastIndex) indice to orden[indice] else null
         }
     }

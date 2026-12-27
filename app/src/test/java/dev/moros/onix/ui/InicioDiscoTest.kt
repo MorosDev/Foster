@@ -1,6 +1,7 @@
 package dev.moros.onix.ui
 
 import dev.moros.onix.data.Escucha
+import dev.moros.onix.data.UltimasEscuchas
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -10,7 +11,7 @@ class InicioDiscoTest {
     private fun oida(id: Long, cuando: Long) = Escucha(id, "c$id", "a", cuando, 190_000, 200_000, true)
     private class Lista(val nombre: String, val ids: LongRange, val desde: Int)
     private fun dejadas(escuchas: List<Escucha>, vararg listas: Lista) =
-        dejadasAMedias(listas.toList(), escuchas, 3, { it.ids.toList() }, { it.desde }).map { it.nombre }
+        dejadasAMedias(listas.toList(), UltimasEscuchas(escuchas), 3, { it.ids.toList() }, { it.desde }).map { it.nombre }
 
     @Test fun una_cancion_suelta_no_deja_a_medias_todas_sus_listas() {
         // La 5 está en las dos listas, pero solo de la primera se oyeron varias seguidas.

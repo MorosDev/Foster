@@ -1,8 +1,12 @@
 package dev.moros.onix.data
 
 import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
@@ -31,6 +35,8 @@ data class Escucha(
     val manual: Boolean? = null,
     /** Cómo terminó: "final", "salto" (pasaste a otra), "error" o "salida" (se cerró Foster). null = antes de v3.31. */
     val fin: String? = null,
+    /** De cuál lista tuya sonó: "pl:<id>" o "mix:<id>". null = de ninguna, o de cuando no se anotaba (ver [UltimasEscuchas]). */
+    val lista: String? = null,
 ) {
     /** La canción de internet que fue (para mostrarla en Inicio, mixes, etc.). */
     fun comoGuardada(): CancionGuardada? = ytId?.let { CancionGuardada(it, titulo, artista, (duracionMs / 1000).toInt(), portada) }
@@ -40,11 +46,31 @@ data class Escucha(
 class PlayLog(context: Context) {
     private val contexto = context.applicationContext
     private val archivo = File(context.filesDir, "escuchas.jsonl")
+    private val pendiente = File(context.filesDir, "escucha-a-medias.json")
     private val json = Json { ignoreUnknownKeys = true }
 
     suspend fun add(escucha: Escucha) = withContext(Dispatchers.IO) {
         archivo.appendText(json.encodeToString(escucha) + "\n")
         enMemoria = enMemoria?.plus(escucha)
+        version++
+    }
+
+    /**
+     * Lo que va de la canción que suena. Android puede cerrar la app en pausa sin avisar, y esa última escucha no llegaba al registro.
+     * null = ya se anotó completa (o no llegó a contar).
+     */
+    suspend fun apartar(escucha: Escucha?) = withContext(Dispatchers.IO) {
+        candado.withLock {
+            if (escucha == null) pendiente.delete() else pendiente.writeText(json.encodeToString(escucha))
+        }
+    }
+
+    /** Al arrancar: la que se quedó apartada entra al registro. */
+    suspend fun recuperar() {
+        val quedo = withContext(Dispatchers.IO) {
+            candado.withLock { runCatching { json.decodeFromString<Escucha>(pendiente.readText()) }.getOrNull().also { pendiente.delete() } }
+        } ?: return
+        if (all().none { it.inicio == quedo.inicio && it.id == quedo.id }) add(quedo)
     }
 
     /**
@@ -75,6 +101,12 @@ class PlayLog(context: Context) {
         @Volatile
         var enMemoria: List<Escucha>? = null
             private set
+
+        /** Sube con cada escucha que se anota: para lo que se está viendo y tiene que ponerse al día solo (el historial). */
+        var version by mutableIntStateOf(0)
+            private set
+
+        private val candado = kotlinx.coroutines.sync.Mutex()
 
         @Volatile private var conteoDe: List<Escucha>? = null
         @Volatile private var conteo: Map<Long, Int> = emptyMap()

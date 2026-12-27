@@ -355,6 +355,8 @@ class CabinaDj(
         // Antes de cambiar la cola: así alCambiar no lo dice dos veces.
         ultimoBloque = b.id
         player.shuffleModeEnabled = false
+        // La cola ya no es de tu lista: si Rolo pone una que también está ahí, no suena desde ella.
+        dev.moros.onix.data.OrigenCola.olvidar(context)
         player.setMediaItems(items(b), 0, 0L)
         player.prepare()
         // Con su voz lista, Rolo habla primero y la música entra cuando acaba (seguirTrasHablar).
@@ -641,6 +643,7 @@ class CabinaDj(
         val rolo: Boolean,
         val ultimoBloque: String?,
         val contexto: ContextoEscucha.Foto,
+        val lista: dev.moros.onix.data.OrigenCola.Origen?,
     )
 
     private fun foto(): Foto {
@@ -664,6 +667,7 @@ class CabinaDj(
             rolo = Dj.activo,
             ultimoBloque = ultimoBloque,
             contexto = ContextoEscucha.foto(),
+            lista = dev.moros.onix.data.OrigenCola.actual,
         )
     }
 
@@ -680,6 +684,7 @@ class CabinaDj(
         // Antes de tocar la cola: si Rolo no estaba, que no se "apague solo" a medias ni hable.
         Dj.activo = f.rolo
         ultimoBloque = f.ultimoBloque
+        dev.moros.onix.data.OrigenCola.volver(context, f.lista)
         player.setMediaItems(f.items, f.indice.coerceIn(0, (f.items.size - 1).coerceAtLeast(0)), f.posicionMs)
         if (f.orden != null && f.orden.size == player.mediaItemCount) {
             player.setShuffleOrder(androidx.media3.exoplayer.source.ShuffleOrder.DefaultShuffleOrder(f.orden, System.currentTimeMillis()))

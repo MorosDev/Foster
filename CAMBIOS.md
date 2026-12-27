@@ -3,6 +3,13 @@
 Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>` se publica sola como descripción de su
 Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
 
+## 4.59.0 — 27 dic 2026
+- Historial: todo lo que ha sonado, día por día y con su hora, también lo de internet. Está en Biblioteca, en el reloj junto a los filtros (en el tema Disco, junto a la lupa), y en Inicio al lado de «Volver a escuchar». Desliza una canción a la izquierda para mandarla a una playlist.
+- Una canción que pones suelta ya no marca que suena desde una playlist solo porque también está en ella. «Sigue donde te quedaste», «Ibas en la N» y el orden de tus playlists ahora toman en cuenta desde dónde la pusiste de verdad.
+- Ya no se pierde la última canción que oíste cuando el celular cierra la app en pausa.
+- «Volver a escuchar» del Inicio empieza con lo último que sonó.
+- En la Biblioteca, los títulos de cada sección quedaron parejos con su lista.
+
 ## 4.58.0 — 27 dic 2026
 **Cinco Inicios nuevos.** Cambia lo de arriba, donde va lo de hoy, con el color de cada portada encendido. Se escogen en Ajustes → Apariencia → **Inicio**.
 - **Rendijas** es el que trae Foster ahora: todas las de hoy a la vista, cada una en su tira. Tocas o deslizas y una se abre mientras las demás se cierran.
