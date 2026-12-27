@@ -3,7 +3,10 @@ package dev.moros.onix.theme
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import kotlin.math.atan2
+import kotlin.math.cos
 import kotlin.math.pow
+import kotlin.math.sin
 import kotlin.math.sqrt
 
 /** El vino de Foster: es lo que pinta cuando la portada no tiene color, o mientras llega. */
@@ -44,9 +47,40 @@ private val DE_DIA = Papeles(
     boton = Papel(0.840f, 0.040f), barra = Papel(0.680f, 0.120f),
 )
 
-fun tintasDeInicio(portada: Color?, oscuro: Boolean): TintasDeInicio {
-    val (a, b) = haciaDonde(portada)
-    val p = if (oscuro) DE_NOCHE else DE_DIA
+/**
+ * Los de los Inicios donde arriba manda la portada: su color va encendido, casi como en ella. Cada tono pide su propia luz (un azul marino es más oscuro que un verde
+ * botella y más pintado que un azul cielo): con la misma para todos, unos salían lavados y otros apagados.
+ */
+private fun vivas(h: Float, oscuro: Boolean): Papeles {
+    val (luz, color) = encendido(h)
+    val d = luz - 0.4f
+    return if (oscuro) Papeles(
+        cabeza = Papel(luz, color), hoja = Papel(0.202f + d * 0.4f, color * 0.4f), abajo = Papel(0.176f + d * 0.3f, color * 0.3f), tarjeta = Papel(0.246f + d * 0.4f, color * 0.42f),
+        boton = Papel(0.300f + d * 0.4f, color * 0.5f), barra = Papel(0.420f, color),
+    ) else Papeles(
+        cabeza = Papel(0.900f + d * 0.2f, 0.026f + color * 0.12f), hoja = Papel(0.968f, 0.011f), abajo = Papel(0.962f, 0.010f), tarjeta = Papel(0.910f, 0.026f),
+        boton = Papel(0.850f, 0.042f), barra = Papel(0.680f, 0.120f),
+    )
+}
+
+/** Tono (en grados), luz y color. */
+private val ENCENDIDOS = arrayOf(
+    floatArrayOf(0f, 0.425f, 0.142f), floatArrayOf(10f, 0.400f, 0.136f), floatArrayOf(50f, 0.430f, 0.106f), floatArrayOf(75f, 0.430f, 0.092f), floatArrayOf(145f, 0.440f, 0.105f),
+    floatArrayOf(165f, 0.455f, 0.092f), floatArrayOf(205f, 0.430f, 0.076f), floatArrayOf(240f, 0.392f, 0.078f), floatArrayOf(265f, 0.336f, 0.138f), floatArrayOf(300f, 0.350f, 0.130f),
+    floatArrayOf(340f, 0.385f, 0.110f), floatArrayOf(360f, 0.425f, 0.142f),
+)
+
+private fun encendido(h: Float): Pair<Float, Float> {
+    val i = ENCENDIDOS.indexOfLast { it[0] <= h }.coerceIn(0, ENCENDIDOS.lastIndex - 1)
+    val (de, a) = ENCENDIDOS[i] to ENCENDIDOS[i + 1]
+    val k = (h - de[0]) / (a[0] - de[0])
+    return de[1] + (a[1] - de[1]) * k to de[2] + (a[2] - de[2]) * k
+}
+
+/** [viva] = el color de arriba va encendido. */
+fun tintasDeInicio(portada: Color?, oscuro: Boolean, viva: Boolean = false): TintasDeInicio {
+    val (a, b) = haciaDonde(portada).let { if (viva && oscuro) sinOliva(it) else it }
+    val p = if (viva) vivas((Math.toDegrees(atan2(b, a).toDouble()).toFloat() + 360f) % 360f, oscuro) else if (oscuro) DE_NOCHE else DE_DIA
     fun de(q: Papel) = tono(q.luz, q.color * a, q.color * b)
     return TintasDeInicio(de(p.cabeza), de(p.hoja), de(p.abajo), de(p.tarjeta), de(p.boton), de(p.barra))
 }
@@ -71,6 +105,46 @@ private fun haciaDonde(c: Color?): Pair<Float, Float> {
     return de.first * cuanto to de.second * cuanto
 }
 
+/**
+ * Un amarillo oscuro se ve verde olivo. El que tira a naranja se le acerca, que es como se recuerda un amarillo en la sombra, y el que tira a verde se vuelve verde.
+ */
+private fun sinOliva(d: Pair<Float, Float>): Pair<Float, Float> {
+    val h = Math.toDegrees(atan2(d.second, d.first).toDouble()).toFloat()
+    if (h !in 46f..132f) return d
+    val va = Math.toRadians((if (h < 107f) 46f + (h - 46f) * 0.25f else 128f + (h - 107f) * 0.16f).toDouble())
+    val largo = sqrt(d.first * d.first + d.second * d.second)
+    return largo * cos(va).toFloat() to largo * sin(va).toFloat()
+}
+
+/**
+ * El color por el que se recuerda una portada, de sus puntos: cuenta más lo encendido que lo que más ocupa (un coche azul de noche es azul, no negro) y casi no
+ * cuentan la piel, el pelo ni la madera, que salen en todas. null = no tiene color.
+ */
+fun colorVivo(px: IntArray): Color? {
+    val peso = FloatArray(TONOS)
+    val a = FloatArray(TONOS)
+    val b = FloatArray(TONOS)
+    for (p in px) {
+        val c = Color(p)
+        val luz = 0.299f * c.red + 0.587f * c.green + 0.114f * c.blue
+        if (c.alpha < 0.9f || luz < 0.06f || luz > 0.96f) continue
+        val (x, y) = c.sinLuz()
+        val color = sqrt(x * x + y * y)
+        if (color < 0.04f) continue
+        val h = (Math.toDegrees(atan2(y, x).toDouble()).toFloat() + 360f) % 360f
+        val w = color.coerceAtMost(0.2f).pow(1.5f) * if (h in 25f..105f && color < 0.13f) 0.35f else 1f
+        val i = (h / 360f * TONOS).toInt() % TONOS
+        peso[i] += w; a[i] += w * x; b[i] += w * y
+    }
+    // Un color casi nunca cae en un solo tono: cada uno se cuenta con la mitad de sus vecinos.
+    fun con(v: FloatArray, i: Int) = v[i] + 0.5f * (v[(i + TONOS - 1) % TONOS] + v[(i + 1) % TONOS])
+    val i = (0 until TONOS).maxBy { con(peso, it) }
+    val q = con(peso, i)
+    if (q < px.size * 0.0004f) return null
+    return tono(0.6f, con(a, i) / q, con(b, i) / q)
+}
+
+private const val TONOS = 24
 private const val APENAS_COLOR = 0.03f
 private const val BASTANTE_COLOR = 0.07f
 
@@ -102,6 +176,12 @@ private fun tono(luz: Float, a0: Float, b0: Float): Color {
 
 private fun aLuzRecta(v: Float) = if (v <= 0.04045f) v / 12.92f else ((v + 0.055f) / 1.055f).pow(2.4f)
 private fun aPantalla(v: Float): Float = v.coerceIn(0f, 1f).let { if (it <= 0.0031308f) it * 12.92f else 1.055f * it.pow(1 / 2.4f) - 0.055f }
+
+/** El nicho del Grimorio entre las portadas: su vino y las líneas del grabado. No cambian con el tema, como una portada. */
+object TintasDeNicho {
+    val fondo = Color(0xFF4A0C20)
+    val linea = Color(0xFFFBE9E2)
+}
 
 /** Lo que no sale de una portada: la luz de cada hora en el mix de ahorita y las iniciales de las canciones sin portada. No cambian con el tema. */
 object TintasDeMix {

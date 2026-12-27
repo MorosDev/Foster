@@ -4,7 +4,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
+import dev.moros.onix.ui.fuerzaDeBorrosa
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -156,6 +158,47 @@ class TemasSeLeenTest {
         }
         val otras = listOf(Color.Red, Color.Blue, Color(0xFF1B8A3A), Color(0xFFE8A317)).map { tintasDeInicio(it, e.oscuro).cabeza }
         assertEquals(otras.size, otras.distinct().size)
+    }
+
+    /** Los Inicios con escenario llevan arriba el color encendido de la portada: tiene que leerse con cualquiera, igual que la hoja y sus tarjetas. */
+    @Test fun losEscenariosSeLeenConCualquierPortada() = BuiltInThemes.all.forEach { t ->
+        val e = t.base().sobreLaLuz().inicio()
+        val giro = (0 until 36).map { Color.hsv(it * 10f, 0.9f, 0.9f) }
+        (portadas + giro + null).forEach { p ->
+            val c = tintasDeInicio(p, e.oscuro, viva = true)
+            listOf("cabeza" to c.cabeza, "hoja" to c.hoja, "hoja abajo" to c.hojaAbajo, "tarjeta" to c.tarjeta, "botón" to c.boton).forEach { (donde, f) ->
+                revisa(t.name, "texto sobre $donde con $p", e.texto, f, if (donde == "cabeza") 5.5f else 7f)
+                if (donde != "botón") revisa(t.name, "tenue sobre $donde con $p", e.tenue, f, if (donde == "cabeza") 3.5f else 4.5f)
+            }
+        }
+    }
+
+    /** Con la portada borrosa encima del color también se lee, aunque sea blanca. */
+    @Test fun loBorrosoDejaLeer() = BuiltInThemes.all.forEach { t ->
+        val e = t.base().sobreLaLuz().inicio()
+        val peor = HashMap<String, Pair<Float, String>>()
+        portadas.forEach { p ->
+            val luz = 0.2126f * p.red + 0.7152f * p.green + 0.0722f * p.blue
+            // Al frente pinta parejo; en El grupo, de noche, a la altura de las letras el color todavía va más oscuro.
+            for ((fuerza, sombra) in listOf(0.285f to 0f, 0.42f to if (e.oscuro) 0.14f else 0f)) {
+                val cabeza = Color.Black.copy(alpha = sombra).compositeOver(tintasDeInicio(p, e.oscuro, viva = true).cabeza)
+                val f = p.copy(alpha = fuerza * fuerzaDeBorrosa(luz, e.oscuro)).compositeOver(cabeza)
+                for ((que, color) in listOf("título" to e.texto, "tenue" to e.tenue)) {
+                    val c = contraste(color, f)
+                    if (c < (peor[que]?.first ?: 99f)) peor[que] = c to "$que con $p a $fuerza"
+                }
+            }
+        }
+        // El título va grande y grueso; lo de abajo, a su tamaño de siempre.
+        assertTrue("${t.name}: $peor", peor["título"]!!.first >= 4.2f && peor["tenue"]!!.first >= 3f)
+    }
+
+    /** Manda lo que se recuerda de una portada, no lo que más ocupa; y sin color no hay color que valga. */
+    @Test fun elColorVivoEsElQueSeRecuerda() {
+        val coche = IntArray(1000) { if (it < 120) 0xFF1530D0.toInt() else if (it < 200) 0xFFB07850.toInt() else 0xFF0C0C10.toInt() }
+        val azul = colorVivo(coche)!!
+        assertTrue("salió $azul", azul.blue > azul.red && azul.blue > azul.green)
+        listOf(0xFF000000, 0xFFFFFFFF, 0xFF808080).forEach { gris -> assertNull(colorVivo(IntArray(200) { gris.toInt() })) }
     }
 
     /** Al bajar, el color de la portada se va perdiendo hacia el vino: a medio camino también se lee. */

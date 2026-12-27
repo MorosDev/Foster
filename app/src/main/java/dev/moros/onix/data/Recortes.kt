@@ -19,6 +19,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.tensorflow.lite.Interpreter
 import java.io.File
 import java.nio.ByteBuffer
@@ -30,8 +31,8 @@ import kotlin.math.max
 /** Quien sale en la portada, sin su fondo. [mapa] llega solo hasta [LugarDeFigura.pie]; su ancho es el lado de la portada. */
 class Recorte(val mapa: Bitmap, val lugar: LugarDeFigura)
 
-/** Lo mismo, completo y del tamaño de su portada: para moverlo encima de ella. */
-class Figura(val entera: Bitmap, val lugar: LugarDeFigura)
+/** Lo mismo, completo y del tamaño de su portada: para moverlo encima de ella. [delServidor] = la orilla es la buena, no la del celular. */
+class Figura(val entera: Bitmap, val lugar: LugarDeFigura, val delServidor: Boolean = false)
 
 /**
  * Recorta a quien sale en una portada. El celular lo hace siempre y, si hay internet, el servidor ([RecorteDeInternet]) pone una orilla mucho mejor. Se hace
@@ -51,6 +52,8 @@ object Recortes {
     private const val ESPERA_MS = 5_000L
     /** Cuando ya hay uno hecho en el celular y nada más se quiere mejorar. */
     private const val ESPERA_CORTA_MS = 1_200L
+    /** Cuando se piden por adelantado y nadie está esperando. */
+    private const val SIN_PRISA_MS = 15_000L
     /** Los modelos trabajan de uno en uno (también el de [BrillosDePortada]): dos cargados a la vez no caben en un celular con poca memoria. */
     internal val turno = Mutex()
     /** Las que no se pudieron y cuándo: no se vuelve a intentar en cada verso, pero sí al rato (casi siempre es que en ese momento no había memoria). */
@@ -88,17 +91,36 @@ object Recortes {
     /** Quien sale en [portada], aunque la foto no lo traiga completo: para mover por separado lo de atrás. */
     suspend fun figura(context: Context, portada: Bitmap, origen: Uri?): Figura? = withContext(Dispatchers.Default) { buscar(context, portada, origen) }
 
-    private suspend fun buscar(context: Context, portada: Bitmap, origen: Uri?): Figura? =
+    /**
+     * Quien sale en [portada] con la orilla del servidor, para pararlo solo donde sea: los del celular a veces salen mordidos y, sin su portada detrás, se nota
+     * mucho. null = no lo hay (o no hay internet). Puede tardar: espera a que conteste.
+     */
+    suspend fun delServidor(context: Context, portada: Bitmap, origen: Uri): Figura? =
+        withContext(Dispatchers.Default) { buscar(context, portada, origen, delServidor = true)?.takeIf { it.delServidor && it.lugar.delante } }
+
+    /** Lo que ya se sabe de [delServidor] sin pedir ni calcular nada; null = todavía no se sabe. */
+    suspend fun yaDelServidor(context: Context, portada: Bitmap): Visto? = withContext(Dispatchers.Default) {
+        runCatching { leer(context, huella(cuadrada(portada, LADO_MAX)))?.takeUnless { it.pendiente || it.sinDato }?.let { h -> Visto(h.figura?.takeIf { it.delServidor && it.lugar.delante }) } }.getOrNull()
+    }
+
+    class Visto(val figura: Figura?)
+
+    private suspend fun buscar(context: Context, portada: Bitmap, origen: Uri?, delServidor: Boolean = false): Figura? =
         runCatching {
             val cuadro = cuadrada(portada, LADO_MAX)
             val clave = huella(cuadro)
             quitarLosDeAntes(context)
             fun puedeMejorar() = origen != null && RecorteDeInternet.puede(context, clave)
-            fun Hallado.yaEsta() = !pendiente || !puedeMejorar()
+            fun Hallado.yaEsta() = !(pendiente || delServidor && sinDato) || !puedeMejorar()
             leer(context, clave)?.takeIf { it.yaEsta() }?.let { return@runCatching it.figura }
             // Se pide antes de esperar turno: así va adelantando mientras aquí trabajan los modelos.
             val desde = SystemClock.elapsedRealtime()
             val pedido = if (origen != null && puedeMejorar()) RecorteDeInternet.pedir(context, origen, clave) else null
+            if (delServidor) {
+                // Sin él no sirve de nada poner a trabajar a los modelos. Se espera fuera del turno, para no parar a la letra, que tiene prisa.
+                if (pedido == null) return@runCatching null
+                withTimeoutOrNull(SIN_PRISA_MS) { runCatching { pedido.await() } }
+            }
             turno.withLock {
                 // Mientras esperaba su turno pudo hacerlo otro (la que suena y la que sigue son del mismo disco).
                 val antes = leer(context, clave)
@@ -114,8 +136,11 @@ object Recortes {
         runCatching { leer(context, huella(cuadrada(portada, LADO_MAX)))?.figura?.takeIf { it.lugar.delante }?.let(::soloHastaElPie) }.getOrNull()
     }
 
-    /** [figura] null = ya se vio que no hay. [pendiente] = lo hizo solo el celular y falta ver si el servidor lo mejora. */
-    private class Hallado(val figura: Figura?, val pendiente: Boolean)
+    /**
+     * [figura] null = ya se vio que no hay. [pendiente] = lo hizo solo el celular y falta ver si el servidor lo mejora. [sinDato] = se guardó antes de que se anotara
+     * de quién es la orilla.
+     */
+    private class Hallado(val figura: Figura?, val pendiente: Boolean, val sinDato: Boolean = false)
 
     /** Lo que sirve delante de unas letras: hasta donde llega el cuerpo y, si la foto le corta la cabeza, desvaneciéndose arriba. */
     internal fun soloHastaElPie(f: Figura): Recorte {
@@ -183,7 +208,7 @@ object Recortes {
             }
             sale.setPixels(fila, 0, lado, 0, y, lado, 1)
         }
-        return Figura(sale, junta.lugar)
+        return Figura(sale, junta.lugar, delServidor = true)
     }
 
     /** De lo que vieron los modelos ([figura] y [persona], cuadros de cualquier lado) al recorte. */
@@ -339,7 +364,7 @@ object Recortes {
         val partes = f.nameWithoutExtension.split('-').drop(1).mapNotNull { it.toIntOrNull()?.div(1000f) }
         if (partes.size < 3) return Hallado(null, pendiente)
         val mapa = BitmapFactory.decodeFile(f.path) ?: return null
-        return Hallado(Figura(mapa, LugarDeFigura(partes[0], partes[1], partes[2], partes.getOrElse(3) { 0f }, partes.getOrElse(4) { 0f } > 0f, partes.getOrElse(5) { 0f } > 0f)), pendiente)
+        return Hallado(Figura(mapa, LugarDeFigura(partes[0], partes[1], partes[2], partes.getOrElse(3) { 0f }, partes.getOrElse(4) { 0f } > 0f, partes.getOrElse(5) { 0f } > 0f), partes.getOrElse(6) { 0f } > 0f), pendiente, sinDato = partes.size < 7)
     }
 
     private const val PENDIENTE = "-p"
@@ -351,7 +376,7 @@ object Recortes {
             val fin = if (h.pendiente) PENDIENTE else ""
             val viejos = d.listFiles { x -> x.name.startsWith("$clave-") }.orEmpty()
             val nuevo = if (r == null) File(d, "$clave-no$fin").apply { createNewFile() } else {
-                val nombre = listOf(r.lugar.alto, r.lugar.centro, r.lugar.pie, r.lugar.ancho, if (r.lugar.cortada) 1f else 0f, if (r.lugar.delante) 1f else 0f).joinToString("-") { (it * 1000).toInt().toString() }
+                val nombre = listOf(r.lugar.alto, r.lugar.centro, r.lugar.pie, r.lugar.ancho, if (r.lugar.cortada) 1f else 0f, if (r.lugar.delante) 1f else 0f, if (r.delServidor) 1f else 0f).joinToString("-") { (it * 1000).toInt().toString() }
                 val a = File(d, "$clave.tmp")
                 @Suppress("DEPRECATION")
                 val formato = if (Build.VERSION.SDK_INT >= 30) Bitmap.CompressFormat.WEBP_LOSSY else Bitmap.CompressFormat.WEBP

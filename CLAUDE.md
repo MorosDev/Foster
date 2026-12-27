@@ -88,7 +88,13 @@ workflow la usa como descripción del Release.
   luz) y el tema por `sobreLaLuz` (tarjetas = velo): lo que necesite un fondo de verdad usa `LocalTemaSinVelo`. `DISCO` es la
   cara del tema Disco: no se escoge (`deFoster` son las que sí). Una cara nueva entra en `CaraInicio`,
   `CabezaDeInicio`, `FondoDeInicio`, `moldeDe` y los `when` de `PiezasDeInicios`; en Ajustes sale sola, dibujada con `LoDelInicio` (lo último que enseñó el Inicio).
-- El Tocadiscos (el Inicio de fábrica) toma su color del disco de enfrente: `tintasDeInicio` saca de su portada los de la cabeza, la hoja, las tarjetas y los botones, siempre con la misma luz para
+- Los cinco Inicios con escenario (Rendijas, que es el de fábrica, Al frente, El grupo, Se asoma y Mazo) están en `EscenariosDeInicio.kt`: `Escenario` es el armazón y cada uno dibuja lo suyo encima. Llevan la misma hoja que el
+  Tocadiscos (`CaraInicio.conHoja`) con los tonos encendidos (`tintasDeInicio(viva = true)`, del color que da `colorVivo`: por el que se recuerda una portada, no el que más ocupa). Todas las cuentas (qué tan
+  ancha va cada tira, dónde se para cada figura, de qué tamaño va un título) son funciones sin Android en `CuentasDeEscenarios.kt`, con sus pruebas en `EscenariosDeInicioTest`. Un título se mide con la letra de verdad
+  (`Regla`) y a la escala del celular, para que nunca se corte ni se encime. Lo que se mueve al deslizar se lee al dibujar (`h.lugar(i)`), no al componer.
+- Figuras de esos Inicios: `FigurasDeHoy` las saca de `Recortes` y `FiguraLimpia.sirve` decide si se pueden parar solas: que el recorte sea bueno no basta (un marco, un collage o un letrero están bien recortados y
+  se ven mal). Si no sirve, o mientras no hay internet, va la portada completa: ningún Inicio depende de que haya figura.
+- El Tocadiscos toma su color del disco de enfrente: `tintasDeInicio` saca de su portada los de la cabeza, la hoja, las tarjetas y los botones, siempre con la misma luz para
   que se lea (`TemasSeLeenTest`); una portada sin color y el Grimorio dan `VINO_DE_FOSTER`. `HojaDeInicio` guarda los de cada disco y los mezcla al deslizar; se leen al dibujar (`pintada`), no al
   componer. Al bajar, el color de la portada se pierde poco a poco hacia el vino (`sePierde`, por secciones); el botón de Rolo es vino siempre. Quien vaya sobre la hoja usa `tarjetaDeInicio`: en las demás caras es la tarjeta del tema. Sus piezas están en `PiezasTocadiscos.kt`; `MixEnCuadro` hace la portada de cada mix con las de sus
   canciones. `TuSemana.kt` tiene la semana y el mes de todas las caras, y `tramoDe` sus cuentas.

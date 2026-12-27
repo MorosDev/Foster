@@ -65,7 +65,7 @@ private fun MixesDeMuestra(fuera: EstiloMixFuera, alto: Dp, mixes: List<Mix>) {
             val deHoy = rememberDeHoy(if (lo.hoy.isEmpty()) deReserva else rememberLasDeHoy(lo.hoy), quieto, remember(alto) { PantallaInicio(360.dp, alto, 24.dp, 144.dp) })
             ConHoja(cara, deHoy) {
                 // Con la lista ya bajada, que es donde van los mixes.
-                FondoDeInicio(cara, deHoy) { if (cara == CaraInicio.TOCADISCOS) alto else 0.dp }
+                FondoDeInicio(cara, deHoy) { if (cara.conHoja) alto else 0.dp }
                 Column(Modifier.fillMaxWidth().wrapContentHeight(Alignment.Top, unbounded = true)) {
                     if (mixes.isNotEmpty()) MixesDe(cara, MixesAfuera(mixes), fuera)
                     Spacer(Modifier.height(8.dp))

@@ -130,9 +130,18 @@ object LetraFoster {
 
     private val titulos = HashMap<Letra, FontFamily>()
     private val textos = HashMap<Letra, FontFamily>()
+    private val carteles = HashMap<Letra, FontFamily>()
 
     /** La familia para títulos (grosor con tope y tamaño óptico de cartel). */
     fun paraTitulos(l: Letra): FontFamily = titulos.getOrPut(l) { familia(l, l.opsz?.first, l.tope, l.ancho?.first) }
+
+    /** La de esos títulos para letras enormes: con su tamaño óptico más grande, que es más apretado y con más contraste. [f] sin cambios si no lo trae. */
+    fun deCartel(f: FontFamily): FontFamily {
+        val l = titulos.entries.firstOrNull { it.value === f }?.key?.takeIf { it.opsz != null } ?: return f
+        return carteles.getOrPut(l) { familia(l, MUY_GRANDE, l.tope, l.ancho?.first) }
+    }
+    /** Pasa del máximo de todas: cada letra se queda en el suyo. */
+    private const val MUY_GRANDE = 144f
 
     /** La familia para texto (tamaño óptico de lectura). */
     fun paraTexto(l: Letra): FontFamily = textos.getOrPut(l) { familia(l, l.opsz?.second, 1000, l.ancho?.second) }

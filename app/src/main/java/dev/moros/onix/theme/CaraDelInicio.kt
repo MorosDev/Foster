@@ -22,16 +22,32 @@ import dev.moros.onix.theme.SeccionInicio.VOLVER
 /** Las secciones del Inicio que van debajo de «Para ti, hoy». */
 enum class SeccionInicio { ACCESOS, ROLO, MIXES, FRANJA, VOLVER, PORQUE, SEMANA, NUEVO, ESTRENOS, EPOCAS, ANIO, MAS_DE, OLVIDADAS, SEGUIDOS }
 
+/** Las secciones en los Inicios que las llevan en una hoja del color de la portada. */
+private val EN_HOJA = listOf(ACCESOS, FRANJA, MIXES, ROLO, SEMANA, ESTRENOS, MAS_DE, OLVIDADAS, SEGUIDOS, VOLVER, PORQUE, NUEVO, ANIO, EPOCAS)
+
 /**
  * Quién dibuja el Inicio de Foster: cómo se ven las de hoy, los accesos, los mixes, «Hace un año» y tus artistas, y en qué orden van las
  * secciones. Lo que hay adentro es lo mismo en todos. Disco trae el suyo.
  */
-enum class CaraInicio(val clave: String, val nombre: String, val corto: String, val orden: List<SeccionInicio>) {
+enum class CaraInicio(
+    val clave: String, val nombre: String, val corto: String, val orden: List<SeccionInicio>,
+    /** Lo de abajo va en una hoja con el tono de la portada de enfrente. */
+    val conHoja: Boolean = false,
+    /** Saca de su portada a quien canta. La portada que no se deja recortar limpia sale completa. */
+    val recorta: Boolean = false,
+) {
+    /** Todas las de hoy en tiras, como una persiana: la que se toca se abre y las demás se cierran. */
+    RENDIJAS("rendijas", "Rendijas", "Todas las de hoy a la vista: tocas una y se abre", EN_HOJA, conHoja = true),
+    /** Quien canta, recortado y parado delante del título. */
+    FRENTE("frente", "Al frente", "Quien canta, delante del título, como en un cartel", EN_HOJA, conHoja = true, recorta = true),
+    /** Los de hoy juntos; al deslizar, el que sigue da un paso al frente. */
+    GRUPO("grupo", "El grupo", "Los que suenan hoy, juntos como en una foto", EN_HOJA, conHoja = true, recorta = true),
+    /** Una tarjeta baja de la que sale quien canta: lo de abajo queda a la mano. */
+    ASOMA("asoma", "Se asoma", "Una tarjeta chica de la que sale quien canta", EN_HOJA, conHoja = true, recorta = true),
+    /** Las portadas apiladas: se avienta la de encima. */
+    MAZO("mazo", "Mazo", "Las de hoy apiladas: avientas una y sube la otra", EN_HOJA, conHoja = true),
     /** Un disco que se sale por la orilla y, encima, una hoja con lo demás; todo con el tono de su portada. */
-    TOCADISCOS(
-        "tocadiscos", "Tocadiscos", "Lo de hoy en un disco, y su color pinta todo",
-        listOf(ACCESOS, FRANJA, MIXES, ROLO, SEMANA, ESTRENOS, MAS_DE, OLVIDADAS, SEGUIDOS, VOLVER, PORQUE, NUEVO, ANIO, EPOCAS),
-    ),
+    TOCADISCOS("tocadiscos", "Tocadiscos", "Lo de hoy en un disco, y su color pinta todo", EN_HOJA, conHoja = true),
     /** La foto de orilla a orilla, que se deshace en su propio color. */
     SANGRE(
         "sangre", "A sangre", "La foto llega a las orillas y su color pinta todo",
@@ -71,7 +87,7 @@ enum class CaraInicio(val clave: String, val nombre: String, val corto: String, 
         val deFoster: List<CaraInicio> = entries - DISCO
 
         /** La que trae la app si nadie ha escogido otra. */
-        val DE_FABRICA = TOCADISCOS
+        val DE_FABRICA = RENDIJAS
 
         fun de(clave: String?): CaraInicio = deFoster.firstOrNull { it.clave == clave } ?: DE_FABRICA
     }

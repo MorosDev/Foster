@@ -374,7 +374,7 @@ internal fun InicioOnix(
                             SeccionInicio.ROLO -> {
                                 if (listo) itemSuave(key = "rolo") {
                                     val tres = tuyo.artistas.take(3).map { (n, l) -> n to l.firstOrNull() }
-                                    if (cara == CaraInicio.TOCADISCOS) return@itemSuave RoloSuelto(tres)
+                                    if (cara.conHoja) return@itemSuave RoloSuelto(tres)
                                     TituloInicio("Rolo, tu DJ")
                                     CartaRoloNueva(tres, Modifier.padding(horizontal = if (cara == CaraInicio.MURO) 0.dp else orillaInicio()), esquinaInicio(20.dp))
                                 }

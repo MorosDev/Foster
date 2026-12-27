@@ -74,8 +74,7 @@ internal val LocalMoldeInicio = staticCompositionLocalOf { MoldeInicio() }
 internal fun moldeDe(cara: CaraInicio): MoldeInicio = when (cara) {
     CaraInicio.GALERIA -> MoldeInicio(margen = MARGEN_DE_PARED, esquina = 0.25f, aireArriba = 48.dp, aireAbajo = 24.dp)
     CaraInicio.MURO -> MoldeInicio(esquina = 0f)
-    CaraInicio.TOCADISCOS -> MoldeInicio(conSub = false)
-    else -> MoldeInicio()
+    else -> MoldeInicio(conSub = !cara.conHoja)
 }
 
 @Composable
@@ -88,10 +87,9 @@ internal fun esquinaInicio(radio: Dp) = RoundedCornerShape(radio * LocalMoldeIni
 
 @Composable
 internal fun AccesosDe(cara: CaraInicio, accesos: List<Acceso>, onAbrir: (Acceso) -> Unit) {
-    if (cara != CaraInicio.FOTO && cara != CaraInicio.TOCADISCOS) TituloInicio("Accesos rápidos")
+    if (cara.conHoja) return AccesosEnCuadros(accesos, onAbrir)
+    if (cara != CaraInicio.FOTO) TituloInicio("Accesos rápidos")
     when (cara) {
-        CaraInicio.TOCADISCOS -> AccesosEnCuadros(accesos, onAbrir)
-        CaraInicio.DISCO, CaraInicio.PASILLO -> AccesosRapidos(accesos, onAbrir)
         CaraInicio.SANGRE -> AccesosRapidos(accesos, onAbrir) { a, m, abrir -> AccesoFundido(a, m, abrir) }
         CaraInicio.GALERIA -> AccesosRapidos(accesos, onAbrir) { a, m, abrir -> AccesoSuelto(a, m, abrir) }
         CaraInicio.LISTA -> AccesosRapidos(accesos, onAbrir) { a, m, abrir -> AccesoCuadrado(a, m, abrir) }
@@ -102,6 +100,7 @@ internal fun AccesosDe(cara: CaraInicio, accesos: List<Acceso>, onAbrir: (Acceso
         CaraInicio.MURO -> LazyRow(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
             items(accesos, key = { it.nombre }) { a -> AccesoPegado(a) { onAbrir(a) } }
         }
+        else -> AccesosRapidos(accesos, onAbrir)
     }
 }
 
@@ -191,7 +190,7 @@ internal fun Modifier.deshecha(brocha: Brush): Modifier = graphicsLayer { compos
 internal fun MixesDe(cara: CaraInicio, d: MixesAfuera, fuera: EstiloMixFuera = AparienciaMix.fuera) {
     TituloInicio("Tus mixes", "Los arma Foster con lo que escuchas")
     if (fuera != EstiloMixFuera.INICIO) return MixesPorFuera(fuera, d)
-    if (cara == CaraInicio.TOCADISCOS) return MixesEnCuadros(d)
+    if (cara.conHoja) return MixesEnCuadros(d)
     if (cara == CaraInicio.LISTA) return AlgunosMixes(d.mixes, MIXES_EN_LISTA) { m -> MixEnRenglon(m) { d.abrir(m) } }
     LazyRow(contentPadding = PaddingValues(horizontal = orillaInicio()), horizontalArrangement = Arrangement.spacedBy(aireEntreMixes(cara))) {
         items(d.mixes, key = { it.id }) { m -> TarjetaDeMix(cara, m) { d.abrir(m) } }
@@ -208,8 +207,8 @@ internal fun TarjetaDeMix(cara: CaraInicio, m: Mix, abrir: () -> Unit) = when (c
     CaraInicio.PASILLO -> MixEnPasillo(m, abrir)
     CaraInicio.GALERIA -> MixColgado(m, abrir)
     CaraInicio.MURO -> MixPegado(m, abrir)
-    CaraInicio.TOCADISCOS -> MixEnCuadro(m, abrir)
     CaraInicio.DISCO, CaraInicio.LISTA -> TarjetaMixCarta(m, abrir)
+    else -> MixEnCuadro(m, abrir)
 }
 
 /** Los primeros, uno debajo de otro; los demás salen al pedirlos. */
@@ -351,7 +350,6 @@ private fun MixPegado(m: Mix, onClick: () -> Unit) {
 internal fun HaceUnAnioDe(cara: CaraInicio, canciones: List<Song>, onClick: () -> Unit) {
     TituloInicio("Hace un año")
     when (cara) {
-        CaraInicio.TOCADISCOS, CaraInicio.DISCO, CaraInicio.PASILLO, CaraInicio.LISTA -> HaceUnAnioFoto(canciones, onClick)
         CaraInicio.SANGRE, CaraInicio.FOTO -> AnioEnGrande(
             canciones, Modifier.fillMaxWidth().height(if (cara == CaraInicio.FOTO) 248.dp else 280.dp),
             foto = Modifier.deshecha(Brush.verticalGradient(0f to Color.Transparent, 0.25f to Color.Black, 0.72f to Color.Black, 1f to Color.Transparent)), abajo = 48.dp, onClick = onClick,
@@ -364,6 +362,7 @@ internal fun HaceUnAnioDe(cara: CaraInicio, canciones: List<Song>, onClick: () -
             )
         }
         CaraInicio.MURO -> AnioEnGrande(canciones, Modifier.fillMaxWidth().height(304.dp), onClick = onClick)
+        else -> HaceUnAnioFoto(canciones, onClick)
     }
 }
 

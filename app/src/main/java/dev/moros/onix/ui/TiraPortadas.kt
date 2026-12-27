@@ -301,7 +301,7 @@ internal fun rememberCentro(uri: Uri?): () -> Float {
     return remember(suave) { { suave.value } }
 }
 
-private fun caraEn(img: Bitmap): Float? = centroDeCaras(carasEn(img).map { it.x to it.ojos })
+internal fun caraEn(img: Bitmap): Float? = centroDeCaras(carasEn(img).map { it.x to it.ojos })
 
 /** Una cara: el punto entre los ojos y lo que hay de uno a otro, en partes del ancho de la imagen ([y], del alto). */
 internal class Cara(val x: Float, val y: Float, val ojos: Float)

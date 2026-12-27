@@ -12,6 +12,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.TargetedFlingBehavior
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,6 +29,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PageSize
+import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
@@ -118,7 +120,8 @@ import kotlin.math.roundToInt
 
 /*
  * Lo de hasta arriba del Inicio en cada cara (ver CaraInicio): «Para ti, hoy» y lo que va detrás de toda la lista. InicioOnix sigue
- * siendo la dueña de los datos y del orden de las secciones; aquí solo se dibuja. El Tocadiscos vive en InicioTocadiscos.kt y HojaDeInicio.kt.
+ * siendo la dueña de los datos y del orden de las secciones; aquí solo se dibuja. Las que llevan hoja viven en InicioTocadiscos.kt, EscenariosDeInicio.kt y
+ * HojaDeInicio.kt.
  */
 
 /** Una de las de hoy. En un mix por dentro es una de sus canciones o, si se pasan mixes, un mix con la foto de su primera canción. */
@@ -238,12 +241,15 @@ internal fun ConVelo(contenido: @Composable () -> Unit) {
     CompositionLocalProvider(LocalTemaSinVelo provides o) { ConTema(tema, contenido) }
 }
 
-/** Le da a la lista la hoja del Tocadiscos, con el tono de lo que haya enfrente. En las demás caras no hace nada. */
+/** Le da a la lista su hoja, con el tono de lo que haya enfrente. En las caras que no la llevan no hace nada. */
 @Composable
 internal fun ConHoja(cara: CaraInicio, h: DeHoy?, lista: LazyListState? = null, contenido: @Composable () -> Unit) {
-    if (cara != CaraInicio.TOCADISCOS || h == null) return contenido()
+    if (!cara.conHoja || h == null) return contenido()
     val oscuro = Onix.inicio.oscuro
-    val hoja = remember(oscuro) { HojaDeInicio(oscuro).also { it.cual = h; it.lista = lista } }
+    val hoja = remember(oscuro, cara) {
+        val nueva = if (cara == CaraInicio.TOCADISCOS) HojaDeInicio(oscuro) else HojaDeInicio(oscuro, viva = true, esquina = ESQUINA_GRANDE, entera = cara == CaraInicio.ASOMA)
+        nueva.also { it.cual = h; it.lista = lista }
+    }
     SideEffect { hoja.cual = h; hoja.lista = lista }
     // Las muestras de Ajustes no traen lista.
     if (lista != null) HojaALaVista.Es(hoja)
@@ -420,10 +426,11 @@ internal fun TextoDeHoy(h: DeHoy, t: Escrito, modifier: Modifier = Modifier, don
 
 /**
  * Donde se desliza y se toca, por detrás de los botones. No dibuja nada: las fotos leen su lugar de [DeHoy.lugar]. [paso] = cuánto camina
- * el dedo para llegar a la de al lado, y [alTocar] dice a cuál se le tocó según dónde (−1 la de antes, 0 la de enfrente, 1 la que sigue).
+ * el dedo para llegar a la de al lado, y [alTocar] dice a cuál se le tocó según dónde (−1 la de antes, 0 la de enfrente, 1 la que sigue). [frena] = cómo se
+ * acomoda al soltar; null = como siempre, de una en una.
  */
 @Composable
-internal fun Gestos(h: DeHoy, paso: Dp, modifier: Modifier, alTocar: (x: Dp) -> Int = { 0 }) {
+internal fun Gestos(h: DeHoy, paso: Dp, modifier: Modifier, frena: TargetedFlingBehavior? = null, alTocar: (x: Dp, y: Dp) -> Int = { _, _ -> 0 }) {
     val alcance = rememberCoroutineScope()
     val ahora by rememberUpdatedState(h)
     val cual by rememberUpdatedState(alTocar)
@@ -437,14 +444,15 @@ internal fun Gestos(h: DeHoy, paso: Dp, modifier: Modifier, alTocar: (x: Dp) -> 
         }.pointerInput(Unit) {
             detectTapGestures(
                 onTap = { p ->
-                    val va = ahora.estado.currentPage + cual(p.x.toDp())
+                    val va = ahora.estado.currentPage + cual(p.x.toDp(), p.y.toDp())
                     if (va == ahora.estado.currentPage) ahora.tocar(va)
-                    else if (va in 0 until ahora.total) alcance.launch { ahora.estado.animateScrollToPage(va) }
+                    else if (va in 0 until ahora.total) alcance.launch { if (frena == null) ahora.estado.animateScrollToPage(va) else ahora.estado.recorreHasta(va) }
                 },
-                onLongPress = { p -> if (cual(p.x.toDp()) == 0) ahora.menu(ahora.estado.currentPage) },
+                onLongPress = { p -> if (cual(p.x.toDp(), p.y.toDp()) == 0) ahora.menu(ahora.estado.currentPage) },
             )
         },
         pageSize = PageSize.Fixed(paso),
+        flingBehavior = frena ?: PagerDefaults.flingBehavior(h.estado),
         // Sin este aire la última nunca llegaría a quedar enfrente.
         contentPadding = PaddingValues(end = (h.pantalla.ancho - paso).coerceAtLeast(0.dp)),
         key = { h.clave(it) },
@@ -459,7 +467,7 @@ internal fun FondoDeInicio(cara: CaraInicio, h: DeHoy, baja: () -> Dp) {
     val e = Onix.inicio
     when (cara) {
         CaraInicio.DISCO -> Unit
-        CaraInicio.TOCADISCOS -> LocalHojaDeInicio.current?.let { FondoDelTocadiscos(h, it, baja) }
+        CaraInicio.TOCADISCOS, CaraInicio.RENDIJAS, CaraInicio.FRENTE, CaraInicio.GRUPO, CaraInicio.ASOMA, CaraInicio.MAZO -> LocalHojaDeInicio.current?.let { FondoConHoja(h, it, baja) }
         CaraInicio.SANGRE, CaraInicio.PASILLO -> Box(Modifier.fillMaxSize().background(e.fondo)) {
             Cerca(h, 1) { i -> Manchas(h, i, Modifier.fillMaxSize().zIndex(-i.toFloat()).graphicsLayer { alpha = fundido(h.lugar(i)) }) }
         }
@@ -536,6 +544,11 @@ internal fun CabezaDeInicio(cara: CaraInicio, h: DeHoy, perfil: Perfil) {
     when (cara) {
         CaraInicio.DISCO -> Unit
         CaraInicio.TOCADISCOS -> CabezaTocadiscos(h, perfil)
+        CaraInicio.RENDIJAS -> CabezaRendijas(h, perfil)
+        CaraInicio.FRENTE -> CabezaFrente(h, perfil)
+        CaraInicio.GRUPO -> CabezaGrupo(h, perfil)
+        CaraInicio.ASOMA -> CabezaAsoma(h, perfil)
+        CaraInicio.MAZO -> CabezaMazo(h, perfil)
         CaraInicio.SANGRE -> CabezaSangre(h, perfil)
         CaraInicio.FOTO -> CabezaFoto(h, perfil)
         CaraInicio.PASILLO -> CabezaPasillo(h, perfil)
@@ -609,7 +622,7 @@ internal fun DeHoy.enfrente(): Int {
 }
 
 /** El Grimorio y las diez: el lugar que se guarda mientras llegan. */
-private const val LUGARES = 11
+internal const val LUGARES = 11
 /** Con menos, cada una sería más alta que su tira. */
 private const val POCAS = 7
 
@@ -727,7 +740,7 @@ internal fun FilaEnPasillo(h: DeHoy, lado: Dp, escrito: Dp, debajo: @Composable 
                 }
             }
         }
-        Gestos(h, lado * 0.78f, Modifier.fillMaxWidth().height(lado + 24.dp + escrito)) { x ->
+        Gestos(h, lado * 0.78f, Modifier.fillMaxWidth().height(lado + 24.dp + escrito)) { x, _ ->
             if (x < (p.ancho - lado) / 2) -1 else if (x > (p.ancho + lado) / 2) 1 else 0
         }
         // Lo escrito se sube al reflejo, que ahí ya casi no se ve.
@@ -767,7 +780,7 @@ private fun CabezaGaleria(h: DeHoy, perfil: Perfil) {
                     FotoDeHoy(h, i, 280.dp, Modifier.fillMaxSize())
                 }
             }
-            Gestos(h, 280.dp * u.value, Modifier.fillMaxWidth().height(lado + 24.dp + alto)) { x -> if (x > MARGEN_DE_PARED + lado) 1 else 0 }
+            Gestos(h, 280.dp * u.value, Modifier.fillMaxWidth().height(lado + 24.dp + alto)) { x, _ -> if (x > MARGEN_DE_PARED + lado) 1 else 0 }
             Row(Modifier.fillMaxWidth().padding(top = lado + 24.dp).padding(horizontal = MARGEN_DE_PARED), verticalAlignment = Alignment.Top) {
                 TextoDeHoy(h, Escrito(MedidasTitulo(26, 20, 2), p.ancho - MARGEN_DE_PARED * 2 - 72.dp, alto), donde = Alignment.TopStart)
                 Spacer(Modifier.weight(1f))

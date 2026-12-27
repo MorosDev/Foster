@@ -1,5 +1,7 @@
 package dev.moros.onix.ui
 
+import android.graphics.Bitmap
+import android.util.LruCache
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
@@ -27,7 +29,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -35,6 +39,7 @@ import dev.moros.onix.data.rememberArtwork
 import dev.moros.onix.theme.Onix
 import dev.moros.onix.theme.TintasDeInicio
 import dev.moros.onix.theme.VINO_DE_FOSTER
+import dev.moros.onix.theme.colorVivo
 import dev.moros.onix.theme.inicio
 import dev.moros.onix.theme.lerp
 import dev.moros.onix.theme.tarjeta
@@ -45,14 +50,15 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * El Inicio del Tocadiscos: arriba el disco sobre su color y, encima, una hoja con todo lo demás. El tono sale de la portada de enfrente y se va cambiando con el dedo,
- * así que se lee al dibujar: al pasar de un disco a otro no se vuelve a armar ninguna sección.
+ * Los Inicios con hoja: arriba lo de hoy sobre su color y, encima, una hoja con todo lo demás. El tono sale de la portada de enfrente y se va cambiando con el dedo,
+ * así que se lee al dibujar: al pasar de una a otra no se vuelve a armar ninguna sección. [viva] = el color de arriba va encendido, [esquina] = qué tan redonda es la
+ * hoja y [entera] = no hay color arriba: la hoja es toda la pantalla.
  */
 @Stable
-internal class HojaDeInicio(private val oscuro: Boolean) {
-    /** Las tintas de cada disco ya visto, por su clave. */
+internal class HojaDeInicio(private val oscuro: Boolean, val viva: Boolean = false, val esquina: Dp = ESQUINA_DE_HOJA, val entera: Boolean = false) {
+    /** Las tintas de cada portada ya vista, por su clave. */
     val de = mutableStateMapOf<Any, State<TintasDeInicio>>()
-    private val sin = tintasDeInicio(null, oscuro)
+    private val sin = tintasDeInicio(null, oscuro, viva)
     /** Lo que mide la cabeza, en puntos: donde empieza la hoja con la lista hasta arriba. */
     var alto by mutableFloatStateOf(0f)
     var cual by mutableStateOf<DeHoy?>(null)
@@ -64,6 +70,9 @@ internal class HojaDeInicio(private val oscuro: Boolean) {
         val van = primera.index - primera.offset / primera.size.coerceAtLeast(1).toFloat()
         (van.coerceIn(0f, SIN_COLOR_DE_PORTADA) * PASOS).roundToInt() / PASOS
     }
+
+    /** Lo que ya se bajó, en puntos, mientras todavía se vea la cabeza. */
+    fun baja(): Float = lista?.let { if (it.firstVisibleItemIndex > 0) alto else it.firstVisibleItemScrollOffset.toFloat() } ?: 0f
 
     /** Las de donde va la lista; con [mas], las de esas secciones más abajo. */
     fun tintas(mas: Float = 0f): TintasDeInicio = lerp(deLosDiscos(), sin, sePierde(bajadas + mas))
@@ -120,38 +129,59 @@ internal fun Modifier.tarjetaDeInicio(forma: Shape): Modifier =
 
 internal val ESQUINA_DE_HOJA = 24.dp
 
-/** Detrás de la lista: el color del disco y la hoja, que sube con ella. [baja] = cuánto se ha bajado. */
+/** Detrás de la lista: el color de la portada y la hoja, que sube con ella. [baja] = cuánto se ha bajado. */
 @Composable
-internal fun FondoDelTocadiscos(h: DeHoy, hoja: HojaDeInicio, baja: () -> Dp) {
-    Cerca(h, 1) { i -> TintasDeUno(h, hoja, i) }
+internal fun FondoConHoja(h: DeHoy, hoja: HojaDeInicio, baja: () -> Dp) {
+    Cerca(h, 1) { i -> TintasDeUna(h, hoja, i) }
     Box(Modifier.fillMaxSize().drawBehind {
         val t = hoja.tintas()
         val abajo = hoja.tintas(mas = 1f).hojaAbajo
         drawRect(t.cabeza)
-        dibujaHoja(hoja.alto - baja().toPx(), t.hoja, abajo)
+        dibujaHoja(if (hoja.entera) 0f else hoja.alto - baja().toPx(), t.hoja, abajo, hoja.esquina)
     })
 }
 
 /** La hoja desde [y] hasta el final. Al llegar arriba se queda ahí: de lo que se baje después solo depende su color. */
-internal fun DrawScope.dibujaHoja(y: Float, color: Color, abajo: Color) {
+internal fun DrawScope.dibujaHoja(y: Float, color: Color, abajo: Color, esquina: Dp = ESQUINA_DE_HOJA) {
     val desde = y.coerceAtLeast(0f)
-    val radio = ESQUINA_DE_HOJA.toPx().coerceAtMost(desde)
+    val radio = esquina.toPx().coerceAtMost(desde)
     drawRoundRect(
         Brush.verticalGradient(0f to color, 1f to abajo, startY = desde, endY = desde + size.height), topLeft = Offset(0f, desde),
         size = Size(size.width, size.height - desde + radio), cornerRadius = CornerRadius(radio),
     )
 }
 
-/** Anota las tintas de un disco. El Grimorio va en el vino de Foster. */
+/** Anota las tintas de una de las de hoy. */
 @Composable
-private fun TintasDeUno(h: DeHoy, hoja: HojaDeInicio, i: Int) {
+private fun TintasDeUna(h: DeHoy, hoja: HojaDeInicio, i: Int) {
     val oscuro = Onix.inicio.oscuro
-    val chica = rememberArtwork(h.cancion(i)?.uri, 48.dp)
-    val de by produceState<Color?>(null, chica, h.esGrimorio(i)) {
-        value = if (h.esGrimorio(i)) VINO_DE_FOSTER else chica?.let { withContext(Dispatchers.Default) { colorDominante(it) } }
-    }
-    // El Grimorio desde el primer cuadro: es lo que se ve al abrir la app.
-    val color = animateColorAsState(if (h.esGrimorio(i)) VINO_DE_FOSTER else de ?: VINO_DE_FOSTER, tween(500), label = "tinta")
-    val tintas = remember(oscuro) { derivedStateOf { tintasDeInicio(color.value, oscuro) } }
+    val color = rememberTono(h, i, hoja.viva)
+    val tintas = remember(oscuro, hoja, color) { derivedStateOf { tintasDeInicio(color.value, oscuro, hoja.viva) } }
     SideEffect { hoja.de[h.clave(i)] = tintas }
 }
+
+/** Los tonos ya sacados: al regresar al Inicio salen de una, sin volver a pasar por el vino. */
+private val TONOS_VISTOS = LruCache<String, Color>(64)
+
+/** De qué color es una de las de hoy ([vivo] = el más encendido de su portada; si no, el que más hay). El Grimorio va en el vino de Foster, y las demás mientras llega el suyo. */
+@Composable
+internal fun rememberTono(h: DeHoy, i: Int, vivo: Boolean): State<Color> {
+    val uri = h.cancion(i)?.uri
+    val grimorio = h.esGrimorio(i)
+    val chica = rememberArtwork(uri, 48.dp)
+    val clave = "$uri$vivo"
+    val de by produceState(TONOS_VISTOS.get(clave), chica, clave) {
+        val img = chica
+        if (!grimorio && img != null) value = withContext(Dispatchers.Default) { if (vivo) colorVivo(img) else colorDominante(img) }?.also { TONOS_VISTOS.put(clave, it) }
+    }
+    // El Grimorio desde el primer cuadro: es lo que se ve al abrir la app.
+    return animateColorAsState(if (grimorio) VINO_DE_FOSTER else de ?: VINO_DE_FOSTER, tween(500), label = "tinta")
+}
+
+/** [colorVivo] de una imagen. */
+internal fun colorVivo(img: ImageBitmap): Color? = runCatching {
+    val suave = img.asAndroidBitmap().let { if (it.config == Bitmap.Config.HARDWARE) it.copy(Bitmap.Config.ARGB_8888, false) else it }
+    val px = IntArray(48 * 48)
+    Bitmap.createScaledBitmap(suave, 48, 48, true).getPixels(px, 0, 48, 0, 0, 48, 48)
+    colorVivo(px)
+}.getOrNull()

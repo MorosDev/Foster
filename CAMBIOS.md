@@ -3,6 +3,18 @@
 Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>` se publica sola como descripción de su
 Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
 
+## 4.58.0 — 27 dic 2026
+**Cinco Inicios nuevos.** Cambia lo de arriba, donde va lo de hoy, con el color de cada portada encendido. Se escogen en Ajustes → Apariencia → **Inicio**.
+- **Rendijas** es el que trae Foster ahora: todas las de hoy a la vista, cada una en su tira. Tocas o deslizas y una se abre mientras las demás se cierran.
+- **Al frente:** quien canta, recortado, delante de un título enorme.
+- **El grupo:** todos los de hoy juntos, como en una foto. El de en medio es el que sigue.
+- **Se asoma:** quien canta se sale de su tarjeta.
+- **Mazo:** las portadas en grande, una sobre otra. Pasas la de encima y sale la siguiente.
+- En los tres que recortan, si a una portada no se le puede sacar bien a la persona, sale la portada completa.
+- Si ya habías escogido un Inicio, se queda el tuyo. El Tocadiscos y los otros seis siguen ahí.
+
+**Búsqueda:** la tarjeta de arriba toma el color de la portada y lo escrito se lee aunque la portada sea clara.
+
 ## 4.57.1 — 26 dic 2026
 - **«98 M reproducciones» ya no es artista.** En los sencillos y los álbumes, Foster tomaba cuántas veces se había oído la canción como si fuera su artista, y hasta le abría un perfil. Las canciones que ya se guardaron así (en tus listas, tus favoritas y tu historial) recuperan su artista solas, de a poco.
 - **Seis portadas hechas a mano nuevas, ahora de canciones sueltas también:** Olimpo (se mece la cortina y se mueve el cabello de mármol), ATRAVESAO, Pvta Luna, La Gata Bajo La Lluvia (sí llueve), y las dos de Grand Theft Auto VI.
