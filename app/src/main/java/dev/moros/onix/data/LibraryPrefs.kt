@@ -1,6 +1,8 @@
 package dev.moros.onix.data
 
 import android.content.Context
+import androidx.datastore.preferences.core.MutablePreferences
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
@@ -24,8 +26,18 @@ enum class AlTerminar(val nombre: String, val corto: String) {
     DETENER("Detener", "Detener"),
 }
 
-/** Cómo pasa de una canción a otra al empezar (en la cola se cambia al momento; esto es lo de siempre). */
+/** Cómo pasa de una canción a otra. Hay un solo ajuste: el interruptor de Automix de la cola mueve este mismo. */
 enum class EntreCanciones { CORTE, FUNDIDO, AUTOMIX }
+
+/**
+ * Lo que queda al mover el interruptor de Automix, que no sabe de fundidos: al apagarlo se regresa a [antes], lo que había
+ * cuando se prendió. Sin eso, quien usa Fundido lo perdería por probar Automix una vez.
+ */
+internal fun EntreCanciones.conAutomix(prendido: Boolean, antes: EntreCanciones?): EntreCanciones = when {
+    prendido -> EntreCanciones.AUTOMIX
+    this != EntreCanciones.AUTOMIX -> this
+    else -> antes?.takeIf { it != EntreCanciones.AUTOMIX } ?: EntreCanciones.CORTE
+}
 
 /** Favoritos, forma de ver la biblioteca y comportamiento, guardados entre sesiones. */
 class LibraryPrefs(private val context: Context) {
@@ -93,15 +105,30 @@ class LibraryPrefs(private val context: Context) {
     }
 
     private val entreKey = stringPreferencesKey("entre_canciones")
+    private val antesDeAutomixKey = stringPreferencesKey("entre_canciones_antes")
 
     /** Sin elegir todavía: lo que dijera el fundido de antes (con segundos = Fundido). */
-    val entreCanciones: Flow<EntreCanciones> = context.ajustes.data.map { p ->
+    private fun entreDe(p: Preferences): EntreCanciones =
         EntreCanciones.entries.firstOrNull { it.name == p[entreKey] }
             ?: if ((p[fundidoKey] ?: 0) > 0) EntreCanciones.FUNDIDO else EntreCanciones.CORTE
-    }
+
+    val entreCanciones: Flow<EntreCanciones> = context.ajustes.data.map(::entreDe)
 
     suspend fun setEntreCanciones(modo: EntreCanciones) {
-        context.ajustes.edit { it[entreKey] = modo.name }
+        context.ajustes.edit { p -> ponerEntre(p, modo) }
+    }
+
+    /** El interruptor de Automix de la cola. */
+    suspend fun setAutomix(prendido: Boolean) {
+        context.ajustes.edit { p ->
+            ponerEntre(p, entreDe(p).conAutomix(prendido, EntreCanciones.entries.firstOrNull { it.name == p[antesDeAutomixKey] }))
+        }
+    }
+
+    private fun ponerEntre(p: MutablePreferences, modo: EntreCanciones) {
+        val hoy = entreDe(p)
+        if (modo == EntreCanciones.AUTOMIX && hoy != EntreCanciones.AUTOMIX) p[antesDeAutomixKey] = hoy.name
+        p[entreKey] = modo.name
     }
 
     /** Los segundos del fundido aunque ahora no se use (para no perderlos al cambiar a Corte y regresar). */

@@ -679,7 +679,8 @@ class PlaybackService : MediaSessionService() {
                 revisarMezcla.trySend(Unit)
             }
         }
-        // Automix como predeterminado (Ajustes): prende con cada cola nueva; en la cola se apaga o prende al momento.
+        // Automix se recuerda (Ajustes y el interruptor de la cola son lo mismo). Cada cola nueva regresa a lo guardado porque el Modo DJ lo
+        // prende solo para la suya.
         scope.launch {
             dev.moros.onix.data.LibraryPrefs(applicationContext).entreCanciones.collect { modo ->
                 val antes = automixPorDefecto
@@ -697,7 +698,7 @@ class PlaybackService : MediaSessionService() {
                 // Los saltos y cambios de pista interrumpen la espera larga. Cerca del cruce
                 // conservamos la resolución original sin crear un temporizador extra a cada paso.
                 val espera = when {
-                    activo -> automix.esperaHastaRevision(player).coerceAtMost(if (fundidoMs > 0) 80L else 500L)
+                    activo -> (if (automixDisponible || automix.mezclando) automix.esperaHastaRevision(player) else 500L).coerceAtMost(if (fundidoMs > 0) 80L else 500L)
                     factorFundido != 1f || player.duration <= 0 || player.playbackParameters.speed != 1f -> 80L
                     else -> esperaLejana(player.duration - player.currentPosition - fundidoMs, 80L)
                 }
@@ -840,7 +841,7 @@ class PlaybackService : MediaSessionService() {
      * cuando ya toca mezclar sería tarde. Lo que ya se sabe no se vuelve a pedir.
      */
     private fun adelantarEstilos(player: Player) {
-        if (!EstadoAutomix.activo.value || estilosEnCamino?.isActive == true) return
+        if (!EstadoAutomix.activo.value || Dj.activo || estilosEnCamino?.isActive == true) return
         val artistas = ArrayList<String>()
         var i = player.currentMediaItemIndex
         while (i != C.INDEX_UNSET && artistas.size < 6) {
@@ -876,8 +877,12 @@ class PlaybackService : MediaSessionService() {
         return true
     }
 
+    /**
+     * Con Rolo prendido Automix no mezcla, pero eso lo decide [automixDisponible], no esto: Rolo se retira DESPUÉS de que cambia la cola,
+     * así que preguntarlo aquí dejaba apagado Automix en lo primero que pusieras tú, y nadie lo volvía a prender.
+     */
     private fun cambiarAutomix(activo: Boolean) {
-        EstadoAutomix.cambiar(activo && !Dj.activo && player.mediaItemCount > 0)
+        EstadoAutomix.cambiar(activo && player.mediaItemCount > 0)
         automix.reiniciar()
         revisarMezcla.trySend(Unit)
     }

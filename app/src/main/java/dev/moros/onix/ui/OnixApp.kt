@@ -1469,7 +1469,13 @@ fun OnixApp(
     // La posición de la canción solo la leen las barras de progreso (no toda la app cada medio segundo).
     CompositionLocalProvider(
         dev.moros.onix.playback.LocalPosicion provides player.posicion,
-        LocalCambiarAutomix provides player::cambiarAutomix,
+        LocalCambiarAutomix provides { activo ->
+            // Se guarda: si solo valiera para esta cola, se apagaría al poner cualquier otra canción. El aviso al reproductor va aparte
+            // por el Modo DJ, que lo prende sin tocar el ajuste: apagarlo ahí no cambia nada guardado y nadie se enteraría.
+            automixDj.value?.cancel()
+            player.cambiarAutomix(activo)
+            scope.launch { prefs.setAutomix(activo) }
+        },
         LocalEncima provides encima,
         LocalAutomixDelDj provides { activo ->
             automixDj.value?.cancel()

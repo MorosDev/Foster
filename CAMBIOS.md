@@ -3,6 +3,10 @@
 Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>` se publica sola como descripción de su
 Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
 
+## 4.60.1 — 28 dic 2026
+- **Automix se queda como lo dejaste.** El interruptor de la cola solo valía para esa cola: al poner otra canción se apagaba. Ahora es el mismo ajuste que el de Ajustes → Reproducción y se recuerda, también al cerrar la app. Al apagarlo regresa lo que tenías antes, corte o fundido.
+- **Arreglado:** después de usar a Rolo, Automix se quedaba apagado en lo siguiente que pusieras.
+
 ## 4.60.0 — 28 dic 2026
 **Portadas con su propio estilo.** Hasta ahora todas flotaban, se mecían o latían. Estas cuatro se mueven cada una a su manera (Android 13 o más nuevo):
 - **La Gata Bajo La Lluvia se escribe sola:** una pluma de luz va trazando el título. Lo hace la primera vez que suena en el día; después ya aparece escrito y respira como humo.

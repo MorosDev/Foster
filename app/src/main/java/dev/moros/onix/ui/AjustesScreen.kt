@@ -342,7 +342,7 @@ private const val PAGINA_TEMA = "tema:"
 /** Arranca rápido y se asienta suave: la página "llega" en vez de deslizarse pareja. */
 private val SALIDA = androidx.compose.animation.core.CubicBezierEasing(0.2f, 0f, 0f, 1f)
 
-const val VERSION_ONIX = "v4.60.0 · Foster"
+const val VERSION_ONIX = "v4.60.1 · Foster"
 
 private fun nombreEntre(m: EntreCanciones) = when (m) {
     EntreCanciones.CORTE -> "Corte"
@@ -664,7 +664,7 @@ private fun Reproduccion(
     whatsapp: Boolean, onWhatsapp: (Boolean) -> Unit,
 ) {
     val e = Onix.inicio
-    Caja { NotaA("Cómo empieza siempre. En la cola lo cambias al momento y aquí no se mueve.", arriba = false) }
+    Caja { NotaA("Automix y lo que pasa al terminar también se cambian desde la cola. Es el mismo ajuste.", arriba = false) }
     Sec("Entre canciones")
     Caja {
         Seg(EntreCanciones.entries.map { it to nombreEntre(it) }, entre) { onEntre(it) }
