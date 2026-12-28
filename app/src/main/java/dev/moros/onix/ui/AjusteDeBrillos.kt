@@ -92,7 +92,7 @@ internal fun AjusteDeBrillos(song: Song?, brillos: Brillos?, /** La portada de [
         ModoLigero.activo -> "El Modo ligero está prendido: la portada se queda quieta."
         suya?.quieta == true -> "Esta canción está sin movimiento."
         suya != null && suya.dibujo?.cual != BrillosElegidos.CLAVE -> "Esta portada ya se mueve a su modo, y ese es el que se ve."
-        aMano && HechasAMano.activo && suya == null -> "Esta portada trae la suya hecha a mano, y esa es la que se ve."
+        aMano && HechasAMano.activo && (suya == null || suya.cede) -> "Esta portada trae la suya hecha a mano, y esa es la que se ve."
         brillos == null -> null
         else -> loQueBrilla(brillos)
     }

@@ -113,6 +113,12 @@ object HechasAMano {
     fun esDeAqui(d: Dibujo?): Boolean = d?.cual?.startsWith(PREFIJO) == true
     fun receta(d: Dibujo?): RecetaDePortada? = if (!esDeAqui(d)) null else recetas.firstOrNull { PREFIJO + it.clave == d?.cual }
 
+    // ── La que se escribe sola lo hace una vez al día ──
+
+    /** Verla escribirse cada vez que suena la canción cansa: la primera del día se escribe y las demás ya aparece escrita. */
+    fun tocaEscribir(context: Context, r: RecetaDePortada): Boolean = r.seEscribe && prefs(context).getString("escrita:${r.clave}", null) != DelDia.hoy()
+    fun yaSeEscribio(context: Context, r: RecetaDePortada) = prefs(context).edit().putString("escrita:${r.clave}", DelDia.hoy()).apply()
+
     // ── Su portada, para enseñarla ──
 
     private val turno = Mutex()
@@ -151,6 +157,9 @@ class HechaAMano(
     val zonas: Bitmap,
     /** La portada sin lo que se despega; null si nada se despega. */
     val fondo: Bitmap?,
+    /** Si se escribe sola: por dónde va la pluma, y a qué hora le toca a cada punto (rojo y verde = la hora, azul = qué tanto tarda). */
+    val escritura: Escritura? = null,
+    val horas: Bitmap? = null,
 )
 
 /** Saca los pedazos de una portada según su receta. Son unas décimas de segundo; se quedan los últimos. */
@@ -185,7 +194,9 @@ object PedazosDePortada {
             val con = receta.nombresDeZonas.mapIndexedNotNull { i, nombre -> if (nombre in sueltas) receta.zonas.getValue(nombre) to hechas[i] else null }
             Bitmap.createBitmap(ZonasDePortada.sinLoSuelto(puntos(cuadro), cuadro.width, con), cuadro.width, cuadro.width, Bitmap.Config.ARGB_8888)
         }
-        return HechaAMano(receta, cuadro, Bitmap.createBitmap(px, n * cuadros, n, Bitmap.Config.ARGB_8888), fondo)
+        val escritura = if (receta.seEscribe) Escritura(receta.trazos, receta.segundosDeEscribir) else null
+        val horas = escritura?.mapa(n)?.let { m -> Bitmap.createBitmap(IntArray(m.size) { (0xFF shl 24) or m[it] }, n, n, Bitmap.Config.ARGB_8888) }
+        return HechaAMano(receta, cuadro, Bitmap.createBitmap(px, n * cuadros, n, Bitmap.Config.ARGB_8888), fondo, escritura, horas)
     }
 
     internal fun puntos(b: Bitmap) = IntArray(b.width * b.height).also { b.getPixels(it, 0, b.width, 0, 0, b.width, b.height) }

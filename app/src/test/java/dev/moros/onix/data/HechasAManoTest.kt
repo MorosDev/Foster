@@ -1,5 +1,6 @@
 package dev.moros.onix.data
 
+import dev.moros.onix.ui.cajaDe
 import dev.moros.onix.ui.programaDePiezas
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -111,6 +112,8 @@ class HechasAManoTest {
         fun lejos(a: Int, b: Int) = (0..2).maxOf { kotlin.math.abs(((a shr (8 * it)) and 0xFF) - ((b shr (8 * it)) and 0xFF)) }
         assertTrue("con lo de alrededor", lejos(enMedio(zona), azul) < 12)
         assertTrue("copiado de otro lado", lejos(enMedio(zona.copy(parche = listOf(.3f, 0f))), azul) < 4)
+        // La cosa blanca está a un lado de en medio: con media vuelta alrededor de (.7, .5) se copia de allá, que es azul.
+        assertTrue("copiado dándole la vuelta", lejos(enMedio(zona.copy(parche = listOf(.7f, .5f, Math.PI.toFloat()))), azul) < 4)
         assertTrue("punteado con sus dos tintas", enMedio(zona.copy(tintas = listOf(255f, 0f, 0f, 0f, 255f, 0f))) in listOf(0xFFFF0000.toInt(), 0xFF00FF00.toInt()))
         assertEquals("lo demás ni se toca", azul, ZonasDePortada.sinLoSuelto(foto, lado, listOf(zona to una(zona)))[5])
     }
@@ -129,6 +132,35 @@ class HechasAManoTest {
         }
         assertTrue("${revuelto(sin, 90, 90)} contra ${revuelto(foto, 20, 20)}", revuelto(sin, 90, 90) > revuelto(foto, 20, 20) * .6f)
         assertTrue("sin nada de lo blanco", (0 until 400).all { (sin[(90 + it / 20) * lado + 90 + it % 20] and 0xFF) < 160 })
+    }
+
+    @Test fun `los cuatro estilos piden lo que necesitan y nada mas`() {
+        val zona = Zona(figuras = listOf(listOf(.4f, .4f, .6f, .4f, .6f, .6f, .4f, .6f)))
+        fun con(vararg p: Pieza, trazos: List<List<Float>> = emptyList(), cuadros: Int = 0) =
+            RecetaDePortada(clave = "prueba", titulo = "", artista = "", firma = "00".repeat(192), zonas = mapOf("cosa" to zona), piezas = p.toList(), trazos = trazos, cuadros = cuadros)
+        val raya = listOf(listOf(.1f, .1f, .9f, .9f))
+        val escribe = Pieza("escribe", zona = "cosa", cuanto = 8f)
+        assertFalse("no hay por dónde escribir", con(escribe).seEntiende)
+        assertTrue(con(escribe, trazos = raya).seEntiende)
+        assertFalse("fuera de la portada", con(escribe, trazos = listOf(listOf(.1f, .1f, 1.9f, .9f))).seEntiende)
+        assertTrue("uniform shader W;" in programaDePiezas(con(escribe, trazos = raya)))
+        val doblez = List(9) { .1f }
+        assertTrue(con(Pieza("papel", zona = "cosa", lugares = doblez + doblez)).seEntiende)
+        assertFalse("un doblez a medias", con(Pieza("papel", zona = "cosa", lugares = doblez.drop(1))).seEntiende)
+        assertFalse(con(Pieza("luz"), cuadros = 200).seEntiende)
+        // Lo que se queda en su lugar no deja hueco y se pinta sin lo que llevaba encima.
+        val piso = con(Pieza("camara", ritmo = 14f), Pieza("capa", zona = "cosa", queda = true))
+        assertEquals(emptySet<String>(), piso.sueltas)
+        assertTrue("atr(q)" in programaDePiezas(piso))
+        assertEquals(setOf("cosa"), con(Pieza("camara", ritmo = 14f), Pieza("capa", zona = "cosa")).sueltas)
+        val solaUna = programaDePiezas(con(Pieza("luz")))
+        for (de in listOf("camara(", "dobla(", "escribe(", "manecilla(")) assertFalse("una sin estilo no carga lo de los estilos: $de", de in solaUna)
+    }
+
+    @Test fun `la caja de un papel lo cubre completo`() {
+        val caja = cajaDe(Zona(figuras = listOf(listOf(.2f, .3f, .6f, .3f, .4f, .8f), listOf(.8f, .5f, .1f, .05f, 0f)), suave = 0))
+        assertEquals(listOf(.2f, .3f, .9f, .8f), caja.map { Math.round(it * 100) / 100f })
+        assertEquals("una zona de puro color puede estar en cualquier lado", listOf(0f, 0f, 1f, 1f), cajaDe(Zona(colores = listOf(listOf(1f, 2f, 3f, 4f)))).toList())
     }
 
     @Test fun `las piezas que se llevan su zona la leen de donde vienen`() {

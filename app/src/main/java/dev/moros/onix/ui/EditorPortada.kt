@@ -259,7 +259,7 @@ internal fun PaginaPortada(
         val hallada = withContext(Dispatchers.Default) { HechasAMano.de(foto.asAndroidBitmap()) }
         if (hallada == null && pintado.aMano != null) pintado.elegir(if (BrillosElegidos.activo) Movimiento.BRILLOS else null)
         // Si no le han puesto nada, la suya es la que ya se está viendo en el reproductor.
-        if (hallada != null && hallada != receta && HechasAMano.activo && (vivaDeAntes == null || cual != antes || acomodo != null)) pintado.elegir(hallada)
+        if (hallada != null && hallada != receta && HechasAMano.activo && (vivaDeAntes == null || vivaDeAntes.cede || cual != antes || acomodo != null)) pintado.elegir(hallada)
         receta = hallada
     }
     val propia = receta?.takeIf { HechasAMano.activo }
@@ -278,7 +278,7 @@ internal fun PaginaPortada(
     val marco = remember { MarcoSuelto() }
     // El botón se queda con la función de la primera vez: lo que no es estado, `guardar` lo lee de aquí.
     val dibujoAhora by rememberUpdatedState(if (puedeDibujarse && (cual == CualPortada.ORIGINAL || cual == CualPortada.FOTO)) 
-        BrillosElegidos.paraGuardar(dibujo, BrillosElegidos.activo || propia != null, propia?.let { HechasAMano.dibujo(it) } ?: BrillosElegidos.deTodas) else dibujo)
+        BrillosElegidos.paraGuardar(dibujo, suya = propia?.let { HechasAMano.dibujo(it) }) else dibujo)
 
     fun guardar() {
         if (ocupado) return
@@ -559,7 +559,7 @@ internal fun Escenas(elegida: Escena?, colores: List<Int>?, onElegir: (Escena) -
 @Composable
 private fun MovimientoDePrueba(dibujo: Dibujo, foto: ImageBitmap?, capas: BusquedaDeCapas, brillos: Brillos?, marco: MarcoSuelto, golpe: () -> Float = SIN_GOLPE) {
     if (HechasAMano.esDeAqui(dibujo)) {
-        rememberHecha(dibujo, foto)?.let { DibujoVivo(dibujo, foto, anda = true, puntos = PUNTOS_A_MANO, hecha = it, golpe = golpe) }
+        rememberHecha(dibujo, foto)?.let { DibujoVivo(dibujo, foto, anda = true, puntos = PUNTOS_A_MANO, hecha = it, escribe = true, golpe = golpe) }
         return
     }
     if (dibujo.pideCapas && !capas.lista || dibujo.pideBrillos && brillos == null) return

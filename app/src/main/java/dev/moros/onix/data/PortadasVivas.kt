@@ -46,10 +46,10 @@ data class Encuadre(val x: Float = 0.5f, val y: Float = 0.5f, val zoom: Float = 
 /**
  * Lo que pinta el celular en una portada: una escena de Foster o la forma en que se mueve la foto ([cual] es su clave).
  * [colores] = oscuro, color y luz; null en una escena que se quedó con los suyos. [atras] = solo se mueve lo que está detrás de quien sale; [mece] = en «Brillos»,
- * las letras también se mueven y no nada más les pasa la luz.
+ * las letras también se mueven y no nada más les pasa la luz. [adrede] = se escogió aunque la portada trae la suya hecha a mano.
  */
 @Serializable
-data class Dibujo(val cual: String, val colores: List<Int>? = null, val fuerza: Float = 1f, val ritmo: Boolean = true, val atras: Boolean = false, val mece: Boolean = false)
+data class Dibujo(val cual: String, val colores: List<Int>? = null, val fuerza: Float = 1f, val ritmo: Boolean = true, val atras: Boolean = false, val mece: Boolean = false, val adrede: Boolean = false)
 
 /** Lo que se mueve encima de una portada: un GIF o WebP como llegó (con su [encuadre]), un video ya cortado a cuadro o un [dibujo]. */
 @Serializable
@@ -57,6 +57,11 @@ data class Viva(val archivo: String = "", val encuadre: Encuadre = Encuadre(), v
     val esVideo: Boolean get() = archivo.endsWith(".mp4")
     /** No se mueve, a propósito: aunque las demás brillen. */
     val quieta: Boolean get() = dibujo?.cual == BrillosElegidos.QUIETA
+    /**
+     * Le deja su lugar a la hecha a mano, si la hay. Los Brillos se pueden haber guardado en una canción cuando su portada todavía no traía la suya: eso no es haber escogido una
+     * sobre la otra, y dejándolos ganar la hecha a mano no salía nunca en esa copia de la canción (la de internet y la descargada guardan cada quien lo suyo).
+     */
+    val cede: Boolean get() = dibujo != null && dibujo.cual == BrillosElegidos.CLAVE && !dibujo.adrede && dibujo.fuerza == 1f
 }
 
 /**

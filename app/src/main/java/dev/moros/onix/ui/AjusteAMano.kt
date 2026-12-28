@@ -72,7 +72,7 @@ internal fun AjusteAMano(song: Song?, receta: RecetaDePortada?, /** Ya se dice e
     if (!activo || song == null || receta == null) return
     val suya = rememberViva(song)
     if (ModoLigero.activo) { NotaA("El Modo ligero está prendido: la portada se queda quieta."); return }
-    if (suya == null || HechasAMano.esDeAqui(suya.dibujo)) { if (!yaSeDice) NotaA("${receta.titulo}: ${receta.que.replaceFirstChar { it.lowercase() }}"); return }
+    if (suya == null || suya.cede || HechasAMano.esDeAqui(suya.dibujo)) { if (!yaSeDice) NotaA("${receta.titulo}: ${receta.que.replaceFirstChar { it.lowercase() }}"); return }
     val alcance = rememberCoroutineScope()
     NotaA(if (suya.quieta) "Esta canción está sin movimiento." else "A esta canción le pusiste otro movimiento.") {
         val forma = RoundedCornerShape(20.dp)
@@ -102,7 +102,7 @@ internal fun PaginaPortadas(song: Song?, /** Sus portadas ya a la mano (para las
                     val foto = v?.second ?: arte
                     if (foto != null) {
                         Image(foto, v?.first?.titulo ?: "Portada", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                        if (v != null) MovimientoDePortada(remember(v) { Viva(dibujo = HechasAMano.dibujo(v.first)) }, foto, anda = true, golpe = GOLPE_DE_MUESTRA)
+                        if (v != null) MovimientoDePortada(remember(v) { Viva(dibujo = HechasAMano.dibujo(v.first)) }, foto, anda = true, escribe = true, golpe = GOLPE_DE_MUESTRA)
                         else MovimientoDePortada(rememberVivaDelReproductor(song), foto, anda = true, deCual = song?.uri)
                     }
                 }

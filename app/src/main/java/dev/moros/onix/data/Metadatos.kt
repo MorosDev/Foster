@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
+import dev.moros.onix.playback.VolumenParejo
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.Serializable
@@ -85,8 +86,11 @@ object Metadatos {
         guardarVarias(context, con.associateWith { de(context, it).copy(portada = false) })
     }
 
-    /** Le quita lo que se le puso para moverse (o quedarse quieta), sin tocar su foto: vuelve a hacer lo que las demás. */
-    fun comoLasDemas(context: Context, id: Long) = PortadasVivas.poner(context, nombreDePortada(id), null)
+    /**
+     * Le quita lo que se le puso para moverse (o quedarse quieta), sin tocar su foto: vuelve a hacer lo que las demás. También a su otra copia, si la descargaste de internet: guardan
+     * cada quien lo suyo, y quitándoselo a una sola parecía que el cambio se deshacía según de dónde la tocaras.
+     */
+    fun comoLasDemas(context: Context, id: Long) = PortadasVivas.poner(context, (listOf(id) + VolumenParejo.otrasCopias(context, id)).map(::nombreDePortada), null)
 
     /** Al descargar una de internet a la que ya le habías puesto portada, el archivo se queda con ella. */
     fun heredarPortada(context: Context, internet: Long, archivo: Long) {

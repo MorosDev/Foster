@@ -160,7 +160,7 @@ internal object ZonasDePortada {
         val o = foto.copyOf()
         // Tantito más grande que el pedazo: si no, su orilla se queda pintada en el fondo.
         val gordas = zonas.map { (z, m) -> z to MascaraDeRecorte.promedio(crece(BooleanArray(m.size) { m[it] > 0.08f }, 4).let { g -> FloatArray(g.size) { if (g[it]) 1f else 0f } }, N, 2) }
-        val sinParche = gordas.filter { it.first.parche.size != 2 }
+        val sinParche = gordas.filter { it.first.parche.size !in 2..3 }
         if (sinParche.isNotEmpty()) {
             val chico = CuentasDeCapas.LADO
             val junta = FloatArray(N * N) { i -> sinParche.maxOf { it.second[i] } }
@@ -178,17 +178,27 @@ internal object ZonasDePortada {
                 }
             }
         }
-        gordas.filter { it.first.parche.size == 2 }.forEach { (z, m) ->
-            val (dx, dy) = z.parche
+        gordas.filter { it.first.parche.size in 2..3 }.forEach { (z, m) ->
+            val de = deDonde(z.parche)
             enCada(o, lado) { u, v, p ->
                 val k = lee(m, N, u, v)
                 if (k <= 0f) p else {
-                    val de = foto[((v + dy).coerceIn(0f, 0.9999f) * lado).toInt() * lado + ((u + dx).coerceIn(0f, 0.9999f) * lado).toInt()]
-                    mezcla(p, FloatArray(3) { ((de shr (16 - 8 * it)) and 0xFF) / 255f }, k)
+                    val (x, y) = de(u, v)
+                    val q = foto[(y.coerceIn(0f, 0.9999f) * lado).toInt() * lado + (x.coerceIn(0f, 0.9999f) * lado).toInt()]
+                    mezcla(p, FloatArray(3) { ((q shr (16 - 8 * it)) and 0xFF) / 255f }, k)
                 }
             }
         }
         return o
+    }
+
+    /** De qué lugar se copia cada uno, según [Zona.parche]. */
+    private fun deDonde(parche: List<Float>): (Float, Float) -> Pair<Float, Float> {
+        val (a, b) = parche
+        if (parche.size == 2) return { u, v -> u + a to v + b }
+        val c = cos(parche[2])
+        val s = sin(parche[2])
+        return { u, v -> a + (u - a) * c - (v - b) * s to b + (u - a) * s + (v - b) * c }
     }
 
     /**

@@ -63,12 +63,12 @@ object BrillosElegidos {
 
     /**
      * Lo que se guarda en una portada cuando se escogió [d] en su página (null = quieta): nada si es lo mismo que ya le toca por el interruptor de todas, para que
-     * siga cambiando con él; y si se quiere quieta, hay que decirlo.
+     * siga cambiando con él; y si se quiere quieta, hay que decirlo. [suya] = la que trae hecha a mano, que entonces es la que le toca.
      */
-    fun paraGuardar(d: Dibujo?, todas: Boolean = activo, general: Dibujo = deTodas): Dibujo? = when {
-        !todas -> d
+    fun paraGuardar(d: Dibujo?, todas: Boolean = activo, general: Dibujo = deTodas, suya: Dibujo? = null): Dibujo? = when {
+        !todas && suya == null -> d
         d == null -> Dibujo(QUIETA)
-        d.copy(colores = null) == general -> null
-        else -> d
+        d.copy(colores = null, adrede = false) == (suya ?: general) -> null
+        else -> d.copy(adrede = suya != null)
     }
 }

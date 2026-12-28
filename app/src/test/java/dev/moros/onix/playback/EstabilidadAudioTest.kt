@@ -3,6 +3,7 @@ package dev.moros.onix.playback
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.yield
+import dev.moros.onix.data.Remotas
 import org.junit.Assert.*
 import org.junit.Test
 import kotlin.math.log10
@@ -26,6 +27,14 @@ class EstabilidadAudioTest {
         assertNull(buscarMedida("yt:dos", medidas, origenes))
         assertEquals(-10f, buscarMedida("43", medidas, origenes))
         assertEquals(-18f, buscarMedida("42", medidas, origenes))
+    }
+
+    @Test fun `una cancion de internet conoce a su archivo y al reves`() {
+        val origenes = mapOf("42" to "yt:uno", "43" to "yt:uno", "44" to "yt:dos", "45" to "t:hola|artista")
+        val uno = Remotas.idDe("uno")
+        assertEquals(setOf(uno, 43L), otrasCopias(42, origenes).toSet())
+        assertEquals(setOf(42L, 43L), otrasCopias(uno, origenes).toSet())
+        assertEquals("sin saber de dónde salió no se adivina", emptyList<Long>(), otrasCopias(45, origenes) + otrasCopias(99, origenes) + otrasCopias(Remotas.idDe("tres"), origenes))
     }
 
     @Test fun margenDelEstudioCoincideConLaReservaDelMotor() {

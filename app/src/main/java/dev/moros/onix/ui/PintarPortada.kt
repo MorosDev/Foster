@@ -54,6 +54,7 @@ import dev.moros.onix.data.BrillosElegidos
 import dev.moros.onix.data.Capas
 import dev.moros.onix.data.CuentasDeBrillos
 import dev.moros.onix.data.Dibujo
+import dev.moros.onix.data.Escritura
 import dev.moros.onix.data.HechaAMano
 import dev.moros.onix.data.PortadasDePlaylist
 import dev.moros.onix.data.PortadasVivas
@@ -69,6 +70,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.nio.ByteBuffer
 import kotlin.math.cos
+import kotlin.math.floor
 import kotlin.math.ln
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -151,7 +153,11 @@ internal class Pincel private constructor(
                 efecto.setInputBuffer(n, BitmapShader(m, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply { filterMode = BitmapShader.FILTER_MODE_LINEAR })
             }
         }
-        hecha?.let { efecto.setInputBuffer("Q", BitmapShader(it.zonas, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply { filterMode = BitmapShader.FILTER_MODE_LINEAR }) }
+        hecha?.let { h ->
+            efecto.setInputBuffer("Q", BitmapShader(h.zonas, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply { filterMode = BitmapShader.FILTER_MODE_LINEAR })
+            // Horas, no colores: ni se corrigen ni se mezclan con las de junto.
+            h.horas?.let { efecto.setInputBuffer("W", BitmapShader(it, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply { filterMode = BitmapShader.FILTER_MODE_NEAREST }) }
+        }
         pintura.shader = efecto
     }
 
@@ -178,9 +184,13 @@ internal class Pincel private constructor(
         efecto.setInputShader(nombre, lector)
     }
 
-    /** [golpes] = los que van y [entro] = qué tanto terminó de entrar: solo los usan los que van en capas. */
+    private val pluma = FloatArray(3)
+    private val chispas = FloatArray(Escritura.CHISPAS * 3)
+
+    /** [golpes] = los que van y [entro] = qué tanto terminó de entrar: solo los usan los que van en capas. [escrito] = los segundos que lleva escribiéndose, si es de esas. */
     fun pintar(
         c: Canvas, w: Float, h: Float, segundos: Float, golpe: Float, fuerza: Float, miraX: Float = 0f, miraY: Float = 0f, golpes: Float = 0f, entro: Float = 1f,
+        escrito: Float = YA_ESCRITA,
     ) {
         medir(w, h)
         if (capas != null) {
@@ -188,7 +198,16 @@ internal class Pincel private constructor(
             poner("E", entro)
         }
         if (hecha != null) poner("X", golpes)
-        poner("T", segundos)
+        hecha?.escritura?.let {
+            it.pluma(escrito, pluma)
+            it.chispas(escrito, chispas)
+            poner("E", escrito)
+            poner("N", *pluma)
+            poner("G", *chispas)
+        }
+        // De pocos dibujos por segundo: todo lo de uno va a la misma hora aunque la pantalla pinte más seguido.
+        val dibujos = hecha?.receta?.cuadros ?: 0
+        poner("T", if (dibujos > 0) floor(segundos * dibujos + 0.25f) / dibujos else segundos)
         poner("B", golpe)
         poner("K", fuerza)
         poner("M", miraX, miraY)
@@ -196,6 +215,9 @@ internal class Pincel private constructor(
     }
 
     companion object {
+        /** La hora de una que ya terminó de escribirse. */
+        const val YA_ESCRITA = 1_000f
+
         /** El dibujante de las pruebas es más viejo que el de Android 13 y lee la foto de otra forma; en la app no cambia nada. */
         internal var traducir: (String) -> String = { it }
 
@@ -246,6 +268,8 @@ internal fun DibujoVivo(
     marco: MarcoSuelto? = null,
     /** Los pedazos de [foto], si es una portada hecha a mano. */
     hecha: HechaAMano? = null,
+    /** Si es de las que se escriben solas, que empiece por ahí; si no, aparece ya escrita. [alEscribir] = ya va más de la mitad. */
+    escribe: Boolean = false, alEscribir: () -> Unit = {},
     alEstar: () -> Unit = {}, golpe: () -> Float = SIN_GOLPE,
 ) {
     if (!puedeDibujarse) return
@@ -272,12 +296,30 @@ internal fun DibujoVivo(
         }
         DisposableEffect(marco) { onDispose { marco.fuera = 0f } }
     }
-    LaunchedEffect(mueve, cuadros) {
-        if (mueve) aPasos(cuadros) { ns ->
+    // De una caricatura, cada paso es un dibujo completo: contando el tiempo de verdad, unos durarían el doble que otros.
+    val dibujos = hecha?.receta?.cuadros ?: 0
+    val pasos = if (dibujos > 0) 30 / ((29 + dibujos) / dibujos) else cuadros
+    val fin = hecha?.escritura?.fin ?: 0f
+    val escrito = remember(hecha) { mutableFloatStateOf(if (escribe && fin > 0f && !sinAnimar) 0f else Pincel.YA_ESCRITA) }
+    val yaVaAlaMitad by rememberUpdatedState(alEscribir)
+    LaunchedEffect(escrito, sinAnimar) {
+        if (sinAnimar) escrito.floatValue = Pincel.YA_ESCRITA
+        // Aparte de lo demás: si pones pausa a media palabra, termina de escribirse. Quieta y a medias se vería descompuesta.
+        val listo = fin + Escritura.ACABA
+        if (escrito.floatValue < listo) aPasos(cuadros, sigue = { escrito.floatValue < listo }) { ns ->
+            val antes = escrito.floatValue
+            // Si la app estuvo guardada, sigue donde iba: no brinca lo que faltaba.
+            escrito.floatValue = antes + (ns / 1e9f).coerceAtMost(0.1f)
+            if (antes < fin / 2 && escrito.floatValue >= fin / 2) yaVaAlaMitad()
+        }
+        escrito.floatValue = Pincel.YA_ESCRITA
+    }
+    LaunchedEffect(mueve, pasos, dibujos) {
+        if (mueve) aPasos(pasos) { ns ->
             ultimo[0] = golpeAhora()
             cuenta.paso(ultimo[0], ns / 1e9f)
             mira?.paso(ns / 1e9f)
-            segundos.floatValue = (segundos.floatValue + ns / 1e9f).let { if (it > UNA_VUELTA) 0f else it }
+            segundos.floatValue = (segundos.floatValue + if (dibujos > 0) 1f / dibujos else ns / 1e9f).let { if (it > UNA_VUELTA) 0f else it }
         }
     }
     LaunchedEffect(pincel) { alEstar() }
@@ -301,7 +343,7 @@ internal fun DibujoVivo(
         }.drawBehind {
             val t = segundos.floatValue
             val e = entro.floatValue
-            drawIntoCanvas { pincel.pintar(it.nativeCanvas, size.width, size.height, t, ultimo[0], dibujo.fuerza, mira?.x ?: 0f, mira?.y ?: 0f, cuenta.van, e) }
+            drawIntoCanvas { pincel.pintar(it.nativeCanvas, size.width, size.height, t, ultimo[0], dibujo.fuerza, mira?.x ?: 0f, mira?.y ?: 0f, cuenta.van, e, escrito.floatValue) }
         },
     )
 }

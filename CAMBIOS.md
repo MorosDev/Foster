@@ -3,6 +3,24 @@
 Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>` se publica sola como descripción de su
 Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
 
+## 4.60.0 — 28 dic 2026
+**Portadas con su propio estilo.** Hasta ahora todas flotaban, se mecían o latían. Estas cuatro se mueven cada una a su manera (Android 13 o más nuevo):
+- **La Gata Bajo La Lluvia se escribe sola:** una pluma de luz va trazando el título. Lo hace la primera vez que suena en el día; después ya aparece escrito y respira como humo.
+- **DELIRIUM tiene cámara:** entra en la escena y se asoma a los lados, con cada cosa a su distancia.
+- **Revolución de Amor es de papel:** el corazón se abre como hoja de libro, la estrella dobla sus picos y todo hace sombra.
+- **Entren Los Que Quieran es una caricatura** dibujada cuadro por cuadro: el reloj da su tic, la bomba se encoge y se estira, y la tapa se abre y se cierra.
+- **También llegan** La Buena Poesía, de Solitario, y Pura Pieza De Mi Gusto Vol. 3, de Cornelio Vega. Y van más tranquilas, sin tanto destello, YHLQMDLG, MALA MÍA, Pero No Te Enamores y Grand Theft Auto VI: Original Score.
+
+**Arreglado:** una portada hecha a mano podía quedarse con los Brillos que esa canción ya tenía guardados de antes. Ahora sale la suya. «Ponerle la suya» también vale para la otra copia de la canción, la descargada o la de internet. Si pones tú otra cosa a propósito, se queda la tuya.
+
+**Todo lo que se estuvo probando en Foster Lab ya está en Foster.** Si vienes de la 4.48.0, esto es lo más grande:
+- **Portadas que se mueven solas.** Diecinueve discos traen su animación hecha a mano, y llegan más sin actualizar la app. Para las demás hay **Brillos**: letras, lentes, focos y reflejos que se prenden. Están en Ajustes → Apariencia → «Portadas que se mueven».
+- **Cinco Inicios nuevos,** con el color de cada portada encendido. El que trae Foster ahora es Rendijas; si ya habías escogido uno, se queda el tuyo. Explorar también toma color.
+- **Cuatro letras de pantalla completa:** Detrás, Vaho, Retrato y Acordeón.
+- **Comparte versos** como imagen o como video con su pedazo de canción: deja presionado un verso.
+- **Historial** de todo lo que has escuchado, día por día.
+- **Movimientos con la persona recortada:** Profundidad, Se sale, Contraluz, Eco, De paso y Papel.
+
 ## 4.59.0 — 27 dic 2026
 - Historial: todo lo que ha sonado, día por día y con su hora, también lo de internet. Está en Biblioteca, en el reloj junto a los filtros (en el tema Disco, junto a la lupa), y en Inicio al lado de «Volver a escuchar». Desliza una canción a la izquierda para mandarla a una playlist.
 - Una canción que pones suelta ya no marca que suena desde una playlist solo porque también está en ella. «Sigue donde te quedaste», «Ibas en la N» y el orden de tus playlists ahora toman en cuenta desde dónde la pusiste de verdad.

@@ -18,29 +18,34 @@ internal fun programaDePiezas(r: RecetaDePortada): String {
     fun de(p: Pieza): Pair<Int, String>? = orden.indexOf(p.zona).takeIf { it >= 0 }?.let { it / 3 to "rgb"[it % 3].toString() }
     fun zona(p: Pieza): String = de(p)?.let { (t, c) -> "m$t.$c" } ?: "1."
     /** Las que se leen a sí mismas en el lugar de donde vienen, no en el punto que se pinta. */
-    fun seLlevaSuZona(p: Pieza) = p.tipo == TipoPieza.SUELTA.clave || p.tipo == TipoPieza.FUELLE.clave
+    fun seLlevaSuZona(p: Pieza) = TipoPieza.de(p.tipo)?.let { it.despega || it == TipoPieza.FUELLE } == true
     fun leer(piezas: List<Pieza>, en: String, ya: MutableSet<Int>) = piezas.mapNotNull { de(it)?.first }.distinct().joinToString("") { t -> "${if (ya.add(t)) "vec3 " else ""}m$t = zona($en, $t.); " }
     val (acomodan, pintan) = r.piezas.partition { TipoPieza.de(it.tipo)?.acomoda == true }
     val ya = mutableSetOf<Int>()
     return buildString {
         append(CABEZA_DE_DIBUJO).append(CABEZA_DE_PIEZAS)
         append(if (sueltas) "uniform shader F;\nvec3 atr(vec2 v) { return F.eval(aPuntos(dentro(v))).rgb; }\n" else "vec3 atr(vec2 v) { return foo(v); }\n")
-        append(LO_QUE_CORRE)
+        append(LO_QUE_CORRE).append(cabezaDeEstilos(r)).append(funcionesDeEstilo(r))
         append("vec4 ver(vec2 u) {\nvec2 v = vec2(u.x, 1. - u.y), s = v; float P = B + .42*ex(-cua((fract(X) - .3)*9.));\n")
-        append(leer(acomodan, "v", ya)).append('\n')
-        acomodan.forEach { append(soloAhi(zona(it), acomoda(it, zona(it)))).append('\n') }
+        append(antesDeLasPiezas(r)).append(leer(acomodan, "v", ya)).append('\n')
+        acomodan.forEach { append(soloAhi(zona(it), acomoda(it, zona(it)).ifEmpty { acomodaEstilo(it, zona(it)) })).append('\n') }
+        // Mientras se escribe casi no se mueve: la pluma y su trazo se irían cada quien por su lado.
+        if (r.seEscribe) append("s = mix(v, s, .25 + .75*smoothstep(${n(r.segundosDeEscribir - 2f)}, ${n(r.segundosDeEscribir + 3f)}, E));\n")
         // Ya acomodado: la luz de algo que se movió va con él.
         append(leer(pintan.filterNot(::seLlevaSuZona), "s", ya)).append("\nvec3 c = atr(s);\n")
-        pintan.forEach { append(if (seLlevaSuZona(it)) pinta(it, zona(it), de(it)) else soloAhi(zona(it), pinta(it, zona(it), de(it)))).append('\n') }
+        pintan.forEach { p ->
+            val hace = pinta(p, zona(p), de(p)).ifEmpty { pintaEstilo(r, r.piezas.indexOf(p), p, zona(p), de(p)) }
+            append(if (seLlevaSuZona(p)) hace else soloAhi(zona(p), hace)).append('\n')
+        }
         append("return vec4(c, 1.);\n}\n").append(PIE_DE_FIGURA)
     }
 }
 
 /** Fuera de su zona ni se calcula: casi todo el trabajo de una portada son puntos donde esa pieza no está. */
 private fun soloAhi(m: String, hace: String) = if (m == "1.") hace else "if ($m > .004) { $hace }"
-private fun n(x: Float): String = String.format(Locale.US, "%.5f", x)
-private fun par(x: Float, y: Float) = "vec2(${n(x)}, ${n(y)})"
-private fun tinta(c: List<Float>) = "vec3(${n(c[0] / 255f)}, ${n(c[1] / 255f)}, ${n(c[2] / 255f)})"
+internal fun n(x: Float): String = String.format(Locale.US, "%.5f", x)
+internal fun par(x: Float, y: Float) = "vec2(${n(x)}, ${n(y)})"
+internal fun tinta(c: List<Float>) = "vec3(${n(c[0] / 255f)}, ${n(c[1] / 255f)}, ${n(c[2] / 255f)})"
 
 private fun acomoda(p: Pieza, m: String): String = when (TipoPieza.de(p.tipo)) {
     TipoPieza.MECE -> "s = mece(s, v, $m, ${par(p.x, p.y)}, ${n(p.cuanto)}*(1. + ${n(p.golpe)}*B), ${n(p.ritmo)}, ${n(p.fase)}, ${n(p.kx)}, ${n(p.alto)});"

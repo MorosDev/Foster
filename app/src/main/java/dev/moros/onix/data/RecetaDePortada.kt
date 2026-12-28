@@ -21,17 +21,25 @@ data class RecetaDePortada(
     val motor: Int = 1,
     val zonas: Map<String, Zona> = emptyMap(),
     val piezas: List<Pieza>,
+    /** Por dónde pasa la pluma si la portada se escribe sola ([TipoPieza.ESCRIBE]): cada trazo son sus pares (x, y), en el orden en que se escriben. */
+    val trazos: List<List<Float>> = emptyList(),
+    /** Dibujos por segundo; 0 = los de siempre. Con ocho se ve como caricatura hecha a mano, y al celular le cuesta la cuarta parte. */
+    val cuadros: Int = 0,
 ) {
     /** Las zonas en orden: su número es el lugar que ocupan en la imagen de las zonas. */
     val nombresDeZonas: List<String> get() = zonas.keys.toList()
     /** Las que se despegan del fondo: donde estaban hay que rellenar. */
-    val sueltas: Set<String> get() = piezas.filter { it.tipo == TipoPieza.SUELTA.clave }.map { it.zona }.toSet()
+    val sueltas: Set<String> get() = piezas.filter { TipoPieza.de(it.tipo)?.despega == true && !it.queda }.map { it.zona }.toSet() - ""
+    val seEscribe: Boolean get() = piezas.any { it.tipo == TipoPieza.ESCRIBE.clave }
+    /** Lo que tarda en escribirse. */
+    val segundosDeEscribir: Float get() = piezas.firstOrNull { it.tipo == TipoPieza.ESCRIBE.clave }?.cuanto?.coerceIn(2f, 20f) ?: 0f
     val seEntiende: Boolean
         get() = motor <= MOTOR && clave.isNotEmpty() && FirmaDePortada.leer(firma) != null && zonas.size <= MAX_ZONAS && zonas.values.all { it.sana } &&
-            piezas.size in 1..MAX_PIEZAS && piezas.all { p -> TipoPieza.de(p.tipo) != null && (p.zona.isEmpty() || p.zona in zonas) && p.sana }
+            (!seEscribe || trazos.isNotEmpty()) && trazos.size <= 60 && trazos.sumOf { it.size } <= 4000 && trazos.all { t -> t.size >= 4 && t.size % 2 == 0 && t.all { it.isFinite() && it in 0f..1f } } &&
+            cuadros in 0..30 && piezas.size in 1..MAX_PIEZAS && piezas.all { p -> TipoPieza.de(p.tipo) != null && (p.zona.isEmpty() || p.zona in zonas) && p.sana }
 
     companion object {
-        const val MOTOR = 3
+        const val MOTOR = 4
         const val MAX_ZONAS = 12
         const val MAX_PIEZAS = 24
     }
@@ -63,7 +71,10 @@ data class Zona(
     /** Negativo = se encoge. */
     val crece: Int = 0,
     val suave: Int = 0,
-    /** Para una que se despega: de dónde se copia lo que va en su hueco (a cuánto de ella). Sin esto se rellena con el color de alrededor. */
+    /**
+     * Para una que se despega: de dónde se copia lo que va en su hueco. Con dos números, a cuánto de ella; con tres, `[x, y, giro]`, dándole la vuelta alrededor de
+     * (x, y), para lo que es redondo o tiene rayos. Sin esto se rellena con el color de alrededor.
+     */
     val parche: List<Float> = emptyList(),
     /** Para una que se despega de un fondo punteado con dos colores, como de imprenta: cuáles son, `[r, g, b, r, g, b]`. Su hueco se puntea igual. */
     val tintas: List<Float> = emptyList(),
@@ -96,14 +107,21 @@ data class Pieza(
     val color: List<Float> = listOf(255f, 255f, 255f),
     val otro: List<Float> = listOf(0f, 0f, 0f),
     val modo: String = "respira",
+    /** De una que se despega: no deja hueco, y se pinta ya sin lo que llevaba encima. Para algo grande con cosas suyas que también se despegan. */
+    val queda: Boolean = false,
+    /** Varios lugares para lo mismo, de varios números cada uno: los dobleces de un papel o las letras de un letrero. */
+    val lugares: List<Float> = emptyList(),
 ) {
     val sana: Boolean
         get() = listOf(x, y, dx, dy, cuanto, golpe, ritmo, fase, radio, alto, giro, kx, ky).all { it.isFinite() && it in -1000f..1000f } &&
-            listOf(color, otro).all { c -> c.size == 3 && c.all { it in 0f..255f } } && ModoDeLuz.de(modo) != null
+            listOf(color, otro).all { c -> c.size == 3 && c.all { it in 0f..255f } } && ModoDeLuz.de(modo) != null &&
+            lugares.size <= 90 && lugares.size % (TipoPieza.de(tipo)?.porLugar ?: 1) == 0 && lugares.all { it.isFinite() && it in -1000f..1000f }
 }
 
 /** Lo que sabe hacer una pieza. [clave] va escrita en las recetas: no cambiarla. */
-enum class TipoPieza(val clave: String, /** Cambia de lugar lo que ya está; las demás pintan encima, en el orden en que vienen. */ val acomoda: Boolean = false) {
+enum class TipoPieza(val clave: String, /** Cambia de lugar lo que ya está; las demás pintan encima, en el orden en que vienen. */ val acomoda: Boolean = false,
+    /** Se lleva su pedazo de la portada a otro lado: donde estaba queda el fondo. */ val despega: Boolean = false,
+) {
     /** Se ladea alrededor de (x, y): palmeras, flores, cabello. `kx` = cuánto se retrasa la punta; `alto` = hasta qué distancia (0 = toda su zona). */
     MECE("mece", true),
     /** Crece y regresa desde (x, y) con el golpe. */
@@ -114,11 +132,21 @@ enum class TipoPieza(val clave: String, /** Cambia de lugar lo que ya está; las
     BRINCA("brinca", true),
     /** Se estira a lo alto desde la altura `y`, como una onda de sonido: `kx` = de qué largo es la ola que la recorre. */
     ESTIRA("estira", true),
+    /** Lo de atrás se ladea hasta `giro` alrededor de (x, y), como un sol con rayos. Fuera de `radio` × `alto` se sigue el mismo rayo: así no jala el marco. */
+    RUEDA("rueda", true),
+    /** Quien se mueve es la cámara: entra `cuanto` y se asoma (dx, dy); una vuelta completa dura `ritmo` segundos. `kx` = a qué distancia mira y `ky` = a cuál está el fondo. */
+    CAMARA("camara", true),
+    /** El trazo tiembla como si cada dibujo se volviera a calcar: hasta `cuanto`, con ondas de `kx`. */
+    CALCA("calca", true),
+    /** Se encoge y se estira `cuanto` desde (x, y) con cada tic del reloj, y junta aire antes de soltarlo. */
+    APLASTA("aplasta", true),
+    /** Rebota (dx, dy) con cada tic, más en `x` y nada a `radio` de ahí: un cable agarrado de las puntas. */
+    REBOTA("rebota", true),
     /** Lo que hay fluye sin fin hacia (dx, dy): nubes, humo, arena. */
     CORRE("corre"),
     /** Se despega del fondo y flota: se mueve (dx, dy), se ladea `giro` alrededor de (x, y) y crece `golpe`. `kx` = cuánto se dobla la punta; `alto` = hasta qué
      * distancia de (x, y) (0 = toda su zona): así varias cosas de una misma zona flotan cada quien por su lado. */
-    SUELTA("suelta"),
+    SUELTA("suelta", despega = true),
     /** Un fuelle que se abre hacia arriba: va de `y` hasta `alto` más arriba, y lo que tiene encima sube con él hasta `dy`. */
     FUELLE("fuelle"),
     /** Da vueltas sin parar alrededor de (x, y): discos, ruedas, hélices. `radio` × `alto` ladeado `giro` si se ve de lado; `ritmo` = qué tan rápido. */
@@ -144,7 +172,31 @@ enum class TipoPieza(val clave: String, /** Cambia de lugar lo que ya está; las
     /** Estrellas quietas que titilan. `kx` = cuántas a lo ancho. */
     TITILA("titila"),
     /** Un párpado: óvalo en (x, y) de `radio` × `alto`, ladeado `giro`, con `color` de piel y `otro` de raya. `ritmo` = segundos entre uno y otro. */
-    PARPADEA("parpadea");
+    PARPADEA("parpadea"),
+    /** Una cosa a su distancia de la cámara: `alto` = qué tan cerca (0 lejos, 1 pegada) y `ky` = cuánto más cerca mientras más abajo, para el piso. Van de lejos a cerca. */
+    CAPA("capa", despega = true),
+    /**
+     * Un papel recortado: está a `alto` de lo de abajo, hace sombra, se le ve el canto y se ladea `giro` alrededor de (x, y). `lugares` = sus dobleces, de nueve en nueve: por
+     * dónde pasa la línea (x, y), hacia dónde se levanta (dx, dy), cuánto siempre, cuánto más, ritmo, fase y qué tan largo es lo que se levanta; `radio` = qué tan suave dobla. `cuanto` = una ola de `ky` que lo recorre a `kx`.
+     */
+    PAPEL("papel", despega = true),
+    /** Lo de su zona se escribe solo, con una pluma de luz, siguiendo los trazos de la receta. `cuanto` = segundos que tarda. */
+    ESCRIBE("escribe", despega = true),
+    /** Una tapa con bisagra en (x, y): cada tres tics se cierra `cuanto` y se vuelve a abrir. `giro` = hacia dónde queda parada. */
+    BISAGRA("bisagra", despega = true),
+    /** Letras sueltas (`lugares` = x, y y la mitad de su ancho y de su alto) que tiemblan `giro` cada quien por su lado y brincan `dy` por turnos. */
+    LETRAS("letras", despega = true),
+    /** Tapa su zona con lo que hay a (dx, dy) de ahí: para borrar algo que se vuelve a dibujar. */
+    REMIENDA("remienda"),
+    /** Una manecilla de tinta en (x, y) que da un salto de 30° por tic. La carátula mide `radio` × `alto`, ladeada `giro`; `cuanto` = en qué ángulo empieza. */
+    MANECILLA("manecilla"),
+    /** Tres rayitas de tinta que salen de (x, y) con cada tic, a `radio` de ahí y de `alto` de largo, hacia `giro`. */
+    RAYITAS("rayitas"),
+    /** La tinta engorda y adelgaza `cuanto` de un dibujo a otro. */
+    TINTA("tinta");
+
+    /** De cuántos números es cada uno de sus lugares. */
+    val porLugar: Int get() = when (this) { PAPEL -> 9; LETRAS -> 4; else -> 1 }
 
     companion object { fun de(clave: String) = entries.firstOrNull { it.clave == clave } }
 }

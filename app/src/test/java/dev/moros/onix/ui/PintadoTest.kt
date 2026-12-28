@@ -36,10 +36,10 @@ class PintadoTest {
         val receta = HechasAMano.leer(File("src/main/assets/portadas/hechas.json").readText()).portadas.first()
         val suya = HechasAMano.dibujo(receta)
         val p = Pintado(null).apply { elegir(receta) }
-        assertNull("ya le toca sola", BrillosElegidos.paraGuardar(p.movimiento(null), true, suya))
-        assertEquals("con otra fuerza sí hay que decirlo", 1.6f, BrillosElegidos.paraGuardar(p.apply { fuerza = 1.6f }.movimiento(null), true, suya)?.fuerza)
+        assertNull("ya le toca sola", BrillosElegidos.paraGuardar(p.movimiento(null), suya = suya))
+        assertEquals("con otra fuerza sí hay que decirlo", 1.6f, BrillosElegidos.paraGuardar(p.apply { fuerza = 1.6f }.movimiento(null), suya = suya)?.fuerza)
         p.elegir(null as Movimiento?)
-        assertEquals(BrillosElegidos.QUIETA, BrillosElegidos.paraGuardar(p.movimiento(null), true, suya)?.cual)
+        assertEquals(BrillosElegidos.QUIETA, BrillosElegidos.paraGuardar(p.movimiento(null), suya = suya)?.cual)
         p.elegir(Movimiento.BRILLOS)
         assertEquals("escoger otro la quita", BrillosElegidos.CLAVE, p.movimiento(null)?.cual)
     }

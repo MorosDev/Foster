@@ -101,7 +101,7 @@ private const val LADO_BRILLOS = 800
 @Composable
 internal fun rememberVivaDelReproductor(song: Song?): Viva? {
     val suya = rememberViva(song)
-    if (suya != null) return suya.takeUnless { it.quieta }
+    if (suya != null && !(suya.cede && HechasAMano.activo)) return suya.takeUnless { it.quieta }
     val conBrillos = BrillosElegidos.activo
     val aMano = HechasAMano.activo
     if (!conBrillos && !aMano || !puedeDibujarse || song == null) return null
@@ -109,11 +109,16 @@ internal fun rememberVivaDelReproductor(song: Song?): Viva? {
     val recetas = HechasAMano.recetas
     // Con los colores de la portada desde el principio: si llegaran después, volvería a empezar.
     val arte = rememberArtwork(song.uri, 48.dp)
-    val viva by produceState<Viva?>(null, arte, mece, conBrillos, aMano, recetas) {
+    val viva by produceState<Viva?>(null, arte, mece, conBrillos, aMano, recetas, suya) {
         value = null
         if (arte != null) value = withContext(Dispatchers.Default) {
             val hecha = if (aMano) HechasAMano.de(arte.asAndroidBitmap()) else null
-            if (hecha != null) Viva(dibujo = HechasAMano.dibujo(hecha)) else if (conBrillos) Viva(dibujo = BrillosElegidos.deTodas.copy(colores = paletaDe(arte))) else null
+            when {
+                hecha != null -> Viva(dibujo = HechasAMano.dibujo(hecha))
+                suya != null -> suya
+                conBrillos -> Viva(dibujo = BrillosElegidos.deTodas.copy(colores = paletaDe(arte)))
+                else -> null
+            }
         }
     }
     return viva
@@ -127,7 +132,7 @@ internal fun AdelantarPortada(sigue: Song?) {
     LaunchedEffect(sigue.id) {
         // Primero termina de entrar la que suena.
         delay(6_000)
-        if (Metadatos.vivaDe(context, sigue.id) != null) return@LaunchedEffect
+        if (Metadatos.vivaDe(context, sigue.id)?.cede == false) return@LaunchedEffect
         val portada = Artwork.load(context, sigue.uri, LADO_BRILLOS) ?: return@LaunchedEffect
         val hecha = if (HechasAMano.activo) withContext(Dispatchers.Default) { HechasAMano.de(portada) } else null
         if (hecha != null) PedazosDePortada.de(hecha, portada) else if (BrillosElegidos.activo) BrillosDePortada.de(context, portada)
@@ -153,7 +158,7 @@ internal fun MovimientoDeLaCancion(song: Song?, foto: ImageBitmap?, anda: Boolea
 @Composable
 internal fun MovimientoDePortada(
     viva: Viva?, foto: ImageBitmap?, anda: Boolean, modifier: Modifier = Modifier, enElEditor: Boolean = false, marco: MarcoSuelto? = null, origen: Uri? = null,
-    deCual: Uri? = null, golpe: () -> Float = SIN_GOLPE,
+    deCual: Uri? = null, /** Una que se escribe sola se vuelve a escribir, aunque hoy ya lo haya hecho: la abriste para verla. */ escribe: Boolean = false, golpe: () -> Float = SIN_GOLPE,
 ) {
     if (viva == null || viva.quieta || ModoLigero.activo || (EditandoPortada.abierto && !enElEditor)) return
     if (viva.dibujo != null && !puedeDibujarse) return
@@ -162,7 +167,12 @@ internal fun MovimientoDePortada(
     LoQueSeMueve(viva, modifier) { alEstar ->
         val archivo = remember { PortadasVivas.archivo(context, viva) }
         when {
-            HechasAMano.esDeAqui(viva.dibujo) -> rememberHecha(viva.dibujo, foto, deCual)?.let { DibujoVivo(viva.dibujo!!, foto, avanza, PUNTOS_A_MANO, hecha = it, alEstar = alEstar, golpe = golpe) }
+            HechasAMano.esDeAqui(viva.dibujo) -> rememberHecha(viva.dibujo, foto, deCual)?.let { h ->
+                val toca = remember(h) { escribe || HechasAMano.tocaEscribir(context, h.receta) }
+                DibujoVivo(
+                    viva.dibujo!!, foto, avanza, PUNTOS_A_MANO, hecha = h, escribe = toca, alEscribir = { if (!escribe) HechasAMano.yaSeEscribio(context, h.receta) }, alEstar = alEstar, golpe = golpe,
+                )
+            }
             viva.dibujo != null -> {
                 val capas = rememberCapas(foto, viva.dibujo.pideCapas, origen)
                 val brillos = rememberBrillos(foto, viva.dibujo.pideBrillos, deCual)

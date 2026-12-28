@@ -8,6 +8,7 @@ import android.media.MediaFormat
 import android.net.Uri
 import android.os.SystemClock
 import dev.moros.onix.data.Ecualizador
+import dev.moros.onix.data.Remotas
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -96,6 +97,9 @@ internal object VolumenParejo {
         _version.value++
         guardarLuego()
     }
+
+    /** La misma canción en su otra forma: el archivo de una de internet, o la de internet de la que salió un archivo. */
+    fun otrasCopias(context: Context, id: Long): List<Long> { iniciar(context); return otrasCopias(id, origenes) }
 
     // Las claves antiguas "t:" se conservan en disco, pero no identifican una grabación.
     fun lufs(mediaId: String): Float? = buscarMedida(mediaId, medidas, origenes)
@@ -260,6 +264,12 @@ internal object VolumenParejo {
             runCatching { extractor.release() }
         }
     }
+}
+
+internal fun otrasCopias(id: Long, origenes: Map<String, String>): List<Long> {
+    fun deInternet(origen: String) = origen.takeIf { it.startsWith("yt:") }?.let { Remotas.idDe(it.removePrefix("yt:")) }
+    val internet = if (id < 0) id else origenes[id.toString()]?.let(::deInternet) ?: return emptyList()
+    return (origenes.filterValues { deInternet(it) == internet }.keys.mapNotNull { it.toLongOrNull() } + internet) - id
 }
 
 internal fun buscarMedida(id: String, medidas: Map<String, Float>, origenes: Map<String, String>): Float? =
