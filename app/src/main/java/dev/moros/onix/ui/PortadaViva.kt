@@ -197,7 +197,11 @@ internal fun rememberCapas(foto: ImageBitmap?, hace: Boolean, origen: Uri? = nul
     val context = LocalContext.current
     val hallado by produceState(BusquedaDeCapas(!hace), foto, hace) {
         value = BusquedaDeCapas(!hace)
-        if (hace && foto != null) value = BusquedaDeCapas(true, CapasDePortada.de(context, foto.asAndroidBitmap(), origen))
+        if (hace && foto != null) {
+            val portada = foto.asAndroidBitmap()
+            value = BusquedaDeCapas(true, CapasDePortada.de(context, portada, origen))
+            if (CapasDePortada.mejora(context, portada, origen)) value = BusquedaDeCapas(true, CapasDePortada.de(context, portada, origen))
+        }
     }
     return hallado
 }

@@ -48,7 +48,7 @@ object Recortes {
     private const val DESVANECE = 0.1f
     /** Los que se guardan (cada uno pesa unos 60 KB). */
     private const val GUARDADOS = 300
-    /** Lo que se espera al servidor desde que se le pidió. Si llega después, sirve para la próxima vez. */
+    /** Lo que se espera al servidor desde que se le pidió. Si llega después, quien lo está enseñando lo cambia ([mejora]). */
     private const val ESPERA_MS = 5_000L
     /** Cuando ya hay uno hecho en el celular y nada más se quiere mejorar. */
     private const val ESPERA_CORTA_MS = 1_200L
@@ -97,6 +97,18 @@ object Recortes {
      */
     suspend fun delServidor(context: Context, portada: Bitmap, origen: Uri): Figura? =
         withContext(Dispatchers.Default) { buscar(context, portada, origen, delServidor = true)?.takeIf { it.delServidor && it.lugar.delante } }
+
+    /** El recorte de [portada] lo hizo solo el celular y falta que conteste el servidor. */
+    suspend fun esProvisional(context: Context, portada: Bitmap): Boolean = withContext(Dispatchers.Default) { archivo(context, huella(cuadrada(portada, LADO_MAX)))?.esPendiente == true }
+
+    /**
+     * [de] y [figura] no esperan mucho al servidor: si se tarda, dan el del celular ([esProvisional]). Aquí se le sigue esperando sin prisa; true = ya está el
+     * definitivo y hay que volver a pedir el recorte. false = esta vez no se pudo.
+     */
+    suspend fun mejora(context: Context, portada: Bitmap, origen: Uri): Boolean {
+        delServidor(context, portada, origen)
+        return withContext(Dispatchers.Default) { archivo(context, huella(cuadrada(portada, LADO_MAX)))?.esPendiente == false }
+    }
 
     /** Lo que ya se sabe de [delServidor] sin pedir ni calcular nada; null = todavía no se sabe. */
     suspend fun yaDelServidor(context: Context, portada: Bitmap): Visto? = withContext(Dispatchers.Default) {
@@ -357,10 +369,13 @@ object Recortes {
         return java.lang.Long.toHexString(h)
     }
 
+    private fun archivo(context: Context, clave: String): File? = carpeta(context).listFiles { x -> x.name.startsWith("$clave-") }?.minByOrNull { it.esPendiente }
+    private val File.esPendiente: Boolean get() = nameWithoutExtension.endsWith(PENDIENTE)
+
     private fun leer(context: Context, clave: String): Hallado? {
-        val f = carpeta(context).listFiles { x -> x.name.startsWith("$clave-") }?.firstOrNull() ?: return null
+        val f = archivo(context, clave) ?: return null
         f.setLastModified(System.currentTimeMillis())
-        val pendiente = f.nameWithoutExtension.endsWith(PENDIENTE)
+        val pendiente = f.esPendiente
         val partes = f.nameWithoutExtension.split('-').drop(1).mapNotNull { it.toIntOrNull()?.div(1000f) }
         if (partes.size < 3) return Hallado(null, pendiente)
         val mapa = BitmapFactory.decodeFile(f.path) ?: return null

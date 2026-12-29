@@ -40,12 +40,18 @@ object CapasDePortada {
     private const val ASOMA = 0.9f
     private val turno = Mutex()
     private val ultimas = LinkedHashMap<Bitmap, Capas?>()
+    /** Las que salieron con el recorte del celular: se arman otra vez cuando conteste el servidor. */
+    private val provisionales = LinkedHashSet<Bitmap>()
 
     /** null si no se distingue a nadie o si la foto casi no trae fondo que mover. [origen] = [Recortes.origen]. */
     suspend fun de(context: Context, portada: Bitmap, origen: Uri?): Capas? = turno.withLock {
         if (portada in ultimas) return@withLock ultimas[portada]
         val listas = withContext(Dispatchers.Default) {
-            Recortes.figura(context, portada, origen)?.let { f -> runCatching { armar(Recortes.cuadrada(portada, LADO), f) }.getOrNull() }
+            val figura = Recortes.figura(context, portada, origen)
+            // Se anota antes de armarlas: mientras tanto la letra pudo pedir el mismo recorte y dejarlo ya como definitivo.
+            if (Recortes.esProvisional(context, portada)) provisionales += portada
+            while (provisionales.size > EN_MEMORIA) provisionales.remove(provisionales.first())
+            figura?.let { f -> runCatching { armar(Recortes.cuadrada(portada, LADO), f) }.getOrNull() }
         }
         // Un fallo no se guarda: pudo ser que en ese momento no había memoria.
         if (listas != null) {
@@ -53,6 +59,13 @@ object CapasDePortada {
             while (ultimas.size > EN_MEMORIA) ultimas.remove(ultimas.keys.first())
         }
         listas
+    }
+
+    /** Si [de] salió con el recorte del celular, espera al bueno; true = ya está y hay que pedirlas otra vez. */
+    suspend fun mejora(context: Context, portada: Bitmap, origen: Uri?): Boolean {
+        if (origen == null || turno.withLock { portada !in provisionales } || !Recortes.mejora(context, portada, origen)) return false
+        turno.withLock { if (provisionales.remove(portada)) ultimas.remove(portada) }
+        return true
     }
 
     internal fun armar(cuadro: Bitmap, f: Figura): Capas {

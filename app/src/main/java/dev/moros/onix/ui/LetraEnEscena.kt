@@ -176,6 +176,12 @@ internal fun LetraEnEscena(
     LaunchedEffect(song?.id, song?.uri, version, recortada) {
         withTimeoutOrNull(800) { snapshotFlow { abiertaAhora }.first { it } }
         portadaDeEscena(context, song, recortada) { portada = it }
+        // Una canción que se acaba de tocar puede empezar con el recorte del celular: el bueno toma su lugar en cuanto llega, sin esperar a otro día.
+        val foto = portada?.takeIf { recortada && it.de == song?.id }?.foto ?: return@LaunchedEffect
+        val origen = Recortes.origen(song) ?: return@LaunchedEffect
+        if (Recortes.esProvisional(context, foto) && Recortes.mejora(context, foto, origen)) {
+            portadaDeEscena(context, song, conFigura = true, recortando = false) { if (!it.esperando) portada = it }
+        }
     }
 
     var escena by remember { mutableStateOf<EscenaDeLetra?>(null) }

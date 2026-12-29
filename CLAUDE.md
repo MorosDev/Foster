@@ -149,7 +149,7 @@ workflow la usa como descripción del Release.
   `EstiloVersos` con su clave, que se guarda.
 - `RecorteEnLetra`: en la letra Detrás, la persona recortada o la portada completa; lo de una canción le gana a lo de todas. Completa no pide ningún recorte.
 - Recorte en internet: `RecorteDeInternet` le pide la silueta al recortador (`recorte/` en el repo de la página, un Worker de Cloudflare) y `SiluetaDeInternet` decide si se usa. Es una mejora, nunca un requisito: lo del
-  celular se hace igual y se guarda como pendiente hasta que llegue. Solo sale la portada original (`Recortes.origen`, null si la persona puso la suya); la imagen se lee ahí mismo del archivo, no se recibe de
+  celular se hace igual y se guarda como pendiente hasta que llegue; quien ya lo está enseñando espera con `mejora` y lo cambia. Solo sale la portada original (`Recortes.origen`, null si la persona puso la suya); la imagen se lee ahí mismo del archivo, no se recibe de
   quien la enseña. Que la silueta venga del servidor no basta: a veces deja fuera a la persona y se queda con un objeto, por eso se compara con el modelo de personas.
 - Recorte de personas: `Recortes` saca a quien sale en una portada con dos modelos chicos (`assets/recorte/`, con LiteRT) y `MascaraDeRecorte` hace las cuentas sin Android. Se hace una
   vez por portada, por adelantado con la que sigue, y se guarda (también que no había a quién). Regresa null si no quedaría bien (`lugar`): quien lo use necesita su versión sin
