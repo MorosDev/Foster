@@ -184,9 +184,9 @@ internal fun JuegoScreen(modo: String, porId: Map<Long, Song>, musica: MusicaDeL
         Box(Modifier.fillMaxSize().graphicsLayer { alpha = entra.value; translationY = (1f - entra.value) * 32.dp.toPx() }) {
             val p = partida
             when {
-                p == null -> Preparando(noSePudo, modo, onOtraVez = { intento++ }, onCerrar = ::cierra)
-                alFinal -> Final(p, porId, onOtras = ::otras, onOir = { l, i -> seLleva[0] = true; onOir(l, i); cierra() }, onCerrar = ::cierra)
-                else -> Jugando(p, porId, sonido, ::pon, onFinal = { sonido.calla(); alFinal = true }, onCerrar = ::cierra)
+                p == null -> Preparando(noSePudo, modo, onOtraVez = { intento++ }, onCerrar = { cierra() })
+                alFinal -> Final(p, porId, onOtras = { otras() }, onOir = { l, i -> seLleva[0] = true; onOir(l, i); cierra() }, onCerrar = { cierra() })
+                else -> Jugando(p, porId, sonido, { pon(it) }, onFinal = { sonido.calla(); alFinal = true }, onCerrar = { cierra() })
             }
         }
     }
