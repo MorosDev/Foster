@@ -107,6 +107,8 @@ import dev.moros.onix.data.franjaDe
 import dev.moros.onix.data.haceUnAnio
 import dev.moros.onix.data.olvidadas
 import dev.moros.onix.data.rememberImagenRemota
+import dev.moros.onix.juego.AdivinaEnExplorar
+import dev.moros.onix.juego.Juego
 import dev.moros.onix.playback.PlayerState
 import dev.moros.onix.theme.Diseno
 import dev.moros.onix.theme.DisenoElegido
@@ -127,6 +129,8 @@ private data class LocalesExplorar(
     val deHora: List<Song> = emptyList(),
     val olvido: List<Song> = emptyList(),
     val hace: List<Song> = emptyList(),
+    /** Con las que se juega a adivinar: la que más oyes primero. */
+    val paraJugar: List<Song> = emptyList(),
 )
 
 /** Abrir Explorar ya en su buscador, desde la lupa del Inicio. Con [volverAlInicio], cerrarlo regresa de donde vino. */
@@ -187,6 +191,8 @@ fun DescubrirScreen(
     onTocarLista: (dev.moros.onix.data.ListaYt, Int) -> Unit = { l, _ -> onOpenLista(l) },
     /** Reproducir con nombre propio en "Sonando desde" (mix de un momento, Top México). */
     onPlayDesde: (List<Song>, Int, String) -> Unit = { l, i, _ -> onPlay(l, i) },
+    /** Abre «Adivina la canción» con una de sus maneras de jugar. */
+    onJugar: (String) -> Unit = {},
 ) {
     MedirCuadros("Explorar")
     val o = Onix.current
@@ -233,9 +239,9 @@ fun DescubrirScreen(
     val ahora = remember { System.currentTimeMillis() }
     val franja = remember { franjaDe(ahora) }
     // Lo local (tu hora, olvidadas, hace un año) se arma en segundo plano y se recuerda entre pestañas.
-    val locales = rememberEnFondo("explorar-local", listOf(registro, porId, biblioteca, franja), LocalesExplorar()) {
+    val locales = rememberEnFondo("explorar-local", listOf(registro, porId, biblioteca, franja, Conexion.soloLocal), LocalesExplorar()) {
         val todas = dev.moros.onix.data.conInternet(registro, porId)
-        LocalesExplorar(deTuHora(registro, todas, franja), olvidadas(registro, biblioteca), haceUnAnio(registro, todas))
+        LocalesExplorar(deTuHora(registro, todas, franja), olvidadas(registro, biblioteca), haceUnAnio(registro, todas), Juego.tuyas(registro, porId))
     }
     val deHora = locales.deHora
     val olvido = locales.olvido
@@ -983,6 +989,9 @@ fun DescubrirScreen(
                         itemSuave(key = "top-mx") {
                             TopMexicoExplorar(top, puestos, { topAbierto = 50 }, { tocarPuesto(top, it) }, ::menuPuesto)
                         }
+                    }
+                    if (modoCielo && registroLeido != null) itemSuave(key = "juego") {
+                        AdivinaEnExplorar(locales.paraJugar, porId, onJugar) { onPlayDesde(listOf(it), 0, Juego.NOMBRE) }
                     }
                     if (!enDisco && lanzamientos.isNotEmpty()) itemSuave(key = "lo-nuevo") {
                         EncabezadoExplorar("Nuevos lanzamientos", "Para seguirles la pista") { hoja = "nuevos" }

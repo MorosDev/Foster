@@ -194,6 +194,10 @@ workflow la usa como descripción del Release.
   comando `PASAR`; la notificación y los audífonos llegan por `onPlayerCommandRequest`, que rechaza el «siguiente» normal si ya lo atendió. Se entrega como SEEK y no como AUTO:
   para `Gusto` es una brincada. `adelantarSalto` va midiendo a la que suena y a la que sigue; sin ritmo de las dos sale un relevo corto. La animación es `escenaDeSalto`
   (`ui/EscenaSalto.kt`), que entra por `escenaDe`: mientras carga solo depende de lo que lleva desde el toque, porque el plan definitivo llega después.
+- `juego/` es «Adivina la canción». `CuentasDelJuego` tiene las reglas sin Android (qué se pregunta, entre cuáles se escoge, puntos, racha) y `Juego` lo guardado y de dónde salen las canciones: la de hoy se arma una vez al día con
+  lo tuyo, y las demás con un modo (`tuya`, `artista:Nombre`, `epoca:80`, `mexico`). `SonidoDelJuego` es un reproductor aparte del de la app: no toca la cola ni cuenta como escucha, y `PedazoExacto` hace que un segundo sea un segundo (se
+  brinca el silencio del principio y corta dentro del audio, no con un reloj). Una canción que no se pueda oír se cambia por una de `reserva`. Nada debe dar pistas antes de contestar: ni la portada, ni su color, ni lo que lee TalkBack.
+  `JuegoScreen` es la pantalla y `EntradasDelJuego` lo que sale en el Inicio (`SeccionInicio.JUEGO`) y en Explorar.
 - `grimorio/` y `aniversario/`: secciones con estilo propio. El Grimorio es una rueda: `GrimorioScreen` es el armazón (sección, página abierta, su
   cápsula de abajo), `Rueda` el gesto y los ángulos (sirve igual para días y sellos), `HoyEnLaRueda`, `PaginaDelDia` y `SeccionesDelGrimorio` las
   pantallas, y `PiezasGrimorio` lo que comparten (lacre, tachón, aros). Los aros se dibujan en una caja de 344 unidades y, para girar, solo gira

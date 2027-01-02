@@ -606,6 +606,8 @@ fun OnixApp(
     var showEcualizador by remember { mutableStateOf(false) }
     // El Grimorio (pantalla completa aparte) y la página suya que está sonando.
     var grimorioAbierto by rememberSaveable { mutableStateOf(false) }
+    /** «Adivina la canción»: con qué manera de jugar está abierto. null = cerrado. */
+    var juego by rememberSaveable { mutableStateOf<String?>(null) }
     /** Cierra lo que se abre encima de las pestañas (al ponerse otro tema). */
     fun soloLaApp() {
         showAjustes = false; showPlayer = false; showPerfil = false; showEstadisticas = false; estadisticasSobrePerfil = false; grimorioAbierto = false
@@ -1149,24 +1151,29 @@ fun OnixApp(
         descargarDe("mix:${m.id}", lista)
     }
 
+    /** Para lo que suena aparte (los versos, el juego): callar la música y regresarla. */
+    val musicaDeLaApp = remember { MusicaDeLaApp(pausar = { state.isPlaying.also { if (it) player.togglePlay() } }, seguir = { if (!state.isPlaying) player.togglePlay() }) }
+
     // ── "Tu año en Foster" (wrapped del aniversario de tu primer día en la app) ──
     /** Lo que se está mostrando (null = nada). [tuAnioK] = el año cumplido (0 = vista previa escondida). */
     var tuAnio by remember { mutableStateOf<dev.moros.onix.aniversario.DatosDelAnio?>(null) }
     var tuAnioK by remember { mutableStateOf(0) }
     // Las pantallas que se abren encima de todo son opacas y van en este orden, de abajo hacia arriba: la app, el Grimorio,
-    // Estadísticas, Ajustes, el reproductor, el Perfil, sus Estadísticas y "Tu año". Cada una deja quieto lo que tapa.
+    // «Adivina la canción», Estadísticas, Ajustes, el reproductor, el Perfil, sus Estadísticas y "Tu año". Cada una deja quieto lo que tapa.
     val hayApp = bienvenidaVista == true
     val anioTapa = yaTapa(hayApp && tuAnio != null)
     val estadisticasPerfilTapan = yaTapa(hayApp && showEstadisticas && estadisticasSobrePerfil)
     val perfilTapa = yaTapa(hayApp && showPerfil)
     val ajustesTapa = yaTapa(hayApp && showAjustes)
     val estadisticasTapan = yaTapa(hayApp && showEstadisticas && !estadisticasSobrePerfil)
+    val juegoTapa = yaTapa(hayApp && juego != null)
     val grimorioTapa = yaTapa(hayApp && grimorioAbierto)
     val sobrePerfil = anioTapa || estadisticasPerfilTapan
     val sobreReproductor = sobrePerfil || perfilTapa
     val sobreAjustes = sobreReproductor || reproductorTapa
     val sobreEstadisticas = sobreAjustes || ajustesTapa
-    val sobreGrimorio = sobreEstadisticas || estadisticasTapan
+    val sobreJuego = sobreEstadisticas || estadisticasTapan
+    val sobreGrimorio = sobreJuego || juegoTapa
     val sobreLaApp = sobreGrimorio || grimorioTapa
     /** Año cumplido que se puede volver a ver (hasta 30 días después); null = ninguno. */
     var anioDisponible by remember { mutableStateOf<Int?>(null) }
@@ -1567,6 +1574,7 @@ fun OnixApp(
                                 },
                                 onCompartirVerso = { s, ms -> versosDe = PedidoVersos(s, ms) },
                                 onMezclar = { dos, ms -> reproducir(dos, 0, aleatorio = false, nombreDesde = dev.moros.onix.data.ContextoEscucha.PAREJA, desdeMs = ms) },
+                                onJugar = { juego = it },
                                 onOirDisco = { l, i -> reproducir(l.comoMix().canciones, i, aleatorio = false, nombreDesde = l.titulo) },
                                 onSonarGrimorio = {
                                     val p = paginasGrimorio.lastOrNull()?.takeIf { it.dia == dev.moros.onix.grimorio.Grimorio.hoy() }
@@ -1674,6 +1682,7 @@ fun OnixApp(
                                 onOpenLista = { abrirListaYt(it) },
                                 onTocarLista = { l, i -> tocarListaYt(l, i) },
                                 onPlayDesde = { lista, i, nombre -> reproducir(lista, i, nombreDesde = nombre) },
+                                onJugar = { juego = it },
                                 onAgregarAPlaylist = { rec -> menuDeRecomendacion(rec) },
                                 onAbrirArtistaYt = { a -> abrirArtistaYt(a) },
                                 onOpenPlayer = {
@@ -2134,6 +2143,20 @@ fun OnixApp(
                     onSecreto = { abrirTuAnio(0) },
                     onAbrirReproductor = { Sesion.reproductorMostrado = true; showPlayer = true },
                 )
+            }
+        }
+        juego?.takeIf { bienvenidaVista == true }?.let { modo ->
+            Tapable(sobreJuego) {
+                dev.moros.onix.theme.ConLetraElegida(sobreLuz = true) {
+                    dev.moros.onix.juego.JuegoScreen(
+                        modo = modo,
+                        porId = porId,
+                        musica = musicaDeLaApp,
+                        onModo = { juego = it },
+                        onOir = { lista, i -> reproducir(lista, i, aleatorio = false, nombreDesde = dev.moros.onix.juego.Juego.NOMBRE) },
+                        onCerrar = { juego = null },
+                    )
+                }
             }
         }
         // Abiertas desde el Perfil se pintan encima de él (más abajo): atrás regresa al Perfil y luego a Ajustes.
@@ -2599,7 +2622,7 @@ fun OnixApp(
         }
         versosDe?.let { pedido ->
             CompartirVersos(
-                pedido, remember { MusicaDeLaApp(pausar = { state.isPlaying.also { if (it) player.togglePlay() } }, seguir = { if (!state.isPlaying) player.togglePlay() }) },
+                pedido, musicaDeLaApp,
                 onCompartido = { dev.moros.onix.data.Acciones.anotar(context, dev.moros.onix.data.Acciones.COMPARTIR, pedido.song.id, pedido.song.title, pedido.song.artist) },
                 onCerrar = { versosDe = null },
             )

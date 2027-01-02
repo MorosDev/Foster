@@ -80,6 +80,8 @@ import dev.moros.onix.data.recientes
 import dev.moros.onix.data.olvidadas
 import dev.moros.onix.data.rememberImagenRemota
 import dev.moros.onix.data.topArtistas
+import dev.moros.onix.juego.AdivinaLaDeHoy
+import dev.moros.onix.juego.Juego
 import dev.moros.onix.playback.CuentasDePareja
 import dev.moros.onix.playback.ParejaDeHoy
 import dev.moros.onix.playback.PlayerState
@@ -180,6 +182,8 @@ internal fun InicioOnix(
     onMezclar: (List<Song>, Long) -> Unit = { _, _ -> },
     /** Pone un disco en su orden, desde la canción de ese índice. */
     onOirDisco: (dev.moros.onix.data.ListaYt, Int) -> Unit = { _, _ -> },
+    /** Abre «Adivina la canción» con una de sus maneras de jugar. */
+    onJugar: (String) -> Unit = {},
 ) {
     MedirCuadros("Inicio")
     val o = Onix.current
@@ -269,6 +273,8 @@ internal fun InicioOnix(
         VersoDeHoy.pedir(context, tuyo.porUso)
         ParejaDeHoy.pedir(context, tuyo.porUso)
     }
+    LaunchedEffect(porId, cargando, dev.moros.onix.data.DelDia.hoy()) { if (!cargando) Juego.pedirHoy(context, porId) }
+    val hayJuego = rememberAlEntrar(Juego.deHoy != null) { it }
     // Con enLinea: si se abrió sin internet, se busca en cuanto regresa.
     LaunchedEffect(registro != null, soloLocal, enLinea) {
         val r = registro?.takeUnless { soloLocal } ?: return@LaunchedEffect
@@ -478,6 +484,14 @@ internal fun InicioOnix(
                                         automixDelDj(true)
                                     }
                                 } }
+                            }
+                            // Adivina la canción: la de hoy, y al acabarla, otras.
+                            SeccionInicio.JUEGO -> {
+                                Juego.deHoy?.takeIf { hayJuego }?.let { p ->
+                                    itemSuave(key = "juego") { EntraAlVer("juego", vistas) {
+                                        AdivinaLaDeHoy(p, Juego.racha, porId) { onJugar(if (p.acabo) Juego.TUYA else Juego.HOY) }
+                                    } }
+                                }
                             }
                             // Un disco completo.
                             SeccionInicio.DISCO_COMPLETO -> {

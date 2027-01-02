@@ -3,6 +3,12 @@
 Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>` se publica sola como descripción de su
 Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
 
+## 4.63.0 — 2 ene 2027
+- **Adivina la canción.** Suena un segundo y escoges cuál es entre cuatro. Si no te sale, pides más pedacito: un segundo vale 4 puntos, tres valen 3, seis valen 2 y doce valen 1. Fallar cuesta lo mismo que pedir más. La portada está tapada hasta que contestas.
+- **En el Inicio, la de hoy.** Cinco canciones tuyas, otras cada día, y Foster cuenta cuántos días seguidos llevas. Si te sales a la mitad, sigue donde la dejaste. Al acabar puedes oírlas completas, compartir cómo te fue o seguir jugando.
+- **En Explorar, las que quieras.** Con tu música, con un artista, con una época (de los 60 a los 2010) o con lo más oído en México. Guarda tu mejor partida de cada una y te enseña la que más se te resiste.
+- Con las canciones que están en tu celular se puede jugar sin internet.
+
 ## 4.62.0 — 2 ene 2027
 - **El Inicio sigue más abajo.** Cinco cosas nuevas repartidas entre lo de siempre, en todos los Inicios y también en Disco.
 - **El verso de hoy.** Cada día, unas líneas de una canción tuya sobre su portada. Tócalo y suena desde ahí; déjalo presionado para compartirlo.
