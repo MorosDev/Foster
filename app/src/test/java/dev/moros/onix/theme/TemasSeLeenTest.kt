@@ -4,7 +4,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
-import dev.moros.onix.ui.fuerzaDeBorrosa
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -144,7 +143,7 @@ class TemasSeLeenTest {
         }
     }
 
-    /** El Tocadiscos se pinta con la portada del disco: lo escrito tiene que leerse en cada parte, y nunca queda negro ni gris. */
+    /** El Tocadiscos se pinta con la portada del disco: lo escrito tiene que leerse en cada parte, y no queda negro ni gris: solo hasta abajo, de noche, el color se apaga. */
     @Test fun elTocadiscosSeLeeConCualquierPortada() = BuiltInThemes.all.forEach { t ->
         val e = t.base().sobreLaLuz().inicio()
         (portadas + null).forEach { p ->
@@ -152,7 +151,7 @@ class TemasSeLeenTest {
             listOf("cabeza" to c.cabeza, "hoja" to c.hoja, "hoja abajo" to c.hojaAbajo, "tarjeta" to c.tarjeta, "botón" to c.boton).forEach { (donde, f) ->
                 revisa(t.name, "texto sobre $donde con $p", e.texto, f, 7f)
                 if (donde != "botón") revisa(t.name, "tenue sobre $donde con $p", e.tenue, f, 4.5f)
-                assertTrue("${t.name} · $donde con $p quedó gris: $f", maxOf(f.red, f.green, f.blue) - minOf(f.red, f.green, f.blue) > if (e.oscuro) 0.015f else 0.008f)
+                if (!e.oscuro || donde != "hoja abajo") assertTrue("${t.name} · $donde con $p quedó gris: $f", maxOf(f.red, f.green, f.blue) - minOf(f.red, f.green, f.blue) > if (e.oscuro) 0.015f else 0.008f)
             }
             revisa(t.name, "una barra con $p", c.barra, c.tarjeta, 1.4f)
         }
@@ -171,26 +170,6 @@ class TemasSeLeenTest {
                 if (donde != "botón") revisa(t.name, "tenue sobre $donde con $p", e.tenue, f, if (donde == "cabeza") 3.5f else 4.5f)
             }
         }
-    }
-
-    /** Con la portada borrosa encima del color también se lee, aunque sea blanca. */
-    @Test fun loBorrosoDejaLeer() = BuiltInThemes.all.forEach { t ->
-        val e = t.base().sobreLaLuz().inicio()
-        val peor = HashMap<String, Pair<Float, String>>()
-        portadas.forEach { p ->
-            val luz = 0.2126f * p.red + 0.7152f * p.green + 0.0722f * p.blue
-            // Al frente pinta parejo; en El grupo, de noche, a la altura de las letras el color todavía va más oscuro.
-            for ((fuerza, sombra) in listOf(0.285f to 0f, 0.42f to if (e.oscuro) 0.14f else 0f)) {
-                val cabeza = Color.Black.copy(alpha = sombra).compositeOver(tintasDeInicio(p, e.oscuro, viva = true).cabeza)
-                val f = p.copy(alpha = fuerza * fuerzaDeBorrosa(luz, e.oscuro)).compositeOver(cabeza)
-                for ((que, color) in listOf("título" to e.texto, "tenue" to e.tenue)) {
-                    val c = contraste(color, f)
-                    if (c < (peor[que]?.first ?: 99f)) peor[que] = c to "$que con $p a $fuerza"
-                }
-            }
-        }
-        // El título va grande y grueso; lo de abajo, a su tamaño de siempre.
-        assertTrue("${t.name}: $peor", peor["título"]!!.first >= 4.2f && peor["tenue"]!!.first >= 3f)
     }
 
     /** Manda lo que se recuerda de una portada, no lo que más ocupa; y sin color no hay color que valga. */
@@ -216,13 +195,13 @@ class TemasSeLeenTest {
         }
     }
 
-    /** Explorar: detrás de las cartas va la portada borrosa, sea la que sea. */
+    /** Explorar y el Inicio: detrás de las cartas va la portada borrosa, sea la que sea. */
     @Test fun loDeLasCartasSeLeeConCualquierPortada() = BuiltInThemes.all.forEach { t ->
         val base = t.base().sobreLaLuz()
         val e = base.inicio()
         portadas.forEach { p ->
             val px = IntArray(256) { p.toArgb() }
-            val puntos = if (e.oscuro) base.reproductor().fondoDe(px).puntos else luzClara(px, LuzClara.PANTALLA, tintasDeInicio(null, false).cabeza)
+            val puntos = if (e.oscuro) base.reproductor().fondoDe(px, escogido = colorVivo(px)).puntos else luzClara(px, LuzClara.PANTALLA, tintasDeInicio(null, false).cabeza)
             puntos.distinct().map { Color(it) }.forEach { f ->
                 revisa(t.name, "texto con $p", e.texto, f, 4.5f)
                 revisa(t.name, "tenue con $p", e.tenue, f, 3.5f)

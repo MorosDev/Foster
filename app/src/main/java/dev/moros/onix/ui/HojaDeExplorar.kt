@@ -40,7 +40,7 @@ internal fun ConHojaDeExplorar(contenido: @Composable () -> Unit) {
 /** Detrás de la lista: la portada borrosa de la [carta] de enfrente, como en el reproductor, y debajo de las cartas la hoja. */
 @Composable
 internal fun FondoDeExplorar(hoja: HojaDeInicio, lista: LazyListState, carta: Recomendacion?) {
-    val fondo = rememberFondoDeCartas(carta?.let { rememberPortadaMix(it) }, Onix.inicio.oscuro, hoja.tintas().cabeza)
+    val fondo = rememberFondoDeCartas(carta?.let { rememberPortadaMix(it) }, Onix.inicio.oscuro, hoja.papel)
     fun van() = if (lista.firstVisibleItemIndex > 0) hoja.alto else lista.firstVisibleItemScrollOffset.toFloat()
     Box(Modifier.fillMaxSize()) {
         Crossfade(

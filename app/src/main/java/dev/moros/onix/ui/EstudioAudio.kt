@@ -102,7 +102,7 @@ internal fun EstudioAudio(a: AjustesEq, cerrar: () -> Unit) {
         dev.moros.onix.theme.ConTema(tema) {
             val o = Onix.current
             val p = o.palette
-            Column(Modifier.fillMaxSize().background(p.background).systemBarsPadding().imePadding().padding(horizontal = 16.dp)) {
+            Column(Modifier.fillMaxSize().fondoDeFoster(p.background).systemBarsPadding().imePadding().padding(horizontal = 16.dp)) {
                 Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
                     OnixText("Foster Audio", size = o.text(24), color = p.textPrimary, weight = FontWeight.SemiBold,
                         align = TextAlign.Start, modifier = Modifier.weight(1f))

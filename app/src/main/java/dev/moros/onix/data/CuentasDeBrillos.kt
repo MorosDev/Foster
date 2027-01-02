@@ -72,14 +72,8 @@ internal object CuentasDeBrillos {
     fun buscar(
         rojo: FloatArray, verde: FloatArray, azul: FloatArray, vistas: List<Vista>, accesorios: FloatArray, cara: FloatArray, gente: FloatArray, lado: Int, caras: List<Cara> = emptyList(),
     ): QueBrilla {
-        // Luz por un lado y color por el otro: dos tonos de la misma luz también son dos colores.
-        val luz = FloatArray(N * N) { 0.299f * rojo[it] + 0.587f * verde[it] + 0.114f * azul[it] }
-        val foto = arrayOf(luz, FloatArray(N * N) { (rojo[it] - luz[it]) * 0.7f }, FloatArray(N * N) { (azul[it] - luz[it]) * 0.6f })
-        val tapa = BooleanArray(N * N)
-        val renglones = vistas.flatMap { renglones(it, tapa) }
-        val listos = renglones.filter { it.alto >= LETRA_CHICA }.mapNotNull { separar(foto, it, tapa) }.filterNot(::esAviso)
-        val letras = FloatArray(N * N)
-        for (s in listos) for (i in s.letra.indices) { val j = s.r.v.enFoto(i); letras[j] = max(letras[j], s.letra[i]) }
+        val luz = luzDe(rojo, verde, azul)
+        val (letras, listos) = separadas(rojo, azul, luz, vistas)
         val cerca = crecer(BooleanArray(N * N) { letras[it] > 0.3f }, N, N, 5)
         val deGente = estirar(gente, lado, N)
         // Una luz de color también alumbra: por su color más fuerte y no nada más por lo clara.
@@ -89,6 +83,22 @@ internal object CuentasDeBrillos {
     }
 
     // ── Letras ──
+
+    /** Nada más qué tanto es letra cada punto, como en [buscar]. */
+    fun letras(rojo: FloatArray, verde: FloatArray, azul: FloatArray, vistas: List<Vista>): FloatArray = separadas(rojo, azul, luzDe(rojo, verde, azul), vistas).first
+
+    private fun luzDe(rojo: FloatArray, verde: FloatArray, azul: FloatArray) = FloatArray(N * N) { 0.299f * rojo[it] + 0.587f * verde[it] + 0.114f * azul[it] }
+
+    private fun separadas(rojo: FloatArray, azul: FloatArray, luz: FloatArray, vistas: List<Vista>): Pair<FloatArray, List<Separado>> {
+        // Luz por un lado y color por el otro: dos tonos de la misma luz también son dos colores.
+        val foto = arrayOf(luz, FloatArray(N * N) { (rojo[it] - luz[it]) * 0.7f }, FloatArray(N * N) { (azul[it] - luz[it]) * 0.6f })
+        val tapa = BooleanArray(N * N)
+        val renglones = vistas.flatMap { renglones(it, tapa) }
+        val listos = renglones.filter { it.alto >= LETRA_CHICA }.mapNotNull { separar(foto, it, tapa) }.filterNot(::esAviso)
+        val letras = FloatArray(N * N)
+        for (s in listos) for (i in s.letra.indices) { val j = s.r.v.enFoto(i); letras[j] = max(letras[j], s.letra[i]) }
+        return letras to listos
+    }
 
     /** Los renglones que hay en [vista]. El modelo marca nada más el corazón de cada uno, así que se engordan; los que ya estaban en [tapa] no se repiten. */
     private fun renglones(vista: Vista, tapa: BooleanArray): List<Renglon> {

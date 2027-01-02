@@ -122,7 +122,7 @@ internal fun luzClaraDe(portada: ImageBitmap, nivel: LuzClara, papel: Color): Im
 /** La portada borrosa del reproductor, con su velo y ya desenfocada: detrás de una lista que se mueve, un desenfoque en vivo costaría en cada cuadro. */
 internal fun hondaDe(portada: ImageBitmap, e: EstiloReproductor): ImageBitmap {
     val n = PUNTOS_FONDO_REPRO
-    val chica = Bitmap.createBitmap(e.fondoDe(puntosDe(portada, n)).puntos, n, n, Bitmap.Config.ARGB_8888)
+    val chica = Bitmap.createBitmap(e.fondoDe(puntosDe(portada, n), escogido = colorVivo(portada)).puntos, n, n, Bitmap.Config.ARGB_8888)
     val lado = n * 4
     val px = IntArray(lado * lado)
     Bitmap.createScaledBitmap(chica, lado, lado, true).getPixels(px, 0, lado, 0, 0, lado, lado)

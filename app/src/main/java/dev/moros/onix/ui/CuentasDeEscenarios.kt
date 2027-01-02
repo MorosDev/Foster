@@ -72,13 +72,6 @@ internal fun asomoDe(px: IntArray, n: Int, cara: Float?): Asomo {
     return Asomo((c + 0.5f) / n, ((0.24f - ventana(clara, c)) / 0.24f).coerceIn(0f, 1f))
 }
 
-/**
- * Cuánto de su fuerza lleva la portada borrosa del fondo, según su luz (0 a 1). Una casi blanca en un tema oscuro, o una casi negra en uno claro, se vuelve una niebla en la que
- * lo escrito ya no se lee: esa va más tenue.
- */
-internal fun fuerzaDeBorrosa(luz: Float, oscuro: Boolean): Float =
-    if (oscuro) 1f - 0.66f * ((luz - 0.42f) / 0.58f).coerceIn(0f, 1f) else 1f - 0.5f * ((0.16f - luz) / 0.12f).coerceIn(0f, 1f)
-
 // ── Al frente ──
 
 private val PARENTESIS = Regex("""\s*[(\[][^)\]]*[)\]]""")

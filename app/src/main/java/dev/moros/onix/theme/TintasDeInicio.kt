@@ -17,7 +17,7 @@ val SOBRE_VINO = Color(0xFFF5F5F5)
 
 /**
  * El Inicio del Tocadiscos pintado con un solo tono: el de la portada del disco de enfrente. Cada papel trae su propia luz y qué tanto color lleva, así que una
- * portada blanca, una negra y una roja dejan la misma pantalla con otro tono, y nunca queda negra.
+ * portada blanca, una negra y una roja dejan la misma pantalla con otro tono. De noche, hasta abajo se apaga casi por completo.
  */
 @Immutable
 data class TintasDeInicio(
@@ -39,7 +39,7 @@ private class Papel(val luz: Float, val color: Float)
 private class Papeles(val cabeza: Papel, val hoja: Papel, val abajo: Papel, val tarjeta: Papel, val boton: Papel, val barra: Papel)
 
 private val DE_NOCHE = Papeles(
-    cabeza = Papel(0.240f, 0.074f), hoja = Papel(0.194f, 0.040f), abajo = Papel(0.166f, 0.026f), tarjeta = Papel(0.236f, 0.042f),
+    cabeza = Papel(0.240f, 0.074f), hoja = Papel(0.194f, 0.040f), abajo = Papel(0.085f, 0.010f), tarjeta = Papel(0.236f, 0.042f),
     boton = Papel(0.300f, 0.054f), barra = Papel(0.400f, 0.126f),
 )
 private val DE_DIA = Papeles(
@@ -55,7 +55,7 @@ private fun vivas(h: Float, oscuro: Boolean): Papeles {
     val (luz, color) = encendido(h)
     val d = luz - 0.4f
     return if (oscuro) Papeles(
-        cabeza = Papel(luz, color), hoja = Papel(0.202f + d * 0.4f, color * 0.4f), abajo = Papel(0.176f + d * 0.3f, color * 0.3f), tarjeta = Papel(0.246f + d * 0.4f, color * 0.42f),
+        cabeza = Papel(luz, color), hoja = Papel(0.202f + d * 0.4f, color * 0.4f), abajo = Papel(0.090f + d * 0.1f, color * 0.1f), tarjeta = Papel(0.246f + d * 0.4f, color * 0.42f),
         boton = Papel(0.300f + d * 0.4f, color * 0.5f), barra = Papel(0.420f, color),
     ) else Papeles(
         cabeza = Papel(0.900f + d * 0.2f, 0.026f + color * 0.12f), hoja = Papel(0.968f, 0.011f), abajo = Papel(0.962f, 0.010f), tarjeta = Papel(0.910f, 0.026f),

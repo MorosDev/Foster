@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -103,26 +102,6 @@ fun FilaGrimorioGuardada(pl: Playlist, cuantas: Int, onClick: () -> Unit, onLong
             }
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = ColoresGrimorio.tenue)
         }
-    }
-}
-
-/** En la cuadrícula de la Biblioteca: cuadro con el arte del mes, el número en gótica y la fecha. */
-@Composable
-fun CuadroGrimorioGuardado(pl: Playlist, cuantas: Int, onClick: () -> Unit, onLongClick: () -> Unit) {
-    val context = LocalContext.current
-    val dia = diaDe(pl) ?: LocalDate.now()
-    val fondo = remember(pl.grimorio) { ArteGrimorio.paginas(context, dia) }
-    val forma = RoundedCornerShape(12.dp)
-    Column(Modifier.toqueSinOnda(onClick, onLongClick)) {
-        Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(forma).border(1.dp, ColoresGrimorio.vinoBorde, forma), contentAlignment = Alignment.Center) {
-            PinturaGrimorio(fondo, Modifier.fillMaxSize())
-            Box(Modifier.fillMaxSize().background(ColoresGrimorio.fondo.copy(alpha = 0.6f)))
-            DecoracionDeCarta(dia, Modifier.fillMaxSize())
-            OnixText("${dia.dayOfYear}", size = 44.sp, color = ColoresGrimorio.texto, fontOverride = ImFellEnglish)
-        }
-        Spacer(Modifier.height(6.dp))
-        OnixText("Grimorio · ${dia.dayOfYear}", size = 14.sp, color = ColoresGrimorio.texto, weight = FontWeight.Medium, align = TextAlign.Start, modifier = Modifier.fillMaxWidth())
-        OnixText("$cuantas canciones", size = 12.sp, color = ColoresGrimorio.tenue, align = TextAlign.Start, modifier = Modifier.fillMaxWidth())
     }
 }
 

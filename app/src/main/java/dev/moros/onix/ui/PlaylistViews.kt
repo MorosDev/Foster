@@ -413,56 +413,10 @@ private fun colorDeRelleno(pl: Playlist): Color {
     return Color(tonos[(pl.id.hashCode() and 0x7fffffff) % tonos.size])
 }
 
+/** "Nueva playlist": primera fila de la sección de playlists. */
 @Composable
-fun PlaylistTile(
-    playlist: Playlist, canciones: List<Song>, onClick: () -> Unit, onLongClick: () -> Unit,
-    fijada: Boolean = false, sonando: Boolean = false, onPlay: (() -> Unit)? = null,
-) {
-    if (playlist.grimorio != null) return dev.moros.onix.grimorio.CuadroGrimorioGuardado(playlist, canciones.size, onClick, onLongClick)
-    val o = Onix.current
-    val p = o.palette
-    Column(Modifier.toqueSinOnda(onClick, onLongClick)) {
-        Box {
-            PlaylistCover(playlist, canciones, size = null, mosaico = playlist.mixId != null)
-            if (fijada) Icon(Icons.Outlined.PushPin, "Fijada", tint = Color.White, modifier = Modifier.align(Alignment.TopStart).padding(8.dp).size(16.dp))
-            if (onPlay != null && canciones.isNotEmpty()) {
-                Box(Modifier.align(Alignment.BottomEnd).padding(8.dp)) {
-                    ControlSlot(size = 40, onClick = onPlay) {
-                        Box(Modifier.size(36.dp).background(Onix.inicio.botonFoto, CircleShape), contentAlignment = Alignment.Center) {
-                            Icon(if (sonando) Icons.Filled.Pause else Icons.Filled.PlayArrow, if (sonando) "Pausar" else "Reproducir", tint = Onix.inicio.sobreBotonFoto, modifier = Modifier.size(20.dp))
-                        }
-                    }
-                }
-            }
-        }
-        Spacer(Modifier.height(6.dp))
-        OnixText(playlist.nombre, size = o.text(14), color = p.textPrimary, weight = FontWeight.Medium, align = TextAlign.Start, modifier = Modifier.fillMaxWidth())
-        Spacer(Modifier.height(2.dp))
-        OnixText(cuantas(canciones.size), size = o.text(12), color = p.textSecondary, align = TextAlign.Start, modifier = Modifier.fillMaxWidth())
-    }
-}
-
-/** "Nueva playlist": primera fila (o primer cuadro) de la sección de playlists. */
-@Composable
-fun NuevaPlaylist(cuadro: Boolean, onClick: () -> Unit) {
-    val o = Onix.current
-    val p = o.palette
-    val shape = RoundedCornerShape(o.coverRadius + 2.dp)
-    if (cuadro) {
-        Column(Modifier.clickableSinOnda(onClick)) {
-            Box(
-                Modifier.fillMaxWidth().aspectRatio(1f).border(1.dp, p.borderStrong, shape),
-                contentAlignment = Alignment.Center,
-            ) { Icon(Icons.Filled.Add, null, tint = p.textSecondary, modifier = Modifier.size(32.dp)) }
-            Spacer(Modifier.height(6.dp))
-            OnixText("Nueva playlist", size = o.text(14), color = p.textPrimary, weight = FontWeight.Medium, align = TextAlign.Start, modifier = Modifier.fillMaxWidth())
-        }
-    } else {
-        FilaPunteada(
-            icono = IconosBib.masFino, titulo = "Nueva playlist", sub = "Crea una con tus canciones", onClick = onClick,
-        )
-    }
-}
+fun NuevaPlaylist(onClick: () -> Unit) =
+    FilaPunteada(icono = IconosBib.masFino, titulo = "Nueva playlist", sub = "Crea una con tus canciones", onClick = onClick)
 
 /** Fila de orilla punteada (72 de alto, cuadro de 48 con el ícono, título 15 y subtítulo 13). */
 @Composable
@@ -1879,7 +1833,7 @@ fun AddToPlaylistSheet(
     val ids = songs.map { it.id }
     OnixSheet(onDismiss) {
         TituloSeccion(if (songs.size == 1) "AGREGAR A PLAYLIST" else "AGREGAR ${songs.size} A PLAYLIST")
-        NuevaPlaylist(cuadro = false, onClick = onNew)
+        NuevaPlaylist(onNew)
         LazyColumn(Modifier.fillMaxWidth().height(if (playlists.size > 6) 420.dp else (playlists.size * 68).dp)) {
             items(playlists, key = { it.id }) { pl ->
                 val yaEstan = ids.all { it in pl.canciones }

@@ -3,9 +3,11 @@ package dev.moros.onix.ui
 import android.graphics.Bitmap
 import android.util.LruCache
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -33,9 +35,11 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.moros.onix.data.rememberArtwork
+import dev.moros.onix.data.rememberImagenRemota
 import dev.moros.onix.theme.Onix
 import dev.moros.onix.theme.TintasDeInicio
 import dev.moros.onix.theme.VINO_DE_FOSTER
@@ -59,6 +63,8 @@ internal class HojaDeInicio(private val oscuro: Boolean, val viva: Boolean = fal
     /** Las tintas de cada portada ya vista, por su clave. */
     val de = mutableStateMapOf<Any, State<TintasDeInicio>>()
     private val sin = tintasDeInicio(null, oscuro, viva)
+    /** El papel sobre el que se ve la luz de las portadas en un tema claro. No cambia con ellas: si no, cada una se volvería a hacer mientras se desliza. */
+    val papel = tintasDeInicio(null, oscuro).cabeza
     /** Lo que mide la cabeza, en puntos: donde empieza la hoja con la lista hasta arriba. */
     var alto by mutableFloatStateOf(0f)
     var cual by mutableStateOf<DeHoy?>(null)
@@ -133,11 +139,37 @@ internal val ESQUINA_DE_HOJA = 24.dp
 @Composable
 internal fun FondoConHoja(h: DeHoy, hoja: HojaDeInicio, baja: () -> Dp) {
     Cerca(h, 1) { i -> TintasDeUna(h, hoja, i) }
-    Box(Modifier.fillMaxSize().drawBehind {
-        val t = hoja.tintas()
-        val abajo = hoja.tintas(mas = 1f).hojaAbajo
-        drawRect(t.cabeza)
-        dibujaHoja(if (hoja.entera) 0f else hoja.alto - baja().toPx(), t.hoja, abajo, hoja.esquina)
+    Box(Modifier.fillMaxSize()) {
+        // Los de escenario las llevan en su cabeza.
+        if (!hoja.entera && !hoja.viva) PortadasDetras(h, hoja, Modifier.fillMaxWidth().layout { medible, limites ->
+            // Un poco más abajo que la orilla de la hoja: se ve en sus esquinas.
+            val alto = (hoja.alto + hoja.esquina.toPx()).roundToInt()
+            val p = medible.measure(limites.copy(minHeight = alto, maxHeight = alto))
+            layout(p.width, 0) { p.placeWithLayer(0, 0) { val va = baja().toPx(); translationY = -va; alpha = if (va >= hoja.alto) 0f else 1f } }
+        })
+        Box(Modifier.fillMaxSize().drawBehind {
+            val t = hoja.tintas()
+            if (hoja.viva) drawRect(t.cabeza)
+            dibujaHoja(if (hoja.entera) 0f else hoja.alto - baja().toPx(), t.hoja, hoja.tintas(mas = 1f).hojaAbajo, hoja.esquina)
+        })
+    }
+}
+
+/** Detrás de lo de hoy: la portada de enfrente desenfocada, como en Explorar. Mientras llega, el color de la hoja. */
+@Composable
+internal fun PortadasDetras(h: DeHoy, hoja: HojaDeInicio, modifier: Modifier) {
+    Box(modifier.drawBehind { drawRect(hoja.tintas().cabeza) }) { Cerca(h, 1) { i -> PortadaDetras(h, hoja, i, Modifier.matchParentSize()) } }
+}
+
+/** La de una de las de hoy. Al pasar de una a otra la que entra se pinta encima de la que se va, que sigue entera: nunca se ve lo de abajo. La del Grimorio es la foto de su artista. */
+@Composable
+private fun PortadaDetras(h: DeHoy, hoja: HojaDeInicio, i: Int, modifier: Modifier) {
+    val portada = if (h.esGrimorio(i)) h.grimorio?.foto?.let { rememberImagenRemota(it) } else rememberArtwork(h.cancion(i)?.uri, 160.dp)
+    val fondo = rememberFondoDeCartas(portada, Onix.inicio.oscuro, hoja.papel)
+    val llega by animateFloatAsState(if (fondo != null) 1f else 0f, tween(400), label = "detrás")
+    Box(modifier.drawBehind {
+        val d = h.lugar(i)
+        if (fondo != null && abs(d) < 1f) cubre(fondo, 0f, (if (d <= 0f) 1f else 1f - d) * llega)
     })
 }
 
@@ -155,7 +187,8 @@ internal fun DrawScope.dibujaHoja(y: Float, color: Color, abajo: Color, esquina:
 @Composable
 private fun TintasDeUna(h: DeHoy, hoja: HojaDeInicio, i: Int) {
     val oscuro = Onix.inicio.oscuro
-    val color = rememberTono(h, i, hoja.viva)
+    // El mismo de la portada desenfocada de atrás: con el que más ocupa, una portada verde con una ráfaga roja dejaba la hoja café.
+    val color = rememberTono(h, i, vivo = true)
     val tintas = remember(oscuro, hoja, color) { derivedStateOf { tintasDeInicio(color.value, oscuro, hoja.viva) } }
     SideEffect { hoja.de[h.clave(i)] = tintas }
 }

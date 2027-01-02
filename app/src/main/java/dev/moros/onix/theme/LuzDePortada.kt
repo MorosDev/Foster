@@ -41,7 +41,7 @@ class TonoDePortada internal constructor(private val tinte: Tinte, private val e
 
 private fun grados(tono: Float) = tono * 180f / PI.toFloat()
 
-fun tonoDePortada(px: IntArray): TonoDePortada {
+fun tonoDePortada(px: IntArray, escogido: Color? = null): TonoDePortada {
     // Se juntan los puntos por color y gana el grupo que más tiene, no el que más ocupa.
     val grupos = Array(12) { FloatArray(4) }
     var luz = 0f
@@ -59,7 +59,7 @@ fun tonoDePortada(px: IntArray): TonoDePortada {
     }
     val n = px.size.coerceAtLeast(1)
     val g = grupos.maxBy { it[3] }
-    val tinte = if (g[3] <= 1e-9f) Tinte(luz / n, 0f, 0f) else Tinte(g[0] / g[3], hypot(g[1], g[2]) / g[3], atan2(g[2], g[1]))
+    val tinte = if (escogido != null) Tinte.de(escogido.toArgb()) else if (g[3] <= 1e-9f) Tinte(luz / n, 0f, 0f) else Tinte(g[0] / g[3], hypot(g[1], g[2]) / g[3], atan2(g[2], g[1]))
     return TonoDePortada(tinte, total / n)
 }
 
@@ -96,9 +96,9 @@ private fun claridadDe(px: IntArray): Float =
  *
  * [velo] = cuánto negro lleva a cada altura (0..1); null = el del reproductor. [conVelo] false = se regresa sin él, para quien lo pinta aparte.
  */
-fun EstiloReproductor.fondoDe(px: IntArray, conVelo: Boolean = true, velo: ((Float) -> Float)? = null): FondoDePortada {
+fun EstiloReproductor.fondoDe(px: IntArray, conVelo: Boolean = true, velo: ((Float) -> Float)? = null, escogido: Color? = null): FondoDePortada {
     val n = sqrt(px.size.toFloat()).toInt()
-    val tono = tonoDePortada(px)
+    val tono = tonoDePortada(px, escogido)
     // Con una portada muy clara, el velo carga más.
     val mas = ((claridadDe(px) - 0.35f) / 0.4f).coerceIn(0f, 1f) * 0.3f
     fun cuanto(y: Float): Float {

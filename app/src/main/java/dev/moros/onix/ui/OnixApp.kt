@@ -69,7 +69,6 @@ import androidx.core.content.ContextCompat
 import dev.moros.onix.data.DeleteStep
 import dev.moros.onix.data.FileOps
 import dev.moros.onix.data.LibraryPrefs
-import dev.moros.onix.data.LibraryView
 import dev.moros.onix.data.MusicLibrary
 import dev.moros.onix.data.Orden
 import dev.moros.onix.data.PlayLog
@@ -307,7 +306,6 @@ fun OnixApp(
         favoritosPendientes = favoritosPendientes + (id to quiere)
         scope.launch { prefs.setFavorite(id, quiere) }
     }
-    val vista by prefs.view.collectAsState(initial = LibraryView.LISTA)
 
     // Biblioteca en el orden elegido; las playlists usan su propio orden.
     val ordenadas = remember(songs, orden, escuchas) { songs?.let { ordenar(it, orden, escuchas) } }
@@ -1684,9 +1682,7 @@ fun OnixApp(
                                 songs = ordenadas,
                                 favorites = favoritos,
                                 favoritasRemotas = favoritasRemotasCanciones,
-                                view = vista,
                                 player = state,
-                                onViewChange = { v -> scope.launch { prefs.setView(v) } },
                                 onDarPermiso = if (permitido) null else ({ pedirPermiso.launch(permisoAudio) }),
                                 // Con internet, su página de internet; sin internet, la tuya.
                                 onAbrirArtista = { n, c -> abrirArtistaYt(dev.moros.onix.data.InnerTube.ArtistaYt(n, if (enLinea) c else ARTISTA_LOCAL, null)) },

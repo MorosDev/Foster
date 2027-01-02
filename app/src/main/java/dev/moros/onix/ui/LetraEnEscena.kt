@@ -180,7 +180,7 @@ internal fun LetraEnEscena(
         val foto = portada?.takeIf { recortada && it.de == song?.id }?.foto ?: return@LaunchedEffect
         val origen = Recortes.origen(song) ?: return@LaunchedEffect
         if (Recortes.esProvisional(context, foto) && Recortes.mejora(context, foto, origen)) {
-            portadaDeEscena(context, song, conFigura = true, recortando = false) { if (!it.esperando) portada = it }
+            portadaDeEscena(context, song, conFigura = true) { if (!it.esperando) portada = it }
         }
     }
 

@@ -231,7 +231,7 @@ internal fun AjustesScreen(
     }
 
     ConLetraElegida {
-        Box(Modifier.fillMaxSize().background(e.fondo).clickableSinOnda {}) {
+        Box(Modifier.fillMaxSize().fondoDeFoster(e.fondo).clickableSinOnda {}) {
             AnimatedContent(
                 targetState = pila,
                 transitionSpec = {
@@ -342,7 +342,7 @@ private const val PAGINA_TEMA = "tema:"
 /** Arranca rápido y se asienta suave: la página "llega" en vez de deslizarse pareja. */
 private val SALIDA = androidx.compose.animation.core.CubicBezierEasing(0.2f, 0f, 0f, 1f)
 
-const val VERSION_ONIX = "v4.60.2 · Foster"
+const val VERSION_ONIX = "v4.61.0 · Foster"
 
 private fun nombreEntre(m: EntreCanciones) = when (m) {
     EntreCanciones.CORTE -> "Corte"
@@ -550,7 +550,7 @@ internal fun PaginaAjuste(
     val scroll: ScrollState = rememberScrollState()
     val umbral = with(LocalDensity.current) { umbralDp.dp.toPx() }
     val solida = scroll.value > umbral
-    Column(Modifier.fillMaxSize().background(e.fondo).windowInsetsPadding(WindowInsets.statusBars)) {
+    Column(Modifier.fillMaxSize().fondoDeFoster(e.fondo).windowInsetsPadding(WindowInsets.statusBars)) {
         Box(Modifier.fillMaxWidth().height(56.dp)) {
             Row(Modifier.fillMaxSize().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(48.dp).clip(CircleShape).clickableSinOnda(onAtras), contentAlignment = Alignment.Center) {

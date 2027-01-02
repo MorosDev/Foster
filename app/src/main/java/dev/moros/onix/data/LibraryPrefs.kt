@@ -16,8 +16,6 @@ enum class EstiloLetra(val etiqueta: String) {
     SUAVE("Suave"), PULSO("Pulso"), RESALTAR("Resaltar"), FIJO("Sin animación")
 }
 
-enum class LibraryView { LISTA, CUADRICULA }
-
 /** Qué pasa cuando se acaba la cola. */
 enum class AlTerminar(val nombre: String, val corto: String) {
     SEGUIR("Seguir con parecidas", "Seguir"),
@@ -51,7 +49,6 @@ class LibraryPrefs(private val context: Context) {
     }
 
     private val favoritosKey = stringSetPreferencesKey("favoritos")
-    private val vistaKey = stringPreferencesKey("vista_biblioteca")
     private val bienvenidaKey = booleanPreferencesKey("bienvenida_vista")
     private val ordenKey = stringPreferencesKey("orden_biblioteca")
     private val whatsappKey = booleanPreferencesKey("incluir_whatsapp")
@@ -84,10 +81,6 @@ class LibraryPrefs(private val context: Context) {
 
     val favorites: Flow<Set<Long>> = context.ajustes.data.map { prefs ->
         prefs[favoritosKey].orEmpty().mapNotNull { it.toLongOrNull() }.toSet()
-    }
-
-    val view: Flow<LibraryView> = context.ajustes.data.map { prefs ->
-        prefs[vistaKey]?.let { runCatching { LibraryView.valueOf(it) }.getOrNull() } ?: LibraryView.LISTA
     }
 
     val orden: Flow<Orden> = context.ajustes.data.map { prefs ->
@@ -173,10 +166,6 @@ class LibraryPrefs(private val context: Context) {
     suspend fun agregarFavoritos(ids: Collection<Long>) {
         if (ids.isEmpty()) return
         context.ajustes.edit { prefs -> prefs[favoritosKey] = prefs[favoritosKey].orEmpty() + ids.map { it.toString() } }
-    }
-
-    suspend fun setView(view: LibraryView) {
-        context.ajustes.edit { it[vistaKey] = view.name }
     }
 
     suspend fun setOrden(orden: Orden) {

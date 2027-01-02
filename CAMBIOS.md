@@ -3,6 +3,14 @@
 Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>` se publica sola como descripción de su
 Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
 
+## 4.61.0 — 1 ene 2027
+- **El Inicio lleva la portada atrás.** Arriba ya no hay un bloque de color: se ve la portada de enfrente desenfocada, como en Explorar, y cambia al deslizar. En la carta del Grimorio es la foto del artista del día. Más abajo, el fondo se oscurece.
+- **Color en toda la app.** La Biblioteca, Ajustes, tu perfil y las estadísticas empiezan con el color de Foster arriba, que se va perdiendo hasta quedar en el del tema. En Disco todo sigue igual.
+- **La Biblioteca en fotos, sección por sección.** Playlists, álbumes, artistas, canciones, descargas y favoritas tienen ahora el botón de la Biblioteca principal para verlas en lista o en fotos. Cada una recuerda cómo la dejaste. En Disco no cambia.
+- **Recortes sin títulos a la mitad.** Cuando el título de la portada iba encima de quien canta, el recorte se llevaba un pedazo («Daddy Y»). Ahora Foster lo quita si queda limpio; si no, pone la portada completa. Lo que se lee entero, como el letrero de una playera, se queda.
+- **Arreglado:** con portadas oscuras de varios colores, el fondo de Inicio y Explorar podía salir del color equivocado.
+- **Arreglado:** si el recorte de internet se tardaba, la letra Detrás y las portadas que se mueven se quedaban toda la canción con el que hace tu celular, que sale mucho peor. Ahora se cambia en cuanto llega.
+
 ## 4.60.2 — 28 dic 2026
 - **El recorte bueno ya no espera a la próxima vez.** Si el de internet se tardaba, la letra Detrás y las portadas que se mueven se quedaban toda la canción con el que hace tu celular, que sale mucho peor. Ahora se cambia en cuanto llega.
 

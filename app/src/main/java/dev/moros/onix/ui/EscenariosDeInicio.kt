@@ -149,12 +149,12 @@ internal suspend fun PagerState.recorreHasta(va: Int) {
 // ── Lo que comparten ──
 
 /**
- * La cabeza completa: su fondo ([pinta], y las portadas borrosas con la fuerza [borrosa]), el logo y, debajo, lo de cada una en un lugar de [alto]. Pasa [tapa] por
+ * La cabeza completa: su fondo (la portada de enfrente, desenfocada), el logo y, debajo, lo de cada una en un lugar de [alto]. Pasa [tapa] por
  * detrás de la hoja y ahí mismo dibuja su orilla: lo de arriba se ve en las esquinas redondas.
  */
 @Composable
 private fun Escenario(
-    h: DeHoy, perfil: Perfil, alto: Dp, borrosa: Float = 0f, tapa: Dp = ESQUINA_GRANDE, pinta: DrawScope.(TintasDeInicio) -> Unit = {}, contenido: @Composable BoxScope.() -> Unit,
+    h: DeHoy, perfil: Perfil, alto: Dp, tapa: Dp = ESQUINA_GRANDE, contenido: @Composable BoxScope.() -> Unit,
 ) {
     val hoja = LocalHojaDeInicio.current ?: return
     val p = h.pantalla
@@ -164,7 +164,7 @@ private fun Escenario(
             layout(pieza.width, pieza.height - tapa.roundToPx()) { pieza.place(0, 0) }
         }.clipToBounds(),
     ) {
-        Box(Modifier.matchParentSize().drawBehind { pinta(hoja.tintas()) }) { if (borrosa > 0f) Cerca(h, 1) { i -> Borrosa(h, i, borrosa) } }
+        if (!hoja.entera) PortadasDetras(h, hoja, Modifier.matchParentSize())
         Column {
             Arriba(perfil, p)
             Box(Modifier.fillMaxWidth().height(alto), content = contenido)
@@ -182,24 +182,8 @@ private fun Escenario(
     }
 }
 
-/** La portada vuelta manchas detrás de todo. Al pasar de una a otra la suma de las dos tapa siempre lo mismo: el fondo no parpadea. */
-@Composable
-private fun BoxScope.Borrosa(h: DeHoy, i: Int, fuerza: Float) {
-    if (h.esGrimorio(i)) return
-    val img = rememberDifusa(h.cancion(i)?.uri, 3)
-    val llega by animateFloatAsState(if (img != null) 1f else 0f, tween(400), label = "borrosa")
-    val oscuro = Onix.inicio.oscuro
-    val cuanta = remember(img, oscuro, fuerza) { if (img != null) fuerza * fuerzaDeBorrosa(luminanciaMedia(img), oscuro) else fuerza }
-    Box(Modifier.matchParentSize().drawBehind {
-        val d = h.lugar(i)
-        if (img == null || abs(d) >= 1f) return@drawBehind
-        val alfa = if (d <= 0f) cuanta * (1f + d) / (1f + cuanta * d) else cuanta * (1f - d)
-        cubre(img, 24.dp.toPx(), alfa * llega)
-    })
-}
-
 /** Una imagen que tapa todo y se sale [holgura] por cada lado. */
-private fun DrawScope.cubre(img: ImageBitmap, holgura: Float, alfa: Float) {
+internal fun DrawScope.cubre(img: ImageBitmap, holgura: Float, alfa: Float) {
     val k = maxOf((size.width + 2 * holgura) / img.width, (size.height + 2 * holgura) / img.height)
     val w = (img.width * k).roundToInt()
     val a = (img.height * k).roundToInt()
@@ -381,16 +365,13 @@ internal fun CabezaRendijas(h: DeHoy, perfil: Perfil) {
     val alto = 232.dp * k
     val pasos = remember(k) { listOf(PasoDeTitulo(1, k.deTitulo(25), 19), PasoDeTitulo(2, 19, 17)) }
     val escrito = max(max(deTitulo(k.deTitulo(25)) + (renglones(15) + renglones(13)) * RENGLON, deTitulo(19) * 2 + renglones(15) * RENGLON) + 2.dp, 56.dp)
-    val oscuro = e.oscuro
     val cuantas = if (h.esperando) LUGARES.coerceAtLeast(h.total) else h.total
     val densidad = LocalDensity.current
     val persiana = remember(cuantas, p, densidad) { with(densidad) { Persiana(cuantas.coerceAtLeast(1), (p.ancho - 32.dp).toPx(), HUECO_DE_TIRAS.toPx()) } }
     // Con pocas, la abierta es más ancha que alta.
     val lado = with(densidad) { max(alto, persiana.en(0f).w[0].toDp()) }
     val icono = rememberIcono()
-    Escenario(h, perfil, 8.dp * k + alto + 16.dp + escrito + 16.dp + ESQUINA_GRANDE, pinta = { t ->
-        if (oscuro) drawRect(Brush.verticalGradient(0f to t.cabeza, 1f to lerp(Color.Black, t.cabeza, 0.72f))) else drawRect(t.cabeza)
-    }) {
+    Escenario(h, perfil, 8.dp * k + alto + 16.dp + escrito + 16.dp + ESQUINA_GRANDE) {
         Gestos(h, 150.dp * k, Modifier.fillMaxSize(), frena(h, LUGARES)) { x, y ->
             if (y > 8.dp * k + alto) 0 else with(densidad) { persiana.en(h.enPersiana()).cual((x - 16.dp).toPx()) }.coerceAtMost(h.total - 1) - h.estado.currentPage
         }
@@ -501,10 +482,11 @@ internal fun CabezaFrente(h: DeHoy, perfil: Perfil) {
     val icono = rememberIcono()
     val hoja = LocalHojaDeInicio.current
     PreparaFiguras(h, suelta = p.ancho > MUY_ANCHA)
-    Escenario(h, perfil, alto, borrosa = 0.285f, pinta = { drawRect(it.cabeza) }) {
+    Escenario(h, perfil, alto) {
         Cerca(h, 1) { i -> UnoAlFrente(h, i, k) }
         Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(176.dp * k + (escrito - 56.dp)).drawBehind {
-            val v = hoja?.tintas()?.cabeza ?: return@drawBehind
+            // De noche, hacia el tono de la hoja: el encendido dejaba una franja lisa debajo de la portada desenfocada.
+            val v = hoja?.tintas()?.let { if (e.oscuro) lerp(it.cabeza, it.hoja, 0.7f) else it.cabeza } ?: return@drawBehind
             drawRect(Brush.verticalGradient(0f to v.copy(alpha = 0f), 0.44f to v.copy(alpha = 0.82f), 1f to v))
         })
         Gestos(h, deUnaEnUna(p), Modifier.fillMaxSize(), frena(h))
@@ -620,12 +602,9 @@ internal fun CabezaGrupo(h: DeHoy, perfil: Perfil) {
     val pasos = remember(k) { listOf(PasoDeTitulo(1, k.deTitulo(27), 20), PasoDeTitulo(2, 20, 17)) }
     val escrito = max(max(deTitulo(k.deTitulo(27)), deTitulo(20) * 2 - 6.dp) + renglones(15) * RENGLON, 56.dp)
     val alto = (440.dp - CABECERA.dp) * k + (escrito - 56.dp)
-    val oscuro = e.oscuro
     val icono = rememberIcono()
     PreparaFiguras(h, suelta = true)
-    Escenario(h, perfil, alto, borrosa = 0.42f, pinta = { t ->
-        if (oscuro) drawRect(Brush.verticalGradient(0f to lerp(Color.Black, t.cabeza, 0.78f), 0.7f to t.cabeza)) else drawRect(t.cabeza)
-    }) {
+    Escenario(h, perfil, alto) {
         Gestos(h, 120.dp * k, Modifier.fillMaxSize(), frena(h, 3)) { x, _ ->
             // En una orilla no hay a quién más pasar: ese toque es para el último.
             val en = h.estado.currentPage
@@ -769,7 +748,7 @@ internal fun CabezaMazo(h: DeHoy, perfil: Perfil) {
     val p = h.pantalla
     val k = medida(p)
     val crece = (deTitulo(26) + renglones(15) + renglones(13) - 56.dp).coerceAtLeast(0.dp)
-    Escenario(h, perfil, (512.dp - CABECERA.dp) * k + crece, borrosa = 0.17f, pinta = { drawRect(it.cabeza) }) {
+    Escenario(h, perfil, (512.dp - CABECERA.dp) * k + crece) {
         Gestos(h, deUnaEnUna(p), Modifier.fillMaxSize(), frena(h))
         Cerca(h, 3) { i -> UnaCarta(h, i, k, Modifier.align(Alignment.TopCenter).padding(top = 48.dp * k).size(296.dp * k, 336.dp * k + crece)) }
     }

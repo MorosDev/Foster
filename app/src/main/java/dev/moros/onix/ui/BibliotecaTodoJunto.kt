@@ -24,16 +24,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
@@ -156,8 +152,8 @@ internal fun CabezaTodoJunto(perfil: Perfil, onOpenPerfil: () -> Unit, onAjustes
 
 /**
  * Los filtros y la línea de orden; se quedan pegados arriba al bajar. Con un filtro elegido solo queda ése y una ✕
- * para quitarlo. En canciones: el orden de siempre + aleatorio y play; en colecciones: Recientes / A–Z y lista o
- * cuadrícula.
+ * para quitarlo, con el botón de renglones o fotos a la derecha. En canciones, debajo: el orden de siempre + aleatorio y
+ * play. Sin filtro: Recientes / A–Z y el mismo botón.
  */
 @Composable
 internal fun FiltrosTodoJunto(
@@ -165,8 +161,8 @@ internal fun FiltrosTodoJunto(
     onFiltro: (FiltroTodo?) -> Unit,
     orden: OrdenTodo,
     onOrden: () -> Unit,
-    rejilla: Boolean,
-    onRejilla: () -> Unit,
+    enFotos: Boolean,
+    onVista: () -> Unit,
     /** Solo con canciones: el nombre del orden de canciones, cuántas, y qué hacer. */
     ordenCanciones: String,
     cuantas: Int,
@@ -179,7 +175,8 @@ internal fun FiltrosTodoJunto(
     val p = o.palette
     val e = o.biblioteca
     Column(Modifier.aSangre(8.dp).fondoBib(p.background).padding(top = 8.dp, bottom = 8.dp)) {
-        LazyRow(contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+        LazyRow(Modifier.weight(1f), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (filtro != null) item(key = "quitar") {
                 Box(
                     Modifier.size(32.dp).clip(CircleShape).border(1.dp, e.linea, CircleShape).clickableSinOnda { onFiltro(null) },
@@ -204,6 +201,8 @@ internal fun FiltrosTodoJunto(
                         weight = if (elegido) FontWeight.SemiBold else FontWeight.Normal, numerosFijos = false)
                 }
             }
+        }
+        if (filtro != null) Box(Modifier.height(32.dp).padding(end = 8.dp), contentAlignment = Alignment.Center) { BotonVista(enFotos, onVista) }
         }
         // Playlists, álbumes y artistas traen su propio orden adentro, por tramos: aquí solo quedan los filtros.
         if (filtro == null || filtro.deCanciones) {
@@ -232,10 +231,7 @@ internal fun FiltrosTodoJunto(
                     }
                 }
             } else {
-                Box(Modifier.size(40.dp).clickableSinOnda(onRejilla), contentAlignment = Alignment.Center) {
-                    Icon(if (rejilla) IconosBib.orden else Icons.Outlined.GridView, if (rejilla) "Ver en lista" else "Ver en cuadrícula",
-                        tint = p.textSecondary, modifier = Modifier.size(20.dp))
-                }
+                BotonVista(enFotos, onVista)
             }
         }
         }
@@ -275,6 +271,8 @@ private fun subDe(el: ElementoBib): String = when (el) {
     is ElementoBib.DeArtista -> "Artista · " + nCanciones(el.g.canciones.size)
 }
 
+private fun estaFijada(el: ElementoBib) = el is ElementoBib.Favoritas || el is ElementoBib.Descargas || (el is ElementoBib.DePlaylist && el.fijada)
+
 private fun nCanciones(n: Int) = if (n == 1) "1 canción" else "$n canciones"
 
 /** Un renglón de 64: cuadro de 48, nombre (con chincheta si está fijada) y qué es. */
@@ -283,7 +281,7 @@ internal fun FilaElementoBib(el: ElementoBib, sonando: Boolean, girando: Boolean
     val o = Onix.current
     val p = o.palette
     val e = o.biblioteca
-    val fijada = el is ElementoBib.Favoritas || el is ElementoBib.Descargas || (el is ElementoBib.DePlaylist && el.fijada)
+    val fijada = estaFijada(el)
     Row(
         // Sin recortar el renglón: la sombra de las fundas se sale de él y quedaba cortada en cuadro.
         Modifier.fillMaxWidth().height(64.dp)
@@ -311,17 +309,26 @@ internal fun FilaElementoBib(el: ElementoBib, sonando: Boolean, girando: Boolean
     }
 }
 
-/** Una celda de la cuadrícula de 3: cuadro, nombre y qué es. */
+/** Como foto: cuadro, nombre (con chincheta si está fijada) y qué es. */
 @Composable
-internal fun CeldaElementoBib(el: ElementoBib, modifier: Modifier, onClick: () -> Unit, onLongClick: (() -> Unit)?) {
+internal fun CeldaElementoBib(el: ElementoBib, modifier: Modifier, sonando: Boolean, girando: Boolean, onClick: () -> Unit, onLongClick: (() -> Unit)?) {
     val o = Onix.current
     val p = o.palette
     val centrado = if (el is ElementoBib.DeArtista) TextAlign.Center else TextAlign.Start
     Column(modifier.toqueSinOnda(onClick, onLongClick ?: {})) {
-        CuadroElemento(el, Modifier.fillMaxWidth().aspectRatio(1f), 32.dp)
+        Box(Modifier.fillMaxWidth().aspectRatio(1f)) {
+            CuadroElemento(el, Modifier.fillMaxSize(), 32.dp)
+            if (sonando) Box(Modifier.fillMaxSize().clip(RoundedCornerShape(6.dp))) { SuenaEncima(girando) }
+        }
         Spacer(Modifier.height(8.dp))
-        OnixText(el.nombre, size = 13.sp, color = p.textPrimary, weight = FontWeight.SemiBold, maxLines = 1, align = centrado,
-            numerosFijos = false, modifier = Modifier.fillMaxWidth())
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            if (estaFijada(el)) {
+                Icon(IconosBib.pin, "Fijada", tint = o.biblioteca.acento, modifier = Modifier.size(12.dp))
+                Spacer(Modifier.width(4.dp))
+            }
+            OnixText(el.nombre, size = 13.sp, color = p.textPrimary, weight = FontWeight.SemiBold, maxLines = 1, align = centrado,
+                numerosFijos = false, modifier = Modifier.weight(1f))
+        }
         OnixText(subDe(el).substringBefore(" · "), size = 12.sp, color = p.textSecondary, maxLines = 1, align = centrado,
             numerosFijos = false, modifier = Modifier.fillMaxWidth())
     }
@@ -544,38 +551,4 @@ internal fun artistasDelFiltro(locales: List<Grupo>, oido: OidoDeArtistas, segui
     val deInternet = oido.comoPrincipal.filter { (k, v) -> k !in claves && (v >= OIDO_SOLO_INTERNET || k in seguidos) }
         .mapNotNull { (k, _) -> oido.nombres[k]?.let { Grupo(it, "", emptyList()) } }
     return tuyos + deInternet
-}
-
-
-// ---------- Luz de lo que suena detrás de las barras pegadas ----------
-
-/** La luz del color de lo que suena que la principal pinta detrás de todo, y dónde queda la pantalla. */
-internal class LuzBiblioteca(val color: Color, val radio: Dp) {
-    var caja by androidx.compose.runtime.mutableStateOf(androidx.compose.ui.geometry.Rect.Zero)
-}
-
-internal val LocalLuzBiblioteca = androidx.compose.runtime.staticCompositionLocalOf<LuzBiblioteca?> { null }
-
-/**
- * Fondo de una barra que se pega arriba. La barra tiene que tapar la lista que pasa por debajo, pero un carbón liso
- * dejaba un rectángulo más oscuro cortando la luz: aquí pinta encima de su carbón el mismo pedazo de luz que hay
- * detrás, y no se nota la orilla.
- */
-@Composable
-internal fun Modifier.fondoBib(color: Color): Modifier {
-    val luz = LocalLuzBiblioteca.current ?: return background(color)
-    var donde by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(Offset.Zero) }
-    return this
-        .onGloballyPositioned { donde = it.positionInRoot() }
-        .drawBehind {
-            drawRect(color)
-            val c = luz.caja
-            drawRect(
-                Brush.radialGradient(
-                    listOf(luz.color, Color.Transparent),
-                    center = Offset(c.center.x - donde.x, c.top - donde.y),
-                    radius = luz.radio.toPx(),
-                ),
-            )
-        }
 }

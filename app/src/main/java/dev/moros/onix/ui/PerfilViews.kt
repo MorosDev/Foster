@@ -33,10 +33,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -55,7 +51,6 @@ import dev.moros.onix.data.ArchivoOnix
 import dev.moros.onix.data.PartesExportar
 import dev.moros.onix.data.Perfil
 import dev.moros.onix.data.PortadasDePlaylist
-import dev.moros.onix.data.nombreDeCarpeta
 import dev.moros.onix.theme.Onix
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -319,43 +314,3 @@ fun ImportarDialog(
         }
     }
 }
-
-/** Sugerencia en la sección de playlists: "REAL ☁️ · carpeta · 40 canciones" [Crear] [×]. */
-@Composable
-fun CarpetaSugerida(carpeta: String, cantidad: Int, onCrear: () -> Unit, onIgnorar: () -> Unit) {
-    val o = Onix.current
-    val p = o.palette
-    val forma = RoundedCornerShape(o.coverRadius + 2.dp)
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.size(48.dp).border(1.dp, p.borderStrong, forma), contentAlignment = Alignment.Center) {
-            Icon(Icons.Outlined.Folder, null, tint = p.textSecondary)
-        }
-        Spacer(Modifier.width(o.space(2)))
-        Column(Modifier.weight(1f)) {
-            OnixText(nombreDeCarpeta(carpeta), size = o.text(15), color = p.textPrimary, weight = FontWeight.Medium, align = TextAlign.Start, modifier = Modifier.fillMaxWidth())
-            Spacer(Modifier.height(3.dp))
-            OnixText("Carpeta · ${cuantas(cantidad)}", size = o.text(13), color = p.textSecondary, align = TextAlign.Start, modifier = Modifier.fillMaxWidth())
-        }
-        Box(
-            Modifier
-                .height(32.dp)
-                .border(1.dp, p.textPrimary, RoundedCornerShape(16.dp))
-                .clickableSinOnda(onCrear)
-                .padding(horizontal = 14.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Filled.Check, null, tint = p.textPrimary, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(6.dp))
-                OnixText("Crear", size = o.text(13), color = p.textPrimary, weight = FontWeight.SemiBold)
-            }
-        }
-        ControlSlot(size = 40, onClick = onIgnorar) {
-            Icon(Icons.Filled.Close, "No crear", tint = p.textSecondary, modifier = Modifier.size(20.dp))
-        }
-    }
-}
-

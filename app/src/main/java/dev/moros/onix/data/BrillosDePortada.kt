@@ -71,16 +71,26 @@ object BrillosDePortada {
     }
 
     private fun hacer(context: Context, cuadro: Bitmap): Brillos {
-        val completa = verLetras(context, cuadro.scale(LETRAS, LETRAS))
+        val (completa, chicas) = verLetras(context, cuadro)
+        val clases = Recortes.clasesDePersona(context, cuadro)
+        return deLoVisto(cuadro, completa, chicas, clases, runCatching { caras(context, cuadro, clases) }.getOrElse { emptyList() })
+    }
+
+    /** Lo que ve el modelo de letras en la portada completa y en sus copias más chicas. Va dentro de [Recortes.turno]. */
+    private fun verLetras(context: Context, cuadro: Bitmap): Pair<FloatArray, FloatArray> {
         val juntas = Bitmap.createBitmap(LETRAS, LETRAS, Bitmap.Config.ARGB_8888).also { o ->
             val c = Canvas(o)
             c.drawColor(0xFF7C7468.toInt())
             for ((lado, x, y) in COPIAS) c.drawBitmap(cuadro.scale(lado, lado), x.toFloat(), y.toFloat(), null)
         }
-        val chicas = verLetras(context, juntas)
-        val clases = Recortes.clasesDePersona(context, cuadro)
-        return deLoVisto(cuadro, completa, chicas, clases, runCatching { caras(context, cuadro, clases) }.getOrElse { emptyList() })
+        return correrLetras(context, cuadro.scale(LETRAS, LETRAS)) to correrLetras(context, juntas)
     }
+
+    private fun vistas(completa: FloatArray, chicas: FloatArray) = listOf(CuentasDeBrillos.Vista(LETRAS, completa, SEGURO)) + COPIAS.map { (lado, x, y) ->
+        CuentasDeBrillos.Vista(lado, FloatArray(lado * lado) { chicas[(y + it / lado) * LETRAS + x + it % lado] }, SEGURO_CHICA)
+    }
+
+    internal fun vistas(context: Context, cuadro: Bitmap) = verLetras(context, cuadro).let { (completa, chicas) -> vistas(completa, chicas) }
 
     // ── Caras ──
 
@@ -138,14 +148,11 @@ object BrillosDePortada {
         val n = CuentasDeBrillos.LADO
         val px = puntos(cuadro)
         fun canal(corre: Int) = FloatArray(n * n) { ((px[it] shr corre) and 0xFF) / 255f }
-        val vistas = listOf(CuentasDeBrillos.Vista(LETRAS, completa, SEGURO)) + COPIAS.map { (lado, x, y) ->
-            CuentasDeBrillos.Vista(lado, FloatArray(lado * lado) { chicas[(y + it / lado) * LETRAS + x + it % lado] }, SEGURO_CHICA)
-        }
         val m = Recortes.PERSONA
         val de = Recortes.CLASES
         // 1 pelo, 2 piel, 3 cara, 4 ropa, 5 accesorios. Lo de los accesorios sí puede destellar: un arete, una guitarra.
         val q = CuentasDeBrillos.buscar(
-            canal(16), canal(8), canal(0), vistas, FloatArray(m * m) { clases[it * de + 5] }, FloatArray(m * m) { clases[it * de + 3] },
+            canal(16), canal(8), canal(0), vistas(completa, chicas), FloatArray(m * m) { clases[it * de + 5] }, FloatArray(m * m) { clases[it * de + 3] },
             FloatArray(m * m) { clases[it * de + 1] + clases[it * de + 2] + clases[it * de + 3] + clases[it * de + 4] }, m, caras,
         )
         fun b(x: Float) = (x * 255f + 0.5f).toInt().coerceIn(0, 255)
@@ -232,7 +239,7 @@ object BrillosDePortada {
         return suma.fold(0) { van, v -> (van shl 8) or ((0.7f * v / tope + 0.3f) * 255f).toInt().coerceIn(0, 255) }
     }
 
-    private fun verLetras(context: Context, cuadro: Bitmap): FloatArray {
+    private fun correrLetras(context: Context, cuadro: Bitmap): FloatArray {
         val px = IntArray(LETRAS * LETRAS).also { cuadro.getPixels(it, 0, LETRAS, 0, 0, LETRAS, LETRAS) }
         return Recortes.correr(context, "recorte/letras.tflite", Recortes.entrada(px) { p, c -> (((p shr (8 * c)) and 0xFF) / 255f - Recortes.MEDIAS[c]) / Recortes.DESVIOS[c] }, LETRAS * LETRAS)
     }

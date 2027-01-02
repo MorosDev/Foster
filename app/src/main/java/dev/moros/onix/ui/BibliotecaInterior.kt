@@ -58,17 +58,23 @@ import dev.moros.onix.theme.biblioteca
  * se va con la lista y una barra de 56 que se vuelve sólida, con el título en chico, cuando el grande ya no se ve.
  */
 
-/** Barra de arriba de una pantalla de adentro: regresar, título chico (solo al bajar) y buscar. */
+/** Barra de arriba de una pantalla de adentro: regresar, título chico (solo al bajar), renglones o fotos, y buscar. */
 @Composable
-internal fun BarraInterior(titulo: String, encogida: Boolean, onBack: () -> Unit, onBuscar: (() -> Unit)?) {
+internal fun BarraInterior(
+    titulo: String, encogida: Boolean, onBack: () -> Unit, onBuscar: (() -> Unit)?,
+    /** Si se ve en fotos (true) o en renglones; null = aquí no se escoge. */
+    enFotos: Boolean? = null, onVista: () -> Unit = {},
+) {
     val o = Onix.current
     val p = o.palette
     val e = o.biblioteca
     val t by animateFloatAsState(if (encogida) 1f else 0f, tween(200), label = "encoger")
+    // Con el color de Foster detrás, quien la pone ya pintó su fondo.
+    val lisa = LocalLuzDeArriba.current == null
     Row(
         Modifier.fillMaxWidth().height(56.dp)
             .drawBehind {
-                drawRect(p.background.copy(alpha = t))
+                if (lisa) drawRect(p.background.copy(alpha = t))
                 drawRect(e.linea.copy(alpha = e.linea.alpha * t), topLeft = androidx.compose.ui.geometry.Offset(0f, size.height - 1.dp.toPx()))
             }
             .padding(horizontal = 4.dp),
@@ -82,6 +88,7 @@ internal fun BarraInterior(titulo: String, encogida: Boolean, onBack: () -> Unit
             numerosFijos = false,
             modifier = Modifier.weight(1f).padding(start = 4.dp).graphicsLayer { alpha = t; translationY = (1f - t) * 6.dp.toPx() },
         )
+        if (enFotos != null) BotonVista(enFotos, onVista, lado = 48.dp, tinta = p.textPrimary)
         if (onBuscar != null) Box(Modifier.size(48.dp).clickableSinOnda(onBuscar), contentAlignment = Alignment.Center) {
             Icon(Icons.Outlined.Search, "Buscar", tint = p.textPrimary, modifier = Modifier.size(24.dp))
         }

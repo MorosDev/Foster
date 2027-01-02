@@ -40,7 +40,7 @@ class Figura(val entera: Bitmap, val lugar: LugarDeFigura, val delServidor: Bool
  * mismo recorte y, si alguien cambia la portada, se hace otro.
  */
 object Recortes {
-    private const val LADO_MAX = 800
+    internal const val LADO_MAX = 800
     private const val FIGURA = 224
     internal const val PERSONA = 256
     internal const val CLASES = 6
@@ -86,7 +86,9 @@ object Recortes {
     fun origen(song: Song?): Uri? = song?.uri?.takeUnless(Metadatos::conPortada)
 
     /** El recorte de [portada] para ponerlo delante de algo, o null si no hay a quién recortar o no quedaría bien. [origen] = [Recortes.origen]. */
-    suspend fun de(context: Context, portada: Bitmap, origen: Uri?): Recorte? = withContext(Dispatchers.Default) { buscar(context, portada, origen)?.takeIf { it.lugar.delante }?.let(::soloHastaElPie) }
+    suspend fun de(context: Context, portada: Bitmap, origen: Uri?): Recorte? = withContext(Dispatchers.Default) {
+        buscar(context, portada, origen)?.takeIf { it.lugar.delante }?.let { SinTitulo.de(context, portada, it) }?.let(::soloHastaElPie)
+    }
 
     /** Quien sale en [portada], aunque la foto no lo traiga completo: para mover por separado lo de atrás. */
     suspend fun figura(context: Context, portada: Bitmap, origen: Uri?): Figura? = withContext(Dispatchers.Default) { buscar(context, portada, origen) }
@@ -96,7 +98,9 @@ object Recortes {
      * mucho. null = no lo hay (o no hay internet). Puede tardar: espera a que conteste.
      */
     suspend fun delServidor(context: Context, portada: Bitmap, origen: Uri): Figura? =
-        withContext(Dispatchers.Default) { buscar(context, portada, origen, delServidor = true)?.takeIf { it.delServidor && it.lugar.delante } }
+        withContext(Dispatchers.Default) {
+            buscar(context, portada, origen, delServidor = true)?.takeIf { it.delServidor && it.lugar.delante }?.let { SinTitulo.de(context, portada, it) }
+        }
 
     /** El recorte de [portada] lo hizo solo el celular y falta que conteste el servidor. */
     suspend fun esProvisional(context: Context, portada: Bitmap): Boolean = withContext(Dispatchers.Default) { archivo(context, huella(cuadrada(portada, LADO_MAX)))?.esPendiente == true }
@@ -106,13 +110,17 @@ object Recortes {
      * definitivo y hay que volver a pedir el recorte. false = esta vez no se pudo.
      */
     suspend fun mejora(context: Context, portada: Bitmap, origen: Uri): Boolean {
-        delServidor(context, portada, origen)
+        withContext(Dispatchers.Default) { buscar(context, portada, origen, delServidor = true) }
         return withContext(Dispatchers.Default) { archivo(context, huella(cuadrada(portada, LADO_MAX)))?.esPendiente == false }
     }
 
     /** Lo que ya se sabe de [delServidor] sin pedir ni calcular nada; null = todavía no se sabe. */
     suspend fun yaDelServidor(context: Context, portada: Bitmap): Visto? = withContext(Dispatchers.Default) {
-        runCatching { leer(context, huella(cuadrada(portada, LADO_MAX)))?.takeUnless { it.pendiente || it.sinDato }?.let { h -> Visto(h.figura?.takeIf { it.delServidor && it.lugar.delante }) } }.getOrNull()
+        runCatching {
+            val hecho = leer(context, huella(cuadrada(portada, LADO_MAX)))?.takeUnless { it.pendiente || it.sinDato } ?: return@runCatching null
+            val figura = hecho.figura?.takeIf { it.delServidor && it.lugar.delante } ?: return@runCatching Visto(null)
+            SinTitulo.guardada(context, portada, figura)
+        }.getOrNull()
     }
 
     class Visto(val figura: Figura?)
@@ -145,7 +153,9 @@ object Recortes {
 
     /** El recorte de [portada] si ya se había hecho; no pone a trabajar a los modelos. */
     suspend fun guardado(context: Context, portada: Bitmap): Recorte? = withContext(Dispatchers.Default) {
-        runCatching { leer(context, huella(cuadrada(portada, LADO_MAX)))?.figura?.takeIf { it.lugar.delante }?.let(::soloHastaElPie) }.getOrNull()
+        runCatching {
+            leer(context, huella(cuadrada(portada, LADO_MAX)))?.figura?.takeIf { it.lugar.delante }?.let { SinTitulo.guardada(context, portada, it) }?.figura?.let(::soloHastaElPie)
+        }.getOrNull()
     }
 
     /**
@@ -283,10 +293,12 @@ object Recortes {
 
     // ── Los modelos ──
 
+    internal fun sinMemoria(context: Context) =
+        ActivityManager.MemoryInfo().also { (context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).getMemoryInfo(it) }.lowMemory
+
     /** Uno a la vez y cerrándolos: cargados se quedan con más de 100 MB. */
     private fun mirar(context: Context, cuadro: Bitmap): Pair<FloatArray, FloatArray>? {
-        val memoria = ActivityManager.MemoryInfo().also { (context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).getMemoryInfo(it) }
-        if (memoria.lowMemory) { falla = "sin memoria"; return null }
+        if (sinMemoria(context)) { falla = "sin memoria"; return null }
         return try {
             val figura = correr(context, "recorte/figura.tflite", entradaFigura(cuadro), FIGURA * FIGURA)
             val menos = figura.min()
@@ -376,10 +388,29 @@ object Recortes {
         val f = archivo(context, clave) ?: return null
         f.setLastModified(System.currentTimeMillis())
         val pendiente = f.esPendiente
-        val partes = f.nameWithoutExtension.split('-').drop(1).mapNotNull { it.toIntOrNull()?.div(1000f) }
+        val partes = partes(f)
         if (partes.size < 3) return Hallado(null, pendiente)
+        return Hallado(figuraDe(f, partes) ?: return null, pendiente, sinDato = partes.size < 7)
+    }
+
+    /** Dónde está la figura va en el nombre de su archivo: así no hace falta otro. */
+    internal fun enNumeros(f: Figura) =
+        listOf(f.lugar.alto, f.lugar.centro, f.lugar.pie, f.lugar.ancho, if (f.lugar.cortada) 1f else 0f, if (f.lugar.delante) 1f else 0f, if (f.delServidor) 1f else 0f).joinToString("-") { (it * 1000).toInt().toString() }
+
+    internal fun partes(f: File) = f.nameWithoutExtension.split('-').drop(1).mapNotNull { it.toIntOrNull()?.div(1000f) }
+
+    internal fun figuraDe(f: File, p: List<Float>): Figura? {
         val mapa = BitmapFactory.decodeFile(f.path) ?: return null
-        return Hallado(Figura(mapa, LugarDeFigura(partes[0], partes[1], partes[2], partes.getOrElse(3) { 0f }, partes.getOrElse(4) { 0f } > 0f, partes.getOrElse(5) { 0f } > 0f), partes.getOrElse(6) { 0f } > 0f), pendiente, sinDato = partes.size < 7)
+        return Figura(mapa, LugarDeFigura(p[0], p[1], p[2], p.getOrElse(3) { 0f }, p.getOrElse(4) { 0f } > 0f, p.getOrElse(5) { 0f } > 0f), p.getOrElse(6) { 0f } > 0f)
+    }
+
+    /** Completo o nada: si la app se cierra a la mitad, no queda una imagen a medias con el nombre bueno. */
+    internal fun escribir(b: Bitmap, donde: File) {
+        val a = File(donde.parentFile, donde.name.substringBefore('-') + ".tmp")
+        @Suppress("DEPRECATION")
+        val formato = if (Build.VERSION.SDK_INT >= 30) Bitmap.CompressFormat.WEBP_LOSSY else Bitmap.CompressFormat.WEBP
+        a.outputStream().use { b.compress(formato, 90, it) }
+        a.renameTo(donde)
     }
 
     private const val PENDIENTE = "-p"
@@ -391,12 +422,7 @@ object Recortes {
             val fin = if (h.pendiente) PENDIENTE else ""
             val viejos = d.listFiles { x -> x.name.startsWith("$clave-") }.orEmpty()
             val nuevo = if (r == null) File(d, "$clave-no$fin").apply { createNewFile() } else {
-                val nombre = listOf(r.lugar.alto, r.lugar.centro, r.lugar.pie, r.lugar.ancho, if (r.lugar.cortada) 1f else 0f, if (r.lugar.delante) 1f else 0f, if (r.delServidor) 1f else 0f).joinToString("-") { (it * 1000).toInt().toString() }
-                val a = File(d, "$clave.tmp")
-                @Suppress("DEPRECATION")
-                val formato = if (Build.VERSION.SDK_INT >= 30) Bitmap.CompressFormat.WEBP_LOSSY else Bitmap.CompressFormat.WEBP
-                a.outputStream().use { r.entera.compress(formato, 90, it) }
-                File(d, "$clave-$nombre$fin.webp").also { a.renameTo(it) }
+                File(d, "$clave-${enNumeros(r)}$fin.webp").also { escribir(r.entera, it) }
             }
             viejos.forEach { if (it != nuevo) it.delete() }
             d.listFiles()?.sortedByDescending { it.lastModified() }?.drop(GUARDADOS)?.forEach { it.delete() }

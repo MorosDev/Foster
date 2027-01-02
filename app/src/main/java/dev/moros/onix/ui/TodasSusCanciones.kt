@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -78,13 +79,16 @@ internal fun TodasSusCanciones(
     val estado = rememberLazyListState()
     val encogida by remember { derivedStateOf { estado.firstVisibleItemIndex > 0 || estado.firstVisibleItemScrollOffset > 48 } }
 
-    Box(Modifier.fillMaxSize().background(p.background).clickableSinOnda {}) {
+    val tinta = rememberTintaDeArriba()
+    val luz = remember(tinta) { LuzDeArriba(tinta) }
+    CompositionLocalProvider(LocalLuzDeArriba provides luz) {
+    Box(Modifier.fillMaxSize().fondoDeFoster(p.background).then(with(luz) { Modifier.seMide() }).clickableSinOnda {}) {
         LazyColumn(
             state = estado, modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars),
             contentPadding = PaddingValues(top = 56.dp, bottom = 16.dp + LocalEspacioMini.current),
         ) {
             item(key = "cabeza") {
-                Column(Modifier.padding(horizontal = 8.dp)) {
+                Column(Modifier.padding(horizontal = 16.dp)) {
                     CabezaInterior(nombre, listOfNotNull(
                         "Todas sus canciones",
                         cuantas(canciones.size) + if (cargando) "…" else "",
@@ -118,9 +122,10 @@ internal fun TodasSusCanciones(
             }
             if (cargando) item(key = "cargando") { Column { repeat(3) { SiluetaResultado() } } }
         }
-        Box(Modifier.background(p.background).windowInsetsPadding(WindowInsets.statusBars)) {
+        Box(Modifier.fondoBib(p.background).windowInsetsPadding(WindowInsets.statusBars)) {
             BarraInterior(nombre, encogida, onBack, onBuscar = null)
         }
+    }
     }
 }
 

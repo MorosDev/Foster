@@ -96,6 +96,12 @@ workflow la usa como descripción del Release.
   (`Regla`) y a la escala del celular, para que nunca se corte ni se encime. Lo que se mueve al deslizar se lee al dibujar (`h.lugar(i)`), no al componer.
 - Figuras de esos Inicios: `FigurasDeHoy` las saca de `Recortes` y `FiguraLimpia.sirve` decide si se pueden parar solas: que el recorte sea bueno no basta (un marco, un collage o un letrero están bien recortados y
   se ven mal). Si no sirve, o mientras no hay internet, va la portada completa: ningún Inicio depende de que haya figura.
+- Detrás de lo de hoy, en todas las caras con hoja, va la portada de enfrente desenfocada (`PortadasDetras`: la misma imagen que detrás de las cartas de Explorar); en el Grimorio es la foto de su artista. Sobre ella solo van las tintas de la
+  hoja, que salen del mismo color (`colorVivo`) para que no se contradigan.
+- Las pantallas sin portada detrás (Biblioteca, Ajustes, Perfil, estadísticas) usan `FondoDeFoster.kt`: el color solo hasta arriba y de ahí se deshace en el fondo del tema (`fondoDeFoster`). Una barra que se pega arriba pinta su mismo pedazo con
+  `fondoBib` (`LuzDeArriba` dice qué hay detrás y dónde). En Disco no sale: ahí el color lo pone la portada.
+- La Biblioteca se ve en renglones o en fotos por sección (`BibliotecaEnFotos.kt`): lo recuerda `LibraryScreen` en `vistas_biblioteca`, con una clave por `seccion`. Las fotos van dentro de la misma lista (`enFotos`), no en una cuadrícula aparte: así los
+  filtros, el orden y los tramos no se repiten. Una sección nueva pasa por `ponElementos`, `ponArtistas` o `ponCanciones`.
 - El Tocadiscos toma su color del disco de enfrente: `tintasDeInicio` saca de su portada los de la cabeza, la hoja, las tarjetas y los botones, siempre con la misma luz para
   que se lea (`TemasSeLeenTest`); una portada sin color y el Grimorio dan `VINO_DE_FOSTER`. `HojaDeInicio` guarda los de cada disco y los mezcla al deslizar; se leen al dibujar (`pintada`), no al
   componer. Al bajar, el color de la portada se pierde poco a poco hacia el vino (`sePierde`, por secciones); el botón de Rolo es vino siempre. Quien vaya sobre la hoja usa `tarjetaDeInicio`: en las demás caras es la tarjeta del tema. Sus piezas están en `PiezasTocadiscos.kt`; `MixEnCuadro` hace la portada de cada mix con las de sus
@@ -156,6 +162,9 @@ workflow la usa como descripción del Release.
   recorte. `de` es para ponerla sola delante de unas letras y `figura` para encima de su propia portada, que acepta más (`LugarDeFigura.delante`). Lo que decide es qué tan limpia sale la orilla: mientras menos coinciden los dos modelos (`acuerdo`), más limpia tiene que estar. No usar `acuerdo` solo como freno: tira la mitad de las buenas (sombreros, pelo, dibujos).
   Si la foto corta la cabeza, arriba se desvanece (`cortada`). Si como sale no sirve, se quita lo que no es gente (`soloPersonas`) y se revisa a cada quien. Antes de juntar los dos modelos, `LimpiezaDeRecorte` le quita a cada uno lo que se equivoca solo: ropa del color del fondo que el de personas se imagina y títulos que apenas rozan a quien canta. Al cambiar la regla, cambiar el número de `carpeta`: si no,
   las dadas por perdidas nunca se vuelven a ver. Medir los cambios con cientos de portadas, no con diez. El motor solo corre en un celular: en las pruebas se mide lo demás, y lo que pasó de verdad se lee en el diagnóstico de Lab.
+- Título impreso encima de la persona: al ponerla sola quedaría a la mitad. `SinTitulo` lo revisa una vez por recorte (en `Recortes.de` y `delServidor`, no en `figura`: encima de su propia portada el título sigue entero) y `CuentasDeTitulo` decide sin
+  Android: no estorba (cabe entero, o pasa por detrás), se quita limpio, o esa portada va completa. Con la duda, completa: nunca se rellena una cara, ni una franja, ni un hueco tan hondo que quede mancha. Son pocas las que salen limpias y está
+  bien así. Lo guardado va en `sin-titulo-N`: subir el número al cambiar la regla.
 - Fondo propio del reproductor: `FondosPropios` guarda uno para todas y los de cada canción (`RegistroFondos`: el suyo le gana; uno vacío = «el de siempre» dicho a
   propósito). `FondoDelReproductor` lo pinta con su velo y `EditorFondo` es la pestaña «Fondo» de `EditorPortada`. Los colores de una escena no se guardan: salen de la
   canción que suena. En los diseños `sobreFoto` no se ve: la portada va en su lugar. Con un fondo propio el reproductor va oscuro en cualquier tema, y si la portada se mueve el fondo se queda quieto (`conPortada`).
