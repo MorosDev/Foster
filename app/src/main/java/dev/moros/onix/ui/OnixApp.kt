@@ -730,7 +730,7 @@ fun OnixApp(
     }
 
     /** Reproduce una lista; solo la primera canción de la sesión abre el reproductor grande. */
-    fun reproducir(lista: List<Song>, inicio: Int, aleatorio: Boolean? = null, origen: String? = null, nombreDesde: String? = null, ordenRuleta: List<Song>? = null) {
+    fun reproducir(lista: List<Song>, inicio: Int, aleatorio: Boolean? = null, origen: String? = null, nombreDesde: String? = null, ordenRuleta: List<Song>? = null, desdeMs: Long = 0L) {
         dev.moros.onix.playback.ModoGrimorio.terminar()
         // Sin internet, las canciones de internet no entran a la cola: solo suena lo que de verdad tienes.
         var cola = lista
@@ -757,7 +757,7 @@ fun OnixApp(
         // "Sonando desde": vale mientras suene algo de esta cola (lo que entre después, p. ej. de una búsqueda, no).
         // Va antes de darle play: el servicio anota de qué lista es la escucha en cuanto empieza.
         dev.moros.onix.data.OrigenCola.poner(context, origen, nombreDesde, cola.map { it.id })
-        player.playAll(cola, desde, aleatorio, ordenRuleta)
+        player.playAll(cola, desde, aleatorio, ordenRuleta, desdeMs)
         if (otra) {
             reproduccionPendiente = origen?.takeIf { it.startsWith("pl:") }
         }
@@ -1557,6 +1557,17 @@ fun OnixApp(
                                 onOpenPlaylist = { abierta = it },
                                 cargando = songs == null,
                                 onVerEstadisticas = { showEstadisticas = true },
+                                onOirVerso = { s, ms ->
+                                    when {
+                                        state.song?.id != s.id -> reproducir(listOf(s), 0, nombreDesde = "Inicio", desdeMs = ms)
+                                        // Ya va por el verso o más adelante: el mismo botón la pausa.
+                                        state.isPlaying && player.posicion.value >= ms -> player.togglePlay()
+                                        else -> player.oirDesde(ms)
+                                    }
+                                },
+                                onCompartirVerso = { s, ms -> versosDe = PedidoVersos(s, ms) },
+                                onMezclar = { dos, ms -> reproducir(dos, 0, aleatorio = false, nombreDesde = dev.moros.onix.data.ContextoEscucha.PAREJA, desdeMs = ms) },
+                                onOirDisco = { l, i -> reproducir(l.comoMix().canciones, i, aleatorio = false, nombreDesde = l.titulo) },
                                 onSonarGrimorio = {
                                     val p = paginasGrimorio.lastOrNull()?.takeIf { it.dia == dev.moros.onix.grimorio.Grimorio.hoy() }
                                     val pares = p?.let { dev.moros.onix.grimorio.Grimorio.resolver(it, porId) }.orEmpty()

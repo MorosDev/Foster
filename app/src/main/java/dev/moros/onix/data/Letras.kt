@@ -117,6 +117,12 @@ object Letras {
         }
     }
 
+    /** La que ya está en el celular, si trae tiempos. No sale a internet. Lee disco: llamarla fuera del hilo de la pantalla. */
+    fun guardada(context: Context, song: Song): List<Linea>? {
+        val clave = claveDe(song)
+        return ((memoria[clave] ?: synchronized(disco) { runCatching { leerGuardada(archivo(context, clave).readText()) }.getOrNull() }) as? Letra.Sincronizada)?.lineas
+    }
+
     suspend fun de(context: Context, song: Song, actualizar: Boolean = false): Letra = withContext(Dispatchers.IO) {
         val clave = claveDe(song)
         val turno = generacion

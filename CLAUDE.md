@@ -94,6 +94,9 @@ workflow la usa como descripción del Release.
   Tocadiscos (`CaraInicio.conHoja`) con los tonos encendidos (`tintasDeInicio(viva = true)`, del color que da `colorVivo`: por el que se recuerda una portada, no el que más ocupa). Todas las cuentas (qué tan
   ancha va cada tira, dónde se para cada figura, de qué tamaño va un título) son funciones sin Android en `CuentasDeEscenarios.kt`, con sus pruebas en `EscenariosDeInicioTest`. Un título se mide con la letra de verdad
   (`Regla`) y a la escala del celular, para que nunca se corte ni se encime. Lo que se mueve al deslizar se lee al dibujar (`h.lugar(i)`), no al componer.
+- Lo que cambia solo en el Inicio (`InicioDeHoy.kt` lo dibuja): `VersoDeHoy` y `ParejaDeHoy` escogen una vez al día y `DiscoDeLaSemana` cada lunes; lo escogido se guarda y pedirlo otra vez no hace nada. Las reglas van aparte y sin Android
+  (`CuentasDeVerso`, `CuentasDePareja`, `CuentasDeDisco`, `sorpresaDe`). El verso sale de las letras que ya están en el celular; la pareja, de las `FichaDj` que ya se midieron (no mide nada), y por eso puede no haber. Se leen con `rememberAlEntrar`, para que nada
+  brinque mientras se ve. «Mézclalas» usa `LocalAutomixDelDj`: Automix solo para esa cola. Las `PORQUE` son una por artista y van separadas; en las caras con hoja el subtítulo no sale, así que lo que haya que decir va dentro de la pieza.
 - Figuras de esos Inicios: `FigurasDeHoy` las saca de `Recortes` y `FiguraLimpia.sirve` decide si se pueden parar solas: que el recorte sea bueno no basta (un marco, un collage o un letrero están bien recortados y
   se ven mal). Si no sirve, o mientras no hay internet, va la portada completa: ningún Inicio depende de que haya figura.
 - Detrás de lo de hoy, en todas las caras con hoja, va la portada de enfrente desenfocada (`PortadasDetras`: la misma imagen que detrás de las cartas de Explorar); en el Grimorio es la foto de su artista. Sobre ella solo van las tintas de la

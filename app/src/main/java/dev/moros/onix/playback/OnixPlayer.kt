@@ -320,12 +320,13 @@ class OnixPlayer(private val context: Context) {
     fun playAll(songs: List<Song>, startIndex: Int, shuffle: Boolean? = null) =
         playAll(songs, startIndex, shuffle, null)
 
-    fun playAll(songs: List<Song>, startIndex: Int, shuffle: Boolean?, ordenRuleta: List<Song>?) {
+    /** [desdeMs] = en qué momento de la primera empieza. */
+    fun playAll(songs: List<Song>, startIndex: Int, shuffle: Boolean?, ordenRuleta: List<Song>?, desdeMs: Long = 0L) {
         val c = controller ?: return
         if (songs.isEmpty()) return
         songs.forEach { conocidas[Remotas.mediaIdDe(it)] = it }
         if (ordenRuleta == null && shuffle != null) c.shuffleModeEnabled = shuffle
-        c.setMediaItems(songs.map { it.toMediaItem() }, startIndex, 0L)
+        c.setMediaItems(songs.map { it.toMediaItem() }, startIndex, desdeMs)
         if (ordenRuleta != null) {
             enviarRuleta(c, ordenRuleta, nueva = true)
             c.shuffleModeEnabled = true // el servicio ya lo prende; así la pantalla lo ve de inmediato
@@ -402,6 +403,15 @@ class OnixPlayer(private val context: Context) {
         val c = controller ?: return
         val d = EstadoAutomix.enLaNueva(c.currentMediaItem?.mediaId)?.second ?: c.duration
         if (d > 0) c.seekTo((d * fraction).toLong())
+        refresh()
+    }
+
+    /** La que suena, desde ese momento. Si estaba en pausa, sigue. */
+    fun oirDesde(ms: Long) {
+        val c = controller ?: return
+        c.seekTo(ms)
+        if (c.playbackState == Player.STATE_IDLE) c.prepare()
+        c.play()
         refresh()
     }
 

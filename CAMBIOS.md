@@ -3,6 +3,14 @@
 Lo nuevo en cada versión, lo más reciente arriba. Cada sección `## <versión>` se publica sola como descripción de su
 Release en GitHub (el workflow la recorta por el número de versión), así que se escribe para quien usa la app.
 
+## 4.62.0 — 2 ene 2027
+- **El Inicio sigue más abajo.** Cinco cosas nuevas repartidas entre lo de siempre, en todos los Inicios y también en Disco.
+- **El verso de hoy.** Cada día, unas líneas de una canción tuya sobre su portada. Tócalo y suena desde ahí; déjalo presionado para compartirlo.
+- **Dos que se llevan.** Dos canciones tuyas con el mismo ritmo y tonos que combinan. «Mézclalas» pone el final de la primera para que oigas cómo entra la otra. Sale cuando Foster ya midió varias de tus canciones, y eso lo hace mientras cargas el celular.
+- **Un disco completo.** Cada lunes, un disco de alguien que oyes mucho y que no has acabado: te dice cuántas te faltan y empieza en la primera que no has oído.
+- **Porque escuchas a…** ahora sale hasta con cuatro artistas, no solo con uno.
+- **Ya no se acaba en «Eso es todo por hoy».** Al final, «Sorpréndeme» pone canciones tuyas que tenías olvidadas; cada toque da otras.
+
 ## 4.61.0 — 1 ene 2027
 - **El Inicio lleva la portada atrás.** Arriba ya no hay un bloque de color: se ve la portada de enfrente desenfocada, como en Explorar, y cambia al deslizar. En la carta del Grimorio es la foto del artista del día. Más abajo, el fondo se oscurece.
 - **Color en toda la app.** La Biblioteca, Ajustes, tu perfil y las estadísticas empiezan con el color de Foster arriba, que se va perdiendo hasta quedar en el del tema. En Disco todo sigue igual.

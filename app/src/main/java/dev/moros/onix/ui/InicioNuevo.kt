@@ -57,7 +57,9 @@ import androidx.compose.ui.unit.em
 import dev.moros.onix.R
 import dev.moros.onix.data.ArtistaRecomendado
 import dev.moros.onix.data.ArtistasSeguidos
+import dev.moros.onix.data.CuentasDeDisco
 import dev.moros.onix.data.Descubrimiento
+import dev.moros.onix.data.DiscoDeLaSemana
 import dev.moros.onix.data.Ediciones
 import dev.moros.onix.data.Estrenos
 import dev.moros.onix.data.Mix
@@ -67,6 +69,7 @@ import dev.moros.onix.data.Playlist
 import dev.moros.onix.data.Recomendaciones
 import dev.moros.onix.data.Remotas
 import dev.moros.onix.data.Song
+import dev.moros.onix.data.VersoDeHoy
 import dev.moros.onix.data.artistaPrincipal
 import dev.moros.onix.data.conInternet
 import dev.moros.onix.data.esRemota
@@ -77,6 +80,8 @@ import dev.moros.onix.data.recientes
 import dev.moros.onix.data.olvidadas
 import dev.moros.onix.data.rememberImagenRemota
 import dev.moros.onix.data.topArtistas
+import dev.moros.onix.playback.CuentasDePareja
+import dev.moros.onix.playback.ParejaDeHoy
 import dev.moros.onix.playback.PlayerState
 import dev.moros.onix.theme.CaraInicio
 import dev.moros.onix.theme.ConTema
@@ -110,6 +115,8 @@ private class TuyoNuevo(
     val peso: Map<Long, Double> = emptyMap(),
     /** Las tuyas y las de internet que has oído, por su ID. */
     val todas: Map<Long, Song> = emptyMap(),
+    /** [todas], la que más pones primero. */
+    val porUso: List<Song> = emptyList(),
 )
 
 /** Lo de arriba ya no se ve: en una pantalla acostada mide más que ella, así que su alto no alcanza para decirlo. */
@@ -166,6 +173,13 @@ internal fun InicioOnix(
     onSonarGrimorio: (() -> Unit)? = null,
     /** Qué verso de la página de hoy está puesto en el reproductor. */
     versoPuesto: Int? = null,
+    /** Pone esa canción desde ese momento, o la pausa si ya va por ahí. */
+    onOirVerso: (Song, Long) -> Unit = { _, _ -> },
+    onCompartirVerso: (Song, Long) -> Unit = { _, _ -> },
+    /** Pone esas dos, la primera desde ese momento. */
+    onMezclar: (List<Song>, Long) -> Unit = { _, _ -> },
+    /** Pone un disco en su orden, desde la canción de ese índice. */
+    onOirDisco: (dev.moros.onix.data.ListaYt, Int) -> Unit = { _, _ -> },
 ) {
     MedirCuadros("Inicio")
     val o = Onix.current
@@ -209,6 +223,7 @@ internal fun InicioOnix(
             ultima = ultima,
             peso = peso,
             todas = todas,
+            porUso = todas.values.sortedByDescending { peso[it.id] ?: 0.0 },
         )
     }
     val top = if (soloLocal) tuyo.top.filterNot { it.esRemota } else tuyo.top
@@ -247,6 +262,26 @@ internal fun InicioOnix(
     }
     val estrenos = rememberAlEntrar(Estrenos.enMemoria) { it != null }.orEmpty().takeUnless { soloLocal }.orEmpty()
     LaunchedEffect(Unit) { if (ArtistasSeguidos.lista.isEmpty()) ArtistasSeguidos.cargar(context) }
+
+    // Lo que cambia solo: el verso y la pareja de hoy, y el disco de la semana. Ya escogidos, pedirlos otra vez no hace nada.
+    LaunchedEffect(tuyo.porUso) {
+        if (tuyo.porUso.isEmpty()) return@LaunchedEffect
+        VersoDeHoy.pedir(context, tuyo.porUso)
+        ParejaDeHoy.pedir(context, tuyo.porUso)
+    }
+    // Con enLinea: si se abrió sin internet, se busca en cuanto regresa.
+    LaunchedEffect(registro != null, soloLocal, enLinea) {
+        val r = registro?.takeUnless { soloLocal } ?: return@LaunchedEffect
+        val artistas = withContext(Dispatchers.Default) { topArtistas(r, biblioteca, 8) }
+        DiscoDeLaSemana.pedir(context, artistas, r, biblioteca.map { it.album })
+    }
+    val diaDeHoy = dev.moros.onix.data.DelDia.hoy()
+    fun tuya(id: Long): Song? = tuyo.todas[id]?.takeUnless { soloLocal && it.esRemota }
+    val verso = rememberAlEntrar(VersoDeHoy.enMemoria?.takeIf { it.dia == diaDeHoy }) { it != null }
+    val pareja = rememberAlEntrar(ParejaDeHoy.enMemoria?.takeIf { it.dia == diaDeHoy }) { it != null }
+    val disco = rememberAlEntrar(DiscoDeLaSemana.enMemoria) { it != null }?.takeUnless { soloLocal }
+    val discoOidas = rememberEnFondo("inicio-disco", listOf(disco, registro), emptyList<Boolean>()) { disco?.let { CuentasDeDisco.oidas(it.lista, registro.orEmpty()) }.orEmpty() }
+    val automixDelDj = LocalAutomixDelDj.current
     val seguidos = ArtistasSeguidos.lista
 
     // Accesos rápidos: Favoritas (con la portada de la última favorita), Descargas (la última bajada) y lo tuyo.
@@ -296,11 +331,11 @@ internal fun InicioOnix(
         }
     }
 
-    // "Porque escuchas X": la primera fila de recomendaciones que sale de un artista tuyo (no "Más de X").
+    // "Porque escuchas X": las filas de recomendaciones que salen de un artista tuyo (no "Más de X"), una por artista.
     val porque = remember(filas) {
-        filas.orEmpty().firstOrNull { f -> !f.delMismo && f.artistaSemilla != null && f.canciones.count { it.ytId != null } >= 4 }
-            ?.let { f -> f.artistaSemilla!! to f.canciones.filter { it.ytId != null }.take(10).map { Remotas.registrar(it) } }
-    }.takeUnless { soloLocal }
+        filas.orEmpty().filter { f -> !f.delMismo && f.artistaSemilla != null && f.canciones.count { it.ytId != null } >= 4 }.distinctBy { it.artistaSemilla }
+            .map { f -> f.artistaSemilla!! to f.canciones.filter { it.ytId != null }.take(10).map { Remotas.registrar(it) } }
+    }.takeUnless { soloLocal }.orEmpty()
     val masDe = remember(filas) {
         filas.orEmpty().firstOrNull { f -> f.delMismo && f.artistaSemilla != null && f.canciones.count { it.ytId != null } >= 4 }
             ?.let { f -> f.artistaSemilla!! to f.canciones.filter { it.ytId != null }.map { Remotas.registrar(it) } }
@@ -412,15 +447,47 @@ internal fun InicioOnix(
                                 } }
                             }
                             // Porque escuchas X.
-                            SeccionInicio.PORQUE -> {
-                                porque?.let { (artista, canciones) ->
-                                    itemSuave(key = "porque") { EntraAlVer("porque", vistas) {
+                            SeccionInicio.PORQUE, SeccionInicio.PORQUE_2, SeccionInicio.PORQUE_3, SeccionInicio.PORQUE_4 -> {
+                                seccion.cualPorque?.let { porque.getOrNull(it) }?.let { (artista, canciones) ->
+                                    itemSuave(key = seccion.name) { EntraAlVer(seccion.name, vistas) {
                                         CabezaPorqueEscuchas(artista, tuyo.artistas.firstOrNull { it.first == artista }?.second?.firstOrNull())
                                         LazyRow(contentPadding = PaddingValues(horizontal = orillaInicio()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                             itemsIndexed(canciones, key = { _, s -> "pq-" + s.id }) { i, s -> TarjetaCancion(s, player, onClick = { tocar(canciones, i) }, onMantener = { onSongMenu(s) }) }
                                         }
                                     } }
                                 }
+                            }
+                            // El verso de hoy.
+                            SeccionInicio.VERSO -> {
+                                val s = verso?.let { tuya(it.id) }
+                                if (s != null) itemSuave(key = "verso") { EntraAlVer("verso", vistas) {
+                                    VersoDelDia(verso.lineas, s, sonando = player.isPlaying && player.song?.id == s.id, onOir = { onOirVerso(s, verso.ms) }, onCompartir = { onCompartirVerso(s, verso.ms) })
+                                } }
+                            }
+                            // Dos que se llevan.
+                            SeccionInicio.PAREJA -> {
+                                val a = pareja?.let { tuya(it.a) }
+                                val b = pareja?.let { tuya(it.b) }
+                                if (a != null && b != null) itemSuave(key = "pareja") { EntraAlVer("pareja", vistas) {
+                                    // Cualquiera de las dos puede estar sonando desde otra lista: eso no es la mezcla.
+                                    val sonando = player.isPlaying && player.song?.let { dev.moros.onix.data.OrigenCola.de(it.id)?.nombre } == dev.moros.onix.data.ContextoEscucha.PAREJA
+                                    DosQueSeLlevan(a, b, pareja.porque, sonando) {
+                                        if (sonando) return@DosQueSeLlevan onAlternar()
+                                        onMezclar(listOf(a, b), CuentasDePareja.desde(a.durationMs))
+                                        // Solo para estas: lo que la persona tenga puesto en Ajustes no se toca.
+                                        automixDelDj(true)
+                                    }
+                                } }
+                            }
+                            // Un disco completo.
+                            SeccionInicio.DISCO_COMPLETO -> {
+                                if (disco != null && discoOidas.size == disco.lista.canciones.size) itemSuave(key = "disco-completo") { EntraAlVer("disco-completo", vistas) {
+                                    val suyas = remember(disco) { disco.lista.canciones.mapNotNull { r -> r.ytId?.let(Remotas::idDe) } }
+                                    val sonando = player.isPlaying && player.song?.id in suyas
+                                    UnDiscoCompleto(disco, discoOidas, sonando, onAbrir = { onOpenLista(disco.lista) }, onOir = {
+                                        if (player.song?.id in suyas) onAlternar() else onOirDisco(disco.lista, discoOidas.indexOf(false).coerceAtLeast(0))
+                                    })
+                                } }
                             }
                             // Tu semana en Foster.
                             SeccionInicio.SEMANA -> {
@@ -500,7 +567,23 @@ internal fun InicioOnix(
                         } }
 
                         if (listo && biblioteca.isNotEmpty()) item(key = "fin") {
-                            OnixText("Eso es todo por hoy.", size = o.text(13), color = e.tenue, modifier = Modifier.fillMaxWidth().padding(top = 48.dp))
+                            fun sePuede(s: Song) = (enLinea && !soloLocal || !s.esRemota) && !dev.moros.onix.data.Radios.esRadio(s)
+                            val hay = remember(tuyo.porUso, enLinea, soloLocal) { tuyo.porUso.asSequence().filter(::sePuede).take(3).count() == 3 }
+                            FinalDelInicio(
+                                onSorpresa = if (!hay) null else {
+                                    {
+                                        alcance.launch {
+                                            val lista = withContext(Dispatchers.Default) {
+                                                val gusto = dev.moros.onix.data.Gusto.enMemoria
+                                                val sirven = tuyo.porUso.filter { sePuede(it) && !dev.moros.onix.data.Gusto.fuera(it.title, it.artist) }
+                                                sorpresaDe(sirven, { tuyo.ultima[it.id] ?: 0L }, { artistaPrincipal(it.artist) }, { gusto?.de(it.title, it.artist)?.puntos ?: 0.0 })
+                                            }
+                                            if (lista.isNotEmpty()) onPlay(lista, 0)
+                                        }
+                                    }
+                                },
+                                onExplorar = onIrAExplorar,
+                            )
                         }
 
                         if (listo && biblioteca.isEmpty() && !cargando) itemSuave(key = "sin-musica") {

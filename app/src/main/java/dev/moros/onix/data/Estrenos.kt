@@ -50,6 +50,9 @@ object Estrenos {
         if (enMemoria == null) enMemoria = vigentes(leer(context).estrenos)
     }
 
+    /** El canal de un artista que ya se buscó, para no volver a preguntarlo. Lee disco. */
+    internal fun canalDe(context: Context, artista: String): String? = leer(context).canales[normalTexto(artista)]?.ifEmpty { null }
+
     private fun vigentes(l: List<Estreno>) = l.filter { !esCifra(it.artista) && System.currentTimeMillis() - it.visto < TREINTA_DIAS }.sortedByDescending { it.visto }
 
     /** Revisa (una vez al día) lo nuevo de [artistas]. Todo de fondo: no compite con lo que estés haciendo. */

@@ -33,6 +33,29 @@ class IniciosFosterTest {
         assertEquals("$c repite", SeccionInicio.entries.size, c.orden.size)
     }
 
+    /** Juntas se sentirían como una sola sección muy larga. */
+    @Test fun lasDePorqueEscuchasVanSeparadasYEnOrden() = CaraInicio.entries.forEach { c ->
+        val lugares = c.orden.indices.filter { c.orden[it].cualPorque != null }
+        assertEquals("$c", listOf(0, 1, 2, 3), lugares.map { c.orden[it].cualPorque })
+        assertTrue("$c: $lugares", lugares.zipWithNext().all { (a, b) -> b - a >= 3 })
+    }
+
+    @Test fun laSorpresaEsTuyaYNoDeLoUltimo() {
+        val dia = 24 * 60 * 60 * 1000L
+        // La 1 sonó ayer, la 40 hace cuarenta días; una de cada cinco te gustaba.
+        fun sorpresa(las: List<Int>, n: Int = 0) = sorpresaDe(las, { (1_000 - it) * dia }, { "artista ${it % 6}" }, { if (it % 5 == 0) 2.0 else 0.0 }, kotlin.random.Random(n), ahora = 1_000 * dia)
+        repeat(20) { n ->
+            val s = sorpresa((1..40).toList(), n)
+            assertEquals(15, s.distinct().size)
+            assertTrue("sonó hace poco", s.all { it > 21 })
+            assertTrue("empieza con una que te gustaba", s.first() % 5 == 0)
+            // Al final puede que ya solo queden de uno; en las primeras siempre hay de dónde escoger.
+            assertTrue("dos seguidas del mismo", s.take(10).zipWithNext().all { (a, b) -> a % 6 != b % 6 })
+        }
+        assertEquals("sin nada olvidado, las que menos recientes sean", setOf(3, 4), sorpresa((1..4).toList()).toSet())
+        assertEquals("con una sola, esa", listOf(7), sorpresa(listOf(7)))
+    }
+
     /** Arriba el color es el de la portada; al bajar se va perdiendo sin brincos y ya no regresa. */
     @Test fun elColorSePierdePocoAPoco() {
         assertEquals(0f, sePierde(0f), 0f)

@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import dev.moros.onix.theme.SeccionInicio.ACCESOS
 import dev.moros.onix.theme.SeccionInicio.ANIO
+import dev.moros.onix.theme.SeccionInicio.DISCO_COMPLETO
 import dev.moros.onix.theme.SeccionInicio.EPOCAS
 import dev.moros.onix.theme.SeccionInicio.ESTRENOS
 import dev.moros.onix.theme.SeccionInicio.FRANJA
@@ -13,17 +14,29 @@ import dev.moros.onix.theme.SeccionInicio.MAS_DE
 import dev.moros.onix.theme.SeccionInicio.MIXES
 import dev.moros.onix.theme.SeccionInicio.NUEVO
 import dev.moros.onix.theme.SeccionInicio.OLVIDADAS
+import dev.moros.onix.theme.SeccionInicio.PAREJA
 import dev.moros.onix.theme.SeccionInicio.PORQUE
+import dev.moros.onix.theme.SeccionInicio.PORQUE_2
+import dev.moros.onix.theme.SeccionInicio.PORQUE_3
+import dev.moros.onix.theme.SeccionInicio.PORQUE_4
 import dev.moros.onix.theme.SeccionInicio.ROLO
 import dev.moros.onix.theme.SeccionInicio.SEGUIDOS
 import dev.moros.onix.theme.SeccionInicio.SEMANA
+import dev.moros.onix.theme.SeccionInicio.VERSO
 import dev.moros.onix.theme.SeccionInicio.VOLVER
 
-/** Las secciones del Inicio que van debajo de «Para ti, hoy». */
-enum class SeccionInicio { ACCESOS, ROLO, MIXES, FRANJA, VOLVER, PORQUE, SEMANA, NUEVO, ESTRENOS, EPOCAS, ANIO, MAS_DE, OLVIDADAS, SEGUIDOS }
+/** Las secciones del Inicio que van debajo de «Para ti, hoy». Las [PORQUE] son de un artista cada una: van separadas, para que no se sienta una sola muy larga. */
+enum class SeccionInicio {
+    ACCESOS, ROLO, MIXES, FRANJA, VERSO, VOLVER, PORQUE, PAREJA, SEMANA, NUEVO, ESTRENOS, PORQUE_2, DISCO_COMPLETO, EPOCAS, ANIO, PORQUE_3, MAS_DE, OLVIDADAS, SEGUIDOS, PORQUE_4;
+
+    /** Cuál de los artistas le toca a esta. null = no es de esas. */
+    val cualPorque: Int? get() = when (this) { PORQUE -> 0; PORQUE_2 -> 1; PORQUE_3 -> 2; PORQUE_4 -> 3; else -> null }
+}
 
 /** Las secciones en los Inicios que las llevan en una hoja del color de la portada. */
-private val EN_HOJA = listOf(ACCESOS, FRANJA, MIXES, ROLO, SEMANA, ESTRENOS, MAS_DE, OLVIDADAS, SEGUIDOS, VOLVER, PORQUE, NUEVO, ANIO, EPOCAS)
+private val EN_HOJA = listOf(
+    ACCESOS, VERSO, FRANJA, MIXES, PAREJA, ROLO, SEMANA, PORQUE, ESTRENOS, MAS_DE, DISCO_COMPLETO, PORQUE_2, OLVIDADAS, SEGUIDOS, VOLVER, NUEVO, PORQUE_3, ANIO, EPOCAS, PORQUE_4,
+)
 
 /**
  * Quién dibuja el Inicio de Foster: cómo se ven las de hoy, los accesos, los mixes, «Hace un año» y tus artistas, y en qué orden van las
@@ -51,32 +64,32 @@ enum class CaraInicio(
     /** La foto de orilla a orilla, que se deshace en su propio color. */
     SANGRE(
         "sangre", "A sangre", "La foto llega a las orillas y su color pinta todo",
-        listOf(ACCESOS, MIXES, FRANJA, ANIO, ROLO, VOLVER, PORQUE, SEMANA, NUEVO, ESTRENOS, EPOCAS, MAS_DE, OLVIDADAS, SEGUIDOS),
+        listOf(ACCESOS, MIXES, VERSO, FRANJA, ANIO, ROLO, VOLVER, PORQUE, PAREJA, SEMANA, NUEVO, PORQUE_2, ESTRENOS, DISCO_COMPLETO, EPOCAS, PORQUE_3, MAS_DE, OLVIDADAS, SEGUIDOS, PORQUE_4),
     ),
     /** La foto es el fondo de la pantalla; al bajar se queda atrás, desenfocada. */
     FOTO(
         "foto", "Foto completa", "La canción de hoy llena la pantalla",
-        listOf(ACCESOS, MIXES, ESTRENOS, FRANJA, ANIO, PORQUE, SEGUIDOS, ROLO, SEMANA, VOLVER, NUEVO, EPOCAS, MAS_DE, OLVIDADAS),
+        listOf(ACCESOS, MIXES, VERSO, ESTRENOS, FRANJA, ANIO, PORQUE, PAREJA, SEGUIDOS, ROLO, PORQUE_2, SEMANA, VOLVER, DISCO_COMPLETO, NUEVO, PORQUE_3, EPOCAS, MAS_DE, OLVIDADAS, PORQUE_4),
     ),
     /** Paradas en fila, con su reflejo. */
     PASILLO(
         "pasillo", "Pasillo", "Las de hoy en fila, con su reflejo",
-        listOf(ACCESOS, MIXES, FRANJA, ROLO, VOLVER, PORQUE, ANIO, SEMANA, NUEVO, ESTRENOS, EPOCAS, MAS_DE, OLVIDADAS, SEGUIDOS),
+        listOf(ACCESOS, MIXES, VERSO, FRANJA, ROLO, VOLVER, PORQUE, PAREJA, ANIO, SEMANA, PORQUE_2, NUEVO, ESTRENOS, DISCO_COMPLETO, EPOCAS, PORQUE_3, MAS_DE, OLVIDADAS, SEGUIDOS, PORQUE_4),
     ),
     /** Una pared con el color de la portada. */
     GALERIA(
         "galeria", "Galería", "Cuadros en una pared, con mucho aire",
-        listOf(MIXES, ACCESOS, ANIO, FRANJA, PORQUE, SEGUIDOS, SEMANA, ROLO, VOLVER, NUEVO, ESTRENOS, EPOCAS, MAS_DE, OLVIDADAS),
+        listOf(MIXES, ACCESOS, VERSO, ANIO, FRANJA, PORQUE, PAREJA, SEGUIDOS, SEMANA, PORQUE_2, ROLO, VOLVER, DISCO_COMPLETO, NUEVO, PORQUE_3, ESTRENOS, EPOCAS, MAS_DE, OLVIDADAS, PORQUE_4),
     ),
     /** Las de hoy en renglones. */
     LISTA(
         "lista", "Con la lista", "Lo de hoy de un vistazo: tocas una y suena",
-        listOf(MIXES, ACCESOS, ROLO, VOLVER, PORQUE, ANIO, ESTRENOS, SEMANA, FRANJA, NUEVO, EPOCAS, MAS_DE, OLVIDADAS, SEGUIDOS),
+        listOf(MIXES, ACCESOS, VERSO, ROLO, VOLVER, PORQUE, PAREJA, ANIO, ESTRENOS, PORQUE_2, SEMANA, FRANJA, DISCO_COMPLETO, NUEVO, PORQUE_3, EPOCAS, MAS_DE, OLVIDADAS, SEGUIDOS, PORQUE_4),
     ),
     /** Las diez y el Grimorio, pegados. */
     MURO(
         "muro", "Muro", "Todas las de hoy pegadas, de orilla a orilla",
-        listOf(ACCESOS, MIXES, FRANJA, ANIO, ROLO, VOLVER, PORQUE, SEGUIDOS, SEMANA, NUEVO, ESTRENOS, EPOCAS, MAS_DE, OLVIDADAS),
+        listOf(ACCESOS, MIXES, VERSO, FRANJA, ANIO, ROLO, VOLVER, PORQUE, PAREJA, SEGUIDOS, SEMANA, PORQUE_2, NUEVO, ESTRENOS, DISCO_COMPLETO, EPOCAS, PORQUE_3, MAS_DE, OLVIDADAS, PORQUE_4),
     ),
     /** El tema Disco: dibuja lo suyo y no se escoge aquí. */
     DISCO("disco", "Disco", "El del tema Disco", SeccionInicio.entries),

@@ -87,6 +87,9 @@ object NoMeInteresa {
  * proceso): el tipo de origen, las canciones de esa cola y cuál elegiste tú.
  */
 object ContextoEscucha {
+    /** «Sonando desde» de la pareja del Inicio. */
+    const val PAREJA = "Dos que se llevan"
+
     @Volatile private var origen: String? = null
     @Volatile private var ids: Set<Long> = emptySet()
     @Volatile private var elegida: Long? = null
@@ -141,7 +144,7 @@ object ContextoEscucha {
         nombreDesde == "Tu biblioteca" || nombreDesde == "Favoritas" || nombreDesde == "Aleatorio" -> "biblioteca"
         nombreDesde.startsWith("Radio de") -> "radio"
         nombreDesde.startsWith("Grimorio") -> "grimorio"
-        nombreDesde == "Inicio" -> "inicio"
+        nombreDesde == "Inicio" || nombreDesde == PAREJA -> "inicio"
         nombreDesde == "Compartida contigo" -> "compartida"
         nombreDesde == "Tus estadísticas" -> "estadisticas"
         else -> "explorar"
